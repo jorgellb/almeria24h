@@ -1,15 +1,26 @@
 ---
+import { ClientRouter } from 'astro:transitions';
+import { RadioDock } from '../components/RadioDock';
 import '../styles/global.css';
 
 interface Props {
   title?: string;
   description?: string;
+  image?: string;
+  /** Canónico externo (redifusión): sustituye al propio, nunca se añade. */
+  canonicalOverride?: string;
 }
 
-const { 
+const {
   title = "Almería 24h Noticias | El Periódico y Radio Online de Almería",
-  description = "Noticias de última hora de Almería capital, provincia, deportes de la UD Almería y la emisión en directo de Radio Almería 24h Noticias."
+  description = "Noticias de última hora de Almería capital, provincia, deportes de la UD Almería y la emisión en directo de Radio Almería 24h Noticias.",
+  image,
+  canonicalOverride
 } = Astro.props;
+
+const selfUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
+const canonical = canonicalOverride ?? selfUrl.href;
+const ogImage = image ? new URL(image, selfUrl).href : undefined;
 ---
 
 <!html>
@@ -23,62 +34,70 @@ const {
     <!-- SEO Meta Tags -->
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="keywords" content="Almería, noticias Almería, Radio Almería, Cabo de Gata, UD Almería, El Mundo Almería, radio online Almería, Almanzora" />
+    <link rel="canonical" href={canonical} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_ES" />
-    
-    <!-- Google Fonts for "El Mundo" Journalistic Typography -->
+    <meta property="og:url" content={selfUrl.href} />
+    <meta property="og:site_name" content="Almería 24h Noticias" />
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
+    <link rel="alternate" type="application/rss+xml" title="Almería 24h Noticias" href="/rss.xml" />
+
+    <!-- Cabecera extra por página (canonical de origen, JSON-LD, etc.) -->
+    <slot name="head" />
+
+    <!--
+      Tipografías. Se cayó Cinzel: pesaba dos ficheros y sólo se usaba en una
+      clase (.font-headline) que ya no aplica ningún componente.
+    -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@300;400;500;600;700;800&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,700&display=swap" rel="stylesheet">
-    
-    <style>
-      :root {
-        --font-serif: 'Playfair Display', Georgia, serif;
-        --font-body: 'Merriweather', Georgia, serif;
-        --font-sans: 'Inter', system-ui, sans-serif;
-        --font-headline: 'Cinzel', 'Playfair Display', serif;
-      }
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700&display=swap" rel="stylesheet">
 
-      body {
-        font-family: var(--font-sans);
-        background-color: #FAF8F5;
-        color: #121212;
-      }
+    <!--
+      Resuelve el tema antes de pintar para que no haya destello blanco al
+      cargar en oscuro. Va inline y sin defer a propósito.
+    -->
+    <script is:inline>
+      (() => {
+        const applyTheme = () => {
+          try {
+            const saved = localStorage.getItem('a24h-theme');
+            const dark = saved
+              ? saved === 'dark'
+              : window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.classList.toggle('dark', dark);
+          } catch {
+            /* Sin localStorage (modo privado): se queda en claro. */
+          }
+        };
 
-      .font-serif-title {
-        font-family: var(--font-serif);
-      }
+        applyTheme();
+        // El enrutado por cliente reemplaza el <html>, así que hay que
+        // devolver la clase del tema tras cada navegación.
+        document.addEventListener('astro:after-swap', applyTheme);
+      })();
+    </script>
 
-      .font-news-body {
-        font-family: var(--font-body);
-      }
-
-      .font-headline {
-        font-family: var(--font-headline);
-      }
-
-      /* Custom El Mundo styling accents */
-      .elmundo-red {
-        color: #D10000;
-      }
-      .bg-elmundo-red {
-        background-color: #D10000;
-      }
-      .border-elmundo-red {
-        border-color: #D10000;
-      }
-      .border-news-double {
-        border-bottom: 3px double #121212;
-      }
-      .border-news-thin {
-        border-color: #E2E2E2;
-      }
-    </style>
+    <!--
+      Navegación sin recarga completa. Es lo que permite que el reproductor
+      siga sonando al abrir una noticia: sin esto, cada clic mataba el audio.
+    -->
+    <ClientRouter />
   </head>
-  <body class="min-h-screen flex flex-col antialiased selection:bg-red-700 selection:text-white pb-28">
+  <body
+    class="min-h-screen flex flex-col antialiased bg-[#FAF8F5] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 selection:bg-brand-600 selection:text-white pb-24"
+  >
     <slot />
+
+    {/*
+      El dock va en el Layout y no dentro de la portada, para que esté también
+      en las fichas de noticia. transition:persist evita que se vuelva a montar
+      al navegar, que es lo que cortaba la emisión.
+    */}
+    <RadioDock client:load transition:persist="radio-dock" />
   </body>
 </html>

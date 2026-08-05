@@ -1,62 +1,78 @@
 import React, { useState, useEffect } from 'react';
 import { Zap, ChevronRight, ChevronLeft } from 'lucide-react';
-import { BREAKING_NEWS } from '../data/newsData';
+import type { Article } from '../data/newsData';
 
 interface BreakingNewsTickerProps {
-  onSelectBreaking: (title: string) => void;
+  articles: Article[];
+  onSelectBreaking: (article: Article) => void;
 }
 
-export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ onSelectBreaking }) => {
+export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles, onSelectBreaking }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
+    if (articles.length <= 1) return;
     const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % BREAKING_NEWS.length);
+      setCurrentIndex((prev) => (prev + 1) % articles.length);
     }, 6000);
     return () => clearInterval(interval);
-  }, []);
+  }, [articles.length]);
+
+  if (articles.length === 0) return null;
+
+  const current = articles[currentIndex];
 
   const handleNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % BREAKING_NEWS.length);
+    setCurrentIndex((prev) => (prev + 1) % articles.length);
   };
 
   const handlePrev = () => {
-    setCurrentIndex((prev) => (prev - 1 + BREAKING_NEWS.length) % BREAKING_NEWS.length);
+    setCurrentIndex((prev) => (prev - 1 + articles.length) % articles.length);
   };
 
   return (
-    <div class="bg-red-700 text-white py-2 px-4 shadow-sm border-b border-red-800">
-      <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs md:text-sm">
-        
-        {/* Left Badge */}
-        <div class="flex items-center gap-2 font-extrabold uppercase shrink-0 tracking-wider bg-zinc-950 px-3 py-1 rounded-sm text-white">
-          <Zap class="w-4 h-4 text-yellow-400 fill-yellow-400 animate-bounce" />
-          <span>ÚLTIMA HORA</span>
+    /*
+      Antes era una banda roja a todo lo ancho que competía con la mancheta y
+      con el antetítulo de la apertura. Ahora el rojo se limita a la etiqueta.
+    */
+    <div className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
+      <div className="max-w-7xl mx-auto px-4 flex items-center gap-3 text-xs h-9">
+        <div className="flex items-center gap-1.5 shrink-0 font-extrabold uppercase tracking-wider text-brand-600 dark:text-brand-500">
+          <Zap className="w-3.5 h-3.5 fill-current" />
+          <span className="hidden sm:inline">Última hora</span>
         </div>
 
-        {/* Current Breaking Headline */}
-        <div class="flex-1 overflow-hidden cursor-pointer group" onClick={() => onSelectBreaking(BREAKING_NEWS[currentIndex])}>
-          <p class="font-bold truncate group-hover:underline transition-all flex items-center gap-2">
-            <span class="text-yellow-300 font-mono">[{currentIndex + 1}/{BREAKING_NEWS.length}]</span>
-            <span>{BREAKING_NEWS[currentIndex]}</span>
-          </p>
-        </div>
+        <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-700 shrink-0" />
 
-        {/* Controls */}
-        <div class="hidden sm:flex items-center gap-1 shrink-0">
+        <button
+          onClick={() => onSelectBreaking(current)}
+          className="flex-1 min-w-0 text-left group"
+        >
+          <span className="block truncate text-zinc-800 dark:text-zinc-200 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+            <span className="font-semibold uppercase text-zinc-400 dark:text-zinc-500 mr-2 hidden md:inline">
+              {current.categoryLabel}
+            </span>
+            {current.title}
+          </span>
+        </button>
+
+        <div className="hidden sm:flex items-center gap-0.5 shrink-0 text-zinc-400">
+          <span className="font-mono text-[10px] tabular-nums mr-1">
+            {currentIndex + 1}/{articles.length}
+          </span>
           <button
             onClick={handlePrev}
-            class="p-1 hover:bg-red-800 rounded transition-colors"
-            title="Anterior última hora"
+            className="p-1 hover:text-zinc-900 dark:hover:text-white transition-colors"
+            aria-label="Titular anterior"
           >
-            <ChevronLeft class="w-4 h-4" />
+            <ChevronLeft className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={handleNext}
-            class="p-1 hover:bg-red-800 rounded transition-colors"
-            title="Siguiente última hora"
+            className="p-1 hover:text-zinc-900 dark:hover:text-white transition-colors"
+            aria-label="Titular siguiente"
           >
-            <ChevronRight class="w-4 h-4" />
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

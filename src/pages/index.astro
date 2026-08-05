@@ -2,9 +2,30 @@
 import Layout from '../layouts/Layout.astro';
 import { MainApp } from '../components/MainApp';
 import Footer from '../components/Footer.astro';
+import { getNews } from '../lib/news';
+
+// Se resuelve en el build: cada despliegue congela las noticias del momento.
+const { articles, generatedAt, failedSources } = await getNews();
+
+if (failedSources.length > 0) {
+  console.warn(`[build] Portada generada sin: ${failedSources.join(', ')}`);
+}
+
+const lead = articles[0];
+const description = lead
+  ? `${lead.title} · Últimas noticias de Almería capital, el Almanzora y la costa, y Radio Almería 24h en directo.`
+  : 'Últimas noticias de Almería capital, el Almanzora y la costa, y Radio Almería 24h en directo.';
 ---
 
-<Layout title="Almería 24h Noticias | El Periódico Digital y Radio Online de Almería">
-  <MainApp client:only="react" />
+<Layout
+  title="Almería 24h Noticias | El Periódico Digital y Radio Online de Almería"
+  description={description}
+>
+  {/*
+    client:load y no client:only: así los titulares salen en el HTML servido
+    y Google puede indexar la portada sin ejecutar JavaScript.
+  */}
+  <MainApp articles={articles} client:load />
   <Footer />
+  <meta slot="head" name="last-build" content={generatedAt} />
 </Layout>

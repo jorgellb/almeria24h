@@ -1,0 +1,36 @@
+name: Rebuild programado de noticias
+
+# La web es estática: las noticias se congelan en cada build. Este workflow
+# dispara un Deploy Hook de Vercel para que vuelva a ingerir de
+# actualidadalmanzora.es y almeriahoy.com.
+#
+# Se usa GitHub Actions en vez de Vercel Cron porque en el plan Hobby los cron
+# de Vercel sólo corren una vez al día.
+on:
+  schedule:
+    # Cada hora en punto (UTC). GitHub ejecuta los cron con retraso variable
+    # cuando hay cola, así que la hora exacta es orientativa.
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+# Evita que se solapen dos despliegues si un build va lento.
+concurrency:
+  group: rebuild-noticias
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar Deploy Hook de Vercel
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::error::Falta el secret VERCEL_DEPLOY_HOOK_URL."
+            echo "Créalo en Vercel > Project Settings > Git > Deploy Hooks"
+            echo "y guárdalo en GitHub > Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST "$DEPLOY_HOOK_URL"
+          echo "Rebuild solicitado correctamente."

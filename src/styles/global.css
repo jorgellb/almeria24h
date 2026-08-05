@@ -1,1 +1,63 @@
 @import "tailwindcss";
+
+/*
+  Modo oscuro por clase, no por media query.
+  Sin esto, `dark:` en Tailwind v4 responde sólo a prefers-color-scheme y el
+  selector de tema del Header (que añade .dark al <html>) no hace nada.
+*/
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Rojo de marca. Se reserva para cabecera, antetítulos y directo. */
+  --color-brand-500: #e02424;
+  --color-brand-600: #c81e1e;
+  --color-brand-700: #a41414;
+
+  --font-serif-title: "Playfair Display", Georgia, serif;
+  --font-news-body: "Merriweather", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    text-wrap: pretty;
+  }
+
+  /* Los titulares no deben dejar una palabra huérfana en la última línea. */
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  .font-serif-title {
+    font-family: var(--font-serif-title);
+  }
+
+  .font-news-body {
+    font-family: var(--font-news-body);
+  }
+
+  /*
+    La navegación de secciones scrolla en horizontal en móvil; la barra nativa
+    afeaba la banda. La clase se usaba en el Header pero no existía en ninguna
+    hoja de estilos, así que no hacía nada.
+  */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

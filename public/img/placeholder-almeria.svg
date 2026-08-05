@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="Almería 24h Noticias">
+  <rect width="1200" height="675" fill="#18181b"/>
+  <rect x="0" y="0" width="1200" height="8" fill="#b91c1c"/>
+  <text x="600" y="330" text-anchor="middle" fill="#fafafa" font-family="Georgia, serif" font-size="86" font-weight="bold">ALMERÍA 24h</text>
+  <text x="600" y="392" text-anchor="middle" fill="#a1a1aa" font-family="Inter, sans-serif" font-size="30" letter-spacing="6">NOTICIAS</text>
+</svg>
