@@ -1,0 +1,84 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { 
+  title = "Almería 24h Noticias | El Periódico y Radio Online de Almería",
+  description = "Noticias de última hora de Almería capital, provincia, deportes de la UD Almería y la emisión en directo de Radio Almería 24h Noticias."
+} = Astro.props;
+---
+
+<!html>
+<html lang="es" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+    
+    <!-- SEO Meta Tags -->
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="keywords" content="Almería, noticias Almería, Radio Almería, Cabo de Gata, UD Almería, El Mundo Almería, radio online Almería, Almanzora" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    
+    <!-- Google Fonts for "El Mundo" Journalistic Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@300;400;500;600;700;800&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,700&display=swap" rel="stylesheet">
+    
+    <style>
+      :root {
+        --font-serif: 'Playfair Display', Georgia, serif;
+        --font-body: 'Merriweather', Georgia, serif;
+        --font-sans: 'Inter', system-ui, sans-serif;
+        --font-headline: 'Cinzel', 'Playfair Display', serif;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: #FAF8F5;
+        color: #121212;
+      }
+
+      .font-serif-title {
+        font-family: var(--font-serif);
+      }
+
+      .font-news-body {
+        font-family: var(--font-body);
+      }
+
+      .font-headline {
+        font-family: var(--font-headline);
+      }
+
+      /* Custom El Mundo styling accents */
+      .elmundo-red {
+        color: #D10000;
+      }
+      .bg-elmundo-red {
+        background-color: #D10000;
+      }
+      .border-elmundo-red {
+        border-color: #D10000;
+      }
+      .border-news-double {
+        border-bottom: 3px double #121212;
+      }
+      .border-news-thin {
+        border-color: #E2E2E2;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen flex flex-col antialiased selection:bg-red-700 selection:text-white pb-28">
+    <slot />
+  </body>
+</html>
