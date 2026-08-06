@@ -1,89 +1,101 @@
 ---
+/*
+  Se retiró la parrilla de programación (los mismos horarios inventados que
+  había en el modal) y los enlaces a "#", que no llevaban a ninguna parte.
+  Aquí sólo quedan destinos que existen de verdad.
+*/
 import { RADIO_STATION_INFO } from '../data/newsData';
+import { DIRECT_STREAM_URL } from '../lib/radioStream';
 ---
 
-<footer class="bg-zinc-950 text-zinc-300 border-t-4 border-red-700 font-sans mt-16 pt-12 pb-24">
-  <div class="max-w-7xl mx-auto px-4 space-y-12">
-    
-    {/* Upper Footer: Newspaper Identity */}
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-zinc-800">
-      
-      {/* Brand Column */}
-      <div class="space-y-4 md:col-span-1">
-        <h2 class="font-serif-title text-3xl font-black text-white uppercase tracking-tight">
-          ALMERÍA <span class="text-red-600">24H</span>
-        </h2>
-        <p class="text-xs text-zinc-400 leading-relaxed font-news-body">
-          El periódico digital independiente y la emisora de radio líder en directo de la provincia de Almería. Información veraz, cultura, deportes de la UD Almería y la sintonía del Almanzora y el Poniente.
+<footer class="bg-zinc-950 text-zinc-300 border-t-4 border-brand-600 font-sans mt-16 pt-12 pb-28">
+  <div class="max-w-7xl mx-auto px-4 space-y-10">
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-10 pb-10 border-b border-zinc-800">
+
+      <div class="space-y-4">
+        <a href="/" class="font-serif-title text-3xl font-black text-white uppercase tracking-tight block">
+          Almería <span class="text-brand-500">24h</span>
+        </a>
+        <p class="text-sm text-zinc-400 leading-relaxed font-news-body">
+          Periódico digital y radio online de Almería. Reunimos en un solo sitio
+          la actualidad de la capital, el Valle del Almanzora y la costa.
         </p>
-        <div class="text-xs font-mono text-yellow-400 bg-zinc-900 border border-zinc-800 p-2.5 rounded-lg inline-block">
-          📻 Frecuencia: 94.177 FM Almería
-        </div>
+        <p class="inline-flex items-center gap-2 text-sm font-mono text-zinc-300 bg-zinc-900 border border-zinc-800 px-3 py-2 rounded-lg">
+          <span class="w-2 h-2 rounded-full bg-brand-600"></span>
+          {RADIO_STATION_INFO.frequency}
+        </p>
       </div>
 
-      {/* Sections Directory */}
       <div class="space-y-3">
-        <h4 class="text-xs font-extrabold uppercase tracking-widest text-white border-b border-zinc-800 pb-2">
-          SECCIONES PERIODÍSTICAS
-        </h4>
-        <ul class="space-y-2 text-xs font-medium text-zinc-400">
-          <li><a href="#" class="hover:text-red-500 transition-colors">Almería Capital & Alcazaba</a></li>
-          <li><a href="#" class="hover:text-red-500 transition-colors">Provincia & Valle del Almanzora</a></li>
-          <li><a href="#" class="hover:text-red-500 transition-colors">UD Almería & Deportes</a></li>
-          <li><a href="#" class="hover:text-red-500 transition-colors">Cultura, Tapas & Gastronomía</a></li>
-          <li><a href="#" class="hover:text-red-500 transition-colors">Economía & Mar de Plástico</a></li>
-          <li><a href="#" class="hover:text-red-500 transition-colors">Tribuna de Opinión</a></li>
+        <h2 class="text-sm font-extrabold uppercase tracking-widest text-white border-b border-zinc-800 pb-2">
+          De dónde salen las noticias
+        </h2>
+        <p class="text-sm text-zinc-400 leading-relaxed">
+          Esta portada se nutre automáticamente de nuestras dos cabeceras. Cada
+          noticia enlaza a su publicación original:
+        </p>
+        <ul class="space-y-2 text-sm">
+          <li>
+            <a
+              href="https://www.actualidadalmanzora.es"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-zinc-300 hover:text-brand-500 transition-colors font-semibold"
+            >
+              actualidadalmanzora.es
+            </a>
+          </li>
+          <li>
+            <a
+              href="https://www.almeriahoy.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-zinc-300 hover:text-brand-500 transition-colors font-semibold"
+            >
+              almeriahoy.com
+            </a>
+          </li>
+          <li>
+            <a href="/rss.xml" class="text-zinc-400 hover:text-brand-500 transition-colors">
+              Sindicación RSS
+            </a>
+          </li>
         </ul>
       </div>
 
-      {/* Radio Broadcast Directory */}
       <div class="space-y-3">
-        <h4 class="text-xs font-extrabold uppercase tracking-widest text-white border-b border-zinc-800 pb-2">
-          RADIO ALMERÍA 24H
-        </h4>
-        <ul class="space-y-2 text-xs font-medium text-zinc-400">
-          <li><span class="text-red-400 font-mono">09:00</span> La Mañana de Almería 24h</li>
-          <li><span class="text-red-400 font-mono">13:00</span> Informativo Mediodía</li>
-          <li><span class="text-red-400 font-mono">14:00</span> El Pelotazo UD Almería</li>
-          <li><span class="text-red-400 font-mono">16:00</span> La Tarde en la Costa</li>
-          <li><span class="text-red-400 font-mono">20:00</span> Tertulia Periodística 24h</li>
-        </ul>
-      </div>
-
-      {/* Redacción & WhatsApp */}
-      <div class="space-y-3">
-        <h4 class="text-xs font-extrabold uppercase tracking-widest text-white border-b border-zinc-800 pb-2">
-          MESA DE REDACCIÓN & OYENTES
-        </h4>
-        <p class="text-xs text-zinc-400">
+        <h2 class="text-sm font-extrabold uppercase tracking-widest text-white border-b border-zinc-800 pb-2">
+          Escúchanos y escríbenos
+        </h2>
+        <p class="text-sm text-zinc-400">
           ¿Tienes una noticia o quieres participar en la radio en directo?
         </p>
         <a
-          href="https://wa.me/34600242424"
+          href={`https://wa.me/34600242424`}
           target="_blank"
-          rel="noreferrer"
-          class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-2.5 rounded-lg transition-colors"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm px-4 py-2.5 rounded-lg transition-colors"
         >
-          <span>📱 WhatsApp Directo: {RADIO_STATION_INFO.whatsappNumber}</span>
+          WhatsApp {RADIO_STATION_INFO.whatsappNumber}
         </a>
-        <p class="text-[11px] text-zinc-500 pt-2">
-          Redacción Central: Plaza Vieja, Almería • España
+        <p>
+          <a
+            href={DIRECT_STREAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-sm text-zinc-400 hover:text-brand-500 transition-colors"
+          >
+            Abrir la emisión en una pestaña nueva
+          </a>
         </p>
       </div>
 
     </div>
 
-    {/* Bottom Copyright */}
-    <div class="flex flex-wrap items-center justify-between text-xs text-zinc-500 gap-4">
-      <p>© 2026 Almería 24h Noticias & Radio Online. Todos los derechos reservados.</p>
-      <div class="flex items-center gap-4">
-        <a href="#" class="hover:underline">Aviso Legal</a>
-        <span>•</span>
-        <a href="#" class="hover:underline">Política de Privacidad</a>
-        <span>•</span>
-        <a href="#" class="hover:underline">Tarifa Publicitaria</a>
-      </div>
-    </div>
+    <p class="text-sm text-zinc-500">
+      © 2026 Almería 24h Noticias · Radio Almería 24h
+    </p>
 
   </div>
 </footer>

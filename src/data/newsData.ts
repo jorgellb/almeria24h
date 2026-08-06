@@ -59,26 +59,15 @@ export const CATEGORIES: CategoryDefinition[] = [
   { id: 'opinion', label: 'OPINIÓN' },
 ];
 
+/**
+ * Datos de la emisora. La URL del stream vive en lib/radioStream.ts porque
+ * depende del protocolo de la página y se resuelve en el navegador.
+ */
 export const RADIO_STATION_INFO = {
   name: 'Radio Almería 24h Noticias',
-  frequency: '94.177 FM / Emisión Online HD',
-  /**
-   * El Icecast sólo sirve por HTTP. Al publicar la web en HTTPS el navegador
-   * bloquea el audio por mixed content, así que la URL se inyecta por entorno
-   * (PUBLIC_RADIO_STREAM_URL) para poder apuntar a un proxy TLS.
-   */
-  streamUrl:
-    import.meta.env.PUBLIC_RADIO_STREAM_URL ?? 'http://94.177.245.40:8000/actualidadalmanzora',
+  frequency: '94.177 FM',
   currentShow: 'Emisión continua Almería 24h',
   presenter: 'Redacción Almería 24h',
-  bitrate: '128 kbps Stereo',
+  bitrate: '128 kbps',
   whatsappNumber: '+34 600 24 24 24',
-  schedule: [
-    { time: '07:00 - 09:00', title: 'Primer Titular & Noticias de la Mañana', host: 'Redacción' },
-    { time: '09:00 - 13:00', title: 'La Mañana de Almería 24h (Directo)', host: 'Redacción' },
-    { time: '13:00 - 14:00', title: 'Informativo Mediodía', host: 'Redacción' },
-    { time: '14:00 - 16:00', title: 'Deportes Almería 24h', host: 'Redacción' },
-    { time: '16:00 - 20:00', title: 'La Tarde en la Costa & Almanzora', host: 'Redacción' },
-    { time: '20:00 - 23:00', title: 'Tertulia & Resumen 24h', host: 'Redacción' },
-  ],
 };

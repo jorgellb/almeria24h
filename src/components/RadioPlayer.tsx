@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, Pause, Volume2, VolumeX, Radio, Sparkles, Share2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Radio, Share2, AlertCircle, RefreshCw, ExternalLink, Info } from 'lucide-react';
 import { RADIO_STATION_INFO } from '../data/newsData';
+import { DIRECT_STREAM_URL, PROXY_STREAM_PATH, resolveStreamUrl } from '../lib/radioStream';
 
 interface RadioPlayerProps {
   isPlaying: boolean;
@@ -20,7 +21,12 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   const [hasError, setHasError] = useState<boolean>(false);
   const [copiedToast, setCopiedToast] = useState<boolean>(false);
 
-  // Synchronize audio element state with isPlaying prop
+  // El src depende del protocolo de la página, así que se fija ya en cliente.
+  const [streamUrl, setStreamUrl] = useState<string>(PROXY_STREAM_PATH);
+  useEffect(() => {
+    setStreamUrl(resolveStreamUrl());
+  }, []);
+
   useEffect(() => {
     if (!audioRef.current) return;
 
@@ -29,15 +35,11 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       setHasError(false);
       const playPromise = audioRef.current.play();
       if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            setIsLoading(false);
-          })
-          .catch((err) => {
-            console.warn("Audio playback error:", err);
-            setIsLoading(false);
-            setHasError(true);
-          });
+        playPromise.then(() => setIsLoading(false)).catch((error) => {
+          console.warn('[radio] no se pudo reproducir:', error);
+          setIsLoading(false);
+          setHasError(true);
+        });
       }
     } else {
       audioRef.current.pause();
@@ -48,40 +50,31 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
     setVolume(newVol);
-    if (audioRef.current) {
-      audioRef.current.volume = newVol;
-    }
+    if (audioRef.current) audioRef.current.volume = newVol;
     if (newVol > 0) setIsMuted(false);
   };
 
   const toggleMute = () => {
     if (!audioRef.current) return;
-    if (isMuted) {
-      audioRef.current.volume = volume || 0.8;
-      setIsMuted(false);
-    } else {
-      audioRef.current.volume = 0;
-      setIsMuted(true);
-    }
+    const next = !isMuted;
+    audioRef.current.volume = next ? 0 : volume || 0.8;
+    setIsMuted(next);
   };
 
   const handleShareRadio = () => {
-    if (navigator.clipboard) {
-      // Se comparte la web, no la URL cruda del Icecast.
-      navigator.clipboard.writeText(
-        `Escucha Radio Almería 24h Noticias en directo: ${window.location.origin}`
-      );
-      setCopiedToast(true);
-      setTimeout(() => setCopiedToast(false), 3000);
-    }
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(
+      `Escucha Radio Almería 24h Noticias en directo: ${window.location.origin}`
+    );
+    setCopiedToast(true);
+    setTimeout(() => setCopiedToast(false), 3000);
   };
 
   return (
     <>
-      {/* HTML5 Audio Element streaming from Icecast */}
       <audio
         ref={audioRef}
-        src={RADIO_STATION_INFO.streamUrl}
+        src={streamUrl}
         preload="none"
         onError={() => {
           setHasError(true);
@@ -94,85 +87,85 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
         }}
       />
 
-      {/* Floating Bottom Radio Player Dock */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 text-white border-t-2 border-red-700 shadow-2xl backdrop-blur-md transition-all">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          
-          {/* Section 1: Station Brand & Now Playing */}
-          <div className="flex items-center gap-3 min-w-[240px]">
-            {/* Play/Pause Button with Pulsing Effect */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/97 text-white border-t-2 border-brand-600 shadow-2xl backdrop-blur-md">
+        {/*
+          Si el navegador bloquea o corta el stream, no se deja al oyente con
+          un botón muerto: se ofrece abrir la emisión en una pestaña aparte.
+          Una navegación de primer nivel a HTTP sí está permitida aunque la
+          web vaya por HTTPS, así que este camino funciona siempre.
+        */}
+        {hasError && (
+          <div className="bg-amber-500 text-zinc-950">
+            <div className="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+              <span className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                No se ha podido conectar con la emisora desde la web.
+              </span>
+              <a
+                href={DIRECT_STREAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 bg-zinc-950 text-white px-3 py-1.5 rounded-full text-xs font-bold hover:bg-zinc-800 transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Escuchar en una pestaña nueva
+              </a>
+            </div>
+          </div>
+        )}
+
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={onTogglePlay}
               disabled={isLoading}
-              className={`relative p-3.5 rounded-full transition-all shadow-lg flex items-center justify-center shrink-0 ${
+              className={`relative p-3.5 rounded-full transition-colors shadow-lg flex items-center justify-center shrink-0 ${
                 isPlaying
-                  ? 'bg-red-600 text-white hover:bg-red-700 ring-4 ring-red-600/40'
-                  : 'bg-zinc-800 text-zinc-100 hover:bg-red-600 hover:text-white'
+                  ? 'bg-brand-600 text-white hover:bg-brand-700'
+                  : 'bg-white text-zinc-950 hover:bg-zinc-200'
               }`}
-              title={isPlaying ? 'Pausar Radio Almería 24h' : 'Escuchar Radio Almería 24h en Directo'}
+              aria-label={isPlaying ? 'Pausar la radio' : 'Escuchar la radio en directo'}
             >
               {isLoading ? (
-                <RefreshCw className="w-6 h-6 animate-spin text-yellow-400" />
+                <RefreshCw className="w-6 h-6 animate-spin" />
               ) : isPlaying ? (
                 <Pause className="w-6 h-6 fill-current" />
               ) : (
                 <Play className="w-6 h-6 fill-current ml-0.5" />
               )}
-
-              {/* Pulsing indicator if playing */}
-              {isPlaying && !hasError && (
-                <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500"></span>
-                </span>
-              )}
             </button>
 
-            {/* Title & Live Metadata */}
-            <div className="overflow-hidden">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 bg-red-700 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-xs tracking-wider">
-                  <Radio className="w-3 h-3 animate-pulse" /> DIRECTO
+                <span className="inline-flex items-center gap-1 bg-brand-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded tracking-wider">
+                  <span className={`w-1.5 h-1.5 rounded-full bg-white ${isPlaying ? 'animate-pulse' : ''}`} />
+                  Directo
                 </span>
                 <span className="text-xs text-zinc-400 font-mono hidden sm:inline">
-                  94.177 FM
+                  {RADIO_STATION_INFO.frequency}
                 </span>
               </div>
-              <h4 className="font-extrabold text-sm sm:text-base text-white tracking-wide truncate mt-0.5">
-                Radio Almería 24h Noticias
-              </h4>
-              <p className="text-xs text-zinc-400 truncate">
-                {RADIO_STATION_INFO.currentShow} • <span className="text-yellow-400 font-semibold">{RADIO_STATION_INFO.presenter}</span>
+              <h2 className="font-bold text-base sm:text-lg text-white truncate mt-0.5">
+                Radio Almería 24h
+              </h2>
+              <p className="text-xs sm:text-sm text-zinc-400 truncate hidden sm:block">
+                {RADIO_STATION_INFO.currentShow}
               </p>
             </div>
           </div>
 
-          {/*
-            Aquí había un "ecualizador" de canvas que no analizaba el audio
-            (seno + random) y un contador que medía el rato transcurrido desde
-            el play, no el tiempo de emisión. Se sustituyen por el único estado
-            que sí es real: si está sonando o si el stream ha fallado.
-          */}
-          {hasError && (
-            <div className="hidden md:flex items-center gap-1.5 text-xs text-amber-400 font-semibold">
-              <AlertCircle className="w-4 h-4" />
-              <span>No se puede conectar con la emisora</span>
-            </div>
-          )}
-
-          {/* Section 3: Volume Controls & Studio Modal Trigger */}
-          <div className="flex items-center gap-3 ml-auto">
-            {/* Volume Control */}
-            <div className="hidden sm:flex items-center gap-2 bg-zinc-900 px-3 py-1.5 rounded-lg border border-zinc-800">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden sm:flex items-center gap-2 bg-zinc-900 px-3 py-2 rounded-lg border border-zinc-800">
               <button
                 onClick={toggleMute}
                 className="text-zinc-400 hover:text-white transition-colors"
-                title={isMuted ? 'Desmutear' : 'Mutear'}
+                aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="w-4 h-4 text-red-400" />
+                  <VolumeX className="w-4 h-4" />
                 ) : (
-                  <Volume2 className="w-4 h-4 text-zinc-300" />
+                  <Volume2 className="w-4 h-4" />
                 )}
               </button>
               <input
@@ -182,34 +175,32 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
                 step="0.05"
                 value={isMuted ? 0 : volume}
                 onChange={handleVolumeChange}
-                className="w-16 md:w-20 accent-red-600 bg-zinc-700 h-1 rounded-lg cursor-pointer"
+                aria-label="Volumen"
+                className="w-20 accent-brand-600 cursor-pointer"
               />
             </div>
 
-            {/* Studio Info Modal Trigger */}
             <button
               onClick={onOpenStudio}
-              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold px-3 py-2 rounded-lg border border-zinc-700 transition-colors shadow-xs"
+              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-bold px-3 py-2.5 rounded-lg transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
-              <span className="hidden sm:inline">Estudio en Directo</span>
+              <Info className="w-4 h-4" />
+              <span className="hidden md:inline">La emisora</span>
             </button>
 
-            {/* Share Radio Stream */}
             <button
               onClick={handleShareRadio}
-              className="p-2 text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg border border-zinc-800 transition-colors relative"
-              title="Compartir Emisora"
+              className="p-2.5 text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors relative"
+              aria-label="Compartir la emisora"
             >
               <Share2 className="w-4 h-4" />
               {copiedToast && (
-                <span className="absolute bottom-full mb-2 right-0 bg-red-600 text-white text-[10px] font-bold py-1 px-2 rounded shadow-lg whitespace-nowrap">
+                <span className="absolute bottom-full mb-2 right-0 bg-brand-600 text-white text-[11px] font-bold py-1 px-2 rounded whitespace-nowrap">
                   ¡Enlace copiado!
                 </span>
               )}
             </button>
           </div>
-
         </div>
       </div>
     </>

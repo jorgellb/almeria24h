@@ -144,7 +144,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
               >
                 <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
 
-                <h2 className="mt-2 font-serif-title text-[1.75rem] sm:text-3xl md:text-[2.15rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+                <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
                   {lead.title}
                 </h2>
 
@@ -158,7 +158,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                 </div>
 
                 {/* En móvil la entradilla se oculta: se come media pantalla. */}
-                <p className="hidden sm:block mt-3 font-news-body text-[15px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                <p className="hidden sm:block mt-3 font-news-body text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
                   {lead.subtitle}
                 </p>
 
@@ -230,7 +230,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
           <div className="rounded-xl bg-zinc-950 dark:bg-zinc-900 text-white p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-brand-500">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-brand-500">
                 <Radio className="w-3.5 h-3.5" /> En directo
               </span>
               <span className="text-[11px] font-mono text-zinc-500">94.177 FM</span>
@@ -254,7 +254,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                 onClick={onOpenRadioStudio}
                 className="px-3 py-2 rounded-lg text-[11px] font-bold border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors"
               >
-                Parrilla
+                La emisora
               </button>
             </div>
           </div>
@@ -269,10 +269,10 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                       onClick={() => onOpenArticle(op)}
                       className="text-left group w-full"
                     >
-                      <span className="block text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
+                      <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
                         {op.author}
                       </span>
-                      <span className="mt-0.5 block font-serif-title text-[15px] font-bold leading-snug group-hover:underline">
+                      <span className="mt-0.5 block font-serif-title text-[17px] font-bold leading-snug group-hover:underline">
                         {op.title}
                       </span>
                     </button>
@@ -294,10 +294,10 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                     >
                       <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-600 shrink-0" />
                       <span>
-                        <span className="block font-serif-title text-[13px] font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+                        <span className="block font-serif-title text-[15px] font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
                           {art.title}
                         </span>
-                        <span className="mt-0.5 block text-[10px] font-mono uppercase text-zinc-500">
+                        <span className="mt-0.5 block text-[11px] font-mono uppercase text-zinc-500">
                           {art.timeAgo}
                         </span>
                       </span>
@@ -320,13 +320,13 @@ const CompactItem: React.FC<{ article: Article; onOpen: (a: Article) => void }> 
 }) => (
   <div className="group cursor-pointer flex gap-3" onClick={openUnlessLink(() => onOpen(article))}>
     <div className="flex-1 min-w-0">
-      <span className="block text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
+      <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
         {article.categoryLabel}
       </span>
-      <h3 className="mt-0.5 font-serif-title text-[15px] font-bold leading-snug line-clamp-4 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+      <h3 className="mt-0.5 font-serif-title text-[17px] font-bold leading-snug line-clamp-4 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
         {article.title}
       </h3>
-      <span className="mt-1 block text-[10px] font-mono uppercase text-zinc-500">
+      <span className="mt-1 block text-[11px] font-mono uppercase text-zinc-500">
         {article.timeAgo}
       </span>
     </div>
@@ -356,10 +356,10 @@ const ThumbCard: React.FC<{ article: Article; onOpen: (a: Article) => void }> = 
       />
     </div>
     {/* Recortado a 3 líneas para que las filas de la sección casen. */}
-    <h3 className="mt-2 font-serif-title text-[15px] font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+    <h3 className="mt-2 font-serif-title text-[17px] font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
       {article.title}
     </h3>
-    <div className="mt-1 flex items-center gap-2 text-[10px] font-mono uppercase text-zinc-500">
+    <div className="mt-1 flex items-center gap-2 text-[11px] font-mono uppercase text-zinc-500">
       <span>{article.timeAgo}</span>
       <span>·</span>
       <a href={`/noticia/${article.slug}`} className="hover:text-brand-600 hover:underline">
@@ -370,7 +370,7 @@ const ThumbCard: React.FC<{ article: Article; onOpen: (a: Article) => void }> = 
 );
 
 const Eyebrow: React.FC<{ label: string; timeAgo: string }> = ({ label, timeAgo }) => (
-  <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider">
+  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
     <span className="text-brand-600 dark:text-brand-500">{label}</span>
     <span className="text-zinc-300 dark:text-zinc-700">·</span>
     <span className="flex items-center gap-1 font-medium text-zinc-500 normal-case tracking-normal">
@@ -382,11 +382,11 @@ const Eyebrow: React.FC<{ label: string; timeAgo: string }> = ({ label, timeAgo 
 
 const SectionTitle: React.FC<{ title: string; note?: string }> = ({ title, note }) => (
   <div className="flex items-baseline justify-between border-b border-zinc-900 dark:border-zinc-100 pb-1.5 mb-4">
-    <h2 className="font-serif-title text-base md:text-lg font-black uppercase tracking-tight">
+    <h2 className="font-serif-title text-lg md:text-xl font-black uppercase tracking-tight">
       {title}
     </h2>
     {note && (
-      <span className="text-[10px] font-bold uppercase tracking-widest text-brand-600 dark:text-brand-500">
+      <span className="text-[11px] font-bold uppercase tracking-widest text-brand-600 dark:text-brand-500">
         {note}
       </span>
     )}

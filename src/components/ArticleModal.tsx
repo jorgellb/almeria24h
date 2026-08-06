@@ -85,7 +85,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
           <div className="flex items-center gap-3">
             <span 
               onClick={() => { handleCloseModal(); onSelectCategory(article.category); }}
-              className="cursor-pointer font-bold text-xs uppercase px-2.5 py-1 bg-red-700 text-white rounded-xs hover:bg-red-800 transition-colors"
+              className="cursor-pointer font-bold text-xs uppercase px-2.5 py-1 bg-brand-600 text-white rounded-xs hover:bg-brand-700 transition-colors"
             >
               {article.categoryLabel}
             </span>
@@ -99,19 +99,19 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
             <div className="hidden sm:flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-lg text-xs font-bold">
               <button
                 onClick={() => setTextSize('sm')}
-                className={`px-2 py-0.5 rounded ${textSize === 'sm' ? 'bg-red-600 text-white' : 'text-zinc-600 dark:text-zinc-400'}`}
+                className={`px-2 py-0.5 rounded ${textSize === 'sm' ? 'bg-brand-600 text-white' : 'text-zinc-600 dark:text-zinc-400'}`}
               >
                 A-
               </button>
               <button
                 onClick={() => setTextSize('base')}
-                className={`px-2 py-0.5 rounded ${textSize === 'base' ? 'bg-red-600 text-white' : 'text-zinc-600 dark:text-zinc-400'}`}
+                className={`px-2 py-0.5 rounded ${textSize === 'base' ? 'bg-brand-600 text-white' : 'text-zinc-600 dark:text-zinc-400'}`}
               >
                 A
               </button>
               <button
                 onClick={() => setTextSize('lg')}
-                className={`px-2 py-0.5 rounded ${textSize === 'lg' ? 'bg-red-600 text-white' : 'text-zinc-600 dark:text-zinc-400'}`}
+                className={`px-2 py-0.5 rounded ${textSize === 'lg' ? 'bg-brand-600 text-white' : 'text-zinc-600 dark:text-zinc-400'}`}
               >
                 A+
               </button>
@@ -123,11 +123,11 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 isSpeaking
                   ? 'bg-amber-500 text-zinc-950 animate-pulse'
-                  : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-red-600 hover:text-white'
+                  : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-brand-600 hover:text-white'
               }`}
               title="Escuchar locución del artículo"
             >
-              {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-red-600" />}
+              {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-brand-600" />}
               <span className="hidden sm:inline">{isSpeaking ? 'Detener Voz' : 'Escuchar Noticia'}</span>
             </button>
 
@@ -149,7 +149,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
             <h1 className="font-serif-title text-3xl sm:text-4xl md:text-5xl font-black text-zinc-950 dark:text-white leading-tight">
               {article.title}
             </h1>
-            <p className="text-lg md:text-xl font-sans text-zinc-700 dark:text-zinc-300 font-medium leading-normal border-l-4 border-red-700 pl-4">
+            <p className="text-lg md:text-xl font-sans text-zinc-700 dark:text-zinc-300 font-medium leading-normal border-l-4 border-brand-600 pl-4">
               {article.subtitle}
             </p>
           </div>
@@ -158,9 +158,9 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
           <div className="flex flex-wrap items-center justify-between border-y border-zinc-200 dark:border-zinc-800 py-3 text-xs md:text-sm text-zinc-600 dark:text-zinc-400 gap-3 font-sans">
             <div className="flex items-center gap-3">
               {article.authorAvatar ? (
-                <img src={article.authorAvatar} alt={article.author} className="w-10 h-10 rounded-full object-cover border border-red-700" />
+                <img src={article.authorAvatar} alt={article.author} className="w-10 h-10 rounded-full object-cover border border-brand-600" />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-red-700 text-white flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold">
                   {article.author.charAt(0)}
                 </div>
               )}
@@ -172,7 +172,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
 
             <div className="flex items-center gap-4 text-xs font-mono">
               <span className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-red-600" /> {article.date}
+                <Calendar className="w-3.5 h-3.5 text-brand-600" /> {article.date}
               </span>
               <span className="flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-amber-500" /> {article.timeAgo}
@@ -195,7 +195,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
           {/* Article Text Paragraphs */}
           <div className={`space-y-4 text-zinc-800 dark:text-zinc-200 ${textClasses[textSize]}`}>
             {article.content.map((paragraph, idx) => (
-              <p key={idx} className={idx === 0 ? "first-letter:text-5xl first-letter:font-serif-title first-letter:font-black first-letter:mr-2 first-letter:float-left first-letter:text-red-700" : ""}>
+              <p key={idx} className={idx === 0 ? "first-letter:text-5xl first-letter:font-serif-title first-letter:font-black first-letter:mr-2 first-letter:float-left first-letter:text-brand-600" : ""}>
                 {paragraph}
               </p>
             ))}
@@ -210,7 +210,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
                   href={article.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold text-red-700 dark:text-red-400 hover:underline"
+                  className="font-bold text-brand-600 dark:text-brand-500 hover:underline"
                 >
                   {article.sourceName}
                 </a>
@@ -220,7 +220,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
             </span>
             <a
               href={`/noticia/${article.slug}`}
-              className="font-bold text-red-700 dark:text-red-400 hover:underline"
+              className="font-bold text-brand-600 dark:text-brand-500 hover:underline"
             >
               Abrir página de la noticia →
             </a>
@@ -229,7 +229,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
           {/* Article Tags */}
           <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-zinc-200 dark:border-zinc-800 font-sans text-xs">
             <span className="font-bold text-zinc-500 flex items-center gap-1">
-              <Tag className="w-3.5 h-3.5 text-red-600" /> ETIQUETAS:
+              <Tag className="w-3.5 h-3.5 text-brand-600" /> ETIQUETAS:
             </span>
             {article.tags.map((tag, i) => (
               <span key={i} className="bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 px-2.5 py-1 rounded-full font-medium">
@@ -244,8 +244,8 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
               onClick={handleLike}
               className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${
                 hasLiked
-                  ? 'bg-red-700 text-white'
-                  : 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-red-50 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-700'
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-700'
               }`}
             >
               <ThumbsUp className="w-4 h-4" />
@@ -260,7 +260,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
           {/* Comments Section */}
           <div className="space-y-6 pt-6 border-t border-zinc-300 dark:border-zinc-800 font-sans">
             <h3 className="text-xl font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-red-700" />
+              <MessageSquare className="w-5 h-5 text-brand-600" />
               Opinión de los lectores ({comments.length})
             </h3>
 
@@ -272,7 +272,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
                   placeholder="Tu nombre (ej: Manuel de Roquetas)"
                   value={newCommentName}
                   onChange={(e) => setNewCommentName(e.target.value)}
-                  className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-red-600"
+                  className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-brand-600"
                 />
               </div>
               <textarea
@@ -280,12 +280,12 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
                 rows={3}
                 value={newCommentText}
                 onChange={(e) => setNewCommentText(e.target.value)}
-                className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-red-600"
+                className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg p-2.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:border-brand-600"
                 required
               />
               <button
                 type="submit"
-                className="bg-red-700 hover:bg-red-800 text-white font-bold text-xs px-4 py-2 rounded-lg flex items-center gap-2 transition-colors ml-auto"
+                className="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs px-4 py-2 rounded-lg flex items-center gap-2 transition-colors ml-auto"
               >
                 <Send className="w-3.5 h-3.5" />
                 Publicar Comentario
@@ -297,7 +297,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({ article, onClose, on
               {comments.map((c) => (
                 <div key={c.id} className="bg-white dark:bg-zinc-950/70 p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-red-700 dark:text-red-400">{c.author}</span>
+                    <span className="font-bold text-brand-600 dark:text-brand-500">{c.author}</span>
                     <span className="text-zinc-400 font-mono text-[10px]">{c.date}</span>
                   </div>
                   <p className="text-xs text-zinc-700 dark:text-zinc-300">{c.text}</p>

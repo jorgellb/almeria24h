@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/radio/stream",
+      "destination": "http://94.177.245.40:8000/actualidadalmanzora"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/radio/stream",
+      "headers": [
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    }
+  ]
+}
