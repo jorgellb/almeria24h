@@ -4,7 +4,7 @@
   había en el modal) y los enlaces a "#", que no llevaban a ninguna parte.
   Aquí sólo quedan destinos que existen de verdad.
 */
-import { RADIO_STATION_INFO } from '../data/newsData';
+import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 ---
 
@@ -72,12 +72,10 @@ import { DIRECT_STREAM_URL } from '../lib/radioStream';
           ¿Tienes una noticia o quieres participar en la radio en directo?
         </p>
         <a
-          href={`https://wa.me/34600242424`}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm px-4 py-2.5 rounded-lg transition-colors"
+          href={CONTACT_PATH}
+          class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm px-4 py-2.5 rounded-lg transition-colors"
         >
-          WhatsApp {RADIO_STATION_INFO.whatsappNumber}
+          Contactar
         </a>
         <p>
           <a

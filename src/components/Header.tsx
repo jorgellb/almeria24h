@@ -89,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
             Almería <span className="text-brand-600 dark:text-brand-500">24h</span>
           </span>
           <span className="block mt-1 text-[11px] tracking-[0.2em] font-semibold text-zinc-500 dark:text-zinc-400 uppercase">
-            Noticias · 94.177 FM
+            Noticias · 105.6 FM
           </span>
         </a>
 

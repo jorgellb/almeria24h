@@ -1,0 +1,77 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Footer from '../components/Footer.astro';
+
+/*
+  Página de contacto. Sustituye al teléfono y al WhatsApp que había repartidos
+  por la web, retirados hasta tener números definitivos.
+
+  Los datos reales aún no están: en cuanto haya email o formulario, se rellena
+  CONTACT_EMAIL y la página muestra la vía de contacto en vez del aviso.
+*/
+const CONTACT_EMAIL = '';
+---
+
+<Layout
+  title="Contacto | Almería 24h"
+  description="Ponte en contacto con la redacción de Almería 24h Noticias y Radio Almería 24h."
+>
+  <SiteHeader />
+
+  <div class="max-w-3xl mx-auto px-4 py-12">
+    <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
+      Contacto
+    </h1>
+
+    <p class="mt-4 font-news-body text-lg md:text-xl text-zinc-600 dark:text-zinc-300 leading-relaxed">
+      ¿Tienes una noticia, una corrección o quieres participar en la radio en
+      directo? Escríbenos a la redacción.
+    </p>
+
+    <div class="mt-8 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6">
+      {CONTACT_EMAIL ? (
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          class="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-brand-600 text-white font-extrabold uppercase tracking-wide text-sm hover:bg-brand-700 transition-colors"
+        >
+          Escribir a la redacción
+        </a>
+      ) : (
+        <p class="text-base text-zinc-600 dark:text-zinc-400">
+          Estamos preparando la vía de contacto. Mientras tanto, puedes escribir
+          a cualquiera de nuestras dos cabeceras:
+        </p>
+      )}
+
+      <ul class="mt-4 space-y-2 text-base">
+        <li>
+          <a
+            href="https://www.actualidadalmanzora.es"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-semibold text-brand-600 dark:text-brand-500 hover:underline"
+          >
+            actualidadalmanzora.es
+          </a>
+        </li>
+        <li>
+          <a
+            href="https://www.almeriahoy.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-semibold text-brand-600 dark:text-brand-500 hover:underline"
+          >
+            almeriahoy.com
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <p class="mt-8 text-sm text-zinc-500">
+      Radio Almería 24h emite en el 105.6 FM y en directo desde esta web.
+    </p>
+  </div>
+
+  <Footer />
+</Layout>

@@ -65,9 +65,14 @@ export const CATEGORIES: CategoryDefinition[] = [
  */
 export const RADIO_STATION_INFO = {
   name: 'Radio Almería 24h Noticias',
-  frequency: '94.177 FM',
+  frequency: '105.6 FM',
   currentShow: 'Emisión continua Almería 24h',
   presenter: 'Redacción Almería 24h',
   bitrate: '128 kbps',
-  whatsappNumber: '+34 600 24 24 24',
 };
+
+/**
+ * Ruta de la página de contacto. Sustituye al teléfono y al WhatsApp, que se
+ * retiran hasta tener números definitivos.
+ */
+export const CONTACT_PATH = '/contacto';

@@ -1,6 +1,6 @@
 import React from 'react';
-import { X, Radio, Phone, Volume2, ExternalLink, Antenna } from 'lucide-react';
-import { RADIO_STATION_INFO } from '../data/newsData';
+import { X, Radio, Mail, Volume2, ExternalLink, Antenna } from 'lucide-react';
+import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 
 interface RadioStudioModalProps {
@@ -9,9 +9,6 @@ interface RadioStudioModalProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
 }
-
-const WHATSAPP_LINK =
-  'https://wa.me/34600242424?text=Hola%20Radio%20Almer%C3%ADa%2024h%2C%20quiero%20enviar%20un%20mensaje%20en%20directo';
 
 /**
  * Ficha de la emisora. Se retiró la parrilla de programación diaria: los
@@ -88,19 +85,17 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
           </div>
 
           <a
-            href={WHATSAPP_LINK}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 bg-emerald-950/60 border border-emerald-800/70 hover:bg-emerald-900/70 p-4 rounded-xl transition-colors"
+            href={CONTACT_PATH}
+            className="flex items-center gap-3 bg-zinc-800/60 border border-zinc-700 hover:bg-zinc-800 p-4 rounded-xl transition-colors"
           >
-            <div className="p-2.5 bg-emerald-600 rounded-lg shrink-0">
-              <Phone className="w-5 h-5" />
+            <div className="p-2.5 bg-brand-600 rounded-lg shrink-0">
+              <Mail className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                WhatsApp de oyentes
+              <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                ¿Tienes una noticia?
               </span>
-              <p className="font-extrabold text-base">{RADIO_STATION_INFO.whatsappNumber}</p>
+              <p className="font-extrabold text-base">Contactar con la redacción</p>
             </div>
           </a>
 

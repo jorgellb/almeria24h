@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/Footer.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
+import { AdRail } from '../../components/AdRail';
 import { getNews } from '../../lib/news';
 import type { Article } from '../../data/newsData';
 
@@ -72,7 +73,14 @@ const jsonLd = {
 
   <SiteHeader />
 
-  <div class="max-w-3xl mx-auto px-4 py-8">
+  {/*
+    Sin directiva client:* — Astro los renderiza a HTML estático, sin enviar
+    JavaScript. Un anuncio no necesita hidratarse.
+  */}
+  <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
+    <AdRail side="left" />
+
+    <div class="min-w-0 flex-1 max-w-3xl px-4 py-8">
     <nav class="text-xs font-sans text-zinc-500 mb-6 flex items-center gap-2">
       <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
       <span>›</span>
@@ -157,6 +165,9 @@ const jsonLd = {
         </ul>
       </aside>
     )}
+    </div>
+
+    <AdRail side="right" />
   </div>
 
   <Footer />

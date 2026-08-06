@@ -1,36 +1,74 @@
-name: Rebuild programado de noticias
+name: Actualizar noticias
 
 # La web es estática: las noticias se congelan en cada build. Este workflow
-# dispara un Deploy Hook de Vercel para que vuelva a ingerir de
-# actualidadalmanzora.es y almeriahoy.com.
+# comprueba si Actualidad Almanzora o Almería Hoy han publicado algo que la
+# web todavía no tiene y, sólo en ese caso, dispara el Deploy Hook de Vercel.
 #
-# Se usa GitHub Actions en vez de Vercel Cron porque en el plan Hobby los cron
-# de Vercel sólo corren una vez al día.
+# Se comprueba antes de desplegar para no gastar un build cada vez: en un
+# medio local la mayoría de los ciclos no traen nada nuevo.
 on:
   schedule:
-    # Cada hora en punto (UTC). GitHub ejecuta los cron con retraso variable
-    # cuando hay cola, así que la hora exacta es orientativa.
-    - cron: '0 * * * *'
+    # Cada 10 minutos. GitHub ejecuta los cron con retraso variable cuando hay
+    # cola, así que la cadencia real es orientativa.
+    - cron: '*/10 * * * *'
+    # Red de seguridad: una vez al día se reconstruye pase lo que pase, por si
+    # el RSS de la web quedó ilegible y la comprobación no puede compararse.
+    - cron: '17 4 * * *'
   workflow_dispatch:
+    inputs:
+      forzar:
+        description: 'Desplegar aunque no haya noticias nuevas'
+        type: boolean
+        default: false
 
-# Evita que se solapen dos despliegues si un build va lento.
 concurrency:
-  group: rebuild-noticias
+  group: actualizar-noticias
   cancel-in-progress: false
 
 jobs:
-  trigger:
+  actualizar:
     runs-on: ubuntu-latest
     steps:
-      - name: Disparar Deploy Hook de Vercel
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: ¿Hay noticias nuevas?
+        id: comprobar
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node scripts/check-updates.mjs
+
+      - name: Decidir si toca desplegar
+        id: decidir
+        env:
+          CAMBIOS: ${{ steps.comprobar.outputs.changed }}
+          FORZADO: ${{ inputs.forzar }}
+          DIARIO: ${{ github.event.schedule == '17 4 * * *' }}
+        run: |
+          if [ "$CAMBIOS" = "true" ] || [ "$FORZADO" = "true" ] || [ "$DIARIO" = "true" ]; then
+            echo "desplegar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "desplegar=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Disparar el Deploy Hook de Vercel
+        if: steps.decidir.outputs.desplegar == 'true'
         env:
           DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$DEPLOY_HOOK_URL" ]; then
             echo "::error::Falta el secret VERCEL_DEPLOY_HOOK_URL."
-            echo "Créalo en Vercel > Project Settings > Git > Deploy Hooks"
-            echo "y guárdalo en GitHub > Settings > Secrets and variables > Actions."
+            echo "Créalo en Vercel > Project Settings > Git > Deploy Hooks y"
+            echo "guárdalo en GitHub > Settings > Secrets and variables > Actions."
             exit 1
           fi
           curl --fail --silent --show-error --max-time 30 -X POST "$DEPLOY_HOOK_URL"
-          echo "Rebuild solicitado correctamente."
+          echo "Despliegue solicitado."
+
+      - name: Nada que hacer
+        if: steps.decidir.outputs.desplegar != 'true'
+        run: |
+          echo "Sin noticias nuevas. No se despliega."

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CATEGORIES, RADIO_STATION_INFO } from '../data/newsData';
 import type { Article, CategoryId } from '../data/newsData';
 import { Clock, Radio, Plus } from 'lucide-react';
+import { AdInline } from './AdRail';
+import { mobileSequence } from '../data/ads';
 
 interface NewsPortalProps {
   articles: Article[];
@@ -101,6 +103,15 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   );
 
   /** Breves: lo más reciente que no está ya pintado en el cuerpo. */
+  /*
+    Los anuncios de móvil son los MISMOS huecos que los raíles de escritorio,
+    no un inventario aparte: la creatividad se sube una vez y se coloca según
+    el ancho. `nextAd` los va repartiendo por orden a lo largo del render.
+  */
+  const mobileAds = useMemo(() => mobileSequence(), []);
+  let mobileAdIndex = 0;
+  const nextAd = () => mobileAds[mobileAdIndex++];
+
   const briefs = useMemo(() => {
     const shown = new Set(visibleRest.map((a) => a.id));
     support.forEach((a) => shown.add(a.id));
@@ -189,6 +200,9 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
             )}
           </div>
 
+          {/* Primer anuncio en móvil: justo tras la apertura. */}
+          <AdInline slot={nextAd()} />
+
           {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
           {isFrontPage ? (
             <div className="mt-8 space-y-9">
@@ -196,17 +210,28 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                 <section key={section.id}>
                   <SectionTitle title={section.label} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-6">
-                    {section.items.slice(0, PER_SECTION).map((article) => (
-                      <ThumbCard key={article.id} article={article} onOpen={onOpenArticle} />
+                    {section.items.slice(0, PER_SECTION).map((article, index) => (
+                      <React.Fragment key={article.id}>
+                        <ThumbCard article={article} onOpen={onOpenArticle} />
+                        {/*
+                          A mitad de sección. En escritorio va oculto, así que
+                          no ocupa celda y no descuadra la parrilla.
+                        */}
+                        {index === 1 && <AdInline slot={nextAd()} />}
+                      </React.Fragment>
                     ))}
                   </div>
+                  <AdInline slot={nextAd()} />
                 </section>
               ))}
             </div>
           ) : (
             <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">
-              {visibleRest.map((article) => (
-                <ThumbCard key={article.id} article={article} onOpen={onOpenArticle} />
+              {visibleRest.map((article, index) => (
+                <React.Fragment key={article.id}>
+                  <ThumbCard article={article} onOpen={onOpenArticle} />
+                  {index % 4 === 3 && <AdInline slot={nextAd()} />}
+                </React.Fragment>
               ))}
             </div>
           )}
@@ -233,7 +258,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
               <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-brand-500">
                 <Radio className="w-3.5 h-3.5" /> En directo
               </span>
-              <span className="text-[11px] font-mono text-zinc-500">94.177 FM</span>
+              <span className="text-[11px] font-mono text-zinc-500">105.6 FM</span>
             </div>
             <div>
               <h2 className="font-serif-title text-xl font-black">Radio Almería 24h</h2>

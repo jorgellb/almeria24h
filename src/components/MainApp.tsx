@@ -3,6 +3,7 @@ import { Header } from './Header';
 import { BreakingNewsTicker } from './BreakingNewsTicker';
 import { NewsPortal } from './NewsPortal';
 import { ArticleModal } from './ArticleModal';
+import { AdRail } from './AdRail';
 import { openStudio, toggleRadio, useRadio } from '../lib/radioStore';
 import type { Article } from '../data/newsData';
 
@@ -40,16 +41,27 @@ export const MainApp: React.FC<MainAppProps> = ({ articles }) => {
         onSelectBreaking={(article) => setSelectedArticle(article)}
       />
 
-      <div className="flex-1">
-        <NewsPortal
-          articles={articles}
-          onOpenArticle={(art) => setSelectedArticle(art)}
-          onOpenRadioStudio={openStudio}
-          onToggleRadio={toggleRadio}
-          isRadioPlaying={isPlaying}
-          selectedCategory={selectedCategory}
-          searchQuery={searchQuery}
-        />
+      {/*
+        Los raíles envuelven sólo el cuerpo, no la cabecera: así la barra de
+        secciones sigue ocupando todo el ancho. La columna central encoge
+        cuando aparecen, porque con el contenido centrado no cabe de otra.
+      */}
+      <div className="flex-1 flex justify-center gap-6 px-0 min-[1400px]:px-6">
+        <AdRail side="left" />
+
+        <div className="min-w-0 flex-1 max-w-7xl">
+          <NewsPortal
+            articles={articles}
+            onOpenArticle={(art) => setSelectedArticle(art)}
+            onOpenRadioStudio={openStudio}
+            onToggleRadio={toggleRadio}
+            isRadioPlaying={isPlaying}
+            selectedCategory={selectedCategory}
+            searchQuery={searchQuery}
+          />
+        </div>
+
+        <AdRail side="right" />
       </div>
 
       <ArticleModal

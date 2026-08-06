@@ -52,21 +52,38 @@ Variables de entorno (Settings → Environment Variables):
 | `SITE_URL` | Sólo si usas dominio propio. Si no, se deduce de Vercel. |
 | `PUBLIC_RADIO_STREAM_URL` | URL HTTPS del stream (ver abajo). |
 
-### 2. Rebuild programado
+### 2. Que se actualice al publicar
 
-El contenido se refresca al desplegar, así que hay que redesplegar cada hora:
+El contenido se congela en cada build, así que hay que redesplegar cuando las
+fuentes publican. Hay dos vías, y conviene tener las dos:
+
+**a) Aviso inmediato desde WordPress.** Sube
+`wordpress/almeria24h-deploy-hook.php` a `wp-content/mu-plugins/` en
+actualidadalmanzora.es y define la URL del hook en `wp-config.php`. Al publicar
+una noticia avisa a Vercel y la portada se rehace en un par de minutos. Los
+avisos se agrupan para que guardar una entrada varias veces no encadene builds.
+
+**b) Comprobación periódica.** Almería Hoy es Blogger y no tiene webhooks, así
+que hay que preguntar. `.github/workflows/rebuild.yml` mira cada 10 minutos si
+alguna fuente ha publicado algo que la web todavía no tiene y **sólo entonces**
+despliega. La comparación la hace `scripts/check-updates.mjs` contra el
+`/rss.xml` de la propia web, de modo que no hay estado que guardar ni caché que
+caduque, y un build fallido se reintenta solo al ciclo siguiente.
+
+Configuración:
 
 1. Vercel → Project Settings → Git → **Deploy Hooks**. Crea uno sobre `main`.
-2. GitHub → Settings → Secrets and variables → Actions → New secret:
-   `VERCEL_DEPLOY_HOOK_URL` con la URL del hook.
-3. Listo: `.github/workflows/rebuild.yml` lo dispara cada hora.
+2. GitHub → Settings → Secrets and variables → Actions:
+   - Secret `VERCEL_DEPLOY_HOOK_URL` con la URL del hook.
+   - Variable `SITE_URL` con la URL pública (p. ej. `https://almeria24h.es`).
 
 Dos avisos sobre el cron de GitHub Actions: se ejecuta con retraso variable
 cuando hay cola, y **se desactiva solo tras 60 días sin actividad en el repo**
-(GitHub avisa por email; se reactiva desde la pestaña Actions).
+(GitHub avisa por email; se reactiva desde la pestaña Actions). Por eso el
+workflow incluye además una reconstrucción diaria incondicional.
 
-Para forzar una actualización ya: pestaña Actions → *Rebuild programado de
-noticias* → Run workflow.
+Para forzar una actualización ya: pestaña Actions → *Actualizar noticias* →
+Run workflow → marcar «Desplegar aunque no haya noticias nuevas».
 
 ### 3. Radio (pendiente de acción)
 
@@ -80,6 +97,54 @@ mixed content, así que el reproductor no sonará hasta resolverlo. Opciones:
    duración.
 
 Después, apunta `PUBLIC_RADIO_STREAM_URL` a la URL HTTPS resultante.
+
+## Publicidad
+
+14 huecos de 300×600 (`izq-1`…`izq-7` y `der-1`…`der-7`) definidos en
+`src/data/ads.ts`. Para poner un anuncio, rellena el hueco que toque:
+
+```ts
+// Creatividad propia
+LEFT_RAIL[0].creative = {
+  image: '/anuncios/muebles-vera.jpg',   // 300×600, en public/anuncios/
+  href: 'https://cliente.es',
+  alt: 'Muebles Vera',
+};
+
+// O código de una red (AdSense, Ad Manager…)
+RIGHT_RAIL[0].html = '<ins class="adsbygoogle" …></ins>';
+```
+
+**Se sube una sola vez.** No hay inventario aparte para móvil: el mismo hueco
+se coloca en el raíl o entre las noticias según el ancho de pantalla, y nunca
+se ve dos veces a la vez.
+
+| Ancho | `izq-*` | `der-*` |
+| :-- | :-- | :-- |
+| < 1400px | intercalado entre noticias | intercalado entre noticias |
+| 1400 – 1799px | intercalado entre noticias | raíl derecho |
+| ≥ 1800px | raíl izquierdo | raíl derecho |
+
+El corte va por hueco y no global: como el raíl izquierdo necesita más ancho
+que el derecho, entre 1400 y 1799px los `izq-*` siguen saliendo intercalados.
+Si el corte fuera único, ese anunciante se quedaría sin impresiones en ese
+tramo de pantallas.
+
+En móvil se reparten por orden alternando raíles (`izq-1`, `der-1`, `izq-2`…),
+de modo que los huecos que primero se ven en escritorio son también los que
+antes aparecen en móvil.
+
+Dos cosas más:
+
+- **Un hueco sin creatividad no se pinta.** Si vendes cuatro, salen cuatro; no
+  quedan cajas grises ni se estira la página.
+- **Las posiciones en móvil son finitas.** Se coloca uno tras la apertura, uno
+  a mitad de cada bloque de sección y otro al cerrarlo: con las secciones
+  habituales salen unas 10-13 posiciones. Si se venden los 14 huecos, los
+  últimos sólo se verían en pantallas anchas.
+
+Para probar la colocación rápido hay una creatividad de ejemplo en
+`public/anuncios/demo.svg`.
 
 ## Comandos
 
