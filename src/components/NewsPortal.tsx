@@ -3,7 +3,7 @@ import { CATEGORIES, RADIO_STATION_INFO } from '../data/newsData';
 import type { Article, CategoryId } from '../data/newsData';
 import { Clock, Radio, Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
-import { mobileSequence } from '../data/ads';
+import { mobileOrder, useAdSlots } from '../lib/adsClient';
 
 interface NewsPortalProps {
   articles: Article[];
@@ -102,13 +102,13 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     [articles]
   );
 
-  /** Breves: lo más reciente que no está ya pintado en el cuerpo. */
   /*
     Los anuncios de móvil son los MISMOS huecos que los raíles de escritorio,
     no un inventario aparte: la creatividad se sube una vez y se coloca según
     el ancho. `nextAd` los va repartiendo por orden a lo largo del render.
   */
-  const mobileAds = useMemo(() => mobileSequence(), []);
+  const { slots: adSlots } = useAdSlots();
+  const mobileAds = useMemo(() => mobileOrder(adSlots), [adSlots]);
   let mobileAdIndex = 0;
   const nextAd = () => mobileAds[mobileAdIndex++];
 

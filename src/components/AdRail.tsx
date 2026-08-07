@@ -1,5 +1,7 @@
 import React from 'react';
-import { AD_HEIGHT, AD_WIDTH, LEFT_RAIL, RIGHT_RAIL, isFilled, type AdSlot } from '../data/ads';
+import { AD_HEIGHT, AD_WIDTH, isFilled, type AdSlot } from '../data/ads';
+import { railSlots, useAdSlots } from '../lib/adsClient';
+import { AdCreative } from './AdCreative';
 
 /*
   Los raíles son componentes de React y no de Astro por una razón práctica:
@@ -28,11 +30,16 @@ const VISIBILITY: Record<AdRailProps['side'], string> = {
 };
 
 export const AdRail: React.FC<AdRailProps> = ({ side }) => {
-  const slots = side === 'left' ? LEFT_RAIL : RIGHT_RAIL;
+  const { slots: all, ready } = useAdSlots();
+  const slots = railSlots(all, side);
   const visible = slots.filter(isFilled);
 
-  // Sin creatividades no se ocupa espacio en producción.
-  if (visible.length === 0 && !import.meta.env.DEV) return null;
+  /*
+    Mientras llega la respuesta no se reserva sitio: si al final no hay
+    campañas, un hueco reservado dejaría un boquete en la maqueta. Los
+    anuncios aparecen cuando existen.
+  */
+  if (visible.length === 0 && (ready || !import.meta.env.DEV)) return null;
 
   return (
     <aside
@@ -102,25 +109,8 @@ const AdUnit: React.FC<{ slot: AdSlot }> = ({ slot }) => {
       style={{ width: AD_WIDTH, height: AD_HEIGHT }}
       data-ad-slot={slot.id}
     >
-      {slot.html ? (
-        /* Código de red publicitaria. Sólo pegar aquí redes de confianza. */
-        <div className="w-full h-full" dangerouslySetInnerHTML={{ __html: slot.html }} />
-      ) : slot.creative ? (
-        <a
-          href={slot.creative.href}
-          target={slot.creative.sameTab ? undefined : '_blank'}
-          rel="noopener noreferrer sponsored"
-          className="block w-full h-full overflow-hidden rounded-lg"
-        >
-          <img
-            src={slot.creative.image}
-            alt={slot.creative.alt}
-            width={AD_WIDTH}
-            height={AD_HEIGHT}
-            loading="lazy"
-            className="w-full h-full object-cover"
-          />
-        </a>
+      {filled ? (
+        <AdCreative slot={slot} />
       ) : (
         <div className="w-full h-full rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 flex flex-col items-center justify-center gap-1 text-zinc-400 dark:text-zinc-600">
           <span className="font-mono text-sm">

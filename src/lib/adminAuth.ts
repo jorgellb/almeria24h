@@ -1,0 +1,81 @@
+import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
+import type { APIContext } from 'astro';
+import { env } from './env';
+
+/**
+ * Sesión del panel de administración.
+ *
+ * Es un panel de una sola persona, así que no hay tabla de usuarios: una
+ * contraseña en variable de entorno y una cookie firmada. La cookie no guarda
+ * secretos, sólo una fecha de caducidad firmada con HMAC, de modo que nadie
+ * puede fabricarse una sin conocer la clave del servidor.
+ */
+
+export const SESSION_COOKIE = 'a24h_admin';
+const SESSION_MAX_AGE_S = 60 * 60 * 8; // 8 horas
+
+function secret(): string {
+  const value = env('ADMIN_SESSION_SECRET');
+  if (!value || value.length < 16) {
+    throw new Error('[auth] ADMIN_SESSION_SECRET falta o es demasiado corto');
+  }
+  return value;
+}
+
+function sign(payload: string): string {
+  return createHmac('sha256', secret()).update(payload).digest('hex');
+}
+
+/** Comparación en tiempo constante: evita filtrar el secreto por temporización. */
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+export function checkPassword(candidate: string): boolean {
+  const expected = env('ADMIN_PASSWORD');
+  if (!expected || expected.length < 8) {
+    throw new Error('[auth] ADMIN_PASSWORD falta o es demasiado corta');
+  }
+  return safeEqual(candidate, expected);
+}
+
+export function createSessionValue(): string {
+  const expiresAt = Date.now() + SESSION_MAX_AGE_S * 1000;
+  const payload = `${expiresAt}.${randomBytes(8).toString('hex')}`;
+  return `${payload}.${sign(payload)}`;
+}
+
+export function isValidSession(value: string | undefined): boolean {
+  if (!value) return false;
+
+  const parts = value.split('.');
+  if (parts.length !== 3) return false;
+
+  const [expiresAt, nonce, signature] = parts;
+  if (!safeEqual(signature, sign(`${expiresAt}.${nonce}`))) return false;
+
+  const expiry = Number(expiresAt);
+  return Number.isFinite(expiry) && expiry > Date.now();
+}
+
+export function sessionCookieOptions(secure: boolean) {
+  return {
+    httpOnly: true,           // inalcanzable desde JavaScript
+    sameSite: 'lax' as const, // corta los envíos desde otros sitios
+    secure,                   // sólo por HTTPS en producción
+    path: '/',
+    maxAge: SESSION_MAX_AGE_S,
+  };
+}
+
+/** Atajo para las rutas protegidas. */
+export function requireAdmin(context: APIContext): Response | null {
+  if (isValidSession(context.cookies.get(SESSION_COOKIE)?.value)) return null;
+  return new Response(JSON.stringify({ error: 'No autorizado' }), {
+    status: 401,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}

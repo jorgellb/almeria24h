@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 import react from '@astrojs/react';
 
+import vercel from '@astrojs/vercel';
+
 /**
  * URL pública del sitio. Hace falta para el canonical, el RSS y el sitemap.
  * En Vercel se resuelve sola con VERCEL_PROJECT_PRODUCTION_URL; en local o
@@ -20,12 +22,21 @@ const site =
 export default defineConfig({
   site,
 
-  // Build estático: el contenido se congela en cada despliegue y se refresca
-  // con el rebuild programado (.github/workflows/rebuild.yml).
+  /*
+    Las noticias siguen siendo estáticas: se congelan en cada despliegue y se
+    refrescan con el rebuild programado (.github/workflows/rebuild.yml).
+
+    El adaptador está para las rutas que sí necesitan servidor —el panel y su
+    API—, que se marcan una a una con `export const prerender = false`. Los
+    anuncios se leen así en tiempo de ejecución: cambiarlos no exige un build.
+  */
   output: 'static',
+  adapter: vercel(),
 
   vite: {
-    plugins: [tailwindcss()]
+    plugins: [tailwindcss()],
+    // pg es un cliente de Node: no debe intentar empaquetarse para el navegador.
+    ssr: { external: ['pg'] },
   },
 
   integrations: [react()]

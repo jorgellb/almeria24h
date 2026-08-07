@@ -74,11 +74,12 @@ const jsonLd = {
   <SiteHeader />
 
   {/*
-    Sin directiva client:* — Astro los renderiza a HTML estático, sin enviar
-    JavaScript. Un anuncio no necesita hidratarse.
+    Ahora sí necesitan JavaScript: los anuncios se piden en tiempo de ejecución
+    para que un cambio en el panel se vea sin reconstruir la web. Con
+    client:idle no compiten con la carga de la noticia.
   */}
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
-    <AdRail side="left" />
+    <AdRail side="left" client:idle />
 
     <div class="min-w-0 flex-1 max-w-3xl px-4 py-8">
     <nav class="text-xs font-sans text-zinc-500 mb-6 flex items-center gap-2">
@@ -167,7 +168,7 @@ const jsonLd = {
     )}
     </div>
 
-    <AdRail side="right" />
+    <AdRail side="right" client:idle />
   </div>
 
   <Footer />

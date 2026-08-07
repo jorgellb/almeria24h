@@ -1,0 +1,200 @@
+import { readFileSync } from 'node:fs';
+import pg from 'pg';
+import { env } from './env';
+import { LEFT_RAIL, RIGHT_RAIL, type AdMedia, type AdSlot } from '../data/ads';
+
+/**
+ * Acceso a la base de datos (Aiven Postgres).
+ *
+ * Dos cosas condicionan el diseño:
+ *  - El plan gratuito de Aiven tiene pocas conexiones y no trae agrupador, y
+ *    cada función serverless abriría la suya. Por eso el pool es mínimo y las
+ *    conexiones se sueltan pronto.
+ *  - La lectura pública se cachea en el CDN, así que la base recibe como mucho
+ *    una consulta por minuto aunque haya miles de visitas.
+ */
+
+let pool: pg.Pool | null = null;
+
+function sslConfig(): pg.ConnectionConfig['ssl'] {
+  const inline = env('PGSSLROOTCERT_PEM');
+  if (inline) return { ca: inline, rejectUnauthorized: true };
+
+  const path = env('PGSSLROOTCERT');
+  if (path) {
+    try {
+      return { ca: readFileSync(path, 'utf8'), rejectUnauthorized: true };
+    } catch {
+      // Si el fichero no está (p. ej. en el bundle de la función), se avisa.
+      console.warn(`[db] No se pudo leer el certificado en ${path}`);
+    }
+  }
+
+  // Sin CA no se puede verificar; se prefiere fallar a conectar a ciegas.
+  throw new Error(
+    '[db] Falta el certificado de Aiven. Define PGSSLROOTCERT_PEM (contenido) o PGSSLROOTCERT (ruta).'
+  );
+}
+
+/**
+ * Quita `sslmode` de la cadena de conexión.
+ *
+ * Aiven la entrega con `?sslmode=require`, y `pg` la interpreta creando su
+ * propia configuración TLS que sustituye a la que pasamos aparte. El efecto
+ * es que el certificado de la CA se ignora y la conexión falla con
+ * "self-signed certificate in certificate chain". Al quitarlo, manda el
+ * objeto `ssl` explícito y la verificación funciona.
+ */
+function normalizeConnectionString(raw: string): string {
+  try {
+    const url = new URL(raw);
+    url.searchParams.delete('sslmode');
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
+export function getPool(): pg.Pool {
+  if (pool) return pool;
+
+  const connectionString = env('DATABASE_URL');
+  if (!connectionString) throw new Error('[db] Falta DATABASE_URL');
+
+  pool = new pg.Pool({
+    connectionString: normalizeConnectionString(connectionString),
+    ssl: sslConfig(),
+    max: 2,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+  });
+
+  pool.on('error', (error) => console.error('[db] Error en el pool:', error.message));
+  return pool;
+}
+
+/** Fila tal y como se guarda. */
+interface AdSlotRow {
+  id: string;
+  advertiser: string | null;
+  href: string | null;
+  media: AdMedia[];
+  rotation_ms: number | null;
+  html: string | null;
+  active: boolean;
+}
+
+/**
+ * Crea la tabla si no existe y siembra los 14 huecos.
+ * Es idempotente: se puede llamar en cada arranque sin efectos.
+ */
+export async function ensureSchema(): Promise<void> {
+  const client = await getPool().connect();
+  try {
+    await client.query(`
+      create table if not exists ad_slots (
+        id          text primary key,
+        advertiser  text,
+        href        text,
+        media       jsonb       not null default '[]'::jsonb,
+        rotation_ms integer,
+        html        text,
+        active      boolean     not null default true,
+        updated_at  timestamptz not null default now()
+      )
+    `);
+
+    const defaults = [...LEFT_RAIL, ...RIGHT_RAIL];
+    // Sólo inserta los que falten: nunca pisa lo que ya haya configurado.
+    await client.query(
+      `insert into ad_slots (id) select unnest($1::text[]) on conflict (id) do nothing`,
+      [defaults.map((slot) => slot.id)]
+    );
+  } finally {
+    client.release();
+  }
+}
+
+function toSlot(row: AdSlotRow, fallback: AdSlot): AdSlot {
+  return {
+    id: row.id,
+    label: fallback.label,
+    advertiser: row.advertiser ?? undefined,
+    href: row.href ?? undefined,
+    media: Array.isArray(row.media) ? row.media : [],
+    rotationMs: row.rotation_ms ?? undefined,
+    html: row.html ?? undefined,
+    active: row.active,
+  };
+}
+
+/** Los 14 huecos, en el orden de los raíles. */
+export async function readSlots(): Promise<AdSlot[]> {
+  const defaults = [...LEFT_RAIL, ...RIGHT_RAIL];
+  const { rows } = await getPool().query<AdSlotRow>('select * from ad_slots');
+  const byId = new Map(rows.map((row) => [row.id, row]));
+
+  return defaults.map((fallback) => {
+    const row = byId.get(fallback.id);
+    return row ? toSlot(row, fallback) : fallback;
+  });
+}
+
+export interface SlotUpdate {
+  advertiser?: string | null;
+  href?: string | null;
+  media?: AdMedia[];
+  rotationMs?: number | null;
+  html?: string | null;
+  active?: boolean;
+}
+
+/** Columnas que el panel puede tocar, y cómo se serializa cada una. */
+const EDITABLE: Record<keyof SlotUpdate, { column: string; cast?: string; encode?: (v: unknown) => unknown }> = {
+  advertiser: { column: 'advertiser' },
+  href: { column: 'href' },
+  media: { column: 'media', cast: '::jsonb', encode: (v) => JSON.stringify(v) },
+  rotationMs: { column: 'rotation_ms' },
+  html: { column: 'html' },
+  active: { column: 'active' },
+};
+
+/**
+ * Actualiza sólo los campos presentes en el parche.
+ *
+ * No se usa `coalesce`: con él, enviar null para vaciar un campo dejaría el
+ * valor anterior y sería imposible borrar el nombre de un anunciante o retirar
+ * su enlace. Aquí "no enviado" y "enviado vacío" son cosas distintas.
+ */
+export async function updateSlot(id: string, patch: SlotUpdate): Promise<void> {
+  const known = [...LEFT_RAIL, ...RIGHT_RAIL].some((slot) => slot.id === id);
+  if (!known) throw new Error(`Hueco desconocido: ${id}`);
+
+  const sets: string[] = [];
+  const values: unknown[] = [id];
+
+  for (const [key, spec] of Object.entries(EDITABLE) as [keyof SlotUpdate, typeof EDITABLE[keyof SlotUpdate]][]) {
+    if (!(key in patch)) continue;
+    const raw = patch[key];
+    values.push(spec.encode && raw != null ? spec.encode(raw) : raw ?? null);
+    sets.push(`${spec.column} = $${values.length}${spec.cast ?? ''}`);
+  }
+
+  if (sets.length === 0) return;
+
+  await getPool().query(
+    `update ad_slots set ${sets.join(', ')}, updated_at = now() where id = $1`,
+    values
+  );
+}
+
+/** Vaciar un hueco: se usa para retirar una campaña. */
+export async function clearSlot(id: string): Promise<void> {
+  await getPool().query(
+    `update ad_slots
+        set advertiser = null, href = null, media = '[]'::jsonb,
+            rotation_ms = null, html = null, active = true, updated_at = now()
+      where id = $1`,
+    [id]
+  );
+}

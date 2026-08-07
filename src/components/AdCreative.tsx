@@ -1,0 +1,236 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AD_HEIGHT,
+  AD_WIDTH,
+  rotationSpeed,
+  youtubeId,
+  type AdMedia,
+  type AdSlot,
+} from '../data/ads';
+
+/**
+ * Pinta las piezas de un hueco: una imagen, un vídeo, o varias rotando.
+ *
+ * Detalles que no son evidentes pero importan con 14 huecos en pantalla:
+ *  - La rotación se para cuando la pestaña no está visible. Si no, un anuncio
+ *    consumiría "pases" con nadie delante y las cuentas al anunciante saldrían
+ *    infladas.
+ *  - Los vídeos sólo se reproducen cuando el hueco entra en pantalla, y se
+ *    pausan al salir: catorce vídeos a la vez arruinarían la carga y la batería.
+ *  - El vídeo va silenciado y con playsinline porque es la única forma de que
+ *    un navegador permita la reproducción automática.
+ */
+
+interface AdCreativeProps {
+  slot: AdSlot;
+}
+
+export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
+  const pieces = slot.media;
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (pieces.length <= 1) return;
+
+    const speed = rotationSpeed(slot);
+    let timer: ReturnType<typeof setInterval> | undefined;
+
+    const start = () => {
+      stop();
+      timer = setInterval(() => {
+        setIndex((prev) => (prev + 1) % pieces.length);
+      }, speed);
+    };
+
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = undefined;
+    };
+
+    const onVisibility = () => (document.hidden ? stop() : start());
+
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [pieces.length, slot]);
+
+  if (slot.html) {
+    /* Código de red publicitaria. Sólo pegar aquí redes de confianza. */
+    return <div className="w-full h-full" dangerouslySetInnerHTML={{ __html: slot.html }} />;
+  }
+
+  if (pieces.length === 0) return null;
+
+  const body = (
+    <div className="relative w-full h-full overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900">
+      {pieces.map((piece, i) => (
+        <div
+          key={`${piece.url}-${i}`}
+          className={`absolute inset-0 transition-opacity duration-700 ${
+            i === index ? 'opacity-100' : 'opacity-0'
+          }`}
+          /* Las piezas ocultas no deben ser alcanzables con el tabulador. */
+          aria-hidden={i !== index}
+        >
+          <Piece piece={piece} advertiser={slot.advertiser} isActive={i === index} />
+        </div>
+      ))}
+
+      {pieces.length > 1 && (
+        <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
+          {pieces.map((_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 rounded-full transition-all ${
+                i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/50'
+              }`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  if (!slot.href) return body;
+
+  return (
+    <a
+      href={slot.href}
+      target={slot.sameTab ? undefined : '_blank'}
+      rel="noopener noreferrer sponsored"
+      className="block w-full h-full"
+      aria-label={slot.advertiser ? `Publicidad: ${slot.advertiser}` : 'Publicidad'}
+    >
+      {body}
+    </a>
+  );
+};
+
+const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }> = ({
+  piece,
+  advertiser,
+  isActive,
+}) => {
+  if (piece.type === 'youtube') {
+    return <AdYouTube piece={piece} isActive={isActive} />;
+  }
+
+  if (piece.type === 'video') {
+    return <AdVideo piece={piece} isActive={isActive} />;
+  }
+
+  return (
+    <img
+      src={piece.url}
+      alt={advertiser ?? ''}
+      width={AD_WIDTH}
+      height={AD_HEIGHT}
+      loading="lazy"
+      className="w-full h-full object-cover"
+    />
+  );
+};
+
+/**
+ * Vídeo de YouTube. No se aloja nada: se guarda el ID y se incrusta.
+ *
+ * El iframe sólo se monta cuando el hueco entra en pantalla y es la pieza
+ * activa. Es importante: cada iframe de YouTube arrastra bastante peso, y
+ * catorce a la vez hundirían la carga de la portada.
+ */
+const AdYouTube: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isActive }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(false);
+  const id = youtubeId(piece.url);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
+      rootMargin: '200px',
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  if (!id) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-zinc-800 text-zinc-400 text-xs p-4 text-center">
+        Enlace de YouTube no reconocido
+      </div>
+    );
+  }
+
+  const params = new URLSearchParams({
+    autoplay: '1',
+    mute: '1',
+    loop: '1',
+    playlist: id, // loop sólo funciona con playlist en un vídeo suelto
+    controls: '0',
+    modestbranding: '1',
+    playsinline: '1',
+    rel: '0',
+  });
+
+  return (
+    <div ref={ref} className="w-full h-full bg-black">
+      {inView && isActive && (
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${id}?${params}`}
+          title="Publicidad en vídeo"
+          allow="autoplay; encrypted-media; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          loading="lazy"
+          className="w-full h-full border-0"
+        />
+      )}
+    </div>
+  );
+};
+
+const AdVideo: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isActive }) => {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '200px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    if (inView && isActive) {
+      // Puede fallar por política de autoplay; no es motivo para romper nada.
+      node.play().catch(() => {});
+    } else {
+      node.pause();
+    }
+  }, [inView, isActive]);
+
+  return (
+    <video
+      ref={ref}
+      src={piece.url}
+      poster={piece.poster}
+      width={AD_WIDTH}
+      height={AD_HEIGHT}
+      muted
+      loop
+      playsInline
+      preload="none"
+      className="w-full h-full object-cover"
+    />
+  );
+};
