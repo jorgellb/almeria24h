@@ -232,14 +232,40 @@ const Mancomunidad: React.FC<BloqueProps> = ({ bloque, piezas }) => {
                 Filete superior y numeración correlativa: dan aire de sumario
                 institucional, no de parrilla de noticias sueltas.
               */}
-              <a href={pieza.href} className="group block border-t-2 border-sky-300/35 pt-3">
+              {/*
+                Columna en flexible con la fecha empujada abajo: los titulares
+                ocupan dos o tres líneas según el caso, y sin esto las cuatro
+                fechas quedaban a distinta altura y la fila parecía descuidada.
+              */}
+              <a
+                href={pieza.href}
+                className="group flex h-full flex-col border-t-2 border-sky-300/35 pt-3"
+              >
                 <span className="font-mono text-xs font-bold text-sky-300/70" aria-hidden="true">
                   {String(indice + 2).padStart(2, '0')}
                 </span>
-                <span className="mt-1.5 font-serif-title text-[15px] font-bold leading-snug line-clamp-3 group-hover:text-sky-200 transition-colors">
+
+                {/*
+                  Miniatura con el mismo tratamiento que la apertura: mismo
+                  redondeo y mismo acercamiento al pasar por encima. El hueco se
+                  pinta aunque falte la foto —una entrada del panel puede no
+                  tenerla— para que las cuatro columnas no se descuadren.
+                */}
+                <span className="mt-2 block overflow-hidden rounded-lg aspect-16/9 bg-white/10">
+                  {pieza.imagen && (
+                    <img
+                      src={pieza.imagen}
+                      alt=""
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500"
+                    />
+                  )}
+                </span>
+
+                <span className="mt-2.5 font-serif-title text-[15px] font-bold leading-snug line-clamp-3 group-hover:text-sky-200 transition-colors">
                   {pieza.titulo}
                 </span>
-                <span className="mt-2 block text-[11px] font-mono uppercase text-sky-200/60">
+                <span className="mt-auto pt-2 block text-[11px] font-mono uppercase text-sky-200/60">
                   {fechaCorta(pieza.fecha)}
                 </span>
               </a>
