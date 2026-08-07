@@ -10,20 +10,55 @@ import sanitizeHtml from 'sanitize-html';
  * peligroso, porque la lista de lo peligroso nunca está completa.
  */
 
+/** Alineaciones admitidas. Cualquier otro valor de `style` se descarta. */
+const ALINEACIONES = [/^left$/, /^center$/, /^right$/, /^justify$/];
+
 const CONFIG: sanitizeHtml.IOptions = {
   allowedTags: [
     'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
     'h2', 'h3', 'h4',
     'ul', 'ol', 'li',
     'blockquote', 'a', 'img', 'figure', 'figcaption', 'hr',
+    // Formato fino: resaltado, sub/superíndice y código en línea.
+    'mark', 'sub', 'sup', 'code', 'pre',
+    // Tablas: resultados, presupuestos, horarios. Muy usadas en local.
+    'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
+    // Vídeo incrustado. Ver `allowedIframeHostnames`: sólo YouTube.
+    'iframe',
   ],
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
     img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
+    // `colwidth` lo escribe el editor al arrastrar el borde de una columna.
+    td: ['colspan', 'rowspan', 'colwidth', 'style'],
+    th: ['colspan', 'rowspan', 'colwidth', 'style'],
+    col: ['style', 'width'],
+    p: ['style'],
+    h2: ['style'],
+    h3: ['style'],
+    h4: ['style'],
+    li: ['style'],
+    iframe: ['src', 'width', 'height', 'allow', 'allowfullscreen', 'frameborder', 'title'],
   },
+  /*
+    De `style` sólo sobrevive la alineación, y sólo con los cuatro valores de
+    siempre. Dejar el atributo entero abriría la puerta a `position: fixed` con
+    un enlace superpuesto sobre el resto de la página, que es una técnica de
+    engaño conocida, y a cargar recursos externos con `background-image`.
+  */
+  allowedStyles: {
+    '*': { 'text-align': ALINEACIONES },
+  },
+  /*
+    Sólo se admite incrustar vídeo de YouTube, y por su dominio sin cookies de
+    seguimiento. Un iframe libre permitiría empotrar cualquier página ajena
+    dentro del diario.
+  */
+  allowedIframeHostnames: ['www.youtube-nocookie.com', 'youtube-nocookie.com'],
+  allowIframeRelativeUrls: false,
   // Sin data: ni javascript:, que son las vías clásicas de colar código.
   allowedSchemes: ['http', 'https', 'mailto'],
-  allowedSchemesByTag: { img: ['http', 'https'] },
+  allowedSchemesByTag: { img: ['http', 'https'], iframe: ['https'] },
   transformTags: {
     // Un enlace a otro sitio siempre con rel de seguridad: sin noopener, la
     // página de destino puede manipular la nuestra a través de window.opener.
@@ -39,8 +74,19 @@ const CONFIG: sanitizeHtml.IOptions = {
       };
     },
   },
-  // Se descarta el contenido de las etiquetas prohibidas, no sólo la etiqueta.
-  nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'iframe'],
+  /*
+    Se descarta el contenido de las etiquetas prohibidas, no sólo la etiqueta.
+    `iframe` ya no está en esta lista porque ahora se admite para YouTube; el
+    filtro que lo protege es `allowedIframeHostnames`, no la prohibición.
+  */
+  nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript'],
+  /*
+    Un iframe de dominio no permitido pierde el `src` pero la etiqueta queda,
+    y como el cuerpo le da proporción 16:9 el resultado era un rectángulo en
+    blanco de media pantalla en mitad de la noticia. Si no tiene origen no
+    pinta nada: fuera.
+  */
+  exclusiveFilter: (frame) => frame.tag === 'iframe' && !frame.attribs.src,
 };
 
 export function sanitizeBody(html: string): string {
@@ -56,7 +102,7 @@ export function sanitizeBody(html: string): string {
  */
 export function toPlainText(html: string): string {
   const conSeparadores = html.replace(
-    /<\/(p|h[1-6]|li|div|blockquote|figcaption|tr)>|<br\s*\/?>/gi,
+    /<\/(p|h[1-6]|li|div|blockquote|figcaption|tr|td|th|caption)>|<br\s*\/?>/gi,
     ' '
   );
 

@@ -187,6 +187,149 @@
     margin: 2em 0;
   }
 
+  /*
+    Elementos añadidos al editor. Se estilan a la vez para el cuerpo publicado
+    y para el editor: si sólo se hiciera en uno, la redacción vería una cosa
+    mientras escribe y el lector otra distinta, que es la peor manera de
+    trabajar con un editor visual.
+  */
+
+  .cuerpo-entrada mark,
+  .prose-editor mark {
+    background: color-mix(in oklab, var(--color-brand-500) 30%, transparent);
+    color: inherit;
+    padding: 0.1em 0.2em;
+    border-radius: 0.15em;
+  }
+
+  .cuerpo-entrada code,
+  .prose-editor code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.88em;
+    background: var(--color-zinc-100);
+    padding: 0.15em 0.35em;
+    border-radius: 0.25em;
+  }
+
+  :where(html.dark) .cuerpo-entrada code,
+  :where(html.dark) .prose-editor code {
+    background: var(--color-zinc-800);
+  }
+
+  .cuerpo-entrada sub,
+  .cuerpo-entrada sup,
+  .prose-editor sub,
+  .prose-editor sup {
+    font-size: 0.72em;
+    line-height: 0;
+  }
+
+  /* --- Tablas --- */
+
+  .cuerpo-entrada table,
+  .prose-editor table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95em;
+    /*
+      `fixed` es lo que hace que se respeten los anchos de columna que fija la
+      redacción al arrastrar el borde. Con el reparto automático, el navegador
+      los recalcula según el contenido y el ajuste se pierde.
+    */
+    table-layout: fixed;
+    overflow: hidden;
+  }
+
+  .cuerpo-entrada th,
+  .cuerpo-entrada td,
+  .prose-editor th,
+  .prose-editor td {
+    border: 1px solid var(--color-zinc-300);
+    padding: 0.5em 0.7em;
+    vertical-align: top;
+    text-align: left;
+  }
+
+  :where(html.dark) .cuerpo-entrada th,
+  :where(html.dark) .cuerpo-entrada td,
+  :where(html.dark) .prose-editor th,
+  :where(html.dark) .prose-editor td {
+    border-color: var(--color-zinc-700);
+  }
+
+  .cuerpo-entrada th,
+  .prose-editor th {
+    background: var(--color-zinc-100);
+    font-weight: 700;
+  }
+
+  :where(html.dark) .cuerpo-entrada th,
+  :where(html.dark) .prose-editor th {
+    background: var(--color-zinc-800);
+  }
+
+  /*
+    Una tabla ancha no puede desbordar el artículo en un móvil: se le pone
+    scroll propio. Sin esto, una tabla de seis columnas obliga a desplazar la
+    página entera de lado y descoloca toda la lectura.
+  */
+  .cuerpo-entrada table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  /* Celda seleccionada dentro del editor. */
+  .prose-editor .selectedCell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in oklab, var(--color-brand-500) 18%, transparent);
+    pointer-events: none;
+  }
+
+  .prose-editor td,
+  .prose-editor th {
+    position: relative;
+  }
+
+  /* Tirador para cambiar el ancho de columna. */
+  .prose-editor .column-resize-handle {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--color-brand-600);
+    cursor: col-resize;
+  }
+
+  /* --- Vídeo incrustado --- */
+
+  .cuerpo-entrada iframe,
+  .prose-editor iframe {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    border: 0;
+    border-radius: 0.5rem;
+    display: block;
+  }
+
+  /* --- Figura con pie --- */
+
+  .cuerpo-entrada figure,
+  .prose-editor figure {
+    margin: 1.6em 0;
+  }
+
+  .cuerpo-entrada figcaption,
+  .prose-editor figcaption {
+    margin-top: 0.5em;
+    font-size: 0.85em;
+    color: var(--color-zinc-500);
+    line-height: 1.5;
+  }
+
   /* Texto de ayuda del editor cuando está vacío. */
   .prose-editor p.is-editor-empty:first-child::before {
     content: 'Escribe la noticia…';
