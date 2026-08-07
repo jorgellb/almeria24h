@@ -4,7 +4,9 @@ import { BreakingNewsTicker } from './BreakingNewsTicker';
 import { NewsPortal } from './NewsPortal';
 import { ArticleModal } from './ArticleModal';
 import { AdRail } from './AdRail';
-import { openStudio, toggleRadio, useRadio } from '../lib/radioStore';
+// `openStudio` salía del lateral que se ha retirado; la ficha de la emisora
+// se abre ahora desde la barra fija de abajo, que es una isla aparte.
+import { toggleRadio, useRadio } from '../lib/radioStore';
 import type { Article } from '../data/newsData';
 import type { SeccionPortada } from '../lib/cms/types';
 import { SLUGS_DESTACADOS, type ContenidoDestacados } from '../lib/destacados';
@@ -66,9 +68,6 @@ export const MainApp: React.FC<MainAppProps> = ({ articles, secciones, destacado
             secciones={secciones}
             destacados={destacados}
             onOpenArticle={(art) => setSelectedArticle(art)}
-            onOpenRadioStudio={openStudio}
-            onToggleRadio={toggleRadio}
-            isRadioPlaying={isPlaying}
             selectedCategory={selectedCategory}
             searchQuery={searchQuery}
           />

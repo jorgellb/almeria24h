@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CATEGORIES, RADIO_STATION_INFO } from '../data/newsData';
+// CATEGORIES y RADIO_STATION_INFO ya no se usan aquí: el mapa de etiquetas
+// estaba muerto y la caja de radio del lateral se ha retirado.
 import type { Article, CategoryId } from '../data/newsData';
-import { Clock, Radio, Plus } from 'lucide-react';
+import { Clock, Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
 import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
@@ -22,15 +23,18 @@ interface NewsPortalProps {
   /** Entradas propias de los bloques destacados, por slug de categoría. */
   destacados: ContenidoDestacados;
   onOpenArticle: (article: Article) => void;
-  onOpenRadioStudio: () => void;
-  onToggleRadio: () => void;
-  isRadioPlaying: boolean;
   selectedCategory: string;
   searchQuery: string;
 }
 
-/** Titulares de apoyo que acompañan a la apertura, sin foto. */
-const SUPPORT_COUNT = 4;
+/**
+ * Titulares de apoyo que acompañan a la apertura.
+ * Seis y no cuatro: al retirar el lateral, el hueco se aprovecha metiendo más
+ * portada en la primera pantalla, que es lo que hace un diario denso. Inflar
+ * la apertura con ese ancho sólo conseguía que ocupara un scroll entero ella
+ * sola y que todo lo demás bajara.
+ */
+const SUPPORT_COUNT = 6;
 /** Noticias por tanda al pulsar "ver más". */
 const PAGE_SIZE = 12;
 /** Piezas que muestra cada bloque de sección al cargar. */
@@ -42,8 +46,6 @@ const PER_SECTION_STEP = 4;
  * descolgado en una parrilla de cuatro columnas y parece un fallo.
  */
 const MIN_POR_SECCION = 2;
-
-const CATEGORY_LABELS = new Map(CATEGORIES.map((c) => [c.id, c.label]));
 
 /** Bloques de sección corriente entre dos bandas destacadas. */
 const SECCIONES_ENTRE_DESTACADOS = 2;
@@ -97,9 +99,6 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   secciones,
   destacados,
   onOpenArticle,
-  onOpenRadioStudio,
-  onToggleRadio,
-  isRadioPlaying,
   selectedCategory,
   searchQuery
 }) => {
@@ -275,19 +274,6 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
   const nextAd = () => mobileAds[mobileAdIndex++];
 
-  const briefs = useMemo(() => {
-    const shown = new Set<string>();
-    if (lead) shown.add(lead.id);
-    support.forEach((a) => shown.add(a.id));
-    // Lo que ya sale en un bloque de sección no se repite aquí.
-    (isFrontPage ? sections.flatMap((s) => s.items) : visibleRest).forEach((a) =>
-      shown.add(a.id)
-    );
-    return articles
-      .filter((a) => !shown.has(a.id) && !esDeBloqueDestacado(a))
-      .slice(0, 6);
-  }, [articles, sections, visibleRest, support, lead, isFrontPage]);
-
   /*
     Queda material por mostrar si alguna sección tiene más noticias de las que
     está pintando, o —al filtrar— si la parrilla no ha llegado al final.
@@ -322,211 +308,158 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-8">
-        <div className="lg:col-span-8">
+      {/*
+        Apertura + columna de apoyo, ya a todo el ancho.
 
-          {/*
-            Apertura + columna de apoyo. Antes la foto de la apertura ocupaba
-            las 8 columnas (460px de alto, un cuarto de la pantalla) y dejaba
-            un único titular visible. Ahora comparte fila con 4 titulares más.
-          */}
-          <div className="grid grid-cols-1 md:grid-cols-5 md:gap-6 pb-6 border-b-2 border-zinc-900 dark:border-zinc-100">
-            {lead && (
-              <article
-                className="md:col-span-3 group cursor-pointer"
-                onClick={openUnlessLink(() => onOpenArticle(lead))}
-              >
-                <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
+        Se reparte a mitades. Dar más ancho a la apertura era lo primero que
+        salía, pero con 8 de 12 columnas la foto crecía hasta 390px de alto y
+        el bloque se comía la primera pantalla entero. A mitades caben seis
+        titulares más al lado, que es mejor portada.
+      */}
+      <div className="grid grid-cols-1 md:grid-cols-12 md:gap-7 pb-6 border-b-2 border-zinc-900 dark:border-zinc-100">
+        {lead && (
+          <article
+            className="md:col-span-6 group cursor-pointer"
+            onClick={openUnlessLink(() => onOpenArticle(lead))}
+          >
+            <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
 
-                <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-                  {lead.title}
-                </h2>
+            <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+              {lead.title}
+            </h2>
 
-                <div className="mt-3 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 aspect-16/9">
-                  <img
-                    src={lead.imageUrl}
-                    alt=""
-                    loading="eager"
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                  />
-                </div>
-
-                {/* En móvil la entradilla se oculta: se come media pantalla. */}
-                <p className="hidden sm:block mt-3 font-news-body text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                  {lead.subtitle}
-                </p>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
-                  <span>
-                    Por <strong className="text-zinc-900 dark:text-zinc-100">{lead.author}</strong>
-                  </span>
-                  <a
-                    href={`/noticia/${lead.slug}`}
-                    className="font-semibold text-brand-600 dark:text-brand-500 hover:underline"
-                  >
-                    Ver noticia completa
-                  </a>
-                </div>
-              </article>
-            )}
-
-            {support.length > 0 && (
-              <div className="md:col-span-2 mt-6 md:mt-0 md:pl-6 md:border-l border-zinc-200 dark:border-zinc-800">
-                <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
-                  {support.map((article) => (
-                    <li key={article.id} className="py-3 first:md:pt-0">
-                      <CompactItem article={article} onOpen={onOpenArticle} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          {/* Primer anuncio en móvil: justo tras la apertura. */}
-          <AdInline slot={nextAd()} />
-
-          {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
-          {isFrontPage ? (
-            <div className="mt-8 space-y-9">
-              {elementos.map((elemento, indice) => (
-                <React.Fragment key={elemento.clave}>
-                  {elemento.tipo === 'seccion' ? (
-                    <section>
-                      <SectionTitle
-                        title={elemento.seccion.label}
-                        href={elemento.seccion.href}
-                      />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-6">
-                        {elemento.seccion.items.slice(0, PER_SECTION).map((article, index) => (
-                          <React.Fragment key={article.id}>
-                            <ThumbCard article={article} onOpen={onOpenArticle} />
-                            {/*
-                              A mitad de sección. En escritorio va oculto, así
-                              que no ocupa celda y no descuadra la parrilla.
-                            */}
-                            {index === 1 && <AdInline slot={nextAd()} />}
-                          </React.Fragment>
-                        ))}
-                      </div>
-                      <AdInline slot={nextAd()} />
-                    </section>
-                  ) : (
-                    <BloqueDestacadoPortada
-                      bloque={elemento.banda.bloque}
-                      piezas={elemento.banda.piezas}
-                    />
-                  )}
-
-                  {/* Publicidad central entre bloques, en las posiciones
-                      que decide la lógica de reparto. */}
-                  {posicionesCentrales.includes(indice + 1) && (
-                    <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
-                  )}
-                </React.Fragment>
-              ))}
+            <div className="mt-3 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 aspect-16/9">
+              <img
+                src={lead.imageUrl}
+                alt=""
+                loading="eager"
+                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+              />
             </div>
-          ) : (
-            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">
-              {visibleRest.map((article, index) => (
-                <React.Fragment key={article.id}>
-                  <ThumbCard article={article} onOpen={onOpenArticle} />
-                  {index % 4 === 3 && <AdInline slot={nextAd()} />}
-                </React.Fragment>
-              ))}
-            </div>
-          )}
 
-          {hasMore && (
-            <div className="mt-8 flex justify-center">
-              <button
-                onClick={() =>
-                  isFrontPage
-                    ? setPorSeccion((prev) => prev + PER_SECTION_STEP)
-                    : setVisibleCount((prev) => prev + PAGE_SIZE)
-                }
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 text-sm font-bold uppercase tracking-wide hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-900 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                Ver más noticias
-                {!isFrontPage && (
-                  <span className="font-mono text-xs text-zinc-400">
-                    ({rest.length - visibleCount})
-                  </span>
-                )}
-              </button>
-            </div>
-          )}
-        </div>
+            {/* En móvil la entradilla se oculta: se come media pantalla. */}
+            <p className="hidden sm:block mt-3 font-news-body text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              {lead.subtitle}
+            </p>
 
-        {/* Lateral pegajoso para que no quede hueco al bajar */}
-        <aside className="lg:col-span-4 mt-10 lg:mt-0 space-y-7 lg:sticky lg:top-16 lg:self-start">
-
-          <div className="rounded-xl bg-zinc-950 dark:bg-zinc-900 text-white p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-brand-500">
-                <Radio className="w-3.5 h-3.5" /> En directo
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+              <span>
+                Por <strong className="text-zinc-900 dark:text-zinc-100">{lead.author}</strong>
               </span>
-              <span className="text-[11px] font-mono text-zinc-500">105.6 FM</span>
-            </div>
-            <div>
-              <h2 className="font-serif-title text-xl font-black">Radio Actualidad</h2>
-              <p className="text-[11px] text-zinc-400">{RADIO_STATION_INFO.currentShow}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={onToggleRadio}
-                className={`flex-1 px-3 py-2 rounded-lg text-[11px] font-extrabold uppercase tracking-wide transition-colors ${
-                  isRadioPlaying
-                    ? 'bg-white text-zinc-900 hover:bg-zinc-200'
-                    : 'bg-brand-600 text-white hover:bg-brand-700'
-                }`}
+              <a
+                href={`/noticia/${lead.slug}`}
+                className="font-semibold text-brand-600 dark:text-brand-500 hover:underline"
               >
-                {isRadioPlaying ? 'Pausar' : 'Escuchar ahora'}
-              </button>
-              <button
-                onClick={onOpenRadioStudio}
-                className="px-3 py-2 rounded-lg text-[11px] font-bold border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition-colors"
-              >
-                La emisora
-              </button>
+                Ver noticia completa
+              </a>
             </div>
+          </article>
+        )}
+
+        {support.length > 0 && (
+          <div className="md:col-span-6 mt-6 md:mt-0 md:pl-7 md:border-l border-zinc-200 dark:border-zinc-800">
+            {/*
+              Una sola columna, no dos. Repartidos en dos columnas quedaban
+              unos 144px de texto por titular —dieciocho caracteres por
+              línea— y todos salían cortados a media palabra. En una columna
+              hay 400px y se leen enteros; seis piezas alcanzan justo el alto
+              de la apertura.
+            */}
+            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
+              {support.map((article) => (
+                <li key={article.id} className="py-3 first:md:pt-0">
+                  <CompactItem article={article} onOpen={onOpenArticle} />
+                </li>
+              ))}
+            </ul>
           </div>
-
-          {/*
-            Aquí había un «Tribuna» con las tres últimas columnas. Se retira
-            porque Opinión ya tiene su propia banda en el cuerpo: mantener las
-            dos enseñaba las mismas firmas dos veces en la misma pantalla, que
-            es justo lo contrario de «única y exclusivamente en su bloque».
-          */}
-
-          {briefs.length > 0 && (
-            <section>
-              <SectionTitle title="Breves" />
-              <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {briefs.map((art) => (
-                  <li key={art.id} className="py-2.5 first:pt-0">
-                    <button
-                      onClick={() => onOpenArticle(art)}
-                      className="text-left group w-full flex gap-2"
-                    >
-                      <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-600 shrink-0" />
-                      <span>
-                        <span className="block font-serif-title text-[15px] font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-                          {art.title}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] font-mono uppercase text-zinc-500">
-                          {art.timeAgo}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </aside>
+        )}
       </div>
+
+      {/* Primer anuncio en móvil: justo tras la apertura. */}
+      <AdInline slot={nextAd()} />
+
+      {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
+      {isFrontPage ? (
+        <div className="mt-8 space-y-9">
+          {elementos.map((elemento, indice) => (
+            <React.Fragment key={elemento.clave}>
+              {elemento.tipo === 'seccion' ? (
+                <section>
+                  <SectionTitle
+                    title={elemento.seccion.label}
+                    href={elemento.seccion.href}
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
+                    {elemento.seccion.items.slice(0, PER_SECTION).map((article, index) => (
+                      <React.Fragment key={article.id}>
+                        <ThumbCard article={article} onOpen={onOpenArticle} />
+                        {/*
+                          A mitad de sección. En escritorio va oculto, así
+                          que no ocupa celda y no descuadra la parrilla.
+                        */}
+                        {index === 1 && <AdInline slot={nextAd()} />}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                  <AdInline slot={nextAd()} />
+                </section>
+              ) : (
+                <BloqueDestacadoPortada
+                  bloque={elemento.banda.bloque}
+                  piezas={elemento.banda.piezas}
+                />
+              )}
+
+              {/* Publicidad central entre bloques, en las posiciones
+                  que decide la lógica de reparto. */}
+              {posicionesCentrales.includes(indice + 1) && (
+                <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+      ) : (
+        // Cuatro por fila y no tres: con el lateral fuera hay ancho de sobra.
+        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
+          {visibleRest.map((article, index) => (
+            <React.Fragment key={article.id}>
+              <ThumbCard article={article} onOpen={onOpenArticle} />
+              {index % 4 === 3 && <AdInline slot={nextAd()} />}
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+
+      {hasMore && (
+        <div className="mt-8 flex justify-center">
+          <button
+            onClick={() =>
+              isFrontPage
+                ? setPorSeccion((prev) => prev + PER_SECTION_STEP)
+                : setVisibleCount((prev) => prev + PAGE_SIZE)
+            }
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 text-sm font-bold uppercase tracking-wide hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-900 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Ver más noticias
+            {!isFrontPage && (
+              <span className="font-mono text-xs text-zinc-400">
+                ({rest.length - visibleCount})
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/*
+        Aquí vivía el lateral pegajoso, con una caja de radio y los breves. Se
+        retira entero: la radio ya está en la cabecera y en la barra fija de
+        abajo, así que la caja era la tercera aparición del mismo botón en la
+        misma pantalla, y los breves repetían titulares que ya salen en sus
+        secciones. Sin él, el cuerpo gana un tercio de ancho y las bandas
+        destacadas pasan a ocupar la página entera.
+      */}
     </main>
   );
 };
