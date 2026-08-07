@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { env } from './env';
-import { LEFT_RAIL, RIGHT_RAIL, type AdMedia, type AdSlot } from '../data/ads';
+import { ALL_SLOTS, type AdMedia, type AdSlot, type FormatoCentral } from '../data/ads';
 
 /**
  * Acceso a la base de datos (Aiven Postgres).
@@ -82,6 +82,7 @@ interface AdSlotRow {
   rotation_ms: number | null;
   html: string | null;
   active: boolean;
+  formato: FormatoCentral | null;
 }
 
 /**
@@ -104,11 +105,19 @@ export async function ensureSchema(): Promise<void> {
       )
     `);
 
-    const defaults = [...LEFT_RAIL, ...RIGHT_RAIL];
+    /*
+      El carril central llegó después de que la tabla ya estuviera en uso, así
+      que la columna se añade aparte. `if not exists` la hace repetible y no
+      toca las campañas que ya haya cargadas.
+    */
+    await client.query(`alter table ad_slots add column if not exists formato text`);
+
     // Sólo inserta los que falten: nunca pisa lo que ya haya configurado.
     await client.query(
-      `insert into ad_slots (id) select unnest($1::text[]) on conflict (id) do nothing`,
-      [defaults.map((slot) => slot.id)]
+      `insert into ad_slots (id, formato)
+       select * from unnest($1::text[], $2::text[])
+       on conflict (id) do nothing`,
+      [ALL_SLOTS.map((s) => s.id), ALL_SLOTS.map((s) => s.formato ?? null)]
     );
   } finally {
     client.release();
@@ -125,12 +134,13 @@ function toSlot(row: AdSlotRow, fallback: AdSlot): AdSlot {
     rotationMs: row.rotation_ms ?? undefined,
     html: row.html ?? undefined,
     active: row.active,
+    formato: row.formato ?? fallback.formato,
   };
 }
 
 /** Los 14 huecos, en el orden de los raíles. */
 export async function readSlots(): Promise<AdSlot[]> {
-  const defaults = [...LEFT_RAIL, ...RIGHT_RAIL];
+  const defaults = ALL_SLOTS;
   const { rows } = await getPool().query<AdSlotRow>('select * from ad_slots');
   const byId = new Map(rows.map((row) => [row.id, row]));
 
@@ -147,6 +157,7 @@ export interface SlotUpdate {
   rotationMs?: number | null;
   html?: string | null;
   active?: boolean;
+  formato?: FormatoCentral | null;
 }
 
 /** Columnas que el panel puede tocar, y cómo se serializa cada una. */
@@ -157,6 +168,7 @@ const EDITABLE: Record<keyof SlotUpdate, { column: string; cast?: string; encode
   rotationMs: { column: 'rotation_ms' },
   html: { column: 'html' },
   active: { column: 'active' },
+  formato: { column: 'formato' },
 };
 
 /**
@@ -167,8 +179,9 @@ const EDITABLE: Record<keyof SlotUpdate, { column: string; cast?: string; encode
  * su enlace. Aquí "no enviado" y "enviado vacío" son cosas distintas.
  */
 export async function updateSlot(id: string, patch: SlotUpdate): Promise<void> {
-  const known = [...LEFT_RAIL, ...RIGHT_RAIL].some((slot) => slot.id === id);
-  if (!known) throw new Error(`Hueco desconocido: ${id}`);
+  if (!ALL_SLOTS.some((slot) => slot.id === id)) {
+    throw new Error(`Hueco desconocido: ${id}`);
+  }
 
   const sets: string[] = [];
   const values: unknown[] = [id];

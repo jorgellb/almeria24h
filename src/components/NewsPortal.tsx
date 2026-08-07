@@ -3,6 +3,7 @@ import { CATEGORIES, RADIO_STATION_INFO } from '../data/newsData';
 import type { Article, CategoryId } from '../data/newsData';
 import { Clock, Radio, Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
+import { AdCentral } from './AdCentral';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 
 interface NewsPortalProps {
@@ -203,6 +204,9 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           {/* Primer anuncio en móvil: justo tras la apertura. */}
           <AdInline slot={nextAd()} />
 
+          {/* Carril central: banda horizontal bajo la apertura. */}
+          <AdCentral hasta={1} />
+
           {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
           {isFrontPage ? (
             <div className="mt-8 space-y-9">
@@ -224,6 +228,9 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                   <AdInline slot={nextAd()} />
                 </section>
               ))}
+
+              {/* La tira de patrocinadores, al cerrar las secciones. */}
+              <AdCentral desde={1} />
             </div>
           ) : (
             <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">

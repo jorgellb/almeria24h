@@ -19,6 +19,29 @@ export const AD_WIDTH = 300;
 export const AD_HEIGHT = 600;
 export const SLOTS_PER_RAIL = 7;
 
+/**
+ * Carril central: una banda horizontal dentro del cuerpo del diario.
+ *
+ * Admite dos formatos, y son los tamaños estándar del IAB para que un
+ * anunciante pueda reutilizar creatividades que ya tenga:
+ *   ancho   970×250 — "billboard", ocupa toda la columna
+ *   pequeno 300×250 — "medium rectangle", el más vendido
+ *
+ * Con varios pequeños se forma una marquesina que pasa de derecha a
+ * izquierda; con uno solo se queda quieto, porque animar una sola pieza sería
+ * movimiento gratuito.
+ */
+export const AD_CENTRAL_ANCHO = { width: 970, height: 250 };
+export const AD_CENTRAL_PEQUENO = { width: 300, height: 250 };
+export const CENTER_SLOTS = 8;
+
+export type FormatoCentral = 'ancho' | 'pequeno';
+
+/** Segundos que tarda la marquesina en dar una vuelta completa. */
+export const DEFAULT_MARQUESINA_S = 40;
+export const MIN_MARQUESINA_S = 10;
+export const MAX_MARQUESINA_S = 120;
+
 /** Velocidad de rotación por defecto cuando un hueco tiene varias piezas. */
 export const DEFAULT_ROTATION_MS = 6000;
 export const MIN_ROTATION_MS = 2000;
@@ -88,6 +111,11 @@ export interface AdSlot {
   html?: string;
   /** Permite dejar una campaña cargada pero apagada. */
   active?: boolean;
+  /**
+   * Sólo para los huecos del carril central: si la pieza ocupa todo el ancho
+   * o si es una de las pequeñas que van pasando.
+   */
+  formato?: FormatoCentral;
 }
 
 function buildRail(side: 'izq' | 'der'): AdSlot[] {
@@ -114,9 +142,25 @@ function buildRail(side: 'izq' | 'der'): AdSlot[] {
 export const LEFT_RAIL: AdSlot[] = buildRail('izq');
 export const RIGHT_RAIL: AdSlot[] = buildRail('der');
 
+/**
+ * Carril central. El primero nace como banner ancho y el resto pequeños,
+ * que es el reparto habitual: una pieza destacada y una tira de patrocinadores.
+ * Cada hueco puede cambiar de formato desde el panel.
+ */
+export const CENTER_RAIL: AdSlot[] = Array.from({ length: CENTER_SLOTS }, (_, index) => ({
+  id: `centro-${index + 1}`,
+  label: `Central ${index + 1}`,
+  media: [],
+  active: true,
+  formato: index === 0 ? ('ancho' as const) : ('pequeno' as const),
+}));
+
+/** Todos los huecos, en el orden en que se siembran y se listan. */
+export const ALL_SLOTS: AdSlot[] = [...LEFT_RAIL, ...RIGHT_RAIL, ...CENTER_RAIL];
+
 /** ¿Existe ese hueco? Se comprueba antes de tocar la base de datos. */
 export function isKnownSlotId(id: string): boolean {
-  return [...LEFT_RAIL, ...RIGHT_RAIL].some((slot) => slot.id === id);
+  return ALL_SLOTS.some((slot) => slot.id === id);
 }
 
 /** Un hueco cuenta si está activo y tiene algo que mostrar. */
@@ -145,4 +189,10 @@ export function mobileSequence(): AdSlot[] {
     ordered.push(LEFT_RAIL[i], RIGHT_RAIL[i]);
   }
   return ordered.filter(isFilled);
+}
+
+/** Acota la velocidad de la marquesina para que no quede ilegible. */
+export function marquesinaSegundos(segundos?: number | null): number {
+  const bruto = segundos ?? DEFAULT_MARQUESINA_S;
+  return Math.min(MAX_MARQUESINA_S, Math.max(MIN_MARQUESINA_S, bruto));
 }

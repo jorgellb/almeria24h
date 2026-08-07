@@ -7,6 +7,7 @@ import {
   type AdMedia,
   type AdMediaType,
   type AdSlot,
+  type FormatoCentral,
 } from '../../data/ads';
 
 const TIPOS: { value: AdMediaType; label: string; ayuda: string }[] = [
@@ -52,10 +53,18 @@ export const PanelPublicidad: React.FC<Props> = ({ onNoAutorizado }) => {
 
   const izquierda = slots.filter((s) => s.id.startsWith('izq'));
   const derecha = slots.filter((s) => s.id.startsWith('der'));
+  const centro = slots.filter((s) => s.id.startsWith('centro'));
 
   return (
     <div className="space-y-8">
       {error && <Aviso tono="error">{error}</Aviso>}
+
+      <Columna
+        titulo="Carril central"
+        nota="Dentro del cuerpo. Los anchos (970×250) van uno debajo de otro; los pequeños (300×250) forman una tira que pasa de derecha a izquierda."
+        slots={centro}
+        onSaved={cargar}
+      />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         <Columna titulo="Raíl izquierdo" nota="Sólo visible a partir de 1800px" slots={izquierda} onSaved={cargar} />
@@ -111,6 +120,7 @@ const SlotEditor: React.FC<{ slot: AdSlot; onSaved: () => void }> = ({ slot, onS
           rotationMs: borrador.rotationMs ?? null,
           html: borrador.html ?? null,
           active: borrador.active !== false,
+          ...(borrador.id.startsWith('centro') ? { formato: borrador.formato ?? 'pequeno' } : {}),
         },
       }),
     });
@@ -152,6 +162,25 @@ const SlotEditor: React.FC<{ slot: AdSlot; onSaved: () => void }> = ({ slot, onS
           Activo
         </label>
       </header>
+
+      {borrador.id.startsWith('centro') && (
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Formato</span>
+          {(['ancho', 'pequeno'] as FormatoCentral[]).map((f) => (
+            <button
+              key={f}
+              onClick={() => cambiar({ formato: f })}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                (borrador.formato ?? 'pequeno') === f
+                  ? 'bg-brand-600 text-white'
+                  : 'border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
+              }`}
+            >
+              {f === 'ancho' ? 'Ancho 970×250' : 'Pequeño 300×250'}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Campo

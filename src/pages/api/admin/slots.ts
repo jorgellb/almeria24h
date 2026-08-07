@@ -115,6 +115,14 @@ function sanitize(input: Record<string, unknown>): SlotUpdate {
     patch.active = Boolean(input.active);
   }
 
+  if ('formato' in input) {
+    const formato = String(input.formato ?? '');
+    if (formato !== 'ancho' && formato !== 'pequeno') {
+      throw new Error('Formato no válido: debe ser "ancho" o "pequeno"');
+    }
+    patch.formato = formato;
+  }
+
   if ('rotationMs' in input) {
     if (input.rotationMs === null || input.rotationMs === '') {
       patch.rotationMs = null;

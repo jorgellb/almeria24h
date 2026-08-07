@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/Footer.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import { AdRail } from '../../components/AdRail';
+import { AdCentral } from '../../components/AdCentral';
 import { getNews } from '../../lib/news';
 import type { Article } from '../../data/newsData';
 
@@ -143,6 +144,8 @@ const jsonLd = {
         )}
       </footer>
     </article>
+
+    <AdCentral client:idle />
 
     {related.length > 0 && (
       <aside class="mt-12">

@@ -126,6 +126,75 @@
   }
 }
 
+/*
+  Marquesina de anuncios pequeños del carril central.
+  La pista lleva el contenido duplicado y se desplaza hasta el -50%, momento en
+  que la segunda copia ocupa la posición de la primera: el bucle no da tirón.
+*/
+@layer components {
+  .marquesina {
+    overflow: hidden;
+    /* Los bordes se difuminan para que las piezas no aparezcan de golpe. */
+    mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  }
+
+  .marquesina__pista {
+    display: flex;
+    width: max-content;
+    animation: marquesina-desplazar var(--marquesina-duracion, 40s) linear infinite;
+  }
+
+  .marquesina__grupo {
+    display: flex;
+    gap: 1.5rem;
+    padding-right: 1.5rem;
+  }
+
+  /* Al pasar el ratón se detiene: si algo interesa, debe poder leerse. */
+  .marquesina:hover .marquesina__pista {
+    animation-play-state: paused;
+  }
+
+  /* Con una sola pieza no hay desplazamiento y se centra. */
+  .marquesina--quieta {
+    mask-image: none;
+  }
+
+  .marquesina--quieta .marquesina__pista {
+    animation: none;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .marquesina--quieta .marquesina__grupo:last-child {
+    display: none;
+  }
+
+  @keyframes marquesina-desplazar {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+
+  /*
+    Con movimiento reducido no se anima nada: se deja la tira desplazable a
+    mano, que sigue permitiendo ver todos los anunciantes.
+  */
+  @media (prefers-reduced-motion: reduce) {
+    .marquesina {
+      overflow-x: auto;
+      mask-image: none;
+    }
+
+    .marquesina__pista {
+      animation: none;
+    }
+
+    .marquesina__grupo:last-child {
+      display: none;
+    }
+  }
+}
+
 @layer utilities {
   .font-serif-title {
     font-family: var(--font-serif-title);
