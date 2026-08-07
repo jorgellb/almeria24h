@@ -1,4 +1,10 @@
 User-agent: *
 Allow: /
 
-Sitemap: /sitemap.xml
+# El panel y la API no aportan nada a un buscador y gastan rastreo.
+Disallow: /admin
+Disallow: /api/
+
+# La directiva Sitemap exige URL absoluta: con una ruta relativa —como estaba—
+# los buscadores la descartan en silencio y el sitemap no llega a leerse.
+Sitemap: https://almerianoticias24h.es/sitemap.xml

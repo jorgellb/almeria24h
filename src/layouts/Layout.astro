@@ -11,13 +11,19 @@ interface Props {
   image?: string;
   /** Canónico externo (redifusión): sustituye al propio, nunca se añade. */
   canonicalOverride?: string;
+  /** `article` en las fichas: cambia cómo lo presentan las redes. */
+  tipoOg?: 'website' | 'article';
+  /** Fuera del índice: páginas sin valor para un buscador. */
+  noindex?: boolean;
 }
 
 const {
   title = "Almería 24h Noticias | El Periódico y Radio Online de Almería",
   description = "Noticias de última hora de Almería capital, provincia, deportes de la UD Almería y la emisión en directo de Radio Actualidad.",
   image,
-  canonicalOverride
+  canonicalOverride,
+  tipoOg = 'website',
+  noindex = false,
 } = Astro.props;
 
 /*
@@ -29,7 +35,31 @@ const ajustes = await leerAjustes();
 
 const selfUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const canonical = canonicalOverride ?? selfUrl.href;
-const ogImage = image ? new URL(image, selfUrl).href : undefined;
+
+/*
+  Imagen de respaldo al compartir. Sin ella, una página sin foto —la portada,
+  contacto, las legales— se enviaba por WhatsApp o Facebook como un enlace
+  pelado, sin nada que mirar, que es la diferencia entre que lo abran o no.
+*/
+const ogImage = new URL(image ?? '/img/Actualidad-Almanzora_Logo2.jpg', selfUrl).href;
+
+/** Datos del medio para los buscadores. Se repiten en cada página a propósito:
+    es lo que permite a Google asociar el sitio con la empresa que lo edita. */
+const datosDelMedio = {
+  '@context': 'https://schema.org',
+  '@type': 'NewsMediaOrganization',
+  name: 'Actualidad Almanzora',
+  alternateName: 'Almería 24h Noticias',
+  url: new URL('/', selfUrl).href,
+  logo: new URL('/img/Actualidad-Almanzora_Logo2.jpg', selfUrl).href,
+  areaServed: { '@type': 'AdministrativeArea', name: 'Almería' },
+  sameAs: [
+    'https://www.facebook.com/ActualidadAlmanzora/',
+    'https://x.com/actualalmanzora',
+    'https://www.instagram.com/actualidadalmanzora/',
+    'https://www.youtube.com/@ActualidadAlmanzora',
+  ],
+};
 ---
 
 <!html>
@@ -53,16 +83,26 @@ const ogImage = image ? new URL(image, selfUrl).href : undefined;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    {/* Tinta la barra del navegador en móvil con el azul de la marca. */}
+    <meta name="theme-color" content="#005ac0" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={tipoOg} />
     <meta property="og:locale" content="es_ES" />
     <meta property="og:url" content={selfUrl.href} />
     <meta property="og:site_name" content="Almería 24h Noticias" />
-    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
-    {ogImage && <meta property="og:image" content={ogImage} />}
-    {ogImage && <meta name="twitter:image" content={ogImage} />}
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content={title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:site" content="@actualalmanzora" />
     <link rel="alternate" type="application/rss+xml" title="Almería 24h Noticias" href="/rss.xml" />
+    <script
+      type="application/ld+json"
+      is:inline
+      set:html={JSON.stringify(datosDelMedio)}
+    />
 
     <!-- Cabecera extra por página (canonical de origen, JSON-LD, etc.) -->
     <slot name="head" />

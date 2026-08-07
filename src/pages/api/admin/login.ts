@@ -6,12 +6,40 @@ import {
   sessionCookieOptions,
 } from '../../../lib/adminAuth';
 
+import { consumir, origenDe } from '../../../lib/limitador';
+
 export const prerender = false;
 
 /** Espera fija ante un intento fallido: frena la prueba de contraseñas. */
 const FAILED_ATTEMPT_DELAY_MS = 1000;
 
+/*
+  Diez intentos cada cuarto de hora por origen. La espera de un segundo ya
+  frenaba mucho, pero por sí sola permite seguir probando indefinidamente: son
+  86.400 intentos al día desde una sola máquina, y sin dejar rastro de que
+  alguien lo esté intentando.
+*/
+const LIMITE_INTENTOS = { maximo: 10, ventanaS: 900 };
+
 export const POST: APIRoute = async ({ request, cookies, url }) => {
+  const origen = origenDe(request.headers);
+  const cupo = consumir(`login:${origen}`, LIMITE_INTENTOS);
+
+  if (!cupo.permitido) {
+    console.warn(`[admin/login] Demasiados intentos desde ${origen}`);
+    return new Response(
+      JSON.stringify({ error: 'Demasiados intentos. Prueba de nuevo en unos minutos.' }),
+      {
+        status: 429,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+          'Retry-After': String(cupo.esperaS),
+        },
+      }
+    );
+  }
+
   let password = '';
   try {
     const body = await request.json();

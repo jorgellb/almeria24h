@@ -1,8 +1,19 @@
 import type { APIRoute } from 'astro';
 import { registrarSalida, registrarVista } from '../../../lib/stats/registrar';
 import { leerAgente } from '../../../lib/stats/agente';
+import { consumir, origenDe } from '../../../lib/limitador';
 
 export const prerender = false;
+
+/*
+  Es el único endpoint público que ESCRIBE en la base, así que necesita freno.
+  Sin él, un script podía inflar las cifras a voluntad y, peor, llenar el disco
+  contado de la capa gratuita a base de filas inventadas.
+
+  Ciento veinte sucesos por minuto y origen: una lectura normal genera dos o
+  tres, así que no estorba ni al lector más inquieto y corta cualquier bucle.
+*/
+const LIMITE = { maximo: 120, ventanaS: 60 };
 
 /**
  * Recolector de visitas. Público: lo llama el navegador de cada lector.
@@ -26,6 +37,10 @@ export const POST: APIRoute = async ({ request }) => {
     JavaScript, para no encontrar ninguna fila que actualizar.
   */
   if (leerAgente(request.headers.get('user-agent')).esBot) return vacio;
+
+  // Se responde 204 igualmente al pasarse: no interesa dar pistas de que hay
+  // un límite ni convertir esto en un canal de información para quien lo tantea.
+  if (!consumir(`stats:${origenDe(request.headers)}`, LIMITE).permitido) return vacio;
 
   try {
     const bruto = await request.text();

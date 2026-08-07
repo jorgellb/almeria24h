@@ -47,6 +47,8 @@ const body =
 */
 const posicionesAnuncio = calcularPosiciones(body.length, { ...REGLAS_ARTICULO, maximo: 3 });
 
+const baseUrl = new URL('/', Astro.site ?? Astro.url).href;
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'NewsArticle',
@@ -54,11 +56,42 @@ const jsonLd = {
   description: article.subtitle,
   image: [article.imageUrl],
   datePublished: article.publishedAt,
+  /*
+    `dateModified` es obligatorio para las tarjetas de noticia de Google, y sin
+    él descarta la ficha entera. No hay fecha de edición en la ingesta, así que
+    se repite la de publicación, que es la verdad: no se ha tocado desde
+    entonces.
+  */
+  dateModified: article.publishedAt,
   inLanguage: 'es-ES',
   author: { '@type': 'Person', name: article.author },
-  publisher: { '@type': 'Organization', name: 'Almería 24h Noticias' },
+  publisher: {
+    '@type': 'NewsMediaOrganization',
+    name: 'Actualidad Almanzora',
+    // Sin el logo del editor, Google no muestra la ficha como noticia.
+    logo: {
+      '@type': 'ImageObject',
+      url: new URL('/img/Actualidad-Almanzora_Logo2.jpg', baseUrl).href,
+    },
+  },
   isBasedOn: article.sourceUrl,
   mainEntityOfPage: article.sourceUrl ?? Astro.url.href,
+};
+
+/** Miga de pan para el buscador: sitúa la noticia dentro de su sección. */
+const migaJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Portada', item: baseUrl },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: article.categoryLabel,
+      item: new URL(`/seccion/${article.category}`, baseUrl).href,
+    },
+    { '@type': 'ListItem', position: 3, name: article.title },
+  ],
 };
 ---
 
@@ -73,11 +106,14 @@ const jsonLd = {
   description={article.subtitle}
   image={article.imageUrl}
   canonicalOverride={article.sourceUrl}
+  tipoOg="article"
 >
   <Fragment slot="head">
     <meta property="article:published_time" content={article.publishedAt} />
     <meta property="article:section" content={article.categoryLabel} />
+    <meta property="article:author" content={article.author} />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(migaJsonLd)} />
   </Fragment>
 
   <SiteHeader />

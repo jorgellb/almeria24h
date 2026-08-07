@@ -1,16 +1,81 @@
 import type { APIRoute } from 'astro';
 import { getNews } from '../lib/news';
+import { listarCategorias } from '../lib/cms/categorias';
+import { listarEntradas } from '../lib/cms/entradas';
+import { ensureCmsSchema } from '../lib/cms/schema';
+import { PAGINAS_LEGALES } from '../data/legal';
+
+/**
+ * Mapa del sitio.
+ *
+ * Antes sólo listaba la portada y las fichas de noticia. Quedaban fuera los
+ * archivos de sección, las entradas propias y las páginas legales y de
+ * contacto: páginas indexables que ningún buscador tenía por dónde descubrir
+ * salvo rastreando enlaces.
+ */
+
+interface Entrada {
+  loc: string;
+  lastmod?: string;
+  changefreq: string;
+  priority: string;
+}
+
+const escapar = (url: string) => url.replace(/&/g, '&amp;');
 
 export const GET: APIRoute = async ({ site }) => {
-  const { articles } = await getNews();
   const base = site?.href ?? 'http://localhost:4321/';
+  const ahora = new Date().toISOString();
 
-  const urls = [
-    { loc: base, lastmod: new Date().toISOString(), priority: '1.0' },
-    ...articles.map((article) => ({
-      loc: new URL(`/noticia/${article.slug}`, base).href,
-      lastmod: article.publishedAt,
+  const { articles } = await getNews().catch(() => ({ articles: [] as never[] }));
+
+  /*
+    Las secciones y las entradas salen de la base. Si falla, el sitemap se
+    genera igual con lo que haya: un mapa incompleto sirve; que reviente el
+    build por esto, no.
+  */
+  let secciones: { slug: string }[] = [];
+  let entradas: { slug: string; publicadaEn?: string | null; editadaEn?: string }[] = [];
+  try {
+    await ensureCmsSchema();
+    [secciones, entradas] = await Promise.all([
+      listarCategorias(true),
+      listarEntradas({ soloPublicadas: true, limite: 200 }),
+    ]);
+  } catch (error) {
+    console.warn('[sitemap] Sin datos del gestor:', (error as Error).message);
+  }
+
+  const urls: Entrada[] = [
+    { loc: base, lastmod: ahora, changefreq: 'hourly', priority: '1.0' },
+
+    ...articles.map((articulo) => ({
+      loc: new URL(`/noticia/${articulo.slug}`, base).href,
+      lastmod: articulo.publishedAt,
+      changefreq: 'weekly',
       priority: '0.8',
+    })),
+
+    ...entradas.map((entrada) => ({
+      loc: new URL(`/entrada/${entrada.slug}`, base).href,
+      lastmod: entrada.editadaEn ?? entrada.publicadaEn ?? ahora,
+      changefreq: 'weekly',
+      priority: '0.8',
+    })),
+
+    ...secciones.map((seccion) => ({
+      loc: new URL(`/seccion/${seccion.slug}`, base).href,
+      lastmod: ahora,
+      changefreq: 'daily',
+      priority: '0.6',
+    })),
+
+    { loc: new URL('/contacto', base).href, changefreq: 'yearly', priority: '0.4' },
+
+    ...PAGINAS_LEGALES.map((pagina) => ({
+      loc: new URL(pagina.ruta, base).href,
+      changefreq: 'yearly',
+      priority: '0.2',
     })),
   ];
 
@@ -18,9 +83,9 @@ export const GET: APIRoute = async ({ site }) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls
   .map(
-    ({ loc, lastmod, priority }) => `  <url>
-    <loc>${loc.replace(/&/g, '&amp;')}</loc>
-    <lastmod>${lastmod}</lastmod>
+    ({ loc, lastmod, changefreq, priority }) => `  <url>
+    <loc>${escapar(loc)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
+    <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`
   )
@@ -28,6 +93,9 @@ ${urls
 </urlset>`;
 
   return new Response(xml, {
-    headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=0, s-maxage=3600',
+    },
   });
 };

@@ -39,7 +39,16 @@ export function checkPassword(candidate: string): boolean {
   if (!expected || expected.length < 8) {
     throw new Error('[auth] ADMIN_PASSWORD falta o es demasiado corta');
   }
-  return safeEqual(candidate, expected);
+  /*
+    Se comparan los HMAC y no las contraseñas.
+
+    `timingSafeEqual` exige longitudes iguales, así que comparándolas en crudo
+    hay que descartar antes por longitud, y ese descarte es instantáneo mientras
+    que una de longitud correcta recorre los bytes. La diferencia de tiempo
+    revela cuántos caracteres tiene la contraseña, que es justo por donde se
+    empieza a adivinarla. Los resúmenes miden siempre lo mismo.
+  */
+  return safeEqual(sign(candidate), sign(expected));
 }
 
 export function createSessionValue(): string {
