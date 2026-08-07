@@ -7,6 +7,7 @@
 import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 import { Logo } from './Logo';
+import RedesSociales from './RedesSociales.astro';
 ---
 
 <footer class="bg-zinc-950 text-zinc-300 border-t-4 border-brand-600 font-sans mt-16 pt-12 pb-28">
@@ -93,7 +94,9 @@ import { Logo } from './Logo';
 
     </div>
 
-    <p class="text-sm text-zinc-500">
+    <RedesSociales />
+
+    <p class="text-sm text-zinc-500 pt-2 border-t border-zinc-800">
       © 2026 Almería 24h Noticias · Radio Actualidad
     </p>
 
