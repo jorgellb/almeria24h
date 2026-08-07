@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import { RadioDock } from '../components/RadioDock';
+import Analitica from '../components/Analitica.astro';
 import { leerAjustes } from '../lib/cms/ajustes';
 import '../styles/global.css';
 
@@ -116,5 +117,8 @@ const ogImage = image ? new URL(image, selfUrl).href : undefined;
       al navegar, que es lo que cortaba la emisión.
     */}
     <RadioDock client:load transition:persist="radio-dock" />
+
+    {/* Estadísticas propias, sin cookies. Va al final: no pinta nada. */}
+    <Analitica />
   </body>
 </html>

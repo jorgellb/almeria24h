@@ -1,0 +1,128 @@
+---
+/**
+ * Recolector de estadísticas.
+ *
+ * Sin cookies: la sesión vive en `sessionStorage`, que el navegador borra al
+ * cerrar la pestaña y no viaja en ninguna petición. Por eso no hace falta
+ * banner de consentimiento.
+ *
+ * Va como script suelto y no como isla de React porque no pinta nada: cargar
+ * el runtime de React para esto sería añadir peso a cada página a cambio de
+ * nada.
+ */
+---
+
+<script is:inline>
+  (() => {
+    const ENDPOINT = '/api/stats/registro';
+
+    /*
+      Una sola instancia por pestaña.
+
+      El enrutador de Astro vuelve a ejecutar los scripts en línea en cada
+      navegación, así que sin esta guarda cada página añadía otro juego de
+      escuchas: la portada se contaba dos veces, la siguiente tres, y la cuenta
+      se multiplicaba a lo largo de la visita.
+    */
+    if (window.__a24hAnalitica) return;
+    window.__a24hAnalitica = true;
+
+    // El panel no se mide a sí mismo: falsearía las cifras del propio sitio.
+    if (location.pathname.startsWith('/admin')) return;
+
+    const enviar = (datos) => {
+      try {
+        const cuerpo = JSON.stringify(datos);
+        /*
+          `sendBeacon` es el único envío que el navegador garantiza al cerrar
+          la pestaña. Con fetch, la salida se perdía justo cuando más importa:
+          al medir cuánto ha durado la lectura.
+        */
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(ENDPOINT, new Blob([cuerpo], { type: 'text/plain' }));
+        } else {
+          fetch(ENDPOINT, { method: 'POST', body: cuerpo, keepalive: true });
+        }
+      } catch {
+        /* Una analítica nunca debe romper la página. */
+      }
+    };
+
+    const idSesion = () => {
+      try {
+        let id = sessionStorage.getItem('a24h-sesion');
+        if (!id) {
+          id =
+            Date.now().toString(36) +
+            Math.random().toString(36).slice(2, 10);
+          sessionStorage.setItem('a24h-sesion', id);
+        }
+        return id;
+      } catch {
+        // Modo privado con almacenamiento bloqueado: sesión de un solo uso.
+        return 'efimera-' + Math.random().toString(36).slice(2, 12);
+      }
+    };
+
+    let rutaActual = location.pathname;
+    let desde = Date.now();
+    let enviadaSalida = false;
+
+    const marcarSalida = () => {
+      if (enviadaSalida) return;
+      const segundos = Math.round((Date.now() - desde) / 1000);
+      if (segundos <= 0) return;
+      enviadaSalida = true;
+      enviar({ t: 'salida', s: idSesion(), r: rutaActual, sec: segundos });
+    };
+
+    const marcarVista = () => {
+      const params = new URLSearchParams(location.search);
+      rutaActual = location.pathname;
+      desde = Date.now();
+      enviadaSalida = false;
+
+      enviar({
+        t: 'vista',
+        s: idSesion(),
+        r: rutaActual,
+        ti: document.title,
+        rf: document.referrer,
+        us: params.get('utm_source'),
+        um: params.get('utm_medium'),
+        uc: params.get('utm_campaign'),
+        la: (navigator.language || '').slice(0, 12),
+        an: window.innerWidth,
+      });
+    };
+
+    marcarVista();
+
+    /*
+      El enrutador de Astro cambia de página sin recargar, así que sin esto
+      sólo se contaría la primera página de cada visita. Antes de anotar la
+      nueva se cierra el tiempo de la anterior.
+    */
+    document.addEventListener('astro:before-preparation', marcarSalida);
+    document.addEventListener('astro:page-load', () => {
+      if (location.pathname === rutaActual && enviadaSalida === false) return;
+      marcarVista();
+    });
+
+    /*
+      `visibilitychange` y no `unload`: en móvil, cerrar la pestaña o cambiar
+      de aplicación no dispara `unload`, y ahí se pierde justo la mitad de las
+      lecturas. Al volver a primer plano se reinicia el cronómetro.
+    */
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        marcarSalida();
+      } else {
+        desde = Date.now();
+        enviadaSalida = false;
+      }
+    });
+
+    window.addEventListener('pagehide', marcarSalida);
+  })();
+</script>

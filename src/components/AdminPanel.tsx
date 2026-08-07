@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star } from 'lucide-react';
+import {
+  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3,
+} from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
 import { PanelCategorias } from './admin/PanelCategorias';
 import { PanelAjustes } from './admin/PanelAjustes';
 import { PanelPortada } from './admin/PanelPortada';
+import { PanelEstadisticas } from './admin/PanelEstadisticas';
 import type { Categoria } from '../lib/cms/types';
 
 /**
@@ -16,9 +19,10 @@ import type { Categoria } from '../lib/cms/types';
  * consultara por separado se vería desincronizado al crear una nueva.
  */
 
-type Pestana = 'portada' | 'entradas' | 'categorias' | 'publicidad' | 'ajustes';
+type Pestana = 'estadisticas' | 'portada' | 'entradas' | 'categorias' | 'publicidad' | 'ajustes';
 
 const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
+  { id: 'estadisticas', label: 'Estadísticas', icono: <BarChart3 className="w-4 h-4" /> },
   { id: 'portada', label: 'Portada', icono: <Star className="w-4 h-4" /> },
   { id: 'entradas', label: 'Entradas', icono: <FileText className="w-4 h-4" /> },
   { id: 'categorias', label: 'Categorías', icono: <FolderTree className="w-4 h-4" /> },
@@ -28,7 +32,9 @@ const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
 
 export const AdminPanel: React.FC = () => {
   const [autenticado, setAutenticado] = useState<boolean | null>(null);
-  const [pestana, setPestana] = useState<Pestana>('entradas');
+  // Se abre en estadísticas, que es la primera pestaña: tenerla la primera y
+  // abrir en otra distinta desconcierta.
+  const [pestana, setPestana] = useState<Pestana>('estadisticas');
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +107,7 @@ export const AdminPanel: React.FC = () => {
         </p>
       )}
 
+      {pestana === 'estadisticas' && <PanelEstadisticas />}
       {pestana === 'portada' && <PanelPortada />}
       {pestana === 'entradas' && (
         <PanelEntradas categorias={categorias} onCambio={cargarCategorias} />
