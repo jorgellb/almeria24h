@@ -5,6 +5,7 @@ import Footer from '../../components/Footer.astro';
 import { ensureCmsSchema } from '../../lib/cms/schema';
 import { obtenerCategoriaPorSlug } from '../../lib/cms/categorias';
 import { listarEntradas } from '../../lib/cms/entradas';
+import { getNews } from '../../lib/news';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -21,7 +22,38 @@ if (!categoria) {
   return new Response(null, { status: 404, statusText: 'Categoría no encontrada' });
 }
 
-const entradas = await listarEntradas({ soloPublicadas: true, categoriaId: categoria.id, limite: 50 });
+/*
+  El archivo de una sección reúne las dos fuentes: las entradas escritas en el
+  panel y las noticias ingeridas de Almanzora y Almería Hoy que caen en esta
+  categoría. Sin lo segundo, pulsar "SUCESOS" en la portada llevaba a una
+  página vacía pese a haber decenas de noticias de sucesos.
+*/
+const [entradas, noticias] = await Promise.all([
+  listarEntradas({ soloPublicadas: true, categoriaId: categoria.id, limite: 50 }),
+  getNews()
+    .then(({ articles }) => articles.filter((a) => a.category === categoria.slug))
+    .catch(() => []),
+]);
+
+/** Ambas fuentes se normalizan a la misma forma para ordenarlas juntas. */
+const piezas = [
+  ...entradas.map((e) => ({
+    href: `/entrada/${e.slug}`,
+    titulo: e.titulo,
+    entradilla: e.entradilla,
+    imagen: e.imagenUrl,
+    fecha: e.publicadaEn,
+    origen: 'Almería 24h',
+  })),
+  ...noticias.map((n) => ({
+    href: `/noticia/${n.slug}`,
+    titulo: n.title,
+    entradilla: n.subtitle,
+    imagen: n.imageUrl,
+    fecha: n.publishedAt,
+    origen: n.sourceName,
+  })),
+].sort((a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? ''));
 
 const descripcion =
   categoria.metaDescripcion ??
@@ -44,7 +76,7 @@ Astro.response.headers.set(
       Una categoría sin entradas no aporta nada a un buscador y además diluye
       el sitio, así que se marca noindex mientras esté vacía.
     */}
-    {(categoria.noindex || entradas.length === 0) && (
+    {(categoria.noindex || piezas.length === 0) && (
       <meta name="robots" content="noindex, follow" />
     )}
   </Fragment>
@@ -68,21 +100,21 @@ Astro.response.headers.set(
         </p>
       )}
       <p class="mt-3 text-sm text-zinc-500">
-        {entradas.length === 0
+        {piezas.length === 0
           ? 'Todavía no hay entradas en esta sección.'
-          : `${entradas.length} ${entradas.length === 1 ? 'entrada' : 'entradas'}`}
+          : `${piezas.length} ${piezas.length === 1 ? 'noticia' : 'noticias'}`}
       </p>
     </header>
 
-    {entradas.length > 0 && (
+    {piezas.length > 0 && (
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
-        {entradas.map((entrada) => (
+        {piezas.map((pieza) => (
           <article class="group">
-            <a href={`/entrada/${entrada.slug}`} class="block">
-              {entrada.imagenUrl && (
+            <a href={pieza.href} class="block">
+              {pieza.imagen && (
                 <div class="overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900 mb-3">
                   <img
-                    src={entrada.imagenUrl}
+                    src={pieza.imagen}
                     alt=""
                     loading="lazy"
                     class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
@@ -90,20 +122,21 @@ Astro.response.headers.set(
                 </div>
               )}
               <h2 class="font-serif-title text-lg font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-                {entrada.titulo}
+                {pieza.titulo}
               </h2>
-              {entrada.entradilla && (
+              {pieza.entradilla && (
                 <p class="mt-2 font-news-body text-sm text-zinc-600 dark:text-zinc-400 line-clamp-3">
-                  {entrada.entradilla}
+                  {pieza.entradilla}
                 </p>
               )}
               <p class="mt-2 text-[11px] font-mono uppercase text-zinc-500">
-                {entrada.publicadaEn &&
-                  new Date(entrada.publicadaEn).toLocaleDateString('es-ES', {
+                {pieza.fecha &&
+                  new Date(pieza.fecha).toLocaleDateString('es-ES', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
                   })}
+                {' · '}{pieza.origen}
               </p>
             </a>
           </article>

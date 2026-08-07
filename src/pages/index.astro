@@ -3,9 +3,13 @@ import Layout from '../layouts/Layout.astro';
 import { MainApp } from '../components/MainApp';
 import Footer from '../components/Footer.astro';
 import { getNews } from '../lib/news';
+import { seccionesDePortada } from '../lib/cms/portada';
 
 // Se resuelve en el build: cada despliegue congela las noticias del momento.
 const { articles, generatedAt, failedSources } = await getNews();
+
+// Las secciones salen del panel: orden y visibilidad se configuran allí.
+const secciones = await seccionesDePortada();
 
 if (failedSources.length > 0) {
   console.warn(`[build] Portada generada sin: ${failedSources.join(', ')}`);
@@ -25,7 +29,7 @@ const description = lead
     client:load y no client:only: así los titulares salen en el HTML servido
     y Google puede indexar la portada sin ejecutar JavaScript.
   */}
-  <MainApp articles={articles} client:load />
+  <MainApp articles={articles} secciones={secciones} client:load />
   <Footer />
   <meta slot="head" name="last-build" content={generatedAt} />
 </Layout>

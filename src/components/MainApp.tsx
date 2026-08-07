@@ -6,13 +6,16 @@ import { ArticleModal } from './ArticleModal';
 import { AdRail } from './AdRail';
 import { openStudio, toggleRadio, useRadio } from '../lib/radioStore';
 import type { Article } from '../data/newsData';
+import type { SeccionPortada } from '../lib/cms/portada';
 
 interface MainAppProps {
   /** Ingestadas en el build desde Actualidad Almanzora y Almería Hoy. */
   articles: Article[];
+  /** Secciones configuradas en el panel: orden y visibilidad salen de ahí. */
+  secciones: SeccionPortada[];
 }
 
-export const MainApp: React.FC<MainAppProps> = ({ articles }) => {
+export const MainApp: React.FC<MainAppProps> = ({ articles, secciones }) => {
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -52,6 +55,7 @@ export const MainApp: React.FC<MainAppProps> = ({ articles }) => {
         <div className="min-w-0 flex-1 max-w-7xl">
           <NewsPortal
             articles={articles}
+            secciones={secciones}
             onOpenArticle={(art) => setSelectedArticle(art)}
             onOpenRadioStudio={openStudio}
             onToggleRadio={toggleRadio}

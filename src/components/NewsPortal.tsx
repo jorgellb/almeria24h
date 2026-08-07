@@ -6,9 +6,12 @@ import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
 import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
+import type { SeccionPortada } from '../lib/cms/portada';
 
 interface NewsPortalProps {
   articles: Article[];
+  /** Secciones del panel, ya ordenadas y filtradas por visibilidad. */
+  secciones: SeccionPortada[];
   onOpenArticle: (article: Article) => void;
   onOpenRadioStudio: () => void;
   onToggleRadio: () => void;
@@ -21,8 +24,15 @@ interface NewsPortalProps {
 const SUPPORT_COUNT = 4;
 /** Noticias por tanda al pulsar "ver más". */
 const PAGE_SIZE = 12;
-/** Piezas que se muestran dentro de cada bloque de sección. */
+/** Piezas que muestra cada bloque de sección al cargar. */
 const PER_SECTION = 4;
+/** Cuántas añade cada pulsación de "ver más" a cada sección. */
+const PER_SECTION_STEP = 4;
+/**
+ * Mínimo para pintar un bloque. Con una sola noticia el bloque queda
+ * descolgado en una parrilla de cuatro columnas y parece un fallo.
+ */
+const MIN_POR_SECCION = 2;
 
 const CATEGORY_LABELS = new Map(CATEGORIES.map((c) => [c.id, c.label]));
 
@@ -40,6 +50,7 @@ function openUnlessLink(onOpen: () => void) {
 
 export const NewsPortal: React.FC<NewsPortalProps> = ({
   articles,
+  secciones,
   onOpenArticle,
   onOpenRadioStudio,
   onToggleRadio,
@@ -48,6 +59,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   searchQuery
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [porSeccion, setPorSeccion] = useState(PER_SECTION);
 
   const filteredArticles = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -64,6 +76,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
+    setPorSeccion(PER_SECTION);
   }, [selectedCategory, searchQuery]);
 
   const isFrontPage = selectedCategory === 'todas' && !searchQuery.trim();
@@ -82,22 +95,37 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   const support = bodyArticles.slice(1, 1 + SUPPORT_COUNT);
   const rest = bodyArticles.slice(1 + SUPPORT_COUNT);
   const visibleRest = rest.slice(0, visibleCount);
-  const hasMore = rest.length > visibleCount;
 
-  /** En portada el resto se agrupa por sección; filtrando ya hay una sola. */
+  /*
+    Un bloque por cada categoría configurada en el panel, en su orden.
+
+    Antes se agrupaba lo que sobraba y se ordenaba por cantidad, así que el
+    orden de la portada cambiaba cada día según lo que hubieran publicado las
+    fuentes. Ahora cada sección va a buscar SUS noticias más recientes, y las
+    que ya están arriba (apertura y apoyo) no se repiten.
+  */
   const sections = useMemo(() => {
     if (!isFrontPage) return [];
-    const grouped = new Map<CategoryId, Article[]>();
-    for (const article of visibleRest) {
-      const list = grouped.get(article.category) ?? [];
-      list.push(article);
-      grouped.set(article.category, list);
-    }
-    return [...grouped.entries()]
-      .map(([id, items]) => ({ id, label: CATEGORY_LABELS.get(id) ?? id, items }))
-      .filter((section) => section.items.length > 0)
-      .sort((a, b) => b.items.length - a.items.length);
-  }, [visibleRest, isFrontPage]);
+
+    const yaVistas = new Set([lead?.id, ...support.map((a) => a.id)].filter(Boolean));
+
+    return secciones
+      .map((seccion) => ({
+        id: seccion.slug,
+        label: seccion.nombre.toUpperCase(),
+        href: `/seccion/${seccion.slug}`,
+        items: articles
+          .filter(
+            (a) => a.category === seccion.slug && !a.isOpinion && !yaVistas.has(a.id)
+          )
+          .slice(0, porSeccion),
+      }))
+      /*
+        Un bloque con una sola noticia queda descolgado en una parrilla de
+        cuatro columnas, así que se exige un mínimo para pintarlo.
+      */
+      .filter((seccion) => seccion.items.length >= MIN_POR_SECCION);
+  }, [articles, secciones, isFrontPage, lead, support, porSeccion]);
 
   const opinionArticles = useMemo(
     () => articles.filter((a) => a.isOpinion).slice(0, 3),
@@ -131,11 +159,27 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   const nextAd = () => mobileAds[mobileAdIndex++];
 
   const briefs = useMemo(() => {
-    const shown = new Set(visibleRest.map((a) => a.id));
-    support.forEach((a) => shown.add(a.id));
+    const shown = new Set<string>();
     if (lead) shown.add(lead.id);
+    support.forEach((a) => shown.add(a.id));
+    // Lo que ya sale en un bloque de sección no se repite aquí.
+    (isFrontPage ? sections.flatMap((s) => s.items) : visibleRest).forEach((a) =>
+      shown.add(a.id)
+    );
     return articles.filter((a) => !shown.has(a.id) && !a.isOpinion).slice(0, 6);
-  }, [articles, visibleRest, support, lead]);
+  }, [articles, sections, visibleRest, support, lead, isFrontPage]);
+
+  /*
+    Queda material por mostrar si alguna sección tiene más noticias de las que
+    está pintando, o —al filtrar— si la parrilla no ha llegado al final.
+  */
+  const hasMore = isFrontPage
+    ? secciones.some(
+        (seccion) =>
+          articles.filter((a) => a.category === seccion.slug && !a.isOpinion).length >
+          porSeccion
+      )
+    : rest.length > visibleCount;
 
   if (filteredArticles.length === 0) {
     return (
@@ -227,7 +271,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
               {sections.map((section, indiceSeccion) => (
                 <React.Fragment key={section.id}>
                 <section>
-                  <SectionTitle title={section.label} />
+                  <SectionTitle title={section.label} href={section.href} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-6">
                     {section.items.slice(0, PER_SECTION).map((article, index) => (
                       <React.Fragment key={article.id}>
@@ -265,12 +309,20 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           {hasMore && (
             <div className="mt-8 flex justify-center">
               <button
-                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                onClick={() =>
+                  isFrontPage
+                    ? setPorSeccion((prev) => prev + PER_SECTION_STEP)
+                    : setVisibleCount((prev) => prev + PAGE_SIZE)
+                }
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 text-sm font-bold uppercase tracking-wide hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-900 transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 Ver más noticias
-                <span className="font-mono text-xs text-zinc-400">({rest.length - visibleCount})</span>
+                {!isFrontPage && (
+                  <span className="font-mono text-xs text-zinc-400">
+                    ({rest.length - visibleCount})
+                  </span>
+                )}
               </button>
             </div>
           )}
@@ -431,11 +483,30 @@ const Eyebrow: React.FC<{ label: string; timeAgo: string }> = ({ label, timeAgo 
   </div>
 );
 
-const SectionTitle: React.FC<{ title: string; note?: string }> = ({ title, note }) => (
-  <div className="flex items-baseline justify-between border-b border-zinc-900 dark:border-zinc-100 pb-1.5 mb-4">
+const SectionTitle: React.FC<{ title: string; note?: string; href?: string }> = ({
+  title,
+  note,
+  href,
+}) => (
+  <div className="flex items-baseline justify-between gap-3 border-b border-zinc-900 dark:border-zinc-100 pb-1.5 mb-4">
     <h2 className="font-serif-title text-lg md:text-xl font-black uppercase tracking-tight">
-      {title}
+      {href ? (
+        <a href={href} className="hover:text-brand-600 dark:hover:text-brand-500 transition-colors">
+          {title}
+        </a>
+      ) : (
+        title
+      )}
     </h2>
+    {/* Acceso al archivo completo de la sección. */}
+    {href && !note && (
+      <a
+        href={href}
+        className="shrink-0 text-[11px] font-bold uppercase tracking-widest text-zinc-500 hover:text-brand-600 transition-colors"
+      >
+        Ver todo
+      </a>
+    )}
     {note && (
       <span className="text-[11px] font-bold uppercase tracking-widest text-brand-600 dark:text-brand-500">
         {note}
