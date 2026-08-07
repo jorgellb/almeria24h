@@ -9,6 +9,7 @@ import {
   obtenerEntrada,
 } from '../../../lib/cms/entradas';
 import { ErrorValidacion, validarEntrada } from '../../../lib/cms/validar';
+import { pedirReconstruccion } from '../../../lib/cms/reconstruir';
 
 export const prerender = false;
 
@@ -58,7 +59,14 @@ export const POST: APIRoute = async (context) => {
     return json({ error: 'Petición inválida' }, 400);
   }
 
-  return manejar(async () => ({ entrada: await crearEntrada(validarEntrada(cuerpo)) }));
+  return manejar(async () => {
+    const entrada = await crearEntrada(validarEntrada(cuerpo));
+    // Sólo lo publicado cambia la portada; un borrador no la toca.
+    if (entrada.estado === 'publicada') {
+      await pedirReconstruccion(`nueva entrada «${entrada.titulo}»`);
+    }
+    return { entrada };
+  });
 };
 
 export const PUT: APIRoute = async (context) => {
@@ -75,9 +83,19 @@ export const PUT: APIRoute = async (context) => {
   const id = Number(cuerpo.id);
   if (!Number.isInteger(id)) return json({ error: 'Falta el identificador' }, 400);
 
-  return manejar(async () => ({
-    entrada: await actualizarEntrada(id, validarEntrada(cuerpo.datos ?? {})),
-  }));
+  return manejar(async () => {
+    const previa = await obtenerEntrada(id);
+    const entrada = await actualizarEntrada(id, validarEntrada(cuerpo.datos ?? {}));
+
+    /*
+      Se reconstruye si está publicada o si acaba de dejar de estarlo: retirar
+      una entrada de la portada es tan urgente como ponerla.
+    */
+    if (entrada.estado === 'publicada' || previa?.estado === 'publicada') {
+      await pedirReconstruccion(`cambio en «${entrada.titulo}»`);
+    }
+    return { entrada };
+  });
 };
 
 export const DELETE: APIRoute = async (context) => {
@@ -88,7 +106,11 @@ export const DELETE: APIRoute = async (context) => {
   if (!Number.isInteger(id)) return json({ error: 'Falta el identificador' }, 400);
 
   return manejar(async () => {
+    const previa = await obtenerEntrada(id);
     await borrarEntrada(id);
+    if (previa?.estado === 'publicada') {
+      await pedirReconstruccion(`entrada borrada «${previa.titulo}»`);
+    }
     return { ok: true };
   });
 };

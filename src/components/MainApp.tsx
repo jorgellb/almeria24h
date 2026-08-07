@@ -7,15 +7,18 @@ import { AdRail } from './AdRail';
 import { openStudio, toggleRadio, useRadio } from '../lib/radioStore';
 import type { Article } from '../data/newsData';
 import type { SeccionPortada } from '../lib/cms/types';
+import { SLUGS_DESTACADOS, type ContenidoDestacados } from '../lib/destacados';
 
 interface MainAppProps {
   /** Ingestadas en el build desde Actualidad Almanzora y Almería Hoy. */
   articles: Article[];
   /** Secciones configuradas en el panel: orden y visibilidad salen de ahí. */
   secciones: SeccionPortada[];
+  /** Entradas propias de las secciones destacadas, por slug de categoría. */
+  destacados: ContenidoDestacados;
 }
 
-export const MainApp: React.FC<MainAppProps> = ({ articles, secciones }) => {
+export const MainApp: React.FC<MainAppProps> = ({ articles, secciones, destacados }) => {
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -24,8 +27,13 @@ export const MainApp: React.FC<MainAppProps> = ({ articles, secciones }) => {
   // viva entre páginas. Esta isla sólo lee el estado para reflejarlo.
   const { isPlaying } = useRadio();
 
+  // El teletipo es para la actualidad del día: lo que pertenece a una sección
+  // destacada vive sólo en su banda y tampoco pasa por aquí.
   const tickerArticles = useMemo(
-    () => articles.filter((article) => !article.isOpinion).slice(0, 6),
+    () =>
+      articles
+        .filter((article) => !article.isOpinion && !SLUGS_DESTACADOS.has(article.category))
+        .slice(0, 6),
     [articles]
   );
 
@@ -56,6 +64,7 @@ export const MainApp: React.FC<MainAppProps> = ({ articles, secciones }) => {
           <NewsPortal
             articles={articles}
             secciones={secciones}
+            destacados={destacados}
             onOpenArticle={(art) => setSelectedArticle(art)}
             onOpenRadioStudio={openStudio}
             onToggleRadio={toggleRadio}

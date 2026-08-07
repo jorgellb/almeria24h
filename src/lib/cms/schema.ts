@@ -1,5 +1,6 @@
 import { getPool } from '../db';
 import { CATEGORIES } from '../../data/newsData';
+import { BLOQUES_DESTACADOS } from '../destacados';
 
 /**
  * Esquema del gestor de contenidos.
@@ -90,6 +91,25 @@ export async function ensureCmsSchema(): Promise<void> {
       // El label viene en mayúsculas para el menú; aquí se guarda legible.
       semillas.map((c) => capitalizar(c.label)),
       semillas.map((_, index) => (index + 1) * 10),
+    ]
+  );
+
+  /*
+    Las categorías de los bloques destacados de portada. Se siembran igual que
+    las demás para que existan en el panel, tengan su SEO y su archivo en
+    /seccion; lo único distinto es cómo se pintan en la portada, y de eso se
+    encarga la configuración de destacados, no la base.
+
+    `opinion` ya viene en las semillas de arriba, y el `do nothing` la respeta.
+  */
+  await pool.query(
+    `insert into categorias (slug, nombre, orden)
+     select * from unnest($1::text[], $2::text[], $3::int[])
+     on conflict (slug) do nothing`,
+    [
+      BLOQUES_DESTACADOS.map((b) => b.slug),
+      BLOQUES_DESTACADOS.map((b) => b.nombreCategoria),
+      BLOQUES_DESTACADOS.map((_, index) => 100 + index * 10),
     ]
   );
 }

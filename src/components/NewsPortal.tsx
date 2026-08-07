@@ -7,11 +7,20 @@ import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
 import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
+import { BloqueDestacadoPortada } from './BloquesDestacados';
+import {
+  BLOQUES_DESTACADOS,
+  SLUGS_DESTACADOS,
+  type ContenidoDestacados,
+  type PiezaDestacada,
+} from '../lib/destacados';
 
 interface NewsPortalProps {
   articles: Article[];
   /** Secciones del panel, ya ordenadas y filtradas por visibilidad. */
   secciones: SeccionPortada[];
+  /** Entradas propias de los bloques destacados, por slug de categoría. */
+  destacados: ContenidoDestacados;
   onOpenArticle: (article: Article) => void;
   onOpenRadioStudio: () => void;
   onToggleRadio: () => void;
@@ -36,6 +45,35 @@ const MIN_POR_SECCION = 2;
 
 const CATEGORY_LABELS = new Map(CATEGORIES.map((c) => [c.id, c.label]));
 
+/** Bloques de sección corriente entre dos bandas destacadas. */
+const SECCIONES_ENTRE_DESTACADOS = 2;
+/** Piezas que carga cada banda. Cada diseño usa las que le caben. */
+const POR_DESTACADO = 8;
+
+/**
+ * ¿Pertenece esta noticia a una de las secciones destacadas?
+ *
+ * Lo pedido es que ese contenido viva «única y exclusivamente» en su bloque,
+ * así que esta prueba se usa para apartarlo de la apertura, de los bloques
+ * genéricos y de los breves.
+ */
+function esDeBloqueDestacado(article: Article): boolean {
+  return SLUGS_DESTACADOS.has(article.category) || Boolean(article.isOpinion);
+}
+
+/** Noticia ingerida con la misma forma que una entrada propia. */
+function articuloAPieza(article: Article): PiezaDestacada {
+  return {
+    id: article.id,
+    href: `/noticia/${article.slug}`,
+    titulo: article.title,
+    entradilla: article.subtitle,
+    imagen: article.imageUrl,
+    autor: article.author,
+    fecha: article.publishedAt,
+  };
+}
+
 /**
  * Abre el modal salvo que el clic haya salido de un enlace.
  * No usa stopPropagation a propósito: React lo aplica también al evento
@@ -51,6 +89,7 @@ function openUnlessLink(onOpen: () => void) {
 export const NewsPortal: React.FC<NewsPortalProps> = ({
   articles,
   secciones,
+  destacados,
   onOpenArticle,
   onOpenRadioStudio,
   onToggleRadio,
@@ -82,12 +121,14 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   const isFrontPage = selectedCategory === 'todas' && !searchQuery.trim();
 
   /*
-    En portada la opinión sale sólo en Tribuna. Sin esto, una columna aparecía
-    a la vez en el apoyo de la apertura y en el lateral, con foto de retrato
-    entre noticias. Al filtrar por OPINIÓN sí debe verse en el cuerpo.
-    */
+    En portada, el contenido de las secciones destacadas se aparta del flujo
+    normal: cada pieza vive sólo en su banda. Antes esto valía únicamente para
+    la opinión —una columna salía a la vez en el apoyo de la apertura y en el
+    lateral—; ahora vale igual para Mancomunidad, Entrevistas y Fiestas.
+    Al filtrar por una de esas secciones sí debe verse en el cuerpo.
+  */
   const bodyArticles = useMemo(
-    () => (isFrontPage ? filteredArticles.filter((a) => !a.isOpinion) : filteredArticles),
+    () => (isFrontPage ? filteredArticles.filter((a) => !esDeBloqueDestacado(a)) : filteredArticles),
     [filteredArticles, isFrontPage]
   );
 
@@ -110,13 +151,15 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     const yaVistas = new Set([lead?.id, ...support.map((a) => a.id)].filter(Boolean));
 
     return secciones
+      // Las destacadas tienen su propia banda: aquí sólo van las corrientes.
+      .filter((seccion) => !SLUGS_DESTACADOS.has(seccion.slug))
       .map((seccion) => ({
         id: seccion.slug,
         label: seccion.nombre.toUpperCase(),
         href: `/seccion/${seccion.slug}`,
         items: articles
           .filter(
-            (a) => a.category === seccion.slug && !a.isOpinion && !yaVistas.has(a.id)
+            (a) => a.category === seccion.slug && !esDeBloqueDestacado(a) && !yaVistas.has(a.id)
           )
           .slice(0, porSeccion),
       }))
@@ -127,10 +170,72 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       .filter((seccion) => seccion.items.length >= MIN_POR_SECCION);
   }, [articles, secciones, isFrontPage, lead, support, porSeccion]);
 
-  const opinionArticles = useMemo(
-    () => articles.filter((a) => a.isOpinion).slice(0, 3),
-    [articles]
-  );
+  /*
+    Contenido de las bandas destacadas. Cada una reúne las entradas escritas en
+    el panel y las noticias ingeridas que caen en esa categoría, ordenadas por
+    fecha. Sin lo segundo, la banda de Opinión saldría vacía pese a haber
+    columnas publicadas en Almanzora y Almería Hoy.
+  */
+  const bandasDestacadas = useMemo(() => {
+    if (!isFrontPage) return [];
+
+    return BLOQUES_DESTACADOS.map((bloque) => {
+      const propias = destacados[bloque.slug] ?? [];
+
+      const ingeridas = articles
+        .filter((a) =>
+          /*
+            Las columnas llegan marcadas con `isOpinion` y no siempre con la
+            categoría puesta, así que para Opinión vale cualquiera de las dos.
+          */
+          bloque.slug === 'opinion'
+            ? a.isOpinion || a.category === 'opinion'
+            : a.category === bloque.slug
+        )
+        .map(articuloAPieza);
+
+      const piezas = [...propias, ...ingeridas]
+        .sort((a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? ''))
+        .slice(0, POR_DESTACADO);
+
+      return { bloque, piezas };
+    }).filter((banda) => banda.piezas.length > 0);
+  }, [articles, destacados, isFrontPage]);
+
+  /*
+    Bloques corrientes y bandas destacadas en una sola lista, intercaladas.
+
+    Agruparlas todas al final las dejaría fuera de lo que ve la mayoría, y
+    ponerlas todas arriba empujaría las noticias del día tres pantallas abajo.
+    Repartidas, la portada alterna ritmo y ninguna de las dos cosas estorba a
+    la otra. Las que no encajen en el reparto se añaden al final, para que
+    ninguna banda se pierda si hay pocas secciones corrientes.
+  */
+  const elementos = useMemo(() => {
+    const salida: Array<
+      | { tipo: 'seccion'; clave: string; seccion: (typeof sections)[number] }
+      | { tipo: 'destacado'; clave: string; banda: (typeof bandasDestacadas)[number] }
+    > = [];
+
+    let siguiente = 0;
+
+    sections.forEach((seccion, indice) => {
+      salida.push({ tipo: 'seccion', clave: `s-${seccion.id}`, seccion });
+
+      const toca = (indice + 1) % SECCIONES_ENTRE_DESTACADOS === 0;
+      if (toca && siguiente < bandasDestacadas.length) {
+        const banda = bandasDestacadas[siguiente++];
+        salida.push({ tipo: 'destacado', clave: `d-${banda.bloque.slug}`, banda });
+      }
+    });
+
+    while (siguiente < bandasDestacadas.length) {
+      const banda = bandasDestacadas[siguiente++];
+      salida.push({ tipo: 'destacado', clave: `d-${banda.bloque.slug}`, banda });
+    }
+
+    return salida;
+  }, [sections, bandasDestacadas]);
 
   /*
     Los anuncios de móvil son los MISMOS huecos que los raíles de escritorio,
@@ -149,11 +254,13 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   let mobileAdIndex = 0;
   const posicionesCentrales = useMemo(
     () =>
-      calcularPosiciones(sections.length, {
+      // Se reparte sobre la lista COMPLETA, bandas incluidas: contando sólo las
+      // secciones corrientes, los anuncios se apelotonarían en la mitad alta.
+      calcularPosiciones(elementos.length, {
         ...REGLAS_PORTADA,
         maximo: unidadesCentrales.length,
       }),
-    [sections.length, unidadesCentrales.length]
+    [elementos.length, unidadesCentrales.length]
   );
 
   const nextAd = () => mobileAds[mobileAdIndex++];
@@ -166,7 +273,9 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     (isFrontPage ? sections.flatMap((s) => s.items) : visibleRest).forEach((a) =>
       shown.add(a.id)
     );
-    return articles.filter((a) => !shown.has(a.id) && !a.isOpinion).slice(0, 6);
+    return articles
+      .filter((a) => !shown.has(a.id) && !esDeBloqueDestacado(a))
+      .slice(0, 6);
   }, [articles, sections, visibleRest, support, lead, isFrontPage]);
 
   /*
@@ -174,11 +283,13 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     está pintando, o —al filtrar— si la parrilla no ha llegado al final.
   */
   const hasMore = isFrontPage
-    ? secciones.some(
-        (seccion) =>
-          articles.filter((a) => a.category === seccion.slug && !a.isOpinion).length >
-          porSeccion
-      )
+    ? secciones
+        .filter((seccion) => !SLUGS_DESTACADOS.has(seccion.slug))
+        .some(
+          (seccion) =>
+            articles.filter((a) => a.category === seccion.slug && !esDeBloqueDestacado(a))
+              .length > porSeccion
+        )
     : rest.length > visibleCount;
 
   if (filteredArticles.length === 0) {
@@ -268,30 +379,40 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
           {isFrontPage ? (
             <div className="mt-8 space-y-9">
-              {sections.map((section, indiceSeccion) => (
-                <React.Fragment key={section.id}>
-                <section>
-                  <SectionTitle title={section.label} href={section.href} />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-6">
-                    {section.items.slice(0, PER_SECTION).map((article, index) => (
-                      <React.Fragment key={article.id}>
-                        <ThumbCard article={article} onOpen={onOpenArticle} />
-                        {/*
-                          A mitad de sección. En escritorio va oculto, así que
-                          no ocupa celda y no descuadra la parrilla.
-                        */}
-                        {index === 1 && <AdInline slot={nextAd()} />}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                  <AdInline slot={nextAd()} />
-                </section>
+              {elementos.map((elemento, indice) => (
+                <React.Fragment key={elemento.clave}>
+                  {elemento.tipo === 'seccion' ? (
+                    <section>
+                      <SectionTitle
+                        title={elemento.seccion.label}
+                        href={elemento.seccion.href}
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-6">
+                        {elemento.seccion.items.slice(0, PER_SECTION).map((article, index) => (
+                          <React.Fragment key={article.id}>
+                            <ThumbCard article={article} onOpen={onOpenArticle} />
+                            {/*
+                              A mitad de sección. En escritorio va oculto, así
+                              que no ocupa celda y no descuadra la parrilla.
+                            */}
+                            {index === 1 && <AdInline slot={nextAd()} />}
+                          </React.Fragment>
+                        ))}
+                      </div>
+                      <AdInline slot={nextAd()} />
+                    </section>
+                  ) : (
+                    <BloqueDestacadoPortada
+                      bloque={elemento.banda.bloque}
+                      piezas={elemento.banda.piezas}
+                    />
+                  )}
 
-                {/* Publicidad central entre secciones, en las posiciones
-                    que decide la lógica de reparto. */}
-                {posicionesCentrales.includes(indiceSeccion + 1) && (
-                  <AdCentralUnidad indice={posicionesCentrales.indexOf(indiceSeccion + 1)} />
-                )}
+                  {/* Publicidad central entre bloques, en las posiciones
+                      que decide la lógica de reparto. */}
+                  {posicionesCentrales.includes(indice + 1) && (
+                    <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
+                  )}
                 </React.Fragment>
               ))}
             </div>
@@ -362,28 +483,12 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
             </div>
           </div>
 
-          {opinionArticles.length > 0 && (
-            <section>
-              <SectionTitle title="Tribuna" note="Opinión" />
-              <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {opinionArticles.map((op) => (
-                  <li key={op.id} className="py-3 first:pt-0">
-                    <button
-                      onClick={() => onOpenArticle(op)}
-                      className="text-left group w-full"
-                    >
-                      <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
-                        {op.author}
-                      </span>
-                      <span className="mt-0.5 block font-serif-title text-[17px] font-bold leading-snug group-hover:underline">
-                        {op.title}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {/*
+            Aquí había un «Tribuna» con las tres últimas columnas. Se retira
+            porque Opinión ya tiene su propia banda en el cuerpo: mantener las
+            dos enseñaba las mismas firmas dos veces en la misma pantalla, que
+            es justo lo contrario de «única y exclusivamente en su bloque».
+          */}
 
           {briefs.length > 0 && (
             <section>
