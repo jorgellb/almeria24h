@@ -22,6 +22,8 @@ interface NewsPortalProps {
   secciones: SeccionPortada[];
   /** Entradas propias de los bloques destacados, por slug de categoría. */
   destacados: ContenidoDestacados;
+  /** Slug de la apertura fijada en el panel. Vacío = la más reciente. */
+  portadaSlug?: string;
   onOpenArticle: (article: Article) => void;
   selectedCategory: string;
   searchQuery: string;
@@ -96,6 +98,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   articles,
   secciones,
   destacados,
+  portadaSlug,
   onOpenArticle,
   selectedCategory,
   searchQuery
@@ -142,9 +145,37 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     [filteredArticles, isFrontPage]
   );
 
-  const lead = bodyArticles[0];
-  const support = bodyArticles.slice(1, 1 + SUPPORT_COUNT);
-  const rest = bodyArticles.slice(1 + SUPPORT_COUNT);
+  /*
+    Apertura fijada desde el panel.
+
+    Se busca sobre `articles` y no sobre `bodyArticles` a propósito: así se
+    puede abrir con una pieza de Mancomunidad, Entrevistas u Opinión, que están
+    apartadas del flujo normal por tener banda propia. Si la elegida ya no está
+    entre las noticias ingeridas —caducó, o la borraron en el origen— se cae en
+    silencio a la automática, que es preferible a una portada sin apertura.
+  */
+  const fijada = useMemo(
+    () =>
+      isFrontPage && portadaSlug
+        ? articles.find((a) => a.slug === portadaSlug)
+        : undefined,
+    [articles, portadaSlug, isFrontPage]
+  );
+
+  const lead = fijada ?? bodyArticles[0];
+
+  /*
+    Lo demás se calcula quitando la apertura, en vez de cortando por el primer
+    elemento. Con una apertura fijada, la que habría abierto por fecha sigue
+    siendo la más reciente y tiene que aparecer en los titulares de apoyo.
+  */
+  const sinApertura = useMemo(
+    () => bodyArticles.filter((a) => a.id !== lead?.id),
+    [bodyArticles, lead]
+  );
+
+  const support = sinApertura.slice(0, SUPPORT_COUNT);
+  const rest = sinApertura.slice(SUPPORT_COUNT);
   const visibleRest = rest.slice(0, visibleCount);
 
   /*
@@ -202,6 +233,8 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
             ? a.isOpinion || a.category === 'opinion'
             : a.category === bloque.slug
         )
+        // La apertura no se repite en su banda: si abre la portada, abre y ya.
+        .filter((a) => a.id !== lead?.id)
         .map(articuloAPieza);
 
       const piezas = [...propias, ...ingeridas]
@@ -214,7 +247,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       // pintan como rótulo para anunciar la sección.
       (banda) => banda.piezas.length > 0 || banda.bloque.mostrarVacio
     );
-  }, [articles, destacados, isFrontPage]);
+  }, [articles, destacados, isFrontPage, lead]);
 
   /*
     Bloques corrientes y bandas destacadas en una sola lista, intercaladas.

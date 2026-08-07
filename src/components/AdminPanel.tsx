@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings } from 'lucide-react';
+import { LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
 import { PanelCategorias } from './admin/PanelCategorias';
 import { PanelAjustes } from './admin/PanelAjustes';
+import { PanelPortada } from './admin/PanelPortada';
 import type { Categoria } from '../lib/cms/types';
 
 /**
@@ -15,9 +16,10 @@ import type { Categoria } from '../lib/cms/types';
  * consultara por separado se vería desincronizado al crear una nueva.
  */
 
-type Pestana = 'entradas' | 'categorias' | 'publicidad' | 'ajustes';
+type Pestana = 'portada' | 'entradas' | 'categorias' | 'publicidad' | 'ajustes';
 
 const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
+  { id: 'portada', label: 'Portada', icono: <Star className="w-4 h-4" /> },
   { id: 'entradas', label: 'Entradas', icono: <FileText className="w-4 h-4" /> },
   { id: 'categorias', label: 'Categorías', icono: <FolderTree className="w-4 h-4" /> },
   { id: 'publicidad', label: 'Publicidad', icono: <Megaphone className="w-4 h-4" /> },
@@ -99,6 +101,7 @@ export const AdminPanel: React.FC = () => {
         </p>
       )}
 
+      {pestana === 'portada' && <PanelPortada />}
       {pestana === 'entradas' && (
         <PanelEntradas categorias={categorias} onCambio={cargarCategorias} />
       )}

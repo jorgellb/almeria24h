@@ -20,10 +20,15 @@ export interface AjustesSitio {
   logoAltoPie: number;
   /** Código INE del municipio para la predicción de AEMET. */
   aemetMunicipio: string;
+  /**
+   * Slug de la noticia elegida como apertura de portada.
+   * Vacío significa automática: manda la más reciente.
+   */
+  portadaSlug: string;
 }
 
 export type AjusteNumerico = 'logoAltoEscritorio' | 'logoAltoMovil' | 'logoAltoPie';
-export type AjusteTexto = 'aemetMunicipio';
+export type AjusteTexto = 'aemetMunicipio' | 'portadaSlug';
 
 export interface DefinicionAjuste {
   clave: string;
@@ -55,6 +60,21 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
       fallida a AEMET que dejaría la cabecera sin tiempo durante media hora.
     */
     validar: (valor) => (/^\d{5}$/.test(valor.trim()) ? valor.trim() : null),
+  },
+  portadaSlug: {
+    clave: 'portada_slug',
+    porDefecto: '',
+    /*
+      Vacío es un valor legítimo: significa «apertura automática». Si lleva
+      algo, se exige forma de slug para que un pegado accidental —una URL
+      entera, por ejemplo— no deje la portada buscando una noticia que no
+      existe y cayendo en silencio al modo automático.
+    */
+    validar: (valor) => {
+      const limpio = valor.trim();
+      if (limpio === '') return '';
+      return /^[a-z0-9-]{3,160}$/.test(limpio) ? limpio : null;
+    },
   },
 };
 

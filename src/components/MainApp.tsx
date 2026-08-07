@@ -18,9 +18,16 @@ interface MainAppProps {
   secciones: SeccionPortada[];
   /** Entradas propias de las secciones destacadas, por slug de categoría. */
   destacados: ContenidoDestacados;
+  /** Apertura fijada desde el panel. Vacío = la más reciente. */
+  portadaSlug?: string;
 }
 
-export const MainApp: React.FC<MainAppProps> = ({ articles, secciones, destacados }) => {
+export const MainApp: React.FC<MainAppProps> = ({
+  articles,
+  secciones,
+  destacados,
+  portadaSlug,
+}) => {
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -67,6 +74,7 @@ export const MainApp: React.FC<MainAppProps> = ({ articles, secciones, destacado
             articles={articles}
             secciones={secciones}
             destacados={destacados}
+            portadaSlug={portadaSlug}
             onOpenArticle={(art) => setSelectedArticle(art)}
             selectedCategory={selectedCategory}
             searchQuery={searchQuery}

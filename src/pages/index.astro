@@ -5,22 +5,28 @@ import Footer from '../components/Footer.astro';
 import { getNews } from '../lib/news';
 import { seccionesDePortada } from '../lib/cms/portada';
 import { contenidoDestacados } from '../lib/cms/destacadosServidor';
+import { leerAjustes } from '../lib/cms/ajustes';
 
 // Se resuelve en el build: cada despliegue congela las noticias del momento.
 const { articles, generatedAt, failedSources } = await getNews();
 
 // Las secciones salen del panel: orden y visibilidad se configuran allí.
 // Las cuatro destacadas se cargan aparte porque llevan entradas propias.
-const [secciones, destacados] = await Promise.all([
+// Los ajustes traen la apertura fijada a mano, si la hay.
+const [secciones, destacados, ajustes] = await Promise.all([
   seccionesDePortada(),
   contenidoDestacados(),
+  leerAjustes(),
 ]);
 
 if (failedSources.length > 0) {
   console.warn(`[build] Portada generada sin: ${failedSources.join(', ')}`);
 }
 
-const lead = articles[0];
+// La misma apertura que pinta la portada, para que la descripción cuadre.
+const lead =
+  (ajustes.portadaSlug && articles.find((a) => a.slug === ajustes.portadaSlug)) ||
+  articles[0];
 const description = lead
   ? `${lead.title} · Últimas noticias de Almería capital, el Almanzora y la costa, y Radio Actualidad en directo.`
   : 'Últimas noticias de Almería capital, el Almanzora y la costa, y Radio Actualidad en directo.';
@@ -38,6 +44,7 @@ const description = lead
     articles={articles}
     secciones={secciones}
     destacados={destacados}
+    portadaSlug={ajustes.portadaSlug}
     client:load
   />
   <Footer />

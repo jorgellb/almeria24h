@@ -1,0 +1,234 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Check, Loader2, Search, Star, X } from 'lucide-react';
+
+/**
+ * Elección de la apertura de portada.
+ *
+ * Por defecto abre la noticia más reciente. Aquí se puede fijar otra, y la
+ * elegida deja de salir en cualquier otro sitio de la portada: ni en los
+ * titulares de apoyo, ni en su bloque de sección, ni en la lista completa. En
+ * su categoría sigue apareciendo con normalidad.
+ *
+ * Al guardar se pide un despliegue, porque la portada se arma en el build.
+ */
+
+interface Noticia {
+  slug: string;
+  titulo: string;
+  seccion: string;
+  fecha: string;
+  imagen: string;
+  fuente: string;
+}
+
+export const PanelPortada: React.FC = () => {
+  const [noticias, setNoticias] = useState<Noticia[] | null>(null);
+  const [elegida, setElegida] = useState<string>('');
+  const [guardado, setGuardado] = useState<string>('');
+  const [busqueda, setBusqueda] = useState('');
+  const [estado, setEstado] = useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
+  const [mensaje, setMensaje] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      const [rNoticias, rAjustes] = await Promise.all([
+        fetch('/api/admin/noticias'),
+        fetch('/api/admin/ajustes'),
+      ]);
+
+      const dNoticias = await rNoticias.json();
+      const dAjustes = await rAjustes.json();
+
+      if (!rNoticias.ok) throw new Error(dNoticias.error ?? 'No se pudieron cargar las noticias');
+      if (!rAjustes.ok) throw new Error(dAjustes.error ?? 'No se pudieron cargar los ajustes');
+
+      setNoticias(dNoticias.noticias);
+      setElegida(dAjustes.ajustes.portadaSlug ?? '');
+      setGuardado(dAjustes.ajustes.portadaSlug ?? '');
+    } catch (error) {
+      setMensaje((error as Error).message);
+      setEstado('error');
+      setNoticias([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
+  const guardar = async (slug: string) => {
+    setEstado('guardando');
+    setMensaje(null);
+
+    const r = await fetch('/api/admin/ajustes', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ portadaSlug: slug }),
+    });
+    const d = await r.json();
+
+    if (!r.ok) {
+      setEstado('error');
+      setMensaje(d.error ?? 'No se pudo guardar');
+      return;
+    }
+    setElegida(d.ajustes.portadaSlug ?? '');
+    setGuardado(d.ajustes.portadaSlug ?? '');
+    setEstado('guardado');
+  };
+
+  const filtradas = useMemo(() => {
+    if (!noticias) return [];
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return noticias.slice(0, 40);
+    return noticias
+      .filter(
+        (n) => n.titulo.toLowerCase().includes(q) || n.seccion.toLowerCase().includes(q)
+      )
+      .slice(0, 40);
+  }, [noticias, busqueda]);
+
+  if (!noticias) {
+    return (
+      <p className="flex items-center gap-2 text-zinc-500 py-12">
+        <Loader2 className="w-4 h-4 animate-spin" /> Cargando noticias…
+      </p>
+    );
+  }
+
+  const fijada = noticias.find((n) => n.slug === guardado);
+
+  return (
+    <div className="max-w-4xl space-y-5">
+      <div>
+        <h2 className="font-serif-title text-xl font-black">Apertura de portada</h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          La noticia que abre la home. La elegida no vuelve a salir en ningún
+          otro sitio de la portada; en su sección sí aparece.
+        </p>
+      </div>
+
+      {/* Qué hay puesto ahora */}
+      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4">
+        {fijada ? (
+          <div className="flex items-start gap-3">
+            <img
+              src={fijada.imagen}
+              alt=""
+              className="w-24 h-16 shrink-0 rounded object-cover bg-zinc-100 dark:bg-zinc-900"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-brand-600">
+                <Star className="w-3.5 h-3.5 fill-current" /> Fijada a mano
+              </p>
+              <p className="mt-0.5 font-serif-title font-bold leading-snug">{fijada.titulo}</p>
+              <p className="mt-1 text-[11px] font-mono uppercase text-zinc-500">
+                {fijada.seccion} · {fechaLegible(fijada.fecha)}
+              </p>
+            </div>
+            <button
+              onClick={() => guardar('')}
+              disabled={estado === 'guardando'}
+              className="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-red-600 disabled:opacity-50"
+            >
+              <X className="w-4 h-4" /> Quitar
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-zinc-500">
+            <strong className="text-zinc-900 dark:text-zinc-100">Automática.</strong> Abre
+            la noticia más reciente
+            {guardado && ' — la que estaba fijada ya no está entre las últimas'}.
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3">
+        <label className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar entre las últimas noticias…"
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600"
+          />
+        </label>
+
+        {estado === 'guardando' && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+            <Loader2 className="w-4 h-4 animate-spin" /> Guardando…
+          </span>
+        )}
+        {estado === 'guardado' && (
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+            <Check className="w-4 h-4" /> Guardado
+          </span>
+        )}
+        {estado === 'error' && (
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600">
+            <AlertCircle className="w-4 h-4" /> {mensaje}
+          </span>
+        )}
+      </div>
+
+      <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+        {filtradas.map((n) => {
+          const esta = n.slug === elegida;
+          return (
+            <li key={n.slug}>
+              <button
+                onClick={() => guardar(esta ? '' : n.slug)}
+                disabled={estado === 'guardando'}
+                className={`w-full text-left flex items-center gap-3 px-3 py-2.5 transition-colors disabled:opacity-60 ${
+                  esta
+                    ? 'bg-brand-600/10'
+                    : 'hover:bg-zinc-50 dark:hover:bg-zinc-900'
+                }`}
+              >
+                <span
+                  className={`shrink-0 w-5 h-5 rounded-full grid place-items-center border-2 ${
+                    esta ? 'border-brand-600 bg-brand-600 text-white' : 'border-zinc-300 dark:border-zinc-600'
+                  }`}
+                >
+                  {esta && <Check className="w-3 h-3" />}
+                </span>
+                <img
+                  src={n.imagen}
+                  alt=""
+                  loading="lazy"
+                  className="w-16 h-11 shrink-0 rounded object-cover bg-zinc-100 dark:bg-zinc-900"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-serif-title text-sm font-bold leading-snug line-clamp-2">
+                    {n.titulo}
+                  </span>
+                  <span className="mt-0.5 block text-[10px] font-mono uppercase text-zinc-500">
+                    {n.seccion} · {fechaLegible(n.fecha)} · {n.fuente}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+
+        {filtradas.length === 0 && (
+          <li className="px-3 py-8 text-center text-sm text-zinc-500">
+            Sin resultados para “{busqueda}”.
+          </li>
+        )}
+      </ul>
+
+      <p className="text-sm text-zinc-500">
+        La portada se arma al desplegar, así que al elegir una apertura se pide
+        un despliegue automáticamente. Tarda un par de minutos en verse.
+      </p>
+    </div>
+  );
+};
+
+function fechaLegible(iso: string): string {
+  const f = new Date(iso);
+  if (Number.isNaN(f.getTime())) return '';
+  return f.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit' });
+}
