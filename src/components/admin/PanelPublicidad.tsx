@@ -61,7 +61,7 @@ export const PanelPublicidad: React.FC<Props> = ({ onNoAutorizado }) => {
 
       <Columna
         titulo="Carril central"
-        nota="Dentro del cuerpo. Los anchos (970×250) van uno debajo de otro; los pequeños (300×250) forman una tira que pasa de derecha a izquierda."
+        nota="Dentro del cuerpo. Los anchos ocupan todo el ancho de la columna en proporción 970×250: sube la imagen a 1940×500 para que no se vea blanda en pantallas grandes. Los pequeños (300×250) forman una tira que pasa de derecha a izquierda."
         slots={centro}
         onSaved={cargar}
       />

@@ -78,16 +78,21 @@ const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
   <div data-ad-slot={slot.id} data-ad-formato="ancho">
     <Etiqueta />
     {/*
-      La creatividad es 970×250. Se limita a ese ancho pero se deja encoger
-      conservando la proporción: en un móvil de 390px baja a unos 100px de
-      alto, que sigue siendo legible.
+      Ocupa todo el ancho del carril, sin tope.
+
+      Antes se limitaba a los 970px de la creatividad estándar del IAB, y con
+      el carril ya en 1036 quedaban dos franjas muertas a los lados: el banner
+      no llegaba a los bordes y parecía descolocado respecto a las bandas de
+      sección, que sí llegan.
+
+      La proporción 970×250 se mantiene, así que el hueco crece y encoge sin
+      deformar nada: en un móvil de 390px baja a unos 100px de alto y sigue
+      siendo legible. La imagen se estira para llenarlo, de ahí que en el panel
+      se pida el doble de resolución.
     */}
     <div
-      className="mx-auto w-full overflow-hidden rounded-lg"
-      style={{
-        maxWidth: AD_CENTRAL_ANCHO.width,
-        aspectRatio: `${AD_CENTRAL_ANCHO.width} / ${AD_CENTRAL_ANCHO.height}`,
-      }}
+      className="w-full overflow-hidden rounded-lg"
+      style={{ aspectRatio: `${AD_CENTRAL_ANCHO.width} / ${AD_CENTRAL_ANCHO.height}` }}
     >
       <AdCreative slot={slot} />
     </div>
