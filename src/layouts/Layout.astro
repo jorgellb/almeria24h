@@ -34,7 +34,15 @@ const ogImage = image ? new URL(image, selfUrl).href : undefined;
 <!html>
 <html lang="es" class="scroll-smooth">
   <head>
+    {/*
+      Dos capas a propósito. El <style> lleva los valores del build y sirve de
+      red por si la hoja dinámica no llegara. El <link> los pisa con lo que hay
+      guardado ahora mismo, de modo que un cambio en el panel se ve también en
+      la portada, que es estática. Al ser hoja de estilos y no JavaScript, se
+      aplica antes del primer pintado y no hay parpadeo.
+    */}
     <style is:inline set:html={`:root{--logo-alto-escritorio:${ajustes.logoAltoEscritorio}px;--logo-alto-movil:${ajustes.logoAltoMovil}px;--logo-alto-pie:${ajustes.logoAltoPie}px}`} />
+    <link rel="stylesheet" href="/api/estilos.css" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
