@@ -6,6 +6,7 @@
 */
 import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
+import { Logo } from './Logo';
 ---
 
 <footer class="bg-zinc-950 text-zinc-300 border-t-4 border-brand-600 font-sans mt-16 pt-12 pb-28">
@@ -14,8 +15,9 @@ import { DIRECT_STREAM_URL } from '../lib/radioStream';
     <div class="grid grid-cols-1 md:grid-cols-3 gap-10 pb-10 border-b border-zinc-800">
 
       <div class="space-y-4">
-        <a href="/" class="font-serif-title text-3xl font-black text-white uppercase tracking-tight block">
-          Almería <span class="text-brand-500">24h</span>
+        <a href="/" class="block" aria-label="Actualidad Almanzora — ir a portada">
+          {/* El pie siempre es oscuro, así que el logo va invertido fijo. */}
+          <Logo alto={44} className="logo-pie" />
         </a>
         <p class="text-sm text-zinc-400 leading-relaxed font-news-body">
           Periódico digital y radio online de Almería. Reunimos en un solo sitio
@@ -92,7 +94,7 @@ import { DIRECT_STREAM_URL } from '../lib/radioStream';
     </div>
 
     <p class="text-sm text-zinc-500">
-      © 2026 Almería 24h Noticias · Radio Almería 24h
+      © 2026 Almería 24h Noticias · Radio Actualidad
     </p>
 
   </div>

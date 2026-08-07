@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { AdminPanel } from '../components/AdminPanel';
+import { Logo } from '../components/Logo';
 
 /*
   Panel de gestión. Necesita servidor (lee y escribe en la base de datos),
@@ -17,9 +18,7 @@ export const prerender = false;
 
   <div class="max-w-6xl mx-auto px-4 py-8">
     <header class="mb-8">
-      <a href="/" class="font-serif-title text-2xl font-black uppercase tracking-tight">
-        Almería <span class="text-brand-600 dark:text-brand-500">24h</span>
-      </a>
+      <a href="/" class="inline-block"><Logo alto={34} /></a>
       <h1 class="mt-2 font-serif-title text-3xl md:text-4xl font-black">Panel de gestión</h1>
     </header>
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Radio, Search, Moon, Sun, X, Menu, ChevronRight } from 'lucide-react';
 import { CATEGORIES } from '../data/newsData';
+import { Logo } from './Logo';
 
 interface HeaderProps {
   onSearchChange: (query: string) => void;
@@ -84,10 +85,13 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </p>
 
-        <a href="/" onClick={() => onSelectCategory('todas')} className="col-start-2 text-center">
-          <span className="block font-serif-title text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-zinc-950 dark:text-white uppercase leading-none">
-            Almería <span className="text-brand-600 dark:text-brand-500">24h</span>
-          </span>
+        <a
+          href="/"
+          onClick={() => onSelectCategory('todas')}
+          className="col-start-2 flex flex-col items-center"
+          aria-label="Actualidad Almanzora — ir a portada"
+        >
+          <Logo alto={44} className="sm:h-[52px]" />
           <span className="block mt-1 text-[11px] tracking-[0.2em] font-semibold text-zinc-500 dark:text-zinc-400 uppercase">
             Noticias · 105.6 FM
           </span>
@@ -101,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
                 ? 'bg-brand-600 text-white'
                 : 'bg-zinc-900 text-white hover:bg-brand-600 dark:bg-zinc-800'
             }`}
-            title={isRadioPlaying ? 'Pausar la radio' : 'Escuchar Radio Almería 24h'}
+            title={isRadioPlaying ? 'Pausar la radio' : 'Escuchar Radio Actualidad'}
           >
             <span className={`w-1.5 h-1.5 rounded-full bg-white ${isRadioPlaying ? 'animate-pulse' : ''}`} />
             <Radio className="w-4 h-4" />
@@ -198,9 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
       {menuOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-zinc-950 text-white">
           <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800">
-            <span className="font-serif-title text-2xl font-black uppercase tracking-tight">
-              Almería <span className="text-brand-500">24h</span>
-            </span>
+            <Logo alto={34} />
             <button
               onClick={() => setMenuOpen(false)}
               className="p-2 text-zinc-400 hover:text-white"

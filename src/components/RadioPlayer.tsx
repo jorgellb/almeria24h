@@ -64,7 +64,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   const handleShareRadio = () => {
     if (!navigator.clipboard) return;
     navigator.clipboard.writeText(
-      `Escucha Radio Almería 24h Noticias en directo: ${window.location.origin}`
+      `Escucha Radio Actualidad en directo: ${window.location.origin}`
     );
     setCopiedToast(true);
     setTimeout(() => setCopiedToast(false), 3000);
@@ -147,7 +147,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
                 </span>
               </div>
               <h2 className="font-bold text-base sm:text-lg text-white truncate mt-0.5">
-                Radio Almería 24h
+                Radio Actualidad
               </h2>
               <p className="text-xs sm:text-sm text-zinc-400 truncate hidden sm:block">
                 {RADIO_STATION_INFO.currentShow}

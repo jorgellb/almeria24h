@@ -339,7 +339,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
               <span className="text-[11px] font-mono text-zinc-500">105.6 FM</span>
             </div>
             <div>
-              <h2 className="font-serif-title text-xl font-black">Radio Almería 24h</h2>
+              <h2 className="font-serif-title text-xl font-black">Radio Actualidad</h2>
               <p className="text-[11px] text-zinc-400">{RADIO_STATION_INFO.currentShow}</p>
             </div>
             <div className="flex items-center gap-2">

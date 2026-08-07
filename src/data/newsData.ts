@@ -64,7 +64,7 @@ export const CATEGORIES: CategoryDefinition[] = [
  * depende del protocolo de la página y se resuelve en el navegador.
  */
 export const RADIO_STATION_INFO = {
-  name: 'Radio Almería 24h Noticias',
+  name: 'Radio Actualidad',
   frequency: '105.6 FM',
   currentShow: 'Emisión continua Almería 24h',
   presenter: 'Redacción Almería 24h',

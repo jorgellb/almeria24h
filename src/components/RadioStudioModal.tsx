@@ -44,7 +44,7 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
               <span className="text-xs font-bold text-brand-500 tracking-widest uppercase">
                 En directo
               </span>
-              <h2 className="text-2xl font-black tracking-tight">Radio Almería 24h</h2>
+              <h2 className="text-2xl font-black tracking-tight">Radio Actualidad</h2>
             </div>
           </div>
           <button
