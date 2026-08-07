@@ -5,6 +5,7 @@ import { Save, Loader2, Check, AlertCircle, RotateCcw } from 'lucide-react';
 import {
   AJUSTES_POR_DEFECTO,
   LIMITES_AJUSTES,
+  MUNICIPIOS_AEMET,
   TEXTOS_AJUSTES,
   type AjustesSitio,
 } from '../../lib/cms/ajustesTipos';
@@ -74,6 +75,8 @@ export const PanelAjustes: React.FC = () => {
   const municipioValido =
     TEXTOS_AJUSTES.aemetMunicipio.validar(ajustes.aemetMunicipio ?? '') !== null;
 
+  const esConocido = MUNICIPIOS_AEMET.some((m) => m.codigo === ajustes.aemetMunicipio);
+
   return (
     <div className="max-w-2xl space-y-6">
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-5">
@@ -126,7 +129,27 @@ export const PanelAjustes: React.FC = () => {
 
         <label className="block">
           <span className="block text-xs font-bold uppercase tracking-wide text-zinc-500 mb-2">
-            Municipio (código INE)
+            Municipio
+          </span>
+          <select
+            value={esConocido ? ajustes.aemetMunicipio : 'otro'}
+            onChange={(e) => {
+              if (e.target.value !== 'otro') cambiar({ aemetMunicipio: e.target.value });
+            }}
+            className="w-full max-w-xs px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-600"
+          >
+            {MUNICIPIOS_AEMET.map((m) => (
+              <option key={m.codigo} value={m.codigo}>
+                {m.nombre}
+              </option>
+            ))}
+            <option value="otro">Otro (escribir el código)</option>
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="block text-xs font-bold uppercase tracking-wide text-zinc-500 mb-2">
+            O código INE de otro municipio
           </span>
           <input
             type="text"
@@ -138,10 +161,10 @@ export const PanelAjustes: React.FC = () => {
             aria-describedby="ayuda-municipio"
           />
           <span id="ayuda-municipio" className="block mt-2 text-xs text-zinc-500">
-            Cinco dígitos. Almería capital es <code className="font-mono">04013</code>;
-            Huércal-Overa, <code className="font-mono">04053</code>. Puedes ver
-            el de cualquier pueblo en la URL de su página en aemet.es, al final
-            (<code className="font-mono">…-id04013</code>).
+            <strong className="text-red-600">No es el código postal.</strong> El
+            de Vera, por ejemplo, es <code className="font-mono">04100</code> y
+            no 04620. Lo ves al final de la URL de su página en aemet.es
+            (<code className="font-mono">…-id04100</code>).
           </span>
           {!municipioValido && (
             <span className="block mt-2 text-xs font-semibold text-red-600">
@@ -149,6 +172,9 @@ export const PanelAjustes: React.FC = () => {
             </span>
           )}
         </label>
+
+        {/* Comprobación en vivo: dice si AEMET reconoce el municipio. */}
+        <EstadoTiempo />
 
         <p className="text-xs text-zinc-500">
           Hace falta una clave de AEMET en la variable{' '}
@@ -195,6 +221,88 @@ export const PanelAjustes: React.FC = () => {
         Los cambios se aplican en toda la web en menos de un minuto, sin esperar
         a un despliegue.
       </p>
+    </div>
+  );
+};
+
+/**
+ * Qué contesta AEMET ahora mismo.
+ *
+ * Sin esto, un código equivocado se traducía en una cabecera sin tiempo y en
+ * nada más: ni error, ni pista de dónde estaba el fallo. Aquí se ve al momento
+ * si la clave llega y si el municipio existe.
+ */
+const EstadoTiempo: React.FC = () => {
+  const [estado, setEstado] = useState<
+    { cargando: true } | { cargando: false; datos: Record<string, any> }
+  >({ cargando: true });
+
+  const comprobar = useCallback(async () => {
+    setEstado({ cargando: true });
+    try {
+      // Con parámetro variable para saltarse el CDN: si no, tras corregir un
+      // código seguiría enseñando la respuesta antigua durante media hora.
+      const r = await fetch(`/api/tiempo.json?cb=${Date.now()}`);
+      setEstado({ cargando: false, datos: await r.json() });
+    } catch (error) {
+      setEstado({ cargando: false, datos: { motivo: 'red', detalle: (error as Error).message } });
+    }
+  }, []);
+
+  useEffect(() => {
+    comprobar();
+  }, [comprobar]);
+
+  const EXPLICACIONES: Record<string, string> = {
+    'sin-clave':
+      'La web no ve la clave. Revisa que AEMET_API_KEY esté en Vercel y marcada para Production.',
+    'aemet-rechaza':
+      'AEMET rechaza la clave. Suele ser que falta confirmar el correo con el que se activa.',
+    'aemet-sin-datos':
+      'AEMET no reconoce ese municipio. Comprueba que sea el código INE y no el postal.',
+    'aemet-caido': 'AEMET no responde ahora mismo. Suele arreglarse solo.',
+    red: 'No se pudo consultar.',
+  };
+
+  return (
+    <div className="rounded-lg bg-zinc-50 dark:bg-zinc-900 px-4 py-3 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+          Qué responde AEMET
+        </span>
+        <button
+          onClick={comprobar}
+          className="text-xs font-semibold text-brand-600 hover:underline"
+        >
+          Comprobar
+        </button>
+      </div>
+
+      <div className="mt-2">
+        {estado.cargando ? (
+          <span className="inline-flex items-center gap-2 text-zinc-500">
+            <Loader2 className="w-4 h-4 animate-spin" /> Consultando…
+          </span>
+        ) : estado.datos.tiempo ? (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
+            <Check className="w-4 h-4" />
+            {estado.datos.tiempo.municipio}: {estado.datos.tiempo.maxima}° /{' '}
+            {estado.datos.tiempo.minima}° · {estado.datos.tiempo.cielo}
+          </span>
+        ) : (
+          <span className="inline-flex items-start gap-1.5 font-medium text-red-600">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              {EXPLICACIONES[estado.datos.motivo] ?? 'No hay predicción.'}
+              {estado.datos.detalle && (
+                <span className="block mt-0.5 font-mono text-[11px] text-zinc-500">
+                  {estado.datos.detalle}
+                </span>
+              )}
+            </span>
+          </span>
+        )}
+      </div>
     </div>
   );
 };

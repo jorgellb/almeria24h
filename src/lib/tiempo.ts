@@ -42,7 +42,13 @@ export interface ResultadoTiempo {
   detalle?: string;
 }
 
-let cache: { valor: Tiempo; expira: number } | null = null;
+/*
+  La caché guarda el municipio al que corresponde. Sin eso, cambiar el
+  municipio en el panel no surtía efecto hasta media hora después: la consulta
+  miraba la caché antes de fijarse en qué código le estaban pidiendo y devolvía
+  la predicción del municipio anterior.
+*/
+let cache: { codigo: string; valor: Tiempo; expira: number } | null = null;
 
 interface RespuestaInicial {
   estado: number;
@@ -97,9 +103,11 @@ export async function obtenerTiempo(municipio?: string): Promise<ResultadoTiempo
   const clave = env('AEMET_API_KEY')?.trim();
   if (!clave) return { tiempo: null, motivo: 'sin-clave' };
 
-  if (cache && cache.expira > Date.now()) return { tiempo: cache.valor };
-
   const codigo = (municipio || env('AEMET_MUNICIPIO') || MUNICIPIO_POR_DEFECTO).trim();
+
+  if (cache && cache.codigo === codigo && cache.expira > Date.now()) {
+    return { tiempo: cache.valor };
+  }
 
   try {
     const inicial = await pedir<RespuestaInicial>(
@@ -135,7 +143,7 @@ export async function obtenerTiempo(municipio?: string): Promise<ResultadoTiempo
       actualizado: new Date().toISOString(),
     };
 
-    cache = { valor, expira: Date.now() + CACHE_MS };
+    cache = { codigo, valor, expira: Date.now() + CACHE_MS };
     return { tiempo: valor };
   } catch (error) {
     const mensaje = (error as Error).message;
@@ -143,9 +151,10 @@ export async function obtenerTiempo(municipio?: string): Promise<ResultadoTiempo
 
     /*
       Se conserva el último valor bueno aunque haya caducado: mejor una
-      temperatura de hace una hora que un hueco en la cabecera.
+      temperatura de hace una hora que un hueco en la cabecera. Sólo si es del
+      mismo municipio: enseñar el de otro pueblo sería peor que no enseñar nada.
     */
-    if (cache?.valor) return { tiempo: cache.valor };
+    if (cache?.codigo === codigo) return { tiempo: cache.valor };
 
     /*
       401 y 403 significan que la clave no vale: o está mal copiada, o no se

@@ -58,6 +58,25 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
   },
 };
 
+/**
+ * Municipios de la zona de cobertura con su código INE, el que pide AEMET.
+ *
+ * Existe esta lista porque el código INE y el código postal son los dos de
+ * cinco dígitos y se confunden con facilidad: escribir 04620 —el postal de
+ * Vera— pasaba la validación y dejaba la cabecera sin tiempo, sin que nada
+ * dijera por qué. Eligiéndolo de una lista, el error no puede darse.
+ */
+export const MUNICIPIOS_AEMET: Array<{ codigo: string; nombre: string }> = [
+  { codigo: '04013', nombre: 'Almería capital' },
+  { codigo: '04100', nombre: 'Vera' },
+  { codigo: '04053', nombre: 'Huércal-Overa' },
+  { codigo: '04064', nombre: 'Mojácar' },
+  { codigo: '04049', nombre: 'Garrucha' },
+  { codigo: '04035', nombre: 'Cuevas del Almanzora' },
+  { codigo: '04075', nombre: 'Pulpí' },
+  { codigo: '04032', nombre: 'Carboneras' },
+];
+
 export const AJUSTES_POR_DEFECTO: AjustesSitio = {
   ...(Object.fromEntries(
     Object.entries(LIMITES_AJUSTES).map(([nombre, def]) => [nombre, def.porDefecto])
