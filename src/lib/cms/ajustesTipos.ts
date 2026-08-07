@@ -18,7 +18,12 @@ export interface AjustesSitio {
   logoAltoMovil: number;
   /** Alto del logo en el pie. */
   logoAltoPie: number;
+  /** Código INE del municipio para la predicción de AEMET. */
+  aemetMunicipio: string;
 }
+
+export type AjusteNumerico = 'logoAltoEscritorio' | 'logoAltoMovil' | 'logoAltoPie';
+export type AjusteTexto = 'aemetMunicipio';
 
 export interface DefinicionAjuste {
   clave: string;
@@ -27,15 +32,40 @@ export interface DefinicionAjuste {
   maximo: number;
 }
 
-export const LIMITES_AJUSTES: Record<keyof AjustesSitio, DefinicionAjuste> = {
+export interface DefinicionTexto {
+  clave: string;
+  porDefecto: string;
+  /** Devuelve el valor saneado, o null si no vale. */
+  validar: (valor: string) => string | null;
+}
+
+export const LIMITES_AJUSTES: Record<AjusteNumerico, DefinicionAjuste> = {
   logoAltoEscritorio: { clave: 'logo_alto_escritorio', porDefecto: 62, minimo: 28, maximo: 140 },
   logoAltoMovil: { clave: 'logo_alto_movil', porDefecto: 46, minimo: 24, maximo: 90 },
   logoAltoPie: { clave: 'logo_alto_pie', porDefecto: 52, minimo: 24, maximo: 120 },
 };
 
-export const AJUSTES_POR_DEFECTO: AjustesSitio = Object.fromEntries(
-  Object.entries(LIMITES_AJUSTES).map(([nombre, def]) => [nombre, def.porDefecto])
-) as AjustesSitio;
+export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
+  aemetMunicipio: {
+    clave: 'aemet_municipio',
+    porDefecto: '04013', // Almería capital
+    /*
+      El código INE de municipio son exactamente cinco dígitos y los de Almería
+      empiezan por 04. Se filtra aquí para que un dedazo no acabe en una llamada
+      fallida a AEMET que dejaría la cabecera sin tiempo durante media hora.
+    */
+    validar: (valor) => (/^\d{5}$/.test(valor.trim()) ? valor.trim() : null),
+  },
+};
+
+export const AJUSTES_POR_DEFECTO: AjustesSitio = {
+  ...(Object.fromEntries(
+    Object.entries(LIMITES_AJUSTES).map(([nombre, def]) => [nombre, def.porDefecto])
+  ) as Record<AjusteNumerico, number>),
+  ...(Object.fromEntries(
+    Object.entries(TEXTOS_AJUSTES).map(([nombre, def]) => [nombre, def.porDefecto])
+  ) as Record<AjusteTexto, string>),
+};
 
 /** Acota un valor dentro de los límites de su ajuste. */
 export function acotarAjuste(valor: number, def: DefinicionAjuste): number {

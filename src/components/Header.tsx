@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Radio, Search, Moon, Sun, X, Menu, ChevronRight } from 'lucide-react';
 import { CATEGORIES } from '../data/newsData';
 import { Logo } from './Logo';
+import { Tiempo } from './Tiempo';
 
 interface HeaderProps {
   onSearchChange: (query: string) => void;
@@ -80,9 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-7xl mx-auto px-4 py-3 md:py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <p className="hidden md:block text-xs text-zinc-500 dark:text-zinc-400 font-medium">
           {currentDateStr}
-          <span className="block text-[11px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600">
-            Edición Almería 24h
-          </span>
+          <Tiempo className="mt-0.5 flex" />
         </p>
 
         <a
@@ -92,34 +91,42 @@ export const Header: React.FC<HeaderProps> = ({
           aria-label="Actualidad Almanzora — ir a portada"
         >
           <Logo />
-          <span className="block mt-1 text-[11px] tracking-[0.2em] font-semibold text-zinc-500 dark:text-zinc-400 uppercase">
-            Noticias · 105.6 FM
-          </span>
         </a>
 
-        <div className="col-start-3 flex items-center justify-end gap-2">
-          <button
-            onClick={onToggleRadio}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold uppercase tracking-wide transition-colors ${
-              isRadioPlaying
-                ? 'bg-brand-600 text-white'
-                : 'bg-zinc-900 text-white hover:bg-brand-600 dark:bg-zinc-800'
-            }`}
-            title={isRadioPlaying ? 'Pausar la radio' : 'Escuchar Radio Actualidad'}
-          >
-            <span className={`w-1.5 h-1.5 rounded-full bg-white ${isRadioPlaying ? 'animate-pulse' : ''}`} />
-            <Radio className="w-4 h-4" />
-            <span className="hidden sm:inline">{isRadioPlaying ? 'En directo' : 'Escuchar'}</span>
-          </button>
+        {/*
+          El indicativo va debajo del botón de radio, no bajo el logo: junto al
+          «En directo» se lee como lo que es —dónde sintonizar la emisora— y no
+          como un subtítulo del cabecero.
+        */}
+        <div className="col-start-3 flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onToggleRadio}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold uppercase tracking-wide transition-colors ${
+                isRadioPlaying
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-zinc-900 text-white hover:bg-brand-600 dark:bg-zinc-800'
+              }`}
+              title={isRadioPlaying ? 'Pausar la radio' : 'Escuchar Radio Actualidad'}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full bg-white ${isRadioPlaying ? 'animate-pulse' : ''}`} />
+              <Radio className="w-4 h-4" />
+              <span className="hidden sm:inline">{isRadioPlaying ? 'En directo' : 'Escuchar'}</span>
+            </button>
 
-          <button
-            onClick={toggleTheme}
-            title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            className="p-2 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 transition-colors"
-          >
-            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
+            <button
+              onClick={toggleTheme}
+              title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+              aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+              className="p-2 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 transition-colors"
+            >
+              {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            </button>
+          </div>
+
+          <span className="text-[11px] tracking-[0.16em] font-semibold text-zinc-500 dark:text-zinc-400 uppercase whitespace-nowrap">
+            Noticias · 105.6 FM
+          </span>
         </div>
       </div>
 

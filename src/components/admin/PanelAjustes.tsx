@@ -5,6 +5,7 @@ import { Save, Loader2, Check, AlertCircle, RotateCcw } from 'lucide-react';
 import {
   AJUSTES_POR_DEFECTO,
   LIMITES_AJUSTES,
+  TEXTOS_AJUSTES,
   type AjustesSitio,
 } from '../../lib/cms/ajustesTipos';
 
@@ -68,6 +69,11 @@ export const PanelAjustes: React.FC = () => {
     );
   }
 
+  // Se reutiliza el validador de la definición para no tener la regla escrita
+  // en dos sitios que puedan acabar divergiendo.
+  const municipioValido =
+    TEXTOS_AJUSTES.aemetMunicipio.validar(ajustes.aemetMunicipio ?? '') !== null;
+
   return (
     <div className="max-w-2xl space-y-6">
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-5">
@@ -107,45 +113,87 @@ export const PanelAjustes: React.FC = () => {
           onChange={(v) => cambiar({ logoAltoPie: v })}
         />
 
-        <footer className="flex items-center justify-between gap-3 pt-1">
-          <button
-            onClick={() => cambiar(AJUSTES_POR_DEFECTO)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Valores por defecto
-          </button>
-
-          <div className="flex items-center gap-3">
-            {estado === 'guardado' && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
-                <Check className="w-4 h-4" /> Guardado
-              </span>
-            )}
-            {estado === 'error' && (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600">
-                <AlertCircle className="w-4 h-4" /> {mensaje}
-              </span>
-            )}
-            <button
-              onClick={guardar}
-              disabled={estado === 'guardando'}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-brand-600 text-white text-xs font-extrabold uppercase tracking-wide hover:bg-brand-700 disabled:opacity-50"
-            >
-              {estado === 'guardando' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Save className="w-3.5 h-3.5" />
-              )}
-              Guardar
-            </button>
-          </div>
-        </footer>
       </section>
 
+      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+        <div>
+          <h2 className="font-serif-title text-xl font-black">El tiempo</h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            La predicción que sale en la cabecera, junto a la fecha. La sirve
+            AEMET.
+          </p>
+        </div>
+
+        <label className="block">
+          <span className="block text-xs font-bold uppercase tracking-wide text-zinc-500 mb-2">
+            Municipio (código INE)
+          </span>
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={5}
+            value={ajustes.aemetMunicipio}
+            onChange={(e) => cambiar({ aemetMunicipio: e.target.value.replace(/\D/g, '') })}
+            className="w-32 px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-600"
+            aria-describedby="ayuda-municipio"
+          />
+          <span id="ayuda-municipio" className="block mt-2 text-xs text-zinc-500">
+            Cinco dígitos. Almería capital es <code className="font-mono">04013</code>;
+            Huércal-Overa, <code className="font-mono">04053</code>. Puedes ver
+            el de cualquier pueblo en la URL de su página en aemet.es, al final
+            (<code className="font-mono">…-id04013</code>).
+          </span>
+          {!municipioValido && (
+            <span className="block mt-2 text-xs font-semibold text-red-600">
+              Tiene que ser un código de cinco dígitos.
+            </span>
+          )}
+        </label>
+
+        <p className="text-xs text-zinc-500">
+          Hace falta una clave de AEMET en la variable{' '}
+          <code className="font-mono">AEMET_API_KEY</code>. Sin ella la cabecera
+          sale sólo con la fecha, sin dar error.
+        </p>
+      </section>
+
+      <footer className="flex items-center justify-between gap-3">
+        <button
+          onClick={() => cambiar(AJUSTES_POR_DEFECTO)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+        >
+          <RotateCcw className="w-3.5 h-3.5" /> Valores por defecto
+        </button>
+
+        <div className="flex items-center gap-3">
+          {estado === 'guardado' && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+              <Check className="w-4 h-4" /> Guardado
+            </span>
+          )}
+          {estado === 'error' && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600">
+              <AlertCircle className="w-4 h-4" /> {mensaje}
+            </span>
+          )}
+          <button
+            onClick={guardar}
+            disabled={estado === 'guardando' || !municipioValido}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-brand-600 text-white text-xs font-extrabold uppercase tracking-wide hover:bg-brand-700 disabled:opacity-50"
+          >
+            {estado === 'guardando' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Save className="w-3.5 h-3.5" />
+            )}
+            Guardar
+          </button>
+        </div>
+      </footer>
+
       <p className="text-sm text-zinc-500">
-        La portada se construye por adelantado, así que el cambio se ve ahí en el
-        siguiente despliegue —como mucho diez minutos—. Las fichas de noticia y
-        las páginas de sección lo cogen en menos de un minuto.
+        Los cambios se aplican en toda la web en menos de un minuto, sin esperar
+        a un despliegue.
       </p>
     </div>
   );
