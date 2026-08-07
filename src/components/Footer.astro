@@ -8,7 +8,7 @@ import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 import { Logo } from './Logo';
 import RedesSociales from './RedesSociales.astro';
-import { PAGINAS_LEGALES } from '../data/legal';
+import { PAGINAS_LEGALES, DIRECTOR } from '../data/legal';
 ---
 
 <footer class="bg-zinc-950 text-zinc-300 border-t-4 border-brand-600 font-sans mt-16 pt-12 pb-28">
@@ -21,6 +21,21 @@ import { PAGINAS_LEGALES } from '../data/legal';
           {/* El pie siempre es oscuro, así que el logo va invertido fijo. */}
           <Logo variante="pie" className="logo-pie" />
         </a>
+
+        {/*
+          Crédito de dirección, como el de la mancheta de un diario en papel:
+          filete fino, la palabra en versalitas pequeñas y el nombre en la
+          serif del titular. Pegado al logo porque es parte de la identidad
+          de la cabecera, no un dato más de la columna.
+        */}
+        <p class="flex items-baseline gap-3 pt-3 border-t border-zinc-800">
+          <span class="shrink-0 text-[10px] font-bold uppercase tracking-[0.22em] text-zinc-500">
+            Dirección
+          </span>
+          <span class="font-serif-title text-base font-bold text-zinc-100">
+            {DIRECTOR}
+          </span>
+        </p>
         <p class="text-sm text-zinc-400 leading-relaxed font-news-body">
           Periódico digital y radio online de Almería. Reunimos en un solo sitio
           la actualidad de la capital, el Valle del Almanzora y la costa.

@@ -23,6 +23,14 @@ export const TITULAR = {
 export const DOMINIO = 'almerianoticias24h.es';
 
 /**
+ * Quien dirige el medio. Va aquí y no escrito en el pie porque es un dato de
+ * identificación del periódico: si mañana se añade a la ficha del aviso legal
+ * —donde por costumbre figura la dirección de una cabecera— tiene que salir el
+ * mismo nombre en los dos sitios sin depender de acordarse.
+ */
+export const DIRECTOR = 'Miguel Ángel Sánchez';
+
+/**
  * Fecha de la última revisión.
  *
  * Se muestra en las tres páginas: un documento legal sin fecha no permite
