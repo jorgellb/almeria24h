@@ -42,6 +42,51 @@ export async function fetchWordPressArticles(perPage = 30): Promise<Article[]> {
   return posts.map(toArticle).filter((article): article is Article => article !== null);
 }
 
+/**
+ * Categorías de WordPress que alimentan las bandas destacadas de portada.
+ * Los slugs llevan sufijo `-cat` en este WordPress; los nombres visibles son
+ * «Entrevista», «Mancomunidad» y «Opinión».
+ */
+const CATEGORIAS_DESTACADAS = ['entrevista-cat', 'mancomunidad-cat', 'opinion-cat'];
+
+const CATEGORIAS_ENDPOINT = 'https://www.actualidadalmanzora.es/wp-json/wp/v2/categories';
+
+interface WPCategory {
+  id: number;
+  slug: string;
+  name: string;
+}
+
+/**
+ * Trae las últimas piezas de las secciones con banda propia.
+ *
+ * Hace falta porque la ingesta normal se queda en los 30 posts más recientes, y
+ * estas secciones publican con cuentagotas: una entrevista al mes, y la
+ * Mancomunidad a rachas. Con la ingesta corriente sus bandas salían vacías
+ * aunque el medio tuviera decenas de piezas publicadas.
+ *
+ * Se resuelven los identificadores por slug en vez de fijarlos en código: si
+ * alguien recrea una categoría en WordPress, el identificador cambia y el
+ * slug no.
+ */
+export async function fetchWordPressDestacados(porCategoria = 8): Promise<Article[]> {
+  const categorias = await fetchJson<WPCategory[]>(
+    `${CATEGORIAS_ENDPOINT}?slug=${CATEGORIAS_DESTACADAS.join(',')}&per_page=100`
+  );
+
+  if (categorias.length === 0) return [];
+
+  const porCategoriaResultados = await Promise.all(
+    categorias.map(async (categoria) => {
+      const url = `${ENDPOINT}?categories=${categoria.id}&per_page=${porCategoria}&_embed=1&orderby=date&order=desc`;
+      const posts = await fetchJson<WPPost[]>(url);
+      return posts.map(toArticle).filter((a): a is Article => a !== null);
+    })
+  );
+
+  return porCategoriaResultados.flat();
+}
+
 function toArticle(post: WPPost): Article | null {
   const { title, badge } = parseTitle(post.title.rendered);
   if (!title) return null;

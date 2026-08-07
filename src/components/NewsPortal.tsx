@@ -69,7 +69,13 @@ function articuloAPieza(article: Article): PiezaDestacada {
     titulo: article.title,
     entradilla: article.subtitle,
     imagen: article.imageUrl,
-    autor: article.author,
+    /*
+      La mayoría de piezas de Almanzora las firma la cuenta genérica del medio,
+      que la ingesta convierte en el nombre del propio medio. Eso no es una
+      firma: en las bandas salía «ACTUALIDAD ALMANZORA» repetido sobre cada
+      entrevista, sin aportar nada y cortado por la mitad. Mejor sin autor.
+    */
+    autor: article.author === article.sourceName ? null : article.author,
     fecha: article.publishedAt,
   };
 }
@@ -199,7 +205,11 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         .slice(0, POR_DESTACADO);
 
       return { bloque, piezas };
-    }).filter((banda) => banda.piezas.length > 0);
+    }).filter(
+      // Las marcadas con `mostrarVacio` se quedan aunque no tengan nada: se
+      // pintan como rótulo para anunciar la sección.
+      (banda) => banda.piezas.length > 0 || banda.bloque.mostrarVacio
+    );
   }, [articles, destacados, isFrontPage]);
 
   /*

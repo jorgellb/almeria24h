@@ -1,6 +1,6 @@
 import type { Article } from '../data/newsData';
 import { fetchBloggerArticles } from './sources/blogger';
-import { fetchWordPressArticles } from './sources/wordpress';
+import { fetchWordPressArticles, fetchWordPressDestacados } from './sources/wordpress';
 
 export interface NewsBundle {
   articles: Article[];
@@ -21,12 +21,20 @@ export function getNews(): Promise<NewsBundle> {
 }
 
 async function loadNews(): Promise<NewsBundle> {
+  /*
+    Tres peticiones y no dos: además de lo último de cada medio se piden las
+    secciones con banda propia en portada. Publican con cuentagotas —una
+    entrevista al mes, la Mancomunidad a rachas— así que casi nunca entran en
+    los 30 posts recientes y sus bandas salían vacías. Los repetidos los quita
+    `dedupe`, que compara por identificador.
+  */
   const results = await Promise.allSettled([
     fetchWordPressArticles(30),
     fetchBloggerArticles(30),
+    fetchWordPressDestacados(8),
   ]);
 
-  const sourceNames = ['Actualidad Almanzora', 'Almería Hoy'];
+  const sourceNames = ['Actualidad Almanzora', 'Almería Hoy', 'Almanzora (secciones destacadas)'];
   const collected: Article[] = [];
   const failedSources: string[] = [];
 

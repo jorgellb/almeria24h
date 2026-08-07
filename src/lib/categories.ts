@@ -68,6 +68,16 @@ const LABEL_TO_CATEGORY: Record<string, CategoryId> = {
   tribuna: 'opinion',
   editorial: 'opinion',
 
+  /*
+    --- Secciones con banda propia en portada ---
+    Actualidad Almanzora ya las tiene como categorías reales de WordPress, en
+    singular: "Entrevista" y "Mancomunidad". Se aceptan las dos formas por si
+    en algún momento se renombran.
+  */
+  entrevista: 'entrevistas',
+  entrevistas: 'entrevistas',
+  mancomunidad: 'mancomunidad',
+
   // --- Almería capital y área metropolitana ---
   almeria: 'almeria-capital',
   'almeria capital': 'almeria-capital',
@@ -105,8 +115,17 @@ function normalize(label: string): string {
  * Gana la primera coincidencia siguiendo el orden de prioridad de PRIORITY,
  * para que "Sucesos + Antas" no acabe archivado como provincia.
  */
+/*
+  Entrevistas y Mancomunidad van justo detrás de Opinión, y por delante de las
+  secciones temáticas, porque en Almanzora se solapan a menudo y mandan ellas:
+  la entrevista al arqueólogo de El Argar viene con "Entrevista + Mancomunidad"
+  y es una entrevista; el reportaje de los orígenes de Vera viene con "Cultura +
+  Mancomunidad" y es de la Mancomunidad. Sin este orden, las dos acabarían
+  archivadas en la sección genérica y sus bandas saldrían vacías.
+*/
 const PRIORITY: CategoryId[] = [
-  'opinion', 'sucesos', 'deportes', 'politica', 'economia', 'cultura', 'almeria-capital',
+  'opinion', 'entrevistas', 'mancomunidad', 'fiestas',
+  'sucesos', 'deportes', 'politica', 'economia', 'cultura', 'almeria-capital',
 ];
 
 export function resolveCategory(labels: string[], fallback: CategoryId = 'provincia'): CategoryId {

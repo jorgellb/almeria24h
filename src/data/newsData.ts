@@ -6,7 +6,12 @@ export type CategoryId =
   | 'deportes'
   | 'opinion'
   | 'cultura'
-  | 'economia';
+  | 'economia'
+  // Secciones con banda propia en portada. Actualidad Almanzora ya las
+  // categoriza así en WordPress, de modo que se clasifican solas.
+  | 'entrevistas'
+  | 'mancomunidad'
+  | 'fiestas';
 
 export interface Article {
   /** `aa-<id>` para Actualidad Almanzora, `ah-<id>` para Almería Hoy. */

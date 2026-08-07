@@ -30,6 +30,14 @@ export interface BloqueDestacado {
   titulo: string;
   /** Línea de apoyo bajo el título. */
   subtitulo?: string;
+  /**
+   * Pintar la banda aunque no haya nada que enseñar, sólo con su rótulo.
+   *
+   * Por defecto una sección vacía no se pinta: una banda de color con un hueco
+   * dentro llama la atención sobre lo que falta. Se activa cuando interesa que
+   * la sección esté anunciada en portada antes de tener contenido.
+   */
+  mostrarVacio?: boolean;
 }
 
 export const BLOQUES_DESTACADOS: BloqueDestacado[] = [
@@ -61,6 +69,8 @@ export const BLOQUES_DESTACADOS: BloqueDestacado[] = [
     antetitulo: 'Levante Almeriense',
     titulo: 'Fiestas & Celebraciones',
     subtitulo: 'Reportajes fotográficos',
+    // Todavía no hay reportajes, pero la sección se anuncia igual.
+    mostrarVacio: true,
   },
 ];
 

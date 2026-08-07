@@ -23,10 +23,26 @@ interface BloqueProps {
   piezas: PiezaDestacada[];
 }
 
+/**
+ * Entrecomilla el titular de una entrevista, salvo que ya venga entrecomillado.
+ *
+ * Muchos titulares de entrevista se publican ya con la cita dentro —«"Estamos
+ * muy satisfechos…"»— y añadir otro par de comillas encima daba un doble
+ * comillado feo.
+ */
+function comillasSiHacenFalta(titulo: string): string {
+  return /^["“«'']/.test(titulo.trim()) ? titulo : `«${titulo}»`;
+}
+
 export const BloqueDestacadoPortada: React.FC<BloqueProps> = ({ bloque, piezas }) => {
-  // Un bloque vacío no se pinta: una banda de color con un hueco dentro llama
-  // más la atención sobre lo que falta que sobre lo que hay.
-  if (piezas.length === 0) return null;
+  if (piezas.length === 0) {
+    /*
+      Sin contenido hay dos salidas: no pintar nada —una banda de color con un
+      hueco dentro llama la atención sobre lo que falta— o pintar sólo el
+      rótulo, que anuncia la sección sin fingir que ya tiene material.
+    */
+    return bloque.mostrarVacio ? <SoloRotulo bloque={bloque} /> : null;
+  }
 
   switch (bloque.variante) {
     case 'mancomunidad':
@@ -41,6 +57,33 @@ export const BloqueDestacadoPortada: React.FC<BloqueProps> = ({ bloque, piezas }
       return null;
   }
 };
+
+/**
+ * Banda de sólo rótulo, para una sección anunciada pero todavía sin contenido.
+ *
+ * Azul liso y tipografía grande: nada de tarjetas vacías ni de «próximamente»,
+ * que envejecen mal. Enlaza a su archivo, así que el día que haya material se
+ * llega desde aquí.
+ */
+const SoloRotulo: React.FC<{ bloque: BloqueDestacado }> = ({ bloque }) => (
+  <Banda className="bg-brand-600 dark:bg-brand-700 text-white">
+    <a href={`/seccion/${bloque.slug}`} className="group block text-center py-6 sm:py-10">
+      {bloque.antetitulo && (
+        <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-white/70">
+          {bloque.antetitulo}
+        </p>
+      )}
+      <h2 className="mt-2 font-serif-title text-3xl sm:text-5xl font-black leading-[1.05] group-hover:text-white/85 transition-colors">
+        {bloque.titulo}
+      </h2>
+      {bloque.subtitulo && (
+        <p className="mt-3 text-sm sm:text-base font-medium tracking-wide text-white/75">
+          {bloque.subtitulo}
+        </p>
+      )}
+    </a>
+  </Banda>
+);
 
 /**
  * Envoltura común.
@@ -224,7 +267,7 @@ const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
             )}
             <a href={principal.href} className="group block mt-3">
               <h3 className="font-serif-title text-2xl sm:text-[2rem] font-black leading-[1.15] group-hover:text-brand-500 transition-colors">
-                «{principal.titulo}»
+                {comillasSiHacenFalta(principal.titulo)}
               </h3>
             </a>
             {principal.entradilla && (
@@ -263,7 +306,13 @@ const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
                         {pieza.autor}
                       </span>
                     )}
-                    <span className="block font-serif-title text-sm font-bold leading-snug line-clamp-2 group-hover:text-brand-500 transition-colors">
+                    {/*
+                      Sin `block`: `line-clamp` necesita fijar el display él
+                      mismo, y con `block` al lado gana el segundo que salga en
+                      la hoja de estilos, así que el recorte no se aplicaba y
+                      los titulares largos ocupaban cinco líneas.
+                    */}
+                    <span className="font-serif-title text-sm font-bold leading-snug line-clamp-2 group-hover:text-brand-500 transition-colors">
                       {pieza.titulo}
                     </span>
                   </span>
@@ -311,7 +360,11 @@ const Opinion: React.FC<BloqueProps> = ({ bloque, piezas }) => (
                 )}
               </span>
               <span className="min-w-0">
-                <span className="block text-[11px] font-bold uppercase tracking-[0.15em] text-amber-900 dark:text-amber-500 truncate">
+                {/*
+                  Sin recorte: una firma cortada a mitad («J. A. Sáez C…») se
+                  lee como un fallo. Cabe en dos líneas y se acabó.
+                */}
+                <span className="text-[11px] font-bold uppercase tracking-[0.15em] leading-tight text-amber-900 dark:text-amber-500 line-clamp-2">
                   {pieza.autor ?? 'Redacción'}
                 </span>
                 <span className="block text-[10px] font-mono uppercase text-zinc-500">
@@ -401,7 +454,7 @@ const FotoFiesta: React.FC<{ pieza: PiezaDestacada; destacada?: boolean }> = ({
 
     <span className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
       <span
-        className={`block font-serif-title font-bold leading-snug drop-shadow-sm ${
+        className={`font-serif-title font-bold leading-snug drop-shadow-sm ${
           destacada ? 'text-lg sm:text-2xl line-clamp-3' : 'text-[13px] line-clamp-2'
         }`}
       >
