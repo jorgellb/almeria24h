@@ -35,12 +35,10 @@ interface NewsPortalProps {
  * sola y que todo lo demás bajara.
  */
 const SUPPORT_COUNT = 6;
-/** Noticias por tanda al pulsar "ver más". */
+/** Noticias por tanda al pulsar "ver más" con una sección filtrada. */
 const PAGE_SIZE = 12;
-/** Piezas que muestra cada bloque de sección al cargar. */
+/** Piezas que muestra cada bloque de sección. */
 const PER_SECTION = 4;
-/** Cuántas añade cada pulsación de "ver más" a cada sección. */
-const PER_SECTION_STEP = 4;
 /**
  * Mínimo para pintar un bloque. Con una sola noticia el bloque queda
  * descolgado en una parrilla de cuatro columnas y parece un fallo.
@@ -103,7 +101,14 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   searchQuery
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [porSeccion, setPorSeccion] = useState(PER_SECTION);
+  /*
+    En portada, «ver más» despliega de una vez todo lo que queda por enseñar,
+    en orden de fecha. Antes iba sumando cuatro piezas a cada bloque de
+    sección, y con eso una noticia de hace tres días podía no aparecer nunca
+    si su sección tenía poco movimiento: quedaba enterrada sin manera de
+    llegar a ella desde la portada.
+  */
+  const [mostrarTodas, setMostrarTodas] = useState(false);
 
   const filteredArticles = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -120,7 +125,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-    setPorSeccion(PER_SECTION);
+    setMostrarTodas(false);
   }, [selectedCategory, searchQuery]);
 
   const isFrontPage = selectedCategory === 'todas' && !searchQuery.trim();
@@ -166,14 +171,14 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           .filter(
             (a) => a.category === seccion.slug && !esDeBloqueDestacado(a) && !yaVistas.has(a.id)
           )
-          .slice(0, porSeccion),
+          .slice(0, PER_SECTION),
       }))
       /*
         Un bloque con una sola noticia queda descolgado en una parrilla de
         cuatro columnas, así que se exige un mínimo para pintarlo.
       */
       .filter((seccion) => seccion.items.length >= MIN_POR_SECCION);
-  }, [articles, secciones, isFrontPage, lead, support, porSeccion]);
+  }, [articles, secciones, isFrontPage, lead, support]);
 
   /*
     Contenido de las bandas destacadas. Cada una reúne las entradas escritas en
@@ -274,19 +279,43 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
   const nextAd = () => mobileAds[mobileAdIndex++];
 
+  /**
+   * Todo lo que queda por enseñar en portada, de más reciente a más antigua.
+   *
+   * Se descuenta lo que ya sale arriba —apertura, apoyo, bloques de sección y
+   * bandas destacadas— para no repetir nada, y se descartan las piezas con
+   * fecha futura: una noticia programada para mañana no puede aparecer hoy.
+   *
+   * El orden se fuerza aquí aunque la ingesta ya venga ordenada: esta lista es
+   * lo único que garantiza que una noticia se pueda alcanzar desde la portada,
+   * y no debe depender de que otro módulo mantenga su orden.
+   */
+  const restantes = useMemo(() => {
+    if (!isFrontPage) return [];
+
+    const yaVistas = new Set<string>();
+    if (lead) yaVistas.add(lead.id);
+    support.forEach((a) => yaVistas.add(a.id));
+    sections.forEach((s) => s.items.forEach((a) => yaVistas.add(a.id)));
+    bandasDestacadas.forEach((b) => b.piezas.forEach((p) => yaVistas.add(p.id)));
+
+    const ahora = Date.now();
+
+    return articles
+      .filter((a) => !yaVistas.has(a.id))
+      .filter((a) => !esDeBloqueDestacado(a))
+      .filter((a) => {
+        const fecha = Date.parse(a.publishedAt);
+        return Number.isNaN(fecha) || fecha <= ahora;
+      })
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  }, [articles, isFrontPage, lead, support, sections, bandasDestacadas]);
+
   /*
-    Queda material por mostrar si alguna sección tiene más noticias de las que
-    está pintando, o —al filtrar— si la parrilla no ha llegado al final.
+    Queda material por mostrar si sobra alguna noticia sin colocar, o —al
+    filtrar— si la parrilla no ha llegado al final.
   */
-  const hasMore = isFrontPage
-    ? secciones
-        .filter((seccion) => !SLUGS_DESTACADOS.has(seccion.slug))
-        .some(
-          (seccion) =>
-            articles.filter((a) => a.category === seccion.slug && !esDeBloqueDestacado(a))
-              .length > porSeccion
-        )
-    : rest.length > visibleCount;
+  const hasMore = isFrontPage ? restantes.length > 0 : rest.length > visibleCount;
 
   if (filteredArticles.length === 0) {
     return (
@@ -431,23 +460,40 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         </div>
       )}
 
-      {hasMore && (
+      {/*
+        Todo lo que quedaba, en orden de fecha. Se despliega de una vez: es la
+        red de seguridad que garantiza que ninguna noticia publicada quede
+        inalcanzable desde la portada.
+      */}
+      {isFrontPage && mostrarTodas && restantes.length > 0 && (
+        <section className="mt-9">
+          <SectionTitle title="Todas las noticias" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
+            {restantes.map((article, index) => (
+              <React.Fragment key={article.id}>
+                <ThumbCard article={article} onOpen={onOpenArticle} />
+                {index % 4 === 3 && <AdInline slot={nextAd()} />}
+              </React.Fragment>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {hasMore && !(isFrontPage && mostrarTodas) && (
         <div className="mt-8 flex justify-center">
           <button
             onClick={() =>
               isFrontPage
-                ? setPorSeccion((prev) => prev + PER_SECTION_STEP)
+                ? setMostrarTodas(true)
                 : setVisibleCount((prev) => prev + PAGE_SIZE)
             }
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 text-sm font-bold uppercase tracking-wide hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-900 transition-colors"
           >
             <Plus className="w-4 h-4" />
             Ver más noticias
-            {!isFrontPage && (
-              <span className="font-mono text-xs text-zinc-400">
-                ({rest.length - visibleCount})
-              </span>
-            )}
+            <span className="font-mono text-xs text-zinc-400">
+              ({isFrontPage ? restantes.length : rest.length - visibleCount})
+            </span>
           </button>
         </div>
       )}
