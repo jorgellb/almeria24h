@@ -1,0 +1,319 @@
+---
+import Legal from '../../layouts/Legal.astro';
+import { TITULAR, DOMINIO, DOMICILIO_COMPLETO } from '../../data/legal';
+
+/*
+  Política de privacidad conforme al RGPD.
+
+  El texto de partida citaba la LOPD 15/1999 y el RD 1720/2007, derogados
+  desde 2018, y le faltaba casi todo lo que el artículo 13 del Reglamento
+  exige decir: base jurídica de cada tratamiento, plazos de conservación,
+  encargados, transferencias fuera de la UE y derecho a reclamar ante la
+  Agencia. Se reescribe entero con esa estructura.
+
+  Se describe lo que la web hace DE VERDAD. El original declaraba Google
+  Analytics con cookies de terceros, que aquí no se usa: declarar un
+  tratamiento inexistente obliga a un consentimiento que no hace falta, y
+  además es información falsa en un documento cuya razón de ser es no darla.
+*/
+
+const secciones = [
+  { id: 'resumen', titulo: 'En dos líneas' },
+  { id: 'responsable', titulo: 'Responsable del tratamiento' },
+  { id: 'tratamientos', titulo: 'Qué datos se tratan y para qué' },
+  { id: 'medicion', titulo: 'Medición de audiencia' },
+  { id: 'origen', titulo: 'De dónde salen los datos' },
+  { id: 'conservacion', titulo: 'Cuánto se conservan' },
+  { id: 'destinatarios', titulo: 'Quién más los ve' },
+  { id: 'transferencias', titulo: 'Transferencias fuera de la UE' },
+  { id: 'derechos', titulo: 'Tus derechos' },
+  { id: 'reclamacion', titulo: 'Reclamar ante la Agencia' },
+  { id: 'seguridad', titulo: 'Seguridad' },
+  { id: 'menores', titulo: 'Menores de edad' },
+  { id: 'cambios', titulo: 'Cambios en esta política' },
+];
+---
+
+<Legal
+  titulo="Política de privacidad"
+  descripcion={`Cómo trata ${TITULAR.razonSocial} los datos personales de quienes visitan ${DOMINIO}, conforme al RGPD.`}
+  entradilla="Qué datos tratamos, con qué base legal, durante cuánto tiempo y cómo puedes ejercer tus derechos."
+  secciones={secciones}
+>
+  <section id="resumen">
+    <div class="rounded-xl bg-brand-600/8 dark:bg-brand-500/10 border border-brand-600/25 p-5">
+      <p class="numero">Resumen</p>
+      <h2 class="mt-1">En dos líneas</h2>
+      <p>
+        Para leer esta web no hace falta darnos ningún dato. No usamos cookies
+        publicitarias, no hay Google Analytics y no guardamos tu dirección IP:
+        la medición de audiencia es propia y anónima. Sólo tratamos datos
+        personales si nos escribes tú.
+      </p>
+    </div>
+  </section>
+
+  <section id="responsable">
+    <p class="numero">01</p>
+    <h2>Responsable del tratamiento</h2>
+    <div class="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+      <dl class="divide-y divide-zinc-200 dark:divide-zinc-800 text-sm">
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Responsable</dt>
+          <dd class="sm:col-span-2 font-semibold">{TITULAR.razonSocial}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">N.I.F.</dt>
+          <dd class="sm:col-span-2 font-mono">{TITULAR.nif}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Domicilio</dt>
+          <dd class="sm:col-span-2">{DOMICILIO_COMPLETO}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Contacto</dt>
+          <dd class="sm:col-span-2">
+            <a href="/contacto">Formulario de contacto</a> o correo postal al
+            domicilio indicado.
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="tratamientos">
+    <p class="numero">02</p>
+    <h2>Qué datos se tratan y para qué</h2>
+
+    <h3 class="mt-5 font-serif-title text-lg font-bold">Si nos escribes</h3>
+    <p>
+      Cuando te pones en contacto con la redacción tratamos los datos que nos
+      facilites —normalmente tu nombre, tu dirección de correo y el contenido
+      del mensaje— con la única finalidad de atender tu consulta, tu aportación
+      informativa o tu solicitud de rectificación.
+    </p>
+    <ul>
+      <li>
+        <strong>Base jurídica:</strong> tu consentimiento al enviarnos el
+        mensaje, y nuestro interés legítimo en responder a quien nos escribe
+        (artículo 6.1.a y 6.1.f del RGPD).
+      </li>
+      <li>
+        <strong>Consecuencia de no facilitarlos:</strong> no podríamos
+        responderte.
+      </li>
+    </ul>
+
+    <h3 class="mt-6 font-serif-title text-lg font-bold">Si nos envías información para publicar</h3>
+    <p>
+      Si nos haces llegar una noticia, una fotografía o una carta destinada a
+      publicarse, trataremos los datos necesarios para su edición y difusión,
+      amparados en la libertad de información del artículo 20 de la
+      Constitución y en el interés legítimo del ejercicio periodístico.
+    </p>
+
+    <h3 class="mt-6 font-serif-title text-lg font-bold">Si eres anunciante</h3>
+    <p>
+      Tratamos los datos de contacto y facturación necesarios para gestionar la
+      relación comercial, con base en la ejecución del contrato y en el
+      cumplimiento de nuestras obligaciones fiscales y contables.
+    </p>
+
+    <h3 class="mt-6 font-serif-title text-lg font-bold">Si sólo lees la web</h3>
+    <p>
+      No se te pide ningún dato ni hace falta registrarse. Lo único que se
+      recoge es la medición de audiencia que se explica en el punto siguiente,
+      y que está diseñada para no identificarte.
+    </p>
+  </section>
+
+  <section id="medicion">
+    <p class="numero">03</p>
+    <h2>Medición de audiencia</h2>
+    <p>
+      Esta web mide sus visitas con un sistema propio, alojado en nuestra
+      propia infraestructura. <strong>No utiliza Google Analytics ni ninguna
+      herramienta de terceros</strong>, y no instala cookies para medir.
+    </p>
+    <p>Funciona así:</p>
+    <ul>
+      <li>
+        Tu dirección IP se recibe —como en cualquier petición a cualquier web—
+        y se emplea en ese instante para deducir el país y para calcular un
+        identificador cifrado. <strong>No se almacena en ningún momento.</strong>
+      </li>
+      <li>
+        Ese identificador se genera con una clave que <strong>cambia cada
+        día</strong>, de modo que el mismo navegador produce un valor distinto
+        mañana. Permite contar cuántas personas distintas nos visitan en una
+        jornada, pero impide seguir a nadie a lo largo del tiempo.
+      </li>
+      <li>
+        Se registran además la página vista, el tiempo que permanece abierta, la
+        web desde la que llegaste, el navegador, el sistema operativo, el tipo
+        de dispositivo, el idioma y el país. Nada de eso permite identificarte.
+      </li>
+      <li>
+        <strong>Base jurídica:</strong> nuestro interés legítimo en conocer la
+        audiencia del medio y mejorar sus contenidos (artículo 6.1.f del RGPD),
+        con un impacto mínimo sobre tu privacidad por el propio diseño del
+        sistema.
+      </li>
+    </ul>
+    <p>
+      Puedes consultar el detalle técnico en la
+      <a href="/legal/politica-de-cookies/">política de cookies</a>.
+    </p>
+  </section>
+
+  <section id="origen">
+    <p class="numero">04</p>
+    <h2>De dónde salen los datos</h2>
+    <p>
+      Todos los datos personales que tratamos proceden directamente de ti. No
+      compramos bases de datos ni obtenemos información de terceros para
+      perfilarte.
+    </p>
+    <p>
+      Las noticias que reproducimos de nuestras cabeceras pueden contener datos
+      de personas mencionadas en la información. Ese tratamiento se ampara en la
+      libertad de información y respeta los límites del derecho al honor, la
+      intimidad y la propia imagen.
+    </p>
+  </section>
+
+  <section id="conservacion">
+    <p class="numero">05</p>
+    <h2>Cuánto se conservan</h2>
+    <ul>
+      <li>
+        <strong>Consultas y mensajes:</strong> el tiempo necesario para
+        atenderlos y, después, durante los plazos de prescripción de posibles
+        responsabilidades.
+      </li>
+      <li>
+        <strong>Datos de facturación:</strong> los plazos que exigen la
+        normativa fiscal y mercantil, actualmente de seis años.
+      </li>
+      <li>
+        <strong>Registros de audiencia:</strong> 400 días, tras los cuales se
+        borran automáticamente. No contienen datos identificativos.
+      </li>
+    </ul>
+  </section>
+
+  <section id="destinatarios">
+    <p class="numero">06</p>
+    <h2>Quién más los ve</h2>
+    <p>
+      No cedemos datos personales a terceros, salvo obligación legal. Sí
+      contamos con proveedores que acceden a ellos para prestarnos servicio, con
+      contrato de encargado de tratamiento:
+    </p>
+    <ul>
+      <li>
+        <strong>Vercel Inc.</strong> — alojamiento y distribución de la web.
+      </li>
+      <li>
+        <strong>Aiven Ltd.</strong> — servicio de base de datos, donde residen
+        los contenidos y los registros de audiencia.
+      </li>
+      <li>
+        <strong>Google Ireland Ltd.</strong> — únicamente cuando un anuncio
+        incluye un vídeo de YouTube, que se inserta en su modo sin cookies de
+        seguimiento.
+      </li>
+    </ul>
+  </section>
+
+  <section id="transferencias">
+    <p class="numero">07</p>
+    <h2>Transferencias fuera de la Unión Europea</h2>
+    <p>
+      Algunos de nuestros proveedores son empresas estadounidenses o con
+      infraestructura fuera del Espacio Económico Europeo. Estas transferencias
+      se amparan en las cláusulas contractuales tipo aprobadas por la Comisión
+      Europea y, en su caso, en el Marco de Privacidad de Datos UE-EE. UU.
+    </p>
+  </section>
+
+  <section id="derechos">
+    <p class="numero">08</p>
+    <h2>Tus derechos</h2>
+    <p>Puedes ejercer en cualquier momento los siguientes derechos:</p>
+    <ul>
+      <li><strong>Acceso:</strong> saber qué datos tuyos tratamos.</li>
+      <li><strong>Rectificación:</strong> corregir los que sean inexactos.</li>
+      <li><strong>Supresión:</strong> pedir que los borremos.</li>
+      <li>
+        <strong>Limitación:</strong> pedir que los conservemos pero dejemos de
+        usarlos mientras se resuelve una discrepancia.
+      </li>
+      <li>
+        <strong>Oposición:</strong> oponerte a los tratamientos basados en
+        nuestro interés legítimo, incluida la medición de audiencia.
+      </li>
+      <li>
+        <strong>Portabilidad:</strong> recibir tus datos en un formato de uso
+        común.
+      </li>
+    </ul>
+    <p>
+      Para ejercerlos, escríbenos por la <a href="/contacto">vía de contacto</a>
+      o por correo postal al domicilio del responsable, indicando qué derecho
+      quieres ejercer y acompañando un documento que acredite tu identidad.
+      Responderemos en el plazo de un mes.
+    </p>
+    <p>
+      Ten en cuenta que, sobre los registros de audiencia, no podemos atender un
+      derecho de acceso o supresión individual: al no guardarse tu IP y cambiar
+      el identificador cada día, <strong>no existe forma de localizar cuáles
+      son tus registros</strong>. Es una consecuencia directa de haber diseñado
+      el sistema para no identificar a nadie.
+    </p>
+  </section>
+
+  <section id="reclamacion">
+    <p class="numero">09</p>
+    <h2>Reclamar ante la Agencia</h2>
+    <p>
+      Si consideras que no hemos atendido correctamente tus derechos, puedes
+      presentar una reclamación ante la Agencia Española de Protección de Datos,
+      con domicilio en la calle Jorge Juan 6, 28001 Madrid, y sede electrónica
+      en
+      <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">aepd.es</a>.
+    </p>
+  </section>
+
+  <section id="seguridad">
+    <p class="numero">10</p>
+    <h2>Seguridad</h2>
+    <p>
+      Aplicamos medidas técnicas y organizativas para proteger los datos: la web
+      se sirve íntegramente cifrada con HTTPS, la conexión con la base de datos
+      va cifrada y verificada por certificado, y el acceso a la administración
+      del sitio está restringido y protegido por contraseña.
+    </p>
+  </section>
+
+  <section id="menores">
+    <p class="numero">11</p>
+    <h2>Menores de edad</h2>
+    <p>
+      Los contenidos del Portal son de interés general y no están dirigidos
+      específicamente a menores. No recabamos conscientemente datos de menores
+      de catorce años. Si detectamos que hemos recibido datos de un menor sin el
+      consentimiento de quien ejerza su tutela, los suprimiremos.
+    </p>
+  </section>
+
+  <section id="cambios">
+    <p class="numero">12</p>
+    <h2>Cambios en esta política</h2>
+    <p>
+      Esta política puede actualizarse para adaptarla a cambios normativos o a
+      nuevos servicios del Portal. La versión vigente es siempre la publicada en
+      esta página, con su fecha de revisión al principio.
+    </p>
+  </section>
+</Legal>

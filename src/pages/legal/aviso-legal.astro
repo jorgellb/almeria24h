@@ -1,0 +1,249 @@
+---
+import Legal from '../../layouts/Legal.astro';
+import { TITULAR, DOMINIO, DOMICILIO_COMPLETO } from '../../data/legal';
+
+/*
+  Aviso legal: la parte de la LSSI. Identifica quién está detrás de la web y
+  bajo qué condiciones se usa.
+
+  Va aparte de la política de privacidad a propósito. El texto de partida era
+  el mismo documento repetido con dos títulos distintos, y no lo son: este
+  responde a la Ley 34/2002, y el de privacidad al Reglamento europeo de
+  protección de datos. Mezclarlos deja las dos obligaciones a medias.
+*/
+
+const secciones = [
+  { id: 'titular', titulo: 'Titular del sitio' },
+  { id: 'objeto', titulo: 'Objeto' },
+  { id: 'usuarios', titulo: 'Condición de usuario' },
+  { id: 'uso', titulo: 'Uso del portal' },
+  { id: 'contenidos', titulo: 'Origen de los contenidos' },
+  { id: 'propiedad', titulo: 'Propiedad intelectual' },
+  { id: 'responsabilidad', titulo: 'Exclusión de responsabilidad' },
+  { id: 'enlaces', titulo: 'Enlaces a terceros' },
+  { id: 'exclusion', titulo: 'Derecho de exclusión' },
+  { id: 'modificaciones', titulo: 'Modificaciones' },
+  { id: 'ley', titulo: 'Legislación y jurisdicción' },
+];
+---
+
+<Legal
+  titulo="Aviso legal"
+  descripcion={`Aviso legal y condiciones generales de uso de ${DOMINIO}, portal de ${TITULAR.razonSocial}.`}
+  entradilla="Quién es responsable de esta web, qué puedes hacer en ella y qué no, y a qué te comprometes al usarla."
+  secciones={secciones}
+>
+  <section id="titular">
+    <p class="numero">01</p>
+    <h2>Titular del sitio</h2>
+    <p>
+      En cumplimiento del deber de información del artículo 10 de la Ley
+      34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y
+      de Comercio Electrónico, se hacen constar los siguientes datos:
+    </p>
+
+    <div class="mt-5 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+      <dl class="divide-y divide-zinc-200 dark:divide-zinc-800 text-sm">
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Titular</dt>
+          <dd class="sm:col-span-2 font-semibold">{TITULAR.razonSocial}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Nombre comercial</dt>
+          <dd class="sm:col-span-2">{TITULAR.nombreComercial}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">N.I.F.</dt>
+          <dd class="sm:col-span-2 font-mono">{TITULAR.nif}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Domicilio</dt>
+          <dd class="sm:col-span-2">{DOMICILIO_COMPLETO}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Sitio web</dt>
+          <dd class="sm:col-span-2 font-mono">{DOMINIO}</dd>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-1 px-4 py-3">
+          <dt class="font-bold uppercase tracking-wide text-[11px] text-zinc-500 self-center">Contacto</dt>
+          <dd class="sm:col-span-2">
+            A través del <a href="/contacto">formulario de contacto</a> o por
+            correo postal en el domicilio indicado.
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="objeto">
+    <p class="numero">02</p>
+    <h2>Objeto</h2>
+    <p>
+      Este aviso legal regula el uso del sitio web <strong>{DOMINIO}</strong>
+      (en adelante, «el Portal»), que edita {TITULAR.razonSocial} y que reúne la
+      actualidad de Almería capital, el Valle del Almanzora y la costa, junto
+      con la emisión en directo de Radio Actualidad.
+    </p>
+    <p>
+      El Portal es de acceso libre y gratuito. No es necesario registrarse para
+      leer las noticias ni para escuchar la radio.
+    </p>
+  </section>
+
+  <section id="usuarios">
+    <p class="numero">03</p>
+    <h2>Condición de usuario</h2>
+    <p>
+      El acceso al Portal o su utilización atribuyen la condición de usuario, e
+      implican la aceptación de este aviso legal desde ese mismo momento. Si no
+      estás de acuerdo con alguna de estas condiciones, te pedimos que no uses
+      el Portal.
+    </p>
+  </section>
+
+  <section id="uso">
+    <p class="numero">04</p>
+    <h2>Uso del portal</h2>
+    <p>
+      El usuario se compromete a hacer un uso adecuado de los contenidos y
+      servicios del Portal y, en particular, a no emplearlos para:
+    </p>
+    <ul>
+      <li>
+        Realizar actividades ilícitas o contrarias a la buena fe y al orden
+        público.
+      </li>
+      <li>
+        Difundir contenidos racistas, xenófobos, pornográficos, de apología del
+        terrorismo o que atenten contra los derechos humanos.
+      </li>
+      <li>
+        Provocar daños en los sistemas del Portal, de sus proveedores o de
+        terceros, o introducir programas maliciosos de cualquier tipo.
+      </li>
+      <li>
+        Intentar acceder a cuentas o a zonas restringidas del Portal sin
+        autorización, o manipular sus mecanismos de seguridad.
+      </li>
+      <li>
+        Extraer de forma automatizada y masiva los contenidos del Portal para
+        reutilizarlos, salvo autorización expresa.
+      </li>
+    </ul>
+    <p>
+      Si en algún momento se habilitan comentarios u otras vías de
+      participación, {TITULAR.nombreComercial} se reserva el derecho de retirar
+      las aportaciones que vulneren la dignidad de las personas, resulten
+      discriminatorias o no sean adecuadas para su publicación, sin que ello
+      suponga asumir la responsabilidad por las opiniones vertidas por los
+      usuarios.
+    </p>
+  </section>
+
+  <section id="contenidos">
+    <p class="numero">05</p>
+    <h2>Origen de los contenidos</h2>
+    <p>
+      Buena parte de las noticias que aparecen en el Portal proceden de las dos
+      cabeceras del grupo,
+      <a href="https://www.actualidadalmanzora.es" target="_blank" rel="noopener noreferrer">actualidadalmanzora.es</a>
+      y
+      <a href="https://www.almeriahoy.com" target="_blank" rel="noopener noreferrer">almeriahoy.com</a>,
+      y se reproducen aquí con indicación de su medio de origen y enlace a la
+      publicación original.
+    </p>
+    <p>
+      Si detectas un error en una información o consideras que un contenido
+      vulnera algún derecho, escríbenos por la
+      <a href="/contacto">vía de contacto</a>: lo revisaremos y, si procede, lo
+      corregiremos o retiraremos.
+    </p>
+  </section>
+
+  <section id="propiedad">
+    <p class="numero">06</p>
+    <h2>Propiedad intelectual e industrial</h2>
+    <p>
+      {TITULAR.razonSocial}, por sí o como cesionaria, es titular de los
+      derechos de propiedad intelectual e industrial del Portal y de los
+      elementos que contiene: textos, fotografías, sonido, vídeo, marcas,
+      logotipos, combinaciones de colores, estructura y diseño.
+    </p>
+    <p>
+      Conforme a los artículos 8 y 32.1, párrafo segundo, de la Ley de
+      Propiedad Intelectual, quedan expresamente prohibidas la reproducción, la
+      distribución y la comunicación pública, incluida la puesta a disposición,
+      de la totalidad o parte de los contenidos con fines comerciales, en
+      cualquier soporte y por cualquier medio, sin autorización.
+    </p>
+    <p>
+      El usuario puede visualizar, imprimir y almacenar los contenidos
+      únicamente para su uso personal y privado.
+    </p>
+  </section>
+
+  <section id="responsabilidad">
+    <p class="numero">07</p>
+    <h2>Exclusión de garantías y responsabilidad</h2>
+    <p>
+      {TITULAR.nombreComercial} trabaja para que la información publicada sea
+      exacta y esté actualizada, pero no puede garantizar la ausencia de errores
+      ni la disponibilidad ininterrumpida del Portal.
+    </p>
+    <p>
+      En consecuencia, y salvo en los supuestos en que la ley no lo permita, no
+      se asume responsabilidad por errores u omisiones en los contenidos, por
+      interrupciones del servicio ni por daños derivados de programas maliciosos
+      introducidos por terceros, pese a las medidas técnicas adoptadas para
+      evitarlo.
+    </p>
+  </section>
+
+  <section id="enlaces">
+    <p class="numero">08</p>
+    <h2>Enlaces a otros sitios</h2>
+    <p>
+      El Portal contiene enlaces a sitios de terceros, entre ellos las
+      publicaciones de origen de las noticias y los anunciantes. No se ejerce
+      control sobre esos sitios ni sobre sus contenidos, y su inclusión no
+      implica asociación ni recomendación alguna.
+    </p>
+  </section>
+
+  <section id="exclusion">
+    <p class="numero">09</p>
+    <h2>Derecho de exclusión</h2>
+    <p>
+      {TITULAR.nombreComercial} se reserva el derecho a denegar o retirar el
+      acceso al Portal, sin necesidad de preaviso, a quienes incumplan estas
+      condiciones.
+    </p>
+  </section>
+
+  <section id="modificaciones">
+    <p class="numero">10</p>
+    <h2>Modificaciones</h2>
+    <p>
+      {TITULAR.nombreComercial} puede modificar en cualquier momento este aviso
+      legal y los contenidos y servicios del Portal. Las condiciones vigentes
+      son las publicadas en esta página, y la fecha de su última revisión
+      aparece al principio.
+    </p>
+  </section>
+
+  <section id="ley">
+    <p class="numero">11</p>
+    <h2>Legislación aplicable y jurisdicción</h2>
+    <p>
+      La relación entre {TITULAR.nombreComercial} y el usuario se rige por la
+      normativa española. Para cualquier controversia, y siempre que la ley lo
+      permita, las partes se someten a los Juzgados y Tribunales de la provincia
+      de Almería.
+    </p>
+    <p>
+      Cuando el usuario tenga la condición de consumidor, se aplicarán los
+      fueros que la legislación de consumo establezca a su favor, sin que esta
+      cláusula pueda privarle de ellos.
+    </p>
+  </section>
+</Legal>

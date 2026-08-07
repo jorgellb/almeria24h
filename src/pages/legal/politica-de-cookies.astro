@@ -1,0 +1,229 @@
+---
+import Legal from '../../layouts/Legal.astro';
+import { TITULAR, DOMINIO } from '../../data/legal';
+
+/*
+  Política de cookies.
+
+  El texto de partida describía un banner de aceptar/rechazar, una página de
+  «Personalizar cookies» y Google Analytics con cookies de terceros. Nada de
+  eso existe en esta web. Una política que declara cookies inexistentes es
+  peor que no tenerla: obliga a un consentimiento innecesario y describe un
+  tratamiento que no se hace.
+
+  Aquí se inventaría lo que hay realmente, que es muy poco: una cookie técnica
+  del panel de la redacción, dos entradas de almacenamiento local en el
+  navegador, y YouTube en modo sin cookies cuando un anuncio lleva vídeo.
+*/
+
+const secciones = [
+  { id: 'resumen', titulo: 'En dos líneas' },
+  { id: 'que-son', titulo: 'Qué son las cookies' },
+  { id: 'sin-banner', titulo: 'Por qué no hay banner' },
+  { id: 'inventario', titulo: 'Qué guarda esta web' },
+  { id: 'terceros', titulo: 'Terceros' },
+  { id: 'medicion', titulo: 'Cómo se mide sin cookies' },
+  { id: 'gestionar', titulo: 'Cómo borrarlas o impedirlas' },
+  { id: 'cambios', titulo: 'Cambios' },
+];
+---
+
+<Legal
+  titulo="Política de cookies"
+  descripcion={`Qué se guarda en tu dispositivo al visitar ${DOMINIO} y por qué esta web no necesita banner de cookies.`}
+  entradilla="Un inventario honesto de todo lo que esta web guarda en tu navegador. Es más corto de lo que esperas."
+  secciones={secciones}
+>
+  <section id="resumen">
+    <div class="rounded-xl bg-brand-600/8 dark:bg-brand-500/10 border border-brand-600/25 p-5">
+      <p class="numero">Resumen</p>
+      <h2 class="mt-1">En dos líneas</h2>
+      <p>
+        Esta web <strong>no instala cookies publicitarias, ni de seguimiento, ni
+        de terceros</strong> mientras navegas por ella. Por eso no verás un
+        banner pidiéndote permiso: no hay nada que consentir.
+      </p>
+    </div>
+  </section>
+
+  <section id="que-son">
+    <p class="numero">01</p>
+    <h2>Qué son las cookies</h2>
+    <p>
+      Una cookie es un pequeño archivo de texto que una web guarda en tu
+      navegador y que puede volver a leer en visitas posteriores. Sirven para
+      recordar preferencias, mantener una sesión abierta o —y este es el uso
+      que preocupa— seguir tu rastro entre distintos sitios para perfilarte.
+    </p>
+    <p>
+      Existen otras tecnologías con efectos parecidos, como el almacenamiento
+      local del navegador. La normativa las trata igual, así que aquí también se
+      inventarían.
+    </p>
+  </section>
+
+  <section id="sin-banner">
+    <p class="numero">02</p>
+    <h2>Por qué no hay banner</h2>
+    <p>
+      El artículo 22.2 de la Ley 34/2002 exige pedir consentimiento antes de
+      guardar información en el dispositivo del usuario, <em>salvo</em> cuando
+      esa información sea estrictamente necesaria para prestar el servicio que
+      la persona ha solicitado.
+    </p>
+    <p>
+      Esta web se diseñó para caber entera en esa excepción: no hay publicidad
+      con seguimiento, no hay redes sociales incrustadas, no hay Google
+      Analytics y la medición de audiencia funciona sin cookies y sin guardar
+      direcciones IP. Lo único que se guarda son las dos entradas técnicas del
+      cuadro siguiente.
+    </p>
+    <p>
+      Preferimos esto a la alternativa habitual: un banner que interrumpe la
+      lectura para pedir permiso de rastreo. Si algún día se incorporara
+      publicidad con seguimiento, aparecería el banner y esta página se
+      actualizaría antes.
+    </p>
+  </section>
+
+  <section id="inventario">
+    <p class="numero">03</p>
+    <h2>Qué guarda esta web</h2>
+
+    <div class="mt-4 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
+      <table class="w-full text-sm min-w-[36rem]">
+        <thead class="bg-zinc-50 dark:bg-zinc-900 text-left">
+          <tr class="text-[11px] uppercase tracking-wide text-zinc-500">
+            <th class="px-4 py-3 font-bold">Nombre</th>
+            <th class="px-4 py-3 font-bold">Tipo</th>
+            <th class="px-4 py-3 font-bold">Para qué</th>
+            <th class="px-4 py-3 font-bold">Duración</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <tr>
+            <td class="px-4 py-3 font-mono text-xs">a24h-theme</td>
+            <td class="px-4 py-3">Almacenamiento local · propia</td>
+            <td class="px-4 py-3">
+              Recordar si has elegido el tema claro u oscuro.
+            </td>
+            <td class="px-4 py-3">Hasta que borres los datos del navegador</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-mono text-xs">a24h-sesion</td>
+            <td class="px-4 py-3">Almacenamiento de sesión · propia</td>
+            <td class="px-4 py-3">
+              Agrupar las páginas de una misma visita para la medición de
+              audiencia. No identifica a la persona.
+            </td>
+            <td class="px-4 py-3">Se borra al cerrar la pestaña</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-mono text-xs">a24h_admin</td>
+            <td class="px-4 py-3">Cookie técnica · propia</td>
+            <td class="px-4 py-3">
+              Mantener la sesión iniciada en el panel de la redacción. Sólo
+              existe si trabajas en el medio y has entrado en la
+              administración.
+            </td>
+            <td class="px-4 py-3">8 horas</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="mt-4">
+      Las dos primeras no son cookies en sentido estricto: no viajan en cada
+      petición al servidor, viven sólo en tu navegador. Se listan igualmente
+      por transparencia.
+    </p>
+  </section>
+
+  <section id="terceros">
+    <p class="numero">04</p>
+    <h2>Terceros</h2>
+    <p>
+      Navegando por la web no se carga ningún script de terceros. Hay una única
+      excepción posible:
+    </p>
+    <ul>
+      <li>
+        <strong>YouTube</strong>, cuando un anuncio incluye un vídeo. Se inserta
+        desde el dominio <span class="font-mono text-sm">youtube-nocookie.com</span>,
+        que no instala cookies de seguimiento mientras no reproduzcas el vídeo,
+        y el reproductor sólo se carga cuando el anuncio entra en pantalla.
+      </li>
+    </ul>
+    <p>
+      Los enlaces a nuestras redes sociales del pie son enlaces normales: no
+      cargan nada de esas plataformas hasta que los pulsas.
+    </p>
+  </section>
+
+  <section id="medicion">
+    <p class="numero">05</p>
+    <h2>Cómo se mide la audiencia sin cookies</h2>
+    <p>
+      Para saber cuánta gente nos lee no hace falta identificar a nadie. El
+      sistema funciona así:
+    </p>
+    <ul>
+      <li>
+        Tu dirección IP se usa en el instante de la visita para deducir el país
+        y calcular un identificador cifrado, y <strong>no se guarda</strong>.
+      </li>
+      <li>
+        La clave con la que se calcula ese identificador <strong>cambia cada
+        día</strong>. El mismo navegador da un valor distinto mañana, así que
+        se puede contar cuánta gente distinta nos lee hoy, pero no seguir a
+        nadie de un día para otro.
+      </li>
+      <li>
+        Se anotan la página, el tiempo de lectura, la web de procedencia, el
+        navegador, el sistema, el dispositivo, el idioma y el país.
+      </li>
+      <li>Los registros se borran solos a los 400 días.</li>
+    </ul>
+    <p>
+      Tienes el detalle jurídico en la
+      <a href="/legal/politica-privacidad/">política de privacidad</a>.
+    </p>
+  </section>
+
+  <section id="gestionar">
+    <p class="numero">06</p>
+    <h2>Cómo borrarlas o impedirlas</h2>
+    <p>
+      Aunque aquí haya poco que borrar, puedes controlar en todo momento lo que
+      cualquier web guarda en tu navegador desde su configuración:
+    </p>
+    <ul>
+      <li>
+        <a href="https://support.mozilla.org/es/kb/Borrar%20cookies" target="_blank" rel="noopener noreferrer">Firefox</a>
+      </li>
+      <li>
+        <a href="https://support.google.com/chrome/answer/95647?hl=es" target="_blank" rel="noopener noreferrer">Google Chrome</a>
+      </li>
+      <li>
+        <a href="https://support.microsoft.com/es-es/microsoft-edge/eliminar-las-cookies-en-microsoft-edge-63947406-40ac-c3b8-57b9-2a946a29ae09" target="_blank" rel="noopener noreferrer">Microsoft Edge</a>
+      </li>
+      <li>
+        <a href="https://support.apple.com/es-es/guide/safari/sfri11471/mac" target="_blank" rel="noopener noreferrer">Safari</a>
+      </li>
+    </ul>
+    <p>
+      Si borras el almacenamiento de esta web, sólo perderás tu preferencia de
+      tema claro u oscuro. Nada más dejará de funcionar.
+    </p>
+  </section>
+
+  <section id="cambios">
+    <p class="numero">07</p>
+    <h2>Cambios</h2>
+    <p>
+      {TITULAR.nombreComercial} actualizará esta página siempre que cambie algo
+      de lo que aquí se describe, y antes de que el cambio surta efecto. La
+      fecha de la última revisión aparece al principio.
+    </p>
+  </section>
+</Legal>

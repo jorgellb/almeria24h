@@ -1,0 +1,233 @@
+---
+import Layout from './Layout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Footer from '../components/Footer.astro';
+import {
+  PAGINAS_LEGALES,
+  ULTIMA_REVISION,
+  fechaLarga,
+} from '../data/legal';
+
+/**
+ * Armazón de las páginas legales.
+ *
+ * Un texto legal se lee mal por naturaleza: párrafos largos, numeración y
+ * nadie con ganas. Lo que sí puede hacerse es que se navegue bien, de ahí el
+ * índice fijo a un lado que marca por dónde vas y el resumen de arriba. En
+ * móvil el índice pasa a ser un desplegable cerrado, porque catorce enlaces
+ * antes del texto obligarían a pasar una pantalla entera para empezar a leer.
+ */
+
+interface Seccion {
+  id: string;
+  titulo: string;
+}
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+  entradilla: string;
+  secciones: Seccion[];
+}
+
+const { titulo, descripcion, entradilla, secciones } = Astro.props;
+const otras = PAGINAS_LEGALES.filter((p) => !Astro.url.pathname.startsWith(p.ruta.replace(/\/$/, '')));
+---
+
+<Layout title={`${titulo} | Almería 24h`} description={descripcion}>
+  <SiteHeader />
+
+  <div class="max-w-6xl mx-auto px-4 py-10 md:py-14">
+    <header class="pb-8 mb-8 border-b-2 border-zinc-900 dark:border-zinc-100">
+      <p class="text-[11px] font-bold uppercase tracking-[0.3em] text-brand-600 dark:text-brand-500">
+        Información legal
+      </p>
+      <h1 class="mt-2 font-serif-title text-[2.2rem] md:text-[3.4rem] font-black leading-[1.05]">
+        {titulo}
+      </h1>
+      <p class="mt-4 max-w-2xl font-news-body text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed">
+        {entradilla}
+      </p>
+      <p class="mt-5 inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wide text-zinc-500 border border-zinc-200 dark:border-zinc-800 rounded-full px-3 py-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
+        Última revisión: {fechaLarga(ULTIMA_REVISION)}
+      </p>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+      {/*
+        El índice va dos veces, y no una con `<details>` conmutado por CSS:
+        cuando un `<details>` está cerrado, el navegador oculta su contenido
+        desde el shadow DOM y no hay forma fiable de volver a mostrarlo con una
+        media query. Duplicar la lista sale más barato que un apaño frágil.
+      */}
+      <nav class="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 lg:self-start" aria-label="Índice">
+        <div class="hidden lg:block">
+          <p class="text-[11px] font-bold uppercase tracking-widest text-zinc-500 mb-3">
+            En esta página
+          </p>
+          <ol class="space-y-0.5 text-sm border-l border-zinc-200 dark:border-zinc-800">
+            {secciones.map((s, i) => (
+              <li>
+                <a
+                  href={`#${s.id}`}
+                  class="block py-1.5 pl-4 -ml-px border-l-2 border-transparent text-zinc-600 dark:text-zinc-400 hover:text-brand-600 dark:hover:text-brand-500 hover:border-brand-600 transition-colors"
+                >
+                  <span class="font-mono text-[11px] text-zinc-400 mr-1.5">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  {s.titulo}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {/* En móvil, plegado: trece enlaces antes del texto obligarían a pasar
+            una pantalla entera para empezar a leer. */}
+        <details class="lg:hidden group">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 px-4 py-3 text-sm font-bold uppercase tracking-wide">
+            Índice
+            <span
+              class="text-brand-600 transition-transform group-open:rotate-180"
+              aria-hidden="true">▾</span>
+          </summary>
+          <ol class="mt-3 space-y-0.5 text-sm border-l border-zinc-200 dark:border-zinc-800">
+            {secciones.map((s, i) => (
+              <li>
+                <a
+                  href={`#${s.id}`}
+                  class="block py-1.5 pl-4 -ml-px border-l-2 border-transparent text-zinc-600 dark:text-zinc-400 hover:text-brand-600 dark:hover:text-brand-500 hover:border-brand-600 transition-colors"
+                >
+                  <span class="font-mono text-[11px] text-zinc-400 mr-1.5">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  {s.titulo}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      </nav>
+
+      <article class="lg:col-span-8 xl:col-span-9 texto-legal">
+        <slot />
+
+        <aside class="mt-14 pt-8 border-t border-zinc-200 dark:border-zinc-800">
+          <p class="text-[11px] font-bold uppercase tracking-widest text-zinc-500 mb-4">
+            Los otros documentos
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {otras.map((p) => (
+              <a
+                href={p.ruta}
+                class="group block rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 hover:border-brand-600 transition-colors"
+              >
+                <span class="block font-serif-title text-lg font-bold group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+                  {p.titulo}
+                </span>
+                <span class="mt-1 block text-sm text-zinc-500">{p.breve}</span>
+              </a>
+            ))}
+          </div>
+        </aside>
+      </article>
+    </div>
+  </div>
+
+  <Footer />
+</Layout>
+
+<style is:global>
+  /*
+    El índice fijo tapaba el título al saltar a una sección, porque el ancla
+    aterriza pegada al borde superior. `scroll-margin-top` deja aire por
+    encima; sin esto, pulsar en el índice llevaba al sitio correcto pero con
+    el encabezado escondido bajo la barra de secciones.
+  */
+  .texto-legal section {
+    scroll-margin-top: 5rem;
+  }
+
+  .texto-legal h2 {
+    font-family: var(--font-serif-title);
+    font-weight: 900;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    margin-bottom: 0.75rem;
+  }
+
+  .texto-legal section + section {
+    margin-top: 2.75rem;
+  }
+
+  .texto-legal p {
+    font-family: var(--font-news-body);
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--color-zinc-700);
+  }
+
+  :root.dark .texto-legal p {
+    color: var(--color-zinc-300);
+  }
+
+  .texto-legal p + p,
+  .texto-legal ul + p,
+  .texto-legal p + ul {
+    margin-top: 1rem;
+  }
+
+  .texto-legal ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .texto-legal ul li {
+    position: relative;
+    padding-left: 1.25rem;
+    font-family: var(--font-news-body);
+    line-height: 1.7;
+    color: var(--color-zinc-700);
+  }
+
+  :root.dark .texto-legal ul li {
+    color: var(--color-zinc-300);
+  }
+
+  .texto-legal ul li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 9999px;
+    background: var(--color-brand-600);
+  }
+
+  .texto-legal a:not(.grupo-tarjeta) {
+    color: var(--color-brand-600);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  :root.dark .texto-legal a:not(.grupo-tarjeta) {
+    color: var(--color-brand-500);
+  }
+
+  /* Número grande y tenue detrás de cada epígrafe: ordena la lectura. */
+  .texto-legal .numero {
+    font-family: var(--font-serif-title);
+    font-weight: 900;
+    font-size: 0.8rem;
+    letter-spacing: 0.2em;
+    color: var(--color-brand-600);
+  }
+
+  :root.dark .texto-legal .numero {
+    color: var(--color-brand-500);
+  }
+</style>

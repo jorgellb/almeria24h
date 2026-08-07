@@ -8,6 +8,7 @@ import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 import { Logo } from './Logo';
 import RedesSociales from './RedesSociales.astro';
+import { PAGINAS_LEGALES } from '../data/legal';
 ---
 
 <footer class="bg-zinc-950 text-zinc-300 border-t-4 border-brand-600 font-sans mt-16 pt-12 pb-28">
@@ -96,9 +97,36 @@ import RedesSociales from './RedesSociales.astro';
 
     <RedesSociales />
 
-    <p class="text-sm text-zinc-500 pt-2 border-t border-zinc-800">
-      © 2026 Almería 24h Noticias · Radio Actualidad
-    </p>
+    {/*
+      Los tres documentos legales, en el pie de todas las páginas. La ley pide
+      que el aviso legal sea «permanente, fácil y gratuito», y el sitio
+      habitual donde se busca es aquí abajo.
+    */}
+    <div class="pt-6 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <p class="text-sm text-zinc-500">
+        © 2026 Almería 24h Noticias · Radio Actualidad
+      </p>
+
+      <nav aria-label="Información legal">
+        <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          {PAGINAS_LEGALES.map((p) => (
+            <li>
+              <a
+                href={p.ruta}
+                class="text-zinc-400 hover:text-brand-500 transition-colors"
+              >
+                {p.titulo}
+              </a>
+            </li>
+          ))}
+          <li>
+            <a href="/contacto" class="text-zinc-400 hover:text-brand-500 transition-colors">
+              Contacto
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
 
   </div>
 </footer>

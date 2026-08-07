@@ -1,0 +1,67 @@
+/**
+ * Datos e identidad para las páginas legales.
+ *
+ * Viven aquí y no repetidos en cada página porque el NIF, el domicilio o la
+ * fecha de última revisión aparecen en las tres: teniéndolos sueltos, cambiar
+ * de domicilio obligaría a acordarse de tocar tres ficheros y el que se
+ * olvidara quedaría dando datos falsos, que es justo lo que estas páginas
+ * existen para evitar.
+ */
+
+export const TITULAR = {
+  razonSocial: 'Comunicación Vera Levante S.L.',
+  nombreComercial: 'Actualidad Almanzora',
+  nif: 'B04242731',
+  domicilio: 'Plaza Mayor, Edif. Servicios Sociales, 2ª planta',
+  localidad: 'Vera',
+  codigoPostal: '04620',
+  provincia: 'Almería',
+  pais: 'España',
+} as const;
+
+/** Dominio de ESTE portal, que no es el de las cabeceras que lo alimentan. */
+export const DOMINIO = 'almerianoticias24h.es';
+
+/**
+ * Fecha de la última revisión.
+ *
+ * Se muestra en las tres páginas: un documento legal sin fecha no permite
+ * saber a qué versión se sometió alguien al usar la web, y es lo primero que
+ * mira una inspección.
+ */
+export const ULTIMA_REVISION = '2026-08-07';
+
+export interface PaginaLegal {
+  ruta: string;
+  titulo: string;
+  breve: string;
+}
+
+export const PAGINAS_LEGALES: PaginaLegal[] = [
+  {
+    ruta: '/legal/aviso-legal/',
+    titulo: 'Aviso legal',
+    breve: 'Quién está detrás de la web y en qué condiciones se usa.',
+  },
+  {
+    ruta: '/legal/politica-privacidad/',
+    titulo: 'Política de privacidad',
+    breve: 'Qué datos se tratan, para qué, y cómo ejercer tus derechos.',
+  },
+  {
+    ruta: '/legal/politica-de-cookies/',
+    titulo: 'Política de cookies',
+    breve: 'Qué se guarda en tu dispositivo y por qué no hay banner.',
+  },
+];
+
+/** Domicilio en una línea, para las fichas de identificación. */
+export const DOMICILIO_COMPLETO = `${TITULAR.domicilio}, ${TITULAR.codigoPostal} ${TITULAR.localidad} (${TITULAR.provincia}), ${TITULAR.pais}`;
+
+export function fechaLarga(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
