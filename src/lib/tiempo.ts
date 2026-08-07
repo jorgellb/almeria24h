@@ -25,6 +25,23 @@ export interface Tiempo {
   actualizado: string;
 }
 
+/**
+ * Por qué no hay predicción.
+ *
+ * Se devuelve al cliente porque «vacío» puede significar cosas muy distintas
+ * —falta la clave, AEMET la rechaza, AEMET no responde— y desde fuera no había
+ * manera de distinguirlas: las tres daban exactamente la misma respuesta.
+ * No lleva nada secreto: ni la clave ni la URL, sólo el código de estado.
+ */
+export type MotivoSinTiempo = 'sin-clave' | 'aemet-rechaza' | 'aemet-sin-datos' | 'aemet-caido';
+
+export interface ResultadoTiempo {
+  tiempo: Tiempo | null;
+  motivo?: MotivoSinTiempo;
+  /** Detalle corto para diagnosticar. Nunca incluye la clave. */
+  detalle?: string;
+}
+
 let cache: { valor: Tiempo; expira: number } | null = null;
 
 interface RespuestaInicial {
@@ -39,12 +56,19 @@ interface DiaAemet {
   estadoCielo?: Array<{ value?: string; descripcion?: string; periodo?: string }>;
 }
 
+/** Error de AEMET con su código de estado, para poder distinguir causas. */
+class ErrorAemet extends Error {
+  constructor(readonly estado: number) {
+    super(`AEMET respondió ${estado}`);
+  }
+}
+
 async function pedir<T>(url: string): Promise<T> {
   const respuesta = await fetch(url, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!respuesta.ok) throw new Error(`AEMET respondió ${respuesta.status}`);
+  if (!respuesta.ok) throw new ErrorAemet(respuesta.status);
   return (await respuesta.json()) as T;
 }
 
@@ -64,11 +88,16 @@ function elegirIcono(descripcion: string): Tiempo['icono'] {
   return 'sol';
 }
 
-export async function obtenerTiempo(municipio?: string): Promise<Tiempo | null> {
-  const clave = env('AEMET_API_KEY');
-  if (!clave) return null; // Sin clave el widget simplemente no se pinta.
+export async function obtenerTiempo(municipio?: string): Promise<ResultadoTiempo> {
+  /*
+    Se recorta la clave: al pegarla en el panel de Vercel es fácil arrastrar un
+    salto de línea o un espacio al final, y sin recortar acababa codificado
+    como %0A dentro de la URL y AEMET devolvía 401 sin más explicación.
+  */
+  const clave = env('AEMET_API_KEY')?.trim();
+  if (!clave) return { tiempo: null, motivo: 'sin-clave' };
 
-  if (cache && cache.expira > Date.now()) return cache.valor;
+  if (cache && cache.expira > Date.now()) return { tiempo: cache.valor };
 
   const codigo = (municipio || env('AEMET_MUNICIPIO') || MUNICIPIO_POR_DEFECTO).trim();
 
@@ -107,13 +136,29 @@ export async function obtenerTiempo(municipio?: string): Promise<Tiempo | null> 
     };
 
     cache = { valor, expira: Date.now() + CACHE_MS };
-    return valor;
+    return { tiempo: valor };
   } catch (error) {
-    console.warn('[tiempo] No se pudo consultar AEMET:', (error as Error).message);
+    const mensaje = (error as Error).message;
+    console.warn('[tiempo] No se pudo consultar AEMET:', mensaje);
+
     /*
       Se conserva el último valor bueno aunque haya caducado: mejor una
       temperatura de hace una hora que un hueco en la cabecera.
     */
-    return cache?.valor ?? null;
+    if (cache?.valor) return { tiempo: cache.valor };
+
+    /*
+      401 y 403 significan que la clave no vale: o está mal copiada, o no se
+      confirmó el correo con el que AEMET la activa. 429 es tope de peticiones.
+      Distinguirlos ahorra horas de mirar dónde está el fallo.
+    */
+    const motivo: MotivoSinTiempo =
+      error instanceof ErrorAemet
+        ? error.estado === 401 || error.estado === 403
+          ? 'aemet-rechaza'
+          : 'aemet-caido'
+        : 'aemet-sin-datos';
+
+    return { tiempo: null, motivo, detalle: mensaje };
   }
 }

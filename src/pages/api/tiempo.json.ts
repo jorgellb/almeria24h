@@ -19,12 +19,27 @@ export const GET: APIRoute = async () => {
 
   try {
     const ajustes = await leerAjustes();
-    const tiempo = await obtenerTiempo(ajustes.aemetMunicipio);
-    return new Response(JSON.stringify({ tiempo }), { headers: cabeceras });
+    const resultado = await obtenerTiempo(ajustes.aemetMunicipio);
+
+    return new Response(
+      JSON.stringify({ ...resultado, municipioPedido: ajustes.aemetMunicipio }),
+      {
+        headers: {
+          ...cabeceras,
+          /*
+            Un fallo no se cachea media hora: si la clave estaba mal y se
+            corrige, el error se quedaría pegado en el CDN durante 30 minutos
+            haciendo creer que la corrección no ha servido.
+          */
+          ...(resultado.tiempo ? {} : { 'Cache-Control': 'no-store' }),
+        },
+      }
+    );
   } catch (error) {
     console.warn('[api/tiempo]', (error as Error).message);
-    return new Response(JSON.stringify({ tiempo: null }), {
-      headers: { ...cabeceras, 'Cache-Control': 'no-store' },
-    });
+    return new Response(
+      JSON.stringify({ tiempo: null, motivo: 'aemet-sin-datos', detalle: (error as Error).message }),
+      { headers: { ...cabeceras, 'Cache-Control': 'no-store' } }
+    );
   }
 };
