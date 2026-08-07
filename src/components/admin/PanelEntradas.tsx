@@ -1,0 +1,396 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Plus, Save, Trash2, ArrowLeft, Loader2, Check, AlertCircle,
+  Eye, FileText, Search, ChevronRight,
+} from 'lucide-react';
+import { EditorVisual } from './EditorVisual';
+import { CampoSeo } from './CampoSeo';
+import type { Categoria, Entrada } from '../../lib/cms/types';
+import { slugify } from '../../lib/slug';
+
+interface Props {
+  categorias: Categoria[];
+  onCambio: () => void;
+}
+
+const VACIA: Partial<Entrada> = {
+  titulo: '',
+  slug: '',
+  entradilla: '',
+  cuerpoHtml: '',
+  estado: 'borrador',
+  categorias: [],
+  noindex: false,
+};
+
+export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
+  const [entradas, setEntradas] = useState<Entrada[] | null>(null);
+  const [editando, setEditando] = useState<Partial<Entrada> | null>(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    const r = await fetch('/api/admin/entradas');
+    const d = await r.json();
+    if (!r.ok) return setError(d.error ?? 'No se pudieron cargar las entradas');
+    setEntradas(d.entradas);
+  }, []);
+
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
+  const filtradas = useMemo(() => {
+    if (!entradas) return [];
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return entradas;
+    return entradas.filter(
+      (e) => e.titulo.toLowerCase().includes(q) || e.slug.includes(q)
+    );
+  }, [entradas, busqueda]);
+
+  if (editando) {
+    return (
+      <Editor
+        inicial={editando}
+        categorias={categorias}
+        onCerrar={() => setEditando(null)}
+        onGuardado={() => {
+          cargar();
+          onCambio();
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {error && <Aviso>{error}</Aviso>}
+
+      <div className="flex flex-wrap items-center gap-3 justify-between">
+        <label className="relative flex-1 min-w-[220px] max-w-md">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por título o slug…"
+            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent"
+          />
+        </label>
+
+        <button
+          onClick={() => setEditando({ ...VACIA })}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand-600 text-white text-sm font-extrabold uppercase tracking-wide hover:bg-brand-700"
+        >
+          <Plus className="w-4 h-4" /> Nueva entrada
+        </button>
+      </div>
+
+      {!entradas ? (
+        <p className="flex items-center gap-2 text-zinc-500 py-10">
+          <Loader2 className="w-4 h-4 animate-spin" /> Cargando…
+        </p>
+      ) : filtradas.length === 0 ? (
+        <div className="text-center py-16 text-zinc-500">
+          <FileText className="w-8 h-8 mx-auto mb-3 opacity-40" />
+          <p>{busqueda ? 'Ninguna entrada coincide.' : 'Todavía no hay entradas.'}</p>
+        </div>
+      ) : (
+        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800">
+          {filtradas.map((entrada) => (
+            <li key={entrada.id}>
+              <button
+                onClick={() => setEditando(entrada)}
+                className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
+              >
+                <span
+                  className={`shrink-0 text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded ${
+                    entrada.estado === 'publicada'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                  }`}
+                >
+                  {entrada.estado === 'publicada' ? 'Publicada' : 'Borrador'}
+                </span>
+
+                <span className="flex-1 min-w-0">
+                  <span className="block font-serif-title text-base font-bold truncate">
+                    {entrada.titulo}
+                  </span>
+                  <span className="block text-xs text-zinc-500 font-mono truncate">
+                    /entrada/{entrada.slug}
+                    {entrada.categorias.length > 0 && (
+                      <> · {entrada.categorias.length} categoría{entrada.categorias.length > 1 ? 's' : ''}</>
+                    )}
+                  </span>
+                </span>
+
+                <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
+const Editor: React.FC<{
+  inicial: Partial<Entrada>;
+  categorias: Categoria[];
+  onCerrar: () => void;
+  onGuardado: () => void;
+}> = ({ inicial, categorias, onCerrar, onGuardado }) => {
+  const [datos, setDatos] = useState<Partial<Entrada>>(inicial);
+  const [estado, setEstado] = useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
+  const [mensaje, setMensaje] = useState<string | null>(null);
+  const [slugTocado, setSlugTocado] = useState(Boolean(inicial.slug));
+
+  const esNueva = !inicial.id;
+  const cambiar = (patch: Partial<Entrada>) => {
+    setDatos((prev) => ({ ...prev, ...patch }));
+    setEstado('limpio');
+  };
+
+  // El slug sigue al título mientras no se toque a mano, como en WordPress.
+  useEffect(() => {
+    if (slugTocado || !datos.titulo) return;
+    setDatos((prev) => ({ ...prev, slug: slugify(prev.titulo ?? '') }));
+  }, [datos.titulo, slugTocado]);
+
+  const guardar = async (estadoDestino?: Entrada['estado']) => {
+    setEstado('guardando');
+    setMensaje(null);
+
+    const cuerpo = {
+      titulo: datos.titulo ?? '',
+      slug: datos.slug ?? '',
+      entradilla: datos.entradilla ?? null,
+      cuerpoHtml: datos.cuerpoHtml ?? '',
+      imagenUrl: datos.imagenUrl ?? null,
+      imagenPie: datos.imagenPie ?? null,
+      autor: datos.autor ?? null,
+      estado: estadoDestino ?? datos.estado ?? 'borrador',
+      metaTitulo: datos.metaTitulo ?? null,
+      metaDescripcion: datos.metaDescripcion ?? null,
+      metaImagen: datos.metaImagen ?? null,
+      canonical: datos.canonical ?? null,
+      noindex: datos.noindex ?? false,
+      categorias: datos.categorias ?? [],
+    };
+
+    const r = await fetch('/api/admin/entradas', {
+      method: esNueva ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(esNueva ? cuerpo : { id: inicial.id, datos: cuerpo }),
+    });
+    const d = await r.json();
+
+    if (!r.ok) {
+      setEstado('error');
+      setMensaje(d.error ?? 'No se pudo guardar');
+      return;
+    }
+
+    setDatos(d.entrada);
+    setSlugTocado(true);
+    setEstado('guardado');
+    onGuardado();
+  };
+
+  const borrar = async () => {
+    if (!inicial.id) return onCerrar();
+    if (!confirm(`¿Borrar «${datos.titulo}»? No se puede deshacer.`)) return;
+    await fetch(`/api/admin/entradas?id=${inicial.id}`, { method: 'DELETE' });
+    onGuardado();
+    onCerrar();
+  };
+
+  const alternarCategoria = (id: number) => {
+    const actuales = datos.categorias ?? [];
+    cambiar({
+      categorias: actuales.includes(id)
+        ? actuales.filter((c) => c !== id)
+        : [...actuales, id],
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          onClick={onCerrar}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-brand-600"
+        >
+          <ArrowLeft className="w-4 h-4" /> Volver al listado
+        </button>
+
+        <div className="flex items-center gap-2">
+          {estado === 'guardado' && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+              <Check className="w-4 h-4" /> Guardado
+            </span>
+          )}
+          {estado === 'error' && (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600">
+              <AlertCircle className="w-4 h-4" /> {mensaje}
+            </span>
+          )}
+
+          {!esNueva && datos.estado === 'publicada' && (
+            <a
+              href={`/entrada/${datos.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs font-bold"
+            >
+              <Eye className="w-3.5 h-3.5" /> Ver
+            </a>
+          )}
+
+          <button
+            onClick={() => guardar('borrador')}
+            disabled={estado === 'guardando'}
+            className="px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs font-bold uppercase disabled:opacity-50"
+          >
+            Guardar borrador
+          </button>
+
+          <button
+            onClick={() => guardar('publicada')}
+            disabled={estado === 'guardando'}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-brand-600 text-white text-xs font-extrabold uppercase tracking-wide hover:bg-brand-700 disabled:opacity-50"
+          >
+            {estado === 'guardando' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            Publicar
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
+        <div className="space-y-4 min-w-0">
+          <input
+            value={datos.titulo ?? ''}
+            onChange={(e) => cambiar({ titulo: e.target.value })}
+            placeholder="Titular de la noticia"
+            className="w-full font-serif-title text-2xl md:text-3xl font-black bg-transparent border-b-2 border-zinc-200 dark:border-zinc-800 focus:border-brand-600 outline-none py-2"
+          />
+
+          <label className="flex items-center gap-2 text-xs font-mono text-zinc-500">
+            <span className="shrink-0">/entrada/</span>
+            <input
+              value={datos.slug ?? ''}
+              onChange={(e) => {
+                setSlugTocado(true);
+                cambiar({ slug: e.target.value });
+              }}
+              placeholder="direccion-de-la-noticia"
+              className="flex-1 min-w-0 bg-transparent border-b border-dashed border-zinc-300 dark:border-zinc-700 outline-none focus:border-brand-600 py-1"
+            />
+          </label>
+
+          <textarea
+            value={datos.entradilla ?? ''}
+            onChange={(e) => cambiar({ entradilla: e.target.value })}
+            placeholder="Entradilla. Si se deja en blanco se toma el principio del cuerpo."
+            rows={2}
+            className="w-full text-sm rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 resize-y"
+          />
+
+          <EditorVisual
+            value={datos.cuerpoHtml ?? ''}
+            onChange={(html) => cambiar({ cuerpoHtml: html })}
+          />
+        </div>
+
+        <aside className="space-y-5">
+          <Bloque titulo="Categorías">
+            {categorias.length === 0 ? (
+              <p className="text-xs text-zinc-500">Crea antes alguna categoría.</p>
+            ) : (
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {categorias.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={(datos.categorias ?? []).includes(c.id)}
+                      onChange={() => alternarCategoria(c.id)}
+                      className="accent-brand-600 w-4 h-4"
+                    />
+                    <span>{c.nombre}</span>
+                    {!c.visible && <span className="text-[10px] text-zinc-400">(oculta)</span>}
+                  </label>
+                ))}
+              </div>
+            )}
+          </Bloque>
+
+          <Bloque titulo="Ficha">
+            <Campo etiqueta="Autor" value={datos.autor ?? ''} onChange={(v) => cambiar({ autor: v })} placeholder="Redacción" />
+            <Campo etiqueta="Imagen destacada (URL)" value={datos.imagenUrl ?? ''} onChange={(v) => cambiar({ imagenUrl: v })} placeholder="https://…" />
+            <Campo etiqueta="Pie de foto" value={datos.imagenPie ?? ''} onChange={(v) => cambiar({ imagenPie: v })} />
+          </Bloque>
+
+          <CampoSeo
+            datos={datos}
+            onChange={cambiar}
+            urlPrevia={`/entrada/${datos.slug || 'direccion'}`}
+            tituloPorDefecto={datos.titulo ?? ''}
+            descripcionPorDefecto={datos.entradilla ?? ''}
+            conCanonical
+          />
+
+          {!esNueva && (
+            <button
+              onClick={borrar}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-red-600"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Borrar esta entrada
+            </button>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+};
+
+export const Bloque: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
+  <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3">
+    <h3 className="text-xs font-black uppercase tracking-widest text-zinc-500">{titulo}</h3>
+    {children}
+  </section>
+);
+
+export const Campo: React.FC<{
+  etiqueta: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  ayuda?: string;
+  maxLength?: number;
+}> = ({ etiqueta, value, onChange, placeholder, ayuda, maxLength }) => (
+  <label className="block">
+    <span className="flex items-baseline justify-between text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
+      {etiqueta}
+      {maxLength && (
+        <span className={`font-mono ${value.length > maxLength ? 'text-red-600' : 'text-zinc-400'}`}>
+          {value.length}/{maxLength}
+        </span>
+      )}
+    </span>
+    <input
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full text-sm rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2"
+    />
+    {ayuda && <span className="block mt-1 text-[11px] text-zinc-500">{ayuda}</span>}
+  </label>
+);
+
+const Aviso: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <p className="flex items-start gap-2 text-sm rounded-lg bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 px-3 py-2">
+    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+    <span>{children}</span>
+  </p>
+);

@@ -6,7 +6,13 @@
  * mirar sólo uno de los dos deja el panel roto en local o en producción.
  */
 export function env(name: string): string | undefined {
-  const fromImportMeta = (import.meta.env as Record<string, string | undefined>)[name];
+  /*
+    `import.meta.env` sólo existe cuando el código pasa por Vite (Astro).
+    En Node a secas —un script de mantenimiento, una prueba— es undefined, y
+    leerlo directamente rompía con "Cannot read properties of undefined".
+  */
+  const meta = (import.meta as { env?: Record<string, string | undefined> }).env;
+  const fromImportMeta = meta?.[name];
   if (fromImportMeta) return fromImportMeta;
 
   if (typeof process !== 'undefined' && process.env) {

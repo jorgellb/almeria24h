@@ -38,6 +38,94 @@
   }
 }
 
+/*
+  Estilos del contenido escrito en el panel.
+  `.cuerpo-entrada` es lo publicado y `.prose-editor` lo que se ve al escribir:
+  comparten reglas para que el editor muestre de verdad cómo va a quedar.
+*/
+@layer components {
+  .cuerpo-entrada,
+  .prose-editor {
+    font-size: 17px;
+    line-height: 1.75;
+    color: var(--color-zinc-800);
+  }
+
+  :where(html.dark) .cuerpo-entrada,
+  :where(html.dark) .prose-editor {
+    color: var(--color-zinc-200);
+  }
+
+  .cuerpo-entrada > * + *,
+  .prose-editor > * + * {
+    margin-top: 1.15em;
+  }
+
+  .cuerpo-entrada h2,
+  .prose-editor h2 {
+    font-family: var(--font-serif-title);
+    font-size: 1.6em;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-top: 1.8em;
+  }
+
+  .cuerpo-entrada h3,
+  .prose-editor h3 {
+    font-family: var(--font-serif-title);
+    font-size: 1.25em;
+    font-weight: 700;
+    margin-top: 1.5em;
+  }
+
+  .cuerpo-entrada a,
+  .prose-editor a {
+    color: var(--color-brand-600);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .cuerpo-entrada ul,
+  .prose-editor ul { list-style: disc; padding-left: 1.4em; }
+
+  .cuerpo-entrada ol,
+  .prose-editor ol { list-style: decimal; padding-left: 1.4em; }
+
+  .cuerpo-entrada li + li,
+  .prose-editor li + li { margin-top: 0.35em; }
+
+  .cuerpo-entrada blockquote,
+  .prose-editor blockquote {
+    border-left: 3px solid var(--color-brand-600);
+    padding-left: 1em;
+    font-style: italic;
+    color: var(--color-zinc-600);
+  }
+
+  .cuerpo-entrada img,
+  .prose-editor img {
+    border-radius: 0.5rem;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .cuerpo-entrada hr,
+  .prose-editor hr {
+    border: 0;
+    border-top: 1px solid var(--color-zinc-300);
+    margin: 2em 0;
+  }
+
+  /* Texto de ayuda del editor cuando está vacío. */
+  .prose-editor p.is-editor-empty:first-child::before {
+    content: 'Escribe la noticia…';
+    color: var(--color-zinc-400);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+}
+
 @layer utilities {
   .font-serif-title {
     font-family: var(--font-serif-title);

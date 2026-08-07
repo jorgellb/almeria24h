@@ -3,13 +3,13 @@ import Layout from '../layouts/Layout.astro';
 import { AdminPanel } from '../components/AdminPanel';
 
 /*
-  Panel de publicidad. Necesita servidor (lee y escribe en la base de datos),
+  Panel de gestión. Necesita servidor (lee y escribe en la base de datos),
   así que no se prerenderiza.
 */
 export const prerender = false;
 ---
 
-<Layout title="Panel de publicidad | Almería 24h" description="Gestión de los espacios publicitarios.">
+<Layout title="Panel | Almería 24h" description="Gestión de contenidos y publicidad.">
   <Fragment slot="head">
     {/* Un panel privado no debe acabar en los buscadores. */}
     <meta name="robots" content="noindex, nofollow" />
@@ -20,7 +20,7 @@ export const prerender = false;
       <a href="/" class="font-serif-title text-2xl font-black uppercase tracking-tight">
         Almería <span class="text-brand-600 dark:text-brand-500">24h</span>
       </a>
-      <h1 class="mt-2 font-serif-title text-3xl md:text-4xl font-black">Panel de publicidad</h1>
+      <h1 class="mt-2 font-serif-title text-3xl md:text-4xl font-black">Panel de gestión</h1>
     </header>
 
     <AdminPanel client:only="react" />

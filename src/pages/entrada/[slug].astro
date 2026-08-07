@@ -1,0 +1,177 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import Footer from '../../components/Footer.astro';
+import { AdRail } from '../../components/AdRail';
+import { ensureCmsSchema } from '../../lib/cms/schema';
+import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
+import { listarCategorias } from '../../lib/cms/categorias';
+import { toPlainText } from '../../lib/cms/sanitize';
+
+/*
+  Se renderiza en el servidor y no en el build: una entrada recién publicada
+  tiene que verse al momento, como en WordPress. El HTML sale completo del
+  servidor, así que Google la indexa igual que una página estática.
+*/
+export const prerender = false;
+
+const { slug } = Astro.params;
+
+await ensureCmsSchema();
+const entrada = await obtenerEntradaPorSlug(String(slug));
+
+// Un borrador no debe ser accesible por URL aunque se conozca el slug.
+if (!entrada || entrada.estado !== 'publicada') {
+  return new Response(null, { status: 404, statusText: 'Entrada no encontrada' });
+}
+
+const [categorias, recientes] = await Promise.all([
+  listarCategorias(),
+  listarEntradas({ soloPublicadas: true, limite: 6 }),
+]);
+
+const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
+const relacionadas = recientes.filter((e) => e.id !== entrada.id).slice(0, 4);
+
+const descripcion =
+  entrada.metaDescripcion ?? entrada.entradilla ?? toPlainText(entrada.cuerpoHtml).slice(0, 160);
+
+const fecha = entrada.publicadaEn ? new Date(entrada.publicadaEn) : null;
+const fechaLegible = fecha
+  ? fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+  : '';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'NewsArticle',
+  headline: entrada.titulo,
+  description: descripcion,
+  image: entrada.imagenUrl ? [entrada.imagenUrl] : undefined,
+  datePublished: entrada.publicadaEn,
+  dateModified: entrada.editadaEn,
+  inLanguage: 'es-ES',
+  author: { '@type': 'Person', name: entrada.autor ?? 'Redacción Almería 24h' },
+  publisher: { '@type': 'Organization', name: 'Almería 24h Noticias' },
+};
+
+// Las páginas de servidor no las cachea el CDN por defecto: 60 segundos evitan
+// que cada visita golpee la base, y un cambio se ve casi al momento.
+Astro.response.headers.set(
+  'Cache-Control',
+  'public, max-age=0, s-maxage=60, stale-while-revalidate=600'
+);
+---
+
+<Layout
+  title={entrada.metaTitulo ?? `${entrada.titulo} | Almería 24h`}
+  description={descripcion}
+  image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
+  canonicalOverride={entrada.canonical ?? undefined}
+>
+  <Fragment slot="head">
+    {entrada.noindex && <meta name="robots" content="noindex, follow" />}
+    <meta property="article:published_time" content={entrada.publicadaEn ?? ''} />
+    {suyas[0] && <meta property="article:section" content={suyas[0].nombre} />}
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </Fragment>
+
+  <SiteHeader />
+
+  <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
+    <AdRail side="left" client:idle />
+
+    <div class="min-w-0 flex-1 max-w-3xl px-4 py-8">
+      <nav class="text-xs font-sans text-zinc-500 mb-6 flex flex-wrap items-center gap-2">
+        <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
+        {suyas.map((c) => (
+          <>
+            <span>›</span>
+            <a href={`/seccion/${c.slug}`} class="text-brand-600 dark:text-brand-500 font-bold hover:underline">
+              {c.nombre.toUpperCase()}
+            </a>
+          </>
+        ))}
+      </nav>
+
+      <article>
+        <header class="space-y-4 border-b-2 border-zinc-950 dark:border-zinc-100 pb-6">
+          <h1 class="font-serif-title text-[2rem] md:text-[3.25rem] font-black leading-[1.08]">
+            {entrada.titulo}
+          </h1>
+
+          {entrada.entradilla && (
+            <p class="font-news-body text-lg md:text-xl text-zinc-700 dark:text-zinc-300 leading-relaxed">
+              {entrada.entradilla}
+            </p>
+          )}
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+            {entrada.autor && <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>}
+            {fecha && <time datetime={entrada.publicadaEn}>{fechaLegible}</time>}
+          </div>
+        </header>
+
+        {entrada.imagenUrl && (
+          <figure class="my-6 space-y-2">
+            <img
+              src={entrada.imagenUrl}
+              alt={entrada.imagenPie ?? entrada.titulo}
+              loading="eager"
+              class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
+            />
+            {entrada.imagenPie && (
+              <figcaption class="text-xs italic text-zinc-500 text-center">{entrada.imagenPie}</figcaption>
+            )}
+          </figure>
+        )}
+
+        {/*
+          El cuerpo se sanea al guardarlo en la base, con lista blanca. Aquí
+          llega ya limpio, así que set:html es seguro.
+        */}
+        <div class="cuerpo-entrada font-news-body" set:html={entrada.cuerpoHtml} />
+
+        {suyas.length > 0 && (
+          <footer class="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 flex flex-wrap gap-2">
+            {suyas.map((c) => (
+              <a
+                href={`/seccion/${c.slug}`}
+                class="text-xs font-bold uppercase tracking-wide bg-zinc-200 dark:bg-zinc-800 px-3 py-1.5 rounded-full hover:bg-brand-600 hover:text-white transition-colors"
+              >
+                {c.nombre}
+              </a>
+            ))}
+          </footer>
+        )}
+      </article>
+
+      {relacionadas.length > 0 && (
+        <aside class="mt-12">
+          <h2 class="font-serif-title text-xl font-black uppercase border-b-2 border-brand-600 pb-2 mb-4">
+            Últimas entradas
+          </h2>
+          <ul class="space-y-3">
+            {relacionadas.map((item) => (
+              <li>
+                <a href={`/entrada/${item.slug}`} class="group flex gap-3 items-start">
+                  {item.imagenUrl && (
+                    <img src={item.imagenUrl} alt="" class="w-20 h-16 object-cover rounded shrink-0" />
+                  )}
+                  <div>
+                    <h3 class="font-serif-title text-base font-bold group-hover:text-brand-600 leading-snug">
+                      {item.titulo}
+                    </h3>
+                  </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
+    </div>
+
+    <AdRail side="right" client:idle />
+  </div>
+
+  <Footer />
+</Layout>
