@@ -13,8 +13,11 @@ import React from 'react';
  */
 
 interface LogoProps {
-  /** `pie` usa su propia altura y va siempre invertido. */
-  variante?: 'cabecera' | 'pie' | 'compacto';
+  /**
+   * `cabecera` portada · `interior` resto de páginas · `pie` siempre invertido
+   * · `compacto` panel y cajón móvil.
+   */
+  variante?: 'cabecera' | 'interior' | 'pie' | 'compacto';
   className?: string;
 }
 
