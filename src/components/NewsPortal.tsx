@@ -6,7 +6,7 @@ import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
 import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
-import type { SeccionPortada } from '../lib/cms/portada';
+import type { SeccionPortada } from '../lib/cms/types';
 
 interface NewsPortalProps {
   articles: Article[];

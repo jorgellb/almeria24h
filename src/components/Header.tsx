@@ -91,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="col-start-2 flex flex-col items-center"
           aria-label="Actualidad Almanzora — ir a portada"
         >
-          <Logo alto={44} className="sm:h-[52px]" />
+          <Logo />
           <span className="block mt-1 text-[11px] tracking-[0.2em] font-semibold text-zinc-500 dark:text-zinc-400 uppercase">
             Noticias · 105.6 FM
           </span>
@@ -202,7 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
       {menuOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-zinc-950 text-white">
           <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800">
-            <Logo alto={34} />
+            <Logo variante="compacto" />
             <button
               onClick={() => setMenuOpen(false)}
               className="p-2 text-zinc-400 hover:text-white"

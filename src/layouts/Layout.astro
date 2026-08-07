@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import { RadioDock } from '../components/RadioDock';
+import { leerAjustes } from '../lib/cms/ajustes';
 import '../styles/global.css';
 
 interface Props {
@@ -18,6 +19,13 @@ const {
   canonicalOverride
 } = Astro.props;
 
+/*
+  Tamaños del logo configurables desde el panel. Se inyectan como variables CSS
+  en el <html> para que los use cualquier logo de la página sin arrastrar el
+  valor por props hasta las islas de React.
+*/
+const ajustes = await leerAjustes();
+
 const selfUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const canonical = canonicalOverride ?? selfUrl.href;
 const ogImage = image ? new URL(image, selfUrl).href : undefined;
@@ -26,6 +34,7 @@ const ogImage = image ? new URL(image, selfUrl).href : undefined;
 <!html>
 <html lang="es" class="scroll-smooth">
   <head>
+    <style is:inline set:html={`:root{--logo-alto-escritorio:${ajustes.logoAltoEscritorio}px;--logo-alto-movil:${ajustes.logoAltoMovil}px;--logo-alto-pie:${ajustes.logoAltoPie}px}`} />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

@@ -39,3 +39,14 @@ export interface Entrada extends SeoMeta {
 /** Lo que acepta el panel al crear o editar. */
 export type EntradaInput = Partial<Omit<Entrada, 'id' | 'editadaEn'>>;
 export type CategoriaInput = Partial<Omit<Categoria, 'id' | 'numEntradas'>>;
+
+/**
+ * Sección de la portada. Vive aquí y no junto a la consulta que las lee
+ * porque lo consumen componentes de cliente: si el tipo estuviera en el módulo
+ * que importa `getPool`, bastaría quitar la palabra `type` de un import para
+ * arrastrar `pg` al navegador y dejar la portada sin montar.
+ */
+export interface SeccionPortada {
+  slug: string;
+  nombre: string;
+}

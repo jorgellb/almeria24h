@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree } from 'lucide-react';
+import { LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
 import { PanelCategorias } from './admin/PanelCategorias';
+import { PanelAjustes } from './admin/PanelAjustes';
 import type { Categoria } from '../lib/cms/types';
 
 /**
@@ -14,12 +15,13 @@ import type { Categoria } from '../lib/cms/types';
  * consultara por separado se vería desincronizado al crear una nueva.
  */
 
-type Pestana = 'entradas' | 'categorias' | 'publicidad';
+type Pestana = 'entradas' | 'categorias' | 'publicidad' | 'ajustes';
 
 const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
   { id: 'entradas', label: 'Entradas', icono: <FileText className="w-4 h-4" /> },
   { id: 'categorias', label: 'Categorías', icono: <FolderTree className="w-4 h-4" /> },
   { id: 'publicidad', label: 'Publicidad', icono: <Megaphone className="w-4 h-4" /> },
+  { id: 'ajustes', label: 'Ajustes', icono: <Settings className="w-4 h-4" /> },
 ];
 
 export const AdminPanel: React.FC = () => {
@@ -106,6 +108,7 @@ export const AdminPanel: React.FC = () => {
       {pestana === 'publicidad' && (
         <PanelPublicidad onNoAutorizado={() => setAutenticado(false)} />
       )}
+      {pestana === 'ajustes' && <PanelAjustes />}
     </div>
   );
 };

@@ -6,7 +6,7 @@ import { ArticleModal } from './ArticleModal';
 import { AdRail } from './AdRail';
 import { openStudio, toggleRadio, useRadio } from '../lib/radioStore';
 import type { Article } from '../data/newsData';
-import type { SeccionPortada } from '../lib/cms/portada';
+import type { SeccionPortada } from '../lib/cms/types';
 
 interface MainAppProps {
   /** Ingestadas en el build desde Actualidad Almanzora y Almería Hoy. */

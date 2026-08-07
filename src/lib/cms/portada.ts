@@ -1,6 +1,9 @@
 import { CATEGORIES } from '../../data/newsData';
 import { listarCategorias } from './categorias';
 import { ensureCmsSchema } from './schema';
+import type { SeccionPortada } from './types';
+
+export type { SeccionPortada };
 
 /**
  * Secciones que se pintan en la portada.
@@ -15,10 +18,7 @@ import { ensureCmsSchema } from './schema';
  * portada debe estar en el HTML que ve Google, y además así no baila el
  * orden de los bloques al hidratar.
  */
-export interface SeccionPortada {
-  slug: string;
-  nombre: string;
-}
+
 
 /** Respaldo: las ocho secciones históricas, por si la base no responde. */
 const RESPALDO: SeccionPortada[] = CATEGORIES.filter((c) => c.id !== 'todas').map((c) => ({

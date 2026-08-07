@@ -62,12 +62,34 @@
     la rotación. Con un PNG transparente este filtro no haría falta.
   */
   /*
-    En claro, `multiply` hace que el blanco del JPG desaparezca sobre el papel
-    del diario: multiplicar por blanco deja pasar el fondo. Sin esto se veía un
-    rectángulo blanco sobre el papel hueso.
+    Alturas del logo. Los valores los inyecta el Layout desde los ajustes del
+    panel; estos son el respaldo por si faltaran.
   */
   .logo-marca {
+    height: var(--logo-alto-movil, 46px);
+    width: auto;
+    max-width: 100%;
+    /*
+      En claro, `multiply` hace que el blanco del JPG desaparezca sobre el
+      papel del diario: multiplicar por blanco deja pasar el fondo. Sin esto
+      se veía un rectángulo blanco sobre el papel hueso.
+    */
     mix-blend-mode: multiply;
+  }
+
+  @media (min-width: 640px) {
+    .logo-marca--cabecera {
+      height: var(--logo-alto-escritorio, 62px);
+    }
+  }
+
+  .logo-marca--pie {
+    height: var(--logo-alto-pie, 52px);
+  }
+
+  /* En el panel y el menú móvil interesa una versión contenida. */
+  .logo-marca--compacto {
+    height: 34px;
   }
 
   /*

@@ -3,33 +3,34 @@ import React from 'react';
 /**
  * Logo de la cabecera.
  *
- * El fichero es un JPG con fondo blanco, así que en modo oscuro quedaría un
- * recuadro blanco flotando. Se resuelve con `invert(1) hue-rotate(180deg)`:
- *   - el fondo blanco pasa a negro y se funde con el fondo oscuro,
- *   - el texto negro pasa a blanco y se lee,
- *   - el azul, al invertirse, se vuelve naranja y la rotación de tono lo
- *     devuelve a azul claro.
+ * El tamaño NO llega por props: sale de variables CSS que el Layout inyecta a
+ * partir de los ajustes del panel. Así el logo aparece en cabecera, fichas,
+ * pie y panel sin tener que arrastrar el valor por toda la jerarquía de
+ * componentes, y el cambio de móvil a escritorio lo resuelve una media query
+ * en vez de JavaScript.
  *
- * Es un apaño conocido y funciona bien con logos de dos tintas como este. Lo
- * ideal sería un PNG o SVG con fondo transparente y una versión en claro; con
- * eso el filtro sobraría.
+ * Sobre el fondo blanco del JPG, ver los modos de fusión en global.css.
  */
 
 interface LogoProps {
-  /** Alto en píxeles. El ancho sale solo de la proporción 2008×442. */
-  alto?: number;
+  /** `pie` usa su propia altura y va siempre invertido. */
+  variante?: 'cabecera' | 'pie' | 'compacto';
   className?: string;
 }
 
 const PROPORCION = 2008 / 442;
 
-export const Logo: React.FC<LogoProps> = ({ alto = 52, className = '' }) => (
+export const Logo: React.FC<LogoProps> = ({ variante = 'cabecera', className = '' }) => (
   <img
     src="/img/Actualidad-Almanzora_Logo2.jpg"
     alt="Actualidad Almanzora"
-    width={Math.round(alto * PROPORCION)}
-    height={alto}
-    style={{ height: alto, width: 'auto' }}
-    className={`logo-marca max-w-full ${className}`}
+    /*
+      width y height nominales para que el navegador reserve el espacio con la
+      proporción correcta y no salte la maqueta al cargar. El alto real lo
+      manda el CSS.
+    */
+    width={Math.round(62 * PROPORCION)}
+    height={62}
+    className={`logo-marca logo-marca--${variante} ${className}`}
   />
 );
