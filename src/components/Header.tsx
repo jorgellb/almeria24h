@@ -79,10 +79,17 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="w-full bg-[#FAF8F5] dark:bg-zinc-950 transition-colors">
       <div className="max-w-7xl mx-auto px-4 py-3 md:py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-        <p className="hidden md:block text-xs text-zinc-500 dark:text-zinc-400 font-medium">
-          {currentDateStr}
-          <Tiempo className="mt-0.5 flex" />
-        </p>
+        {/*
+          Fecha y tiempo en columna, no anidados: un <span> con display:flex
+          dentro de un <p> heredaba el interlineado del párrafo y dejaba el
+          icono descolgado respecto a la línea de la fecha.
+        */}
+        <div className="hidden md:flex flex-col items-start gap-1 min-w-0">
+          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+            {currentDateStr}
+          </span>
+          <Tiempo />
+        </div>
 
         <a
           href="/"

@@ -56,17 +56,42 @@ export const Tiempo: React.FC<{ className?: string }> = ({ className = '' }) => 
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 ${className}`}
+      className={`flex items-center gap-1.5 leading-none whitespace-nowrap ${className}`}
       title={tiempo.cielo ? `${tiempo.cielo} en ${tiempo.municipio}` : tiempo.municipio}
     >
-      <Icono className="w-3.5 h-3.5 shrink-0 text-brand-600 dark:text-brand-500" aria-hidden="true" />
-      <span className="font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums">
-        {tiempo.maxima !== null && `${tiempo.maxima}°`}
-        {tiempo.minima !== null && (
-          <span className="font-normal text-zinc-400 dark:text-zinc-500"> / {tiempo.minima}°</span>
-        )}
+      <Icono
+        className="w-4 h-4 shrink-0 text-brand-600 dark:text-brand-500"
+        strokeWidth={2}
+        aria-hidden="true"
+      />
+
+      {/*
+        Sin las etiquetas ocultas un lector de pantalla diría «34 grados 21
+        grados», sin saber cuál es cuál: en pantalla eso lo distinguen el
+        tamaño y el color, que no se leen en voz alta.
+      */}
+      {tiempo.maxima !== null && (
+        <span className="text-sm font-bold text-zinc-800 dark:text-zinc-100 tabular-nums">
+          <span className="sr-only">Máxima </span>
+          {tiempo.maxima}°
+        </span>
+      )}
+      {tiempo.minima !== null && (
+        <span className="text-xs text-zinc-400 dark:text-zinc-500 tabular-nums">
+          <span className="sr-only">, mínima </span>
+          {tiempo.minima}°
+        </span>
+      )}
+
+      {/*
+        El municipio en versalitas, igual que el indicativo de la radio al otro
+        lado de la cabecera: las dos esquinas quedan simétricas.
+      */}
+      <span className="sr-only"> en </span>
+      <span className="ml-0.5 text-[10px] uppercase tracking-[0.14em] font-semibold text-zinc-400 dark:text-zinc-500 truncate max-w-[10rem]">
+        {tiempo.municipio}
       </span>
-      <span className="truncate max-w-[11rem]">{tiempo.municipio}</span>
+
       <span className="sr-only">
         {tiempo.cielo ? `. Cielo: ${tiempo.cielo}.` : ''} Datos de AEMET.
       </span>
