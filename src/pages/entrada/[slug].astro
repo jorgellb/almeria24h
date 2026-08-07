@@ -3,7 +3,8 @@ import Layout from '../../layouts/Layout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { AdRail } from '../../components/AdRail';
-import { AdCentral } from '../../components/AdCentral';
+import { AdCentralUnidad } from '../../components/AdCentral';
+import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { ensureCmsSchema } from '../../lib/cms/schema';
 import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
 import { listarCategorias } from '../../lib/cms/categorias';
@@ -36,6 +37,13 @@ const relacionadas = recientes.filter((e) => e.id !== entrada.id).slice(0, 4);
 
 const descripcion =
   entrada.metaDescripcion ?? entrada.entradilla ?? toPlainText(entrada.cuerpoHtml).slice(0, 160);
+
+/*
+  El cuerpo se trocea en bloques de primer nivel para poder intercalar
+  publicidad sin partir por dentro de una lista o una cita.
+*/
+const bloques = dividirEnBloques(entrada.cuerpoHtml);
+const posicionesAnuncio = calcularPosiciones(bloques.length, { ...REGLAS_ARTICULO, maximo: 3 });
 
 const fecha = entrada.publicadaEn ? new Date(entrada.publicadaEn) : null;
 const fechaLegible = fecha
@@ -130,7 +138,16 @@ Astro.response.headers.set(
           El cuerpo se sanea al guardarlo en la base, con lista blanca. Aquí
           llega ya limpio, así que set:html es seguro.
         */}
-        <div class="cuerpo-entrada font-news-body" set:html={entrada.cuerpoHtml} />
+        <div class="cuerpo-entrada font-news-body">
+          {bloques.map((bloque, indice) => (
+            <>
+              <Fragment set:html={bloque} />
+              {posicionesAnuncio.includes(indice + 1) && (
+                <AdCentralUnidad indice={posicionesAnuncio.indexOf(indice + 1)} client:idle />
+              )}
+            </>
+          ))}
+        </div>
 
         {suyas.length > 0 && (
           <footer class="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 flex flex-wrap gap-2">
@@ -145,8 +162,6 @@ Astro.response.headers.set(
           </footer>
         )}
       </article>
-
-    <AdCentral client:idle />
 
       {relacionadas.length > 0 && (
         <aside class="mt-12">

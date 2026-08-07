@@ -10,41 +10,60 @@ import { useAdSlots } from '../lib/adsClient';
 import { AdCreative } from './AdCreative';
 
 /**
- * Carril central: banda horizontal de publicidad dentro del cuerpo.
+ * Carril central: publicidad intercalada en el cuerpo del diario.
  *
- * Dos comportamientos según lo que haya cargado:
- *  - Los huecos de formato "ancho" (970×250) se pintan uno debajo de otro,
- *    ocupando toda la columna.
- *  - Los "pequeños" (300×250) se agrupan en una marquesina que pasa de
- *    derecha a izquierda. Con uno solo NO se anima: mover una pieza sola
- *    sería movimiento gratuito que sólo molesta al leer.
+ * El carril se reparte en UNIDADES colocables:
+ *   - cada banner ancho (970×250) es una unidad,
+ *   - todos los pequeños (300×250) juntos forman una sola: la marquesina.
+ *
+ * Se reparte así porque quien coloca —la portada entre secciones, la ficha
+ * entre párrafos— necesita saber cuántas piezas puede repartir, no cuántas
+ * campañas hay. Cinco anunciantes pequeños ocupan un hueco, no cinco.
  */
 
-interface Props {
-  /** Permite colocar varios carriles y repartir los huecos entre ellos. */
-  desde?: number;
-  hasta?: number;
-}
+export type UnidadCentral =
+  | { tipo: 'ancho'; slot: AdSlot }
+  | { tipo: 'marquesina'; slots: AdSlot[] };
 
-export const AdCentral: React.FC<Props> = ({ desde = 0, hasta }) => {
+export function useUnidadesCentrales(): UnidadCentral[] {
   const { slots } = useAdSlots();
 
-  const centrales = slots
-    .filter((slot) => slot.id.startsWith('centro') && isFilled(slot))
-    .slice(desde, hasta);
+  const centrales = slots.filter((s) => s.id.startsWith('centro') && isFilled(s));
+  if (centrales.length === 0) return [];
 
-  if (centrales.length === 0) return null;
+  const unidades: UnidadCentral[] = centrales
+    .filter((s) => s.formato !== 'pequeno')
+    .map((slot) => ({ tipo: 'ancho' as const, slot }));
 
-  const anchos = centrales.filter((s) => s.formato !== 'pequeno');
   const pequenos = centrales.filter((s) => s.formato === 'pequeno');
+  if (pequenos.length > 0) {
+    unidades.push({ tipo: 'marquesina', slots: pequenos });
+  }
+
+  return unidades;
+}
+
+/**
+ * Pinta la unidad que ocupa una posición.
+ *
+ * Si se piden más posiciones que unidades disponibles, se reutilizan en
+ * ciclo: con dos campañas y tres huecos, la primera vuelve a salir abajo.
+ * Es lo que hace cualquier gestor publicitario cuando falta inventario, y
+ * evita dejar huecos vacíos a mitad de página.
+ */
+export const AdCentralUnidad: React.FC<{ indice: number }> = ({ indice }) => {
+  const unidades = useUnidadesCentrales();
+  if (unidades.length === 0) return null;
+
+  const unidad = unidades[indice % unidades.length];
 
   return (
-    <div className="my-8 space-y-6" aria-hidden="true">
-      {anchos.map((slot) => (
-        <BannerAncho key={slot.id} slot={slot} />
-      ))}
-
-      {pequenos.length > 0 && <Marquesina slots={pequenos} />}
+    <div className="my-8" aria-hidden="true">
+      {unidad.tipo === 'ancho' ? (
+        <BannerAncho slot={unidad.slot} />
+      ) : (
+        <Marquesina slots={unidad.slots} />
+      )}
     </div>
   );
 };
@@ -59,8 +78,8 @@ const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
   <div data-ad-slot={slot.id} data-ad-formato="ancho">
     <Etiqueta />
     {/*
-      La creatividad es 970×250. Se limita a ese ancho pero se deja encoger,
-      conservando la proporción: en un móvil de 390px bajaría a unos 100px de
+      La creatividad es 970×250. Se limita a ese ancho pero se deja encoger
+      conservando la proporción: en un móvil de 390px baja a unos 100px de
       alto, que sigue siendo legible.
     */}
     <div
@@ -79,7 +98,6 @@ const Marquesina: React.FC<{ slots: AdSlot[] }> = ({ slots }) => {
   // Con una sola pieza no hay nada que desplazar.
   const animar = slots.length > 1;
   const duracion = marquesinaSegundos(
-    // La velocidad se toma del primer hueco: es una tira, no piezas sueltas.
     slots[0].rotationMs ? Math.round(slots[0].rotationMs / 1000) : undefined
   );
 
@@ -91,7 +109,6 @@ const Marquesina: React.FC<{ slots: AdSlot[] }> = ({ slots }) => {
         La lista se duplica para que el bucle no dé un salto al reiniciarse:
         cuando la primera copia sale por la izquierda, la segunda ocupa
         exactamente su sitio. Por eso la animación llega sólo al -50%.
-        El duplicado se marca aria-hidden para no repetir el contenido.
       */}
       <div className={`marquesina ${animar ? '' : 'marquesina--quieta'}`}>
         <div

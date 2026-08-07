@@ -3,7 +3,8 @@ import { CATEGORIES, RADIO_STATION_INFO } from '../data/newsData';
 import type { Article, CategoryId } from '../data/newsData';
 import { Clock, Radio, Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
-import { AdCentral } from './AdCentral';
+import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
+import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 
 interface NewsPortalProps {
@@ -110,7 +111,23 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   */
   const { slots: adSlots } = useAdSlots();
   const mobileAds = useMemo(() => mobileOrder(adSlots), [adSlots]);
+
+  /*
+    El carril central se reparte ENTRE bloques de sección. Se decide de
+    antemano en qué huecos cae, para que no queden ni amontonados arriba ni
+    pegados al pie.
+  */
+  const unidadesCentrales = useUnidadesCentrales();
   let mobileAdIndex = 0;
+  const posicionesCentrales = useMemo(
+    () =>
+      calcularPosiciones(sections.length, {
+        ...REGLAS_PORTADA,
+        maximo: unidadesCentrales.length,
+      }),
+    [sections.length, unidadesCentrales.length]
+  );
+
   const nextAd = () => mobileAds[mobileAdIndex++];
 
   const briefs = useMemo(() => {
@@ -204,14 +221,12 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           {/* Primer anuncio en móvil: justo tras la apertura. */}
           <AdInline slot={nextAd()} />
 
-          {/* Carril central: banda horizontal bajo la apertura. */}
-          <AdCentral hasta={1} />
-
           {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
           {isFrontPage ? (
             <div className="mt-8 space-y-9">
-              {sections.map((section) => (
-                <section key={section.id}>
+              {sections.map((section, indiceSeccion) => (
+                <React.Fragment key={section.id}>
+                <section>
                   <SectionTitle title={section.label} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-6">
                     {section.items.slice(0, PER_SECTION).map((article, index) => (
@@ -227,10 +242,14 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                   </div>
                   <AdInline slot={nextAd()} />
                 </section>
-              ))}
 
-              {/* La tira de patrocinadores, al cerrar las secciones. */}
-              <AdCentral desde={1} />
+                {/* Publicidad central entre secciones, en las posiciones
+                    que decide la lógica de reparto. */}
+                {posicionesCentrales.includes(indiceSeccion + 1) && (
+                  <AdCentralUnidad indice={posicionesCentrales.indexOf(indiceSeccion + 1)} />
+                )}
+                </React.Fragment>
+              ))}
             </div>
           ) : (
             <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6">

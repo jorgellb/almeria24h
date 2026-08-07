@@ -3,7 +3,8 @@ import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/Footer.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import { AdRail } from '../../components/AdRail';
-import { AdCentral } from '../../components/AdCentral';
+import { AdCentralUnidad } from '../../components/AdCentral';
+import { calcularPosiciones, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { getNews } from '../../lib/news';
 import type { Article } from '../../data/newsData';
 
@@ -38,6 +39,13 @@ const body =
   article.content.length > 1 && normalize(article.content[0]) === normalize(article.subtitle)
     ? article.content.slice(1)
     : article.content;
+
+/*
+  Publicidad entre párrafos. El número de campañas disponibles no se conoce en
+  el servidor —se piden en el navegador—, así que se reservan hasta tres
+  posiciones; las que sobren no pintan nada.
+*/
+const posicionesAnuncio = calcularPosiciones(body.length, { ...REGLAS_ARTICULO, maximo: 3 });
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -115,7 +123,14 @@ const jsonLd = {
       </figure>
 
       <div class="font-news-body space-y-6 text-[17px] md:text-[19px] leading-[1.75] text-zinc-800 dark:text-zinc-200">
-        {body.map((paragraph) => <p>{paragraph}</p>)}
+        {body.map((paragraph, indice) => (
+          <>
+            <p>{paragraph}</p>
+            {posicionesAnuncio.includes(indice + 1) && (
+              <AdCentralUnidad indice={posicionesAnuncio.indexOf(indice + 1)} client:idle />
+            )}
+          </>
+        ))}
       </div>
 
       <footer class="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 space-y-4">
@@ -144,8 +159,6 @@ const jsonLd = {
         )}
       </footer>
     </article>
-
-    <AdCentral client:idle />
 
     {related.length > 0 && (
       <aside class="mt-12">
