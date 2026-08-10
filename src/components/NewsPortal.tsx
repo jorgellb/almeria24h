@@ -9,6 +9,7 @@ import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
+import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from './SelloMancomunidad';
 import {
   BLOQUES_DESTACADOS,
   SLUGS_DESTACADOS,
@@ -384,7 +385,11 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
             className="md:col-span-6 group cursor-pointer"
             onClick={openUnlessLink(() => onOpenArticle(lead))}
           >
-            <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
+            <Eyebrow
+                  label={lead.categoryLabel}
+                  timeAgo={lead.timeAgo}
+                  mancomunidad={lead.category === SLUG_MANCOMUNIDAD}
+                />
 
             <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
               {lead.title}
@@ -550,7 +555,8 @@ const CompactItem: React.FC<{ article: Article; onOpen: (a: Article) => void }> 
 }) => (
   <div className="group cursor-pointer flex gap-3" onClick={openUnlessLink(() => onOpen(article))}>
     <div className="flex-1 min-w-0">
-      <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
+      <span className="flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
+        {article.category === SLUG_MANCOMUNIDAD && <SelloMancomunidad />}
         {article.categoryLabel}
       </span>
       <h3 className="mt-0.5 font-serif-title text-[17px] font-bold leading-snug line-clamp-4 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
@@ -577,13 +583,18 @@ const ThumbCard: React.FC<{ article: Article; onOpen: (a: Article) => void }> = 
   onOpen,
 }) => (
   <article className="group cursor-pointer" onClick={openUnlessLink(() => onOpen(article))}>
-    <div className="overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900">
+    {/* El sello va sobre la foto: se ve antes que el titular, que es de lo que
+        se trata —reconocer la pieza de un vistazo—. */}
+    <div className="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900">
       <img
         src={article.imageUrl}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
       />
+      {article.category === SLUG_MANCOMUNIDAD && (
+        <SelloMancomunidad className="absolute left-2 bottom-2 shadow-lg" />
+      )}
     </div>
     {/* Recortado a 3 líneas para que las filas de la sección casen. */}
     <h3 className="mt-2 font-serif-title text-[17px] font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
@@ -599,8 +610,13 @@ const ThumbCard: React.FC<{ article: Article; onOpen: (a: Article) => void }> = 
   </article>
 );
 
-const Eyebrow: React.FC<{ label: string; timeAgo: string }> = ({ label, timeAgo }) => (
-  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
+const Eyebrow: React.FC<{ label: string; timeAgo: string; mancomunidad?: boolean }> = ({
+  label,
+  timeAgo,
+  mancomunidad = false,
+}) => (
+  <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
+    {mancomunidad && <SelloMancomunidad />}
     <span className="text-brand-600 dark:text-brand-500">{label}</span>
     <span className="text-zinc-300 dark:text-zinc-700">·</span>
     <span className="flex items-center gap-1 font-medium text-zinc-500 normal-case tracking-normal">

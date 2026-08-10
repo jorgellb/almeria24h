@@ -7,6 +7,7 @@ import { AdCentralUnidad } from '../../components/AdCentral';
 import { calcularPosiciones, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { getNews } from '../../lib/news';
 import type { Article } from '../../data/newsData';
+import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from '../../components/SelloMancomunidad';
 
 export async function getStaticPaths() {
   const { articles } = await getNews();
@@ -138,6 +139,9 @@ const migaJsonLd = {
 
     <article>
       <header class="space-y-4 border-b-2 border-zinc-950 dark:border-zinc-100 pb-6">
+        {/* Distintivo de la Mancomunidad, antes del titular: identifica la
+            pieza sin que haya que leer la miga de pan. */}
+        {article.category === SLUG_MANCOMUNIDAD && <SelloMancomunidad variante="banda" />}
         <h1 class="font-serif-title text-[2rem] md:text-[3.25rem] font-black leading-[1.08]">
           {article.title}
         </h1>

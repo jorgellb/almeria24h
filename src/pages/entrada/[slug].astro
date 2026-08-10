@@ -10,6 +10,7 @@ import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
 import { listarCategorias } from '../../lib/cms/categorias';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { getNews } from '../../lib/news';
+import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from '../../components/SelloMancomunidad';
 
 /*
   Se renderiza en el servidor y no en el build: una entrada recién publicada
@@ -34,6 +35,9 @@ const [categorias, recientes] = await Promise.all([
 ]);
 
 const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
+
+/* Una entrada propia es de la Mancomunidad si tiene esa categoria asignada. */
+const esDeMancomunidad = suyas.some((c) => c.slug === SLUG_MANCOMUNIDAD);
 
 /*
   Relacionadas del pie.
@@ -145,6 +149,7 @@ Astro.response.headers.set(
 
       <article>
         <header class="space-y-4 border-b-2 border-zinc-950 dark:border-zinc-100 pb-6">
+          {esDeMancomunidad && <SelloMancomunidad variante="banda" />}
           <h1 class="font-serif-title text-[2rem] md:text-[3.25rem] font-black leading-[1.08]">
             {entrada.titulo}
           </h1>

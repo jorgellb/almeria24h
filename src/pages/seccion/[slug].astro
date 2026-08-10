@@ -7,6 +7,7 @@ import { obtenerCategoriaPorSlug, slugsConDescendientes } from '../../lib/cms/ca
 import { listarEntradas } from '../../lib/cms/entradas';
 import { getNews } from '../../lib/news';
 import { SLUGS_GENERALES } from '../../data/categorias';
+import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from '../../components/SelloMancomunidad';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -62,6 +63,7 @@ const piezas = [
     imagen: e.imagenUrl,
     fecha: e.publicadaEn,
     origen: 'Almería 24h',
+    mancomunidad: categoria.slug === SLUG_MANCOMUNIDAD,
   })),
   ...noticias.map((n) => ({
     href: `/noticia/${n.slug}`,
@@ -70,6 +72,7 @@ const piezas = [
     imagen: n.imageUrl,
     fecha: n.publishedAt,
     origen: n.sourceName,
+    mancomunidad: n.category === SLUG_MANCOMUNIDAD,
   })),
 ].sort((a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? ''));
 
@@ -130,13 +133,16 @@ Astro.response.headers.set(
           <article class="group">
             <a href={pieza.href} class="block">
               {pieza.imagen && (
-                <div class="overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900 mb-3">
+                <div class="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900 mb-3">
                   <img
                     src={pieza.imagen}
                     alt=""
                     loading="lazy"
                     class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                   />
+                  {pieza.mancomunidad && (
+                    <SelloMancomunidad className="absolute left-2 bottom-2 shadow-lg" />
+                  )}
                 </div>
               )}
               <h2 class="font-serif-title text-lg font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
