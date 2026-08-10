@@ -1,4 +1,4 @@
-import type { CategoriaInput, EntradaInput } from './types';
+import type { CategoriaInput, EntradaInput, Relacionada } from './types';
 
 /**
  * Validación de lo que llega del panel.
@@ -119,5 +119,58 @@ export function validarEntrada(input: Record<string, unknown>): EntradaInput {
       .filter((c) => Number.isInteger(c) && c > 0);
   }
 
+  if ('relacionadas' in input) {
+    datos.relacionadas = validarRelacionadas(input.relacionadas);
+  }
+
   return datos;
+}
+
+/** Tope de relacionadas. Más de ocho al pie de una noticia no las lee nadie. */
+const MAX_RELACIONADAS = 8;
+
+/**
+ * Relacionadas elegidas a mano.
+ *
+ * Se reconstruye cada objeto campo a campo en lugar de aceptar el que llega:
+ * esto acaba guardado como jsonb y luego pintado en la web, así que dejar
+ * pasar claves ajenas sería meter en la base lo que quiera quien llame a la
+ * API. Lo que no cuadre se descarta en silencio; lo que importa es que no
+ * entre nada raro.
+ */
+function validarRelacionadas(valor: unknown): Relacionada[] {
+  if (!Array.isArray(valor)) {
+    throw new ErrorValidacion('Las relacionadas deben ser una lista');
+  }
+
+  const vistas = new Set<string>();
+  const salida: Relacionada[] = [];
+
+  for (const bruto of valor) {
+    if (!bruto || typeof bruto !== 'object') continue;
+    const item = bruto as Record<string, unknown>;
+
+    const tipo = item.tipo === 'entrada' || item.tipo === 'noticia' ? item.tipo : null;
+    const slug = texto(item.slug, LIMITES.slug, 'Slug de relacionada');
+    const titulo = texto(item.titulo, LIMITES.titulo, 'Titular de relacionada');
+    if (!tipo || !slug || !titulo) continue;
+
+    // Ni repetidas ni la misma noticia dos veces por distinto tipo.
+    const clave = `${tipo}:${slug}`;
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+
+    salida.push({
+      tipo,
+      slug,
+      titulo,
+      imagen: url(item.imagen, 'Imagen de relacionada'),
+      fecha: texto(item.fecha, 40, 'Fecha de relacionada'),
+      urlOrigen: url(item.urlOrigen, 'Origen de relacionada'),
+    });
+
+    if (salida.length >= MAX_RELACIONADAS) break;
+  }
+
+  return salida;
 }

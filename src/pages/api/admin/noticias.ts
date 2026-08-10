@@ -1,15 +1,22 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '../../../lib/adminAuth';
 import { getNews } from '../../../lib/news';
+import { listarEntradas } from '../../../lib/cms/entradas';
+import { ensureCmsSchema } from '../../../lib/cms/schema';
 
 export const prerender = false;
 
 /**
- * Noticias disponibles para elegir la apertura de portada.
+ * Piezas disponibles para elegir a mano: la apertura de portada y las noticias
+ * relacionadas del pie de una entrada.
  *
  * Devuelve lo justo para pintar la lista del panel —titular, fecha, sección y
  * miniatura—, no el cuerpo: son ochenta y pico piezas y mandar el texto entero
  * multiplicaría el peso de la respuesta sin que se use.
+ *
+ * Incluye las entradas propias además de las ingeridas: al elegir relacionadas
+ * hay que poder enlazar lo que escribe la casa, no sólo lo que llega de las
+ * cabeceras.
  */
 export const GET: APIRoute = async (context) => {
   const denegado = requireAdmin(context);
@@ -19,15 +26,43 @@ export const GET: APIRoute = async (context) => {
     const { articles, generatedAt } = await getNews();
 
     const noticias = articles.map((a) => ({
+      tipo: 'noticia' as const,
       slug: a.slug,
       titulo: a.title,
       seccion: a.categoryLabel,
       fecha: a.publishedAt,
       imagen: a.imageUrl,
       fuente: a.sourceName,
+      urlOrigen: a.sourceUrl,
     }));
 
-    return new Response(JSON.stringify({ noticias, generadoEn: generatedAt }), {
+    /*
+      Si la base fallara, la lista sale sólo con las ingeridas en vez de dejar
+      el buscador inservible: media herramienta es mejor que ninguna.
+    */
+    let propias: typeof noticias = [];
+    try {
+      await ensureCmsSchema();
+      const entradas = await listarEntradas({ soloPublicadas: true, limite: 200 });
+      propias = entradas.map((e) => ({
+        tipo: 'entrada' as const,
+        slug: e.slug,
+        titulo: e.titulo,
+        seccion: 'Propia',
+        fecha: e.publicadaEn ?? null,
+        imagen: e.imagenUrl ?? '',
+        fuente: 'Redacción',
+        urlOrigen: null,
+      })) as typeof noticias;
+    } catch (error) {
+      console.warn('[api/noticias] Sin entradas propias:', (error as Error).message);
+    }
+
+    const todas = [...propias, ...noticias].sort(
+      (a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? '')
+    );
+
+    return new Response(JSON.stringify({ noticias: todas, generadoEn: generatedAt }), {
       headers: {
         'Content-Type': 'application/json',
         /*

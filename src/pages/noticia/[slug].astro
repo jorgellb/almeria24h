@@ -199,7 +199,12 @@ const migaJsonLd = {
     {related.length > 0 && (
       <aside class="mt-12">
         <h2 class="font-serif-title text-xl font-black uppercase border-b-2 border-brand-600 pb-2 mb-4">
-          Más de {article.categoryLabel}
+          {/*
+            Antes decía «Más de SUCESOS». Se unifica con las entradas propias:
+            el mismo rótulo en toda la web, y además «Noticias relacionadas» es
+            lo que la gente reconoce al pie de una noticia.
+          */}
+          Noticias relacionadas
         </h2>
         <ul class="space-y-3">
           {related.map((item) => (

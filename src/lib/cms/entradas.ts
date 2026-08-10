@@ -1,7 +1,7 @@
 import { getPool } from '../db';
 import { sanitizeBody, toPlainText } from './sanitize';
 import { uniqueSlug } from './slug';
-import type { Entrada, EntradaInput, EstadoEntrada } from './types';
+import type { Entrada, EntradaInput, EstadoEntrada, Relacionada } from './types';
 
 interface Fila {
   id: number;
@@ -21,6 +21,7 @@ interface Fila {
   noindex: boolean;
   editada_en: Date;
   categorias: number[] | null;
+  relacionadas: Relacionada[] | null;
 }
 
 function aEntrada(fila: Fila): Entrada {
@@ -42,6 +43,7 @@ function aEntrada(fila: Fila): Entrada {
     noindex: fila.noindex,
     editadaEn: fila.editada_en?.toISOString(),
     categorias: fila.categorias ?? [],
+    relacionadas: Array.isArray(fila.relacionadas) ? fila.relacionadas : [],
   };
 }
 
@@ -124,8 +126,9 @@ export async function crearEntrada(datos: EntradaInput): Promise<Entrada> {
     const { rows } = await cliente.query<Fila>(
       `insert into entradas
          (slug, titulo, entradilla, cuerpo_html, imagen_url, imagen_pie, autor,
-          estado, publicada_en, meta_titulo, meta_descripcion, meta_imagen, canonical, noindex)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+          estado, publicada_en, meta_titulo, meta_descripcion, meta_imagen, canonical, noindex,
+          relacionadas)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
        returning *`,
       [
         slug,
@@ -142,6 +145,7 @@ export async function crearEntrada(datos: EntradaInput): Promise<Entrada> {
         datos.metaImagen ?? null,
         datos.canonical ?? null,
         datos.noindex ?? false,
+        JSON.stringify(datos.relacionadas ?? []),
       ]
     );
 
@@ -172,6 +176,7 @@ const CAMPOS_ENTRADA: Record<string, string> = {
   metaImagen: 'meta_imagen',
   canonical: 'canonical',
   noindex: 'noindex',
+  relacionadas: 'relacionadas',
 };
 
 export async function actualizarEntrada(id: number, datos: EntradaInput): Promise<Entrada> {
@@ -193,6 +198,9 @@ export async function actualizarEntrada(id: number, datos: EntradaInput): Promis
       valor = sanitizeBody(String(valor ?? ''));
     } else if (clave === 'publicadaEn') {
       valor = valor ? new Date(String(valor)) : null;
+    } else if (clave === 'relacionadas') {
+      // jsonb: pg necesita el texto, no el array de JavaScript.
+      valor = JSON.stringify(valor ?? []);
     }
 
     valores.push(valor ?? null);

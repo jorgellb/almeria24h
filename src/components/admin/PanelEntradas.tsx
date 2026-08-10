@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { EditorVisual } from './EditorVisual';
 import { CampoSeo } from './CampoSeo';
+import { SelectorRelacionadas } from './SelectorRelacionadas';
 import type { Categoria, Entrada } from '../../lib/cms/types';
 import { slugify } from '../../lib/slug';
 
@@ -177,6 +178,7 @@ const Editor: React.FC<{
       canonical: datos.canonical ?? null,
       noindex: datos.noindex ?? false,
       categorias: datos.categorias ?? [],
+      relacionadas: datos.relacionadas ?? [],
     };
 
     const r = await fetch('/api/admin/entradas', {
@@ -330,6 +332,12 @@ const Editor: React.FC<{
             <Campo etiqueta="Imagen destacada (URL)" value={datos.imagenUrl ?? ''} onChange={(v) => cambiar({ imagenUrl: v })} placeholder="https://…" />
             <Campo etiqueta="Pie de foto" value={datos.imagenPie ?? ''} onChange={(v) => cambiar({ imagenPie: v })} />
           </Bloque>
+
+          <SelectorRelacionadas
+            valor={datos.relacionadas ?? []}
+            onChange={(relacionadas) => cambiar({ relacionadas })}
+            slugPropio={datos.slug}
+          />
 
           <CampoSeo
             datos={datos}

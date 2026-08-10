@@ -9,6 +9,7 @@ import { ensureCmsSchema } from '../../lib/cms/schema';
 import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
 import { listarCategorias } from '../../lib/cms/categorias';
 import { toPlainText } from '../../lib/cms/sanitize';
+import { getNews } from '../../lib/news';
 
 /*
   Se renderiza en el servidor y no en el build: una entrada recién publicada
@@ -33,7 +34,47 @@ const [categorias, recientes] = await Promise.all([
 ]);
 
 const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
-const relacionadas = recientes.filter((e) => e.id !== entrada.id).slice(0, 4);
+
+/*
+  Relacionadas del pie.
+
+  Manda lo elegido a mano en el panel. Si no se eligió nada, se caen las
+  últimas entradas publicadas: la redacción no está obligada a ocuparse de esto
+  en cada noticia, pero puede hacerlo cuando le interesa dirigir la lectura.
+
+  De las elegidas se guardó una copia del titular y la foto, así que el bloque
+  se pinta con eso. Para las ingeridas se comprueba además que su ficha siga
+  existiendo —la ingesta sólo mantiene las últimas—, y si ya no está, el enlace
+  cae a la publicación original en vez de a un 404.
+*/
+const slugsVivos = new Set(
+  await getNews()
+    .then(({ articles }) => articles.map((a) => a.slug))
+    .catch(() => [] as string[])
+);
+
+const relacionadas =
+  entrada.relacionadas.length > 0
+    ? entrada.relacionadas.map((r) => ({
+        titulo: r.titulo,
+        imagen: r.imagen ?? null,
+        href:
+          r.tipo === 'entrada'
+            ? `/entrada/${r.slug}`
+            : slugsVivos.has(r.slug)
+              ? `/noticia/${r.slug}`
+              : (r.urlOrigen ?? `/noticia/${r.slug}`),
+        externa: r.tipo === 'noticia' && !slugsVivos.has(r.slug) && Boolean(r.urlOrigen),
+      }))
+    : recientes
+        .filter((e) => e.id !== entrada.id)
+        .slice(0, 4)
+        .map((e) => ({
+          titulo: e.titulo,
+          imagen: e.imagenUrl ?? null,
+          href: `/entrada/${e.slug}`,
+          externa: false,
+        }));
 
 const descripcion =
   entrada.metaDescripcion ?? entrada.entradilla ?? toPlainText(entrada.cuerpoHtml).slice(0, 160);
@@ -165,21 +206,31 @@ Astro.response.headers.set(
 
       {relacionadas.length > 0 && (
         <aside class="mt-12">
-          <h2 class="font-serif-title text-xl font-black uppercase border-b-2 border-brand-600 pb-2 mb-4">
-            Últimas entradas
+          <h2 class="font-serif-title text-xl font-black uppercase border-b-2 border-brand-600 pb-2 mb-5">
+            Noticias relacionadas
           </h2>
-          <ul class="space-y-3">
+          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
             {relacionadas.map((item) => (
               <li>
-                <a href={`/entrada/${item.slug}`} class="group flex gap-3 items-start">
-                  {item.imagenUrl && (
-                    <img src={item.imagenUrl} alt="" class="w-20 h-16 object-cover rounded shrink-0" />
+                <a
+                  href={item.href}
+                  target={item.externa ? '_blank' : undefined}
+                  rel={item.externa ? 'noopener noreferrer' : undefined}
+                  class="group flex gap-3 items-start"
+                >
+                  {item.imagen ? (
+                    <img
+                      src={item.imagen}
+                      alt=""
+                      loading="lazy"
+                      class="w-24 h-18 object-cover rounded shrink-0 bg-zinc-100 dark:bg-zinc-900"
+                    />
+                  ) : (
+                    <span class="w-24 h-18 rounded shrink-0 bg-zinc-100 dark:bg-zinc-900"></span>
                   )}
-                  <div>
-                    <h3 class="font-serif-title text-base font-bold group-hover:text-brand-600 leading-snug">
-                      {item.titulo}
-                    </h3>
-                  </div>
+                  <h3 class="font-serif-title text-base font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+                    {item.titulo}
+                  </h3>
                 </a>
               </li>
             ))}

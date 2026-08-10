@@ -42,7 +42,13 @@ export const PanelPortada: React.FC = () => {
       if (!rNoticias.ok) throw new Error(dNoticias.error ?? 'No se pudieron cargar las noticias');
       if (!rAjustes.ok) throw new Error(dAjustes.error ?? 'No se pudieron cargar los ajustes');
 
-      setNoticias(dNoticias.noticias);
+      /*
+        Sólo noticias ingeridas. El endpoint devuelve además las entradas
+        propias —las necesita el selector de relacionadas—, pero la apertura de
+        portada se busca entre las ingeridas: fijar una entrada propia haría que
+        la portada no la encontrase y volviera a automática sin decir nada.
+      */
+      setNoticias(dNoticias.noticias.filter((n: { tipo?: string }) => n.tipo !== 'entrada'));
       setElegida(dAjustes.ajustes.portadaSlug ?? '');
       setGuardado(dAjustes.ajustes.portadaSlug ?? '');
     } catch (error) {

@@ -80,6 +80,14 @@ export async function ensureCmsSchema(): Promise<void> {
   const pool = getPool();
   await pool.query(SCHEMA_SQL);
 
+  /*
+    Columna añadida después de que la tabla existiera, de ahí el `alter` en vez
+    de meterla en el `create`: las bases ya creadas no vuelven a ejecutarlo.
+  */
+  await pool.query(
+    `alter table entradas add column if not exists relacionadas jsonb not null default '[]'::jsonb`
+  );
+
   const semillas = CATEGORIES.filter((c) => c.id !== 'todas');
 
   await pool.query(
