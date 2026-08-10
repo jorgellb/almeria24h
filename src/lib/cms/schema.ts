@@ -78,7 +78,31 @@ create index if not exists entrada_categoria_categoria_idx
  * no existe y coloca los padres. Si la redacción renombra «Sucesos» o le
  * escribe una descripción, un despliegue posterior no se lo lleva por delante.
  */
-export async function ensureCmsSchema(): Promise<void> {
+/*
+  Una vez por proceso, y sin tumbar la página si falla.
+
+  Antes se ejecutaba entero en CADA visita a una sección o una entrada: crear
+  tablas, añadir columnas, sembrar categorías y recolocar padres. Con varias
+  instancias sin servidor atendiendo a la vez, eso son varias tandas de DDL
+  simultáneas sobre las mismas tablas, y basta con que una choque para que la
+  petición devuelva un 500 en vez de la página.
+
+  Las tablas ya existen desde el primer arranque, así que si la comprobación
+  falla lo sensato es seguir: quien lee una noticia no tiene por qué pagar un
+  error de mantenimiento del esquema.
+*/
+let listo: Promise<void> | null = null;
+
+export function ensureCmsSchema(): Promise<void> {
+  listo ??= construirEsquema().catch((error) => {
+    console.error('[cms/schema] No se pudo asegurar el esquema:', (error as Error).message);
+    // Se olvida el intento fallido para que el siguiente arranque reintente.
+    listo = null;
+  });
+  return listo;
+}
+
+async function construirEsquema(): Promise<void> {
   const pool = getPool();
   await pool.query(SCHEMA_SQL);
 
