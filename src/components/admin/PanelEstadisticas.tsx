@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  BookOpen,
   Clock,
   Eye,
   Globe,
   Loader2,
+  Megaphone,
   MousePointerClick,
+  Newspaper,
   RefreshCw,
   TrendingDown,
   TrendingUp,
@@ -26,6 +29,14 @@ interface Reparto {
   valor: number;
 }
 
+interface Anuncio {
+  clave: string;
+  anunciante: string | null;
+  impresiones: number;
+  clics: number;
+  ctr: number;
+}
+
 interface Datos {
   dias: number;
   resumen: {
@@ -38,7 +49,13 @@ interface Datos {
   };
   anterior: { visitas: number; visitantes: number; sesiones: number };
   serie: Array<{ fecha: string; visitas: number; visitantes: number; sesiones: number }>;
-  paginas: Array<{ ruta: string; titulo: string | null; visitas: number; segundosMedia: number }>;
+  paginas: Array<{
+    ruta: string;
+    titulo: string | null;
+    visitas: number;
+    segundosMedia: number;
+    profundidadMedia: number;
+  }>;
   procedencias: Reparto[];
   referentes: Reparto[];
   paises: Reparto[];
@@ -54,6 +71,11 @@ interface Datos {
     campaign: string | null;
     sesiones: number;
   }>;
+  secciones: Reparto[];
+  anunciosPorHueco: Anuncio[];
+  anunciosPorAnunciante: Anuncio[];
+  publicidad: { impresiones: number; clics: number; ctr: number };
+  lecturaMedia: number;
 }
 
 const RANGOS = [
@@ -187,6 +209,12 @@ export const PanelEstadisticas: React.FC = () => {
           valor={`${resumen.rebote}%`}
           nota="visitas de una sola página"
         />
+        <Tarjeta
+          icono={<BookOpen className="w-4 h-4" />}
+          titulo="Lectura"
+          valor={`${datos.lecturaMedia}%`}
+          nota="hasta dónde se baja en una noticia"
+        />
       </div>
 
       {/* Evolución diaria */}
@@ -215,6 +243,14 @@ export const PanelEstadisticas: React.FC = () => {
                     </span>
                   </td>
                   <td className="py-2 text-right tabular-nums whitespace-nowrap text-zinc-500">
+                    {p.profundidadMedia > 0 && (
+                      <span
+                        className="mr-3 text-[11px]"
+                        title="Hasta dónde bajó el lector de media"
+                      >
+                        {p.profundidadMedia}% leído
+                      </span>
+                    )}
                     {p.segundosMedia > 0 && (
                       <span className="mr-3 text-[11px]">{duracion(p.segundosMedia)}</span>
                     )}
@@ -235,6 +271,10 @@ export const PanelEstadisticas: React.FC = () => {
             Sitios concretos
           </h4>
           <ListaBarras datos={datos.referentes} />
+        </Bloque>
+
+        <Bloque titulo="Secciones más leídas" icono={<Newspaper className="w-4 h-4" />}>
+          <ListaBarras datos={datos.secciones} />
         </Bloque>
 
         <Bloque titulo="Países" icono={<Globe className="w-4 h-4" />}>
@@ -291,13 +331,61 @@ export const PanelEstadisticas: React.FC = () => {
         </Bloque>
       )}
 
+      {/*
+        Publicidad. Es la parte que se le enseña a un anunciante, así que va
+        con sus tres cifras de siempre —impresiones, clics y proporción— y
+        agrupada por campaña, no por posición: al cliente le da igual en qué
+        hueco salió su banner.
+      */}
+      <Bloque titulo="Publicidad" icono={<Megaphone className="w-4 h-4" />}>
+        {datos.publicidad.impresiones === 0 ? (
+          <p className="py-3 text-sm text-zinc-500">
+            Todavía no hay impresiones registradas. Se cuentan cuando un anuncio
+            entra de verdad en pantalla —al menos medio visible—, no al pintarlo:
+            cobrar por anuncios que nadie llegó a ver sería inflar la factura.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-3 mb-5">
+              <Tarjeta
+                titulo="Impresiones"
+                valor={datos.publicidad.impresiones.toLocaleString('es-ES')}
+                nota="anuncios vistos"
+              />
+              <Tarjeta
+                titulo="Clics"
+                valor={datos.publicidad.clics.toLocaleString('es-ES')}
+              />
+              <Tarjeta
+                titulo="Proporción de clics"
+                valor={`${datos.publicidad.ctr}%`}
+                nota="clics por cada 100 impresiones"
+              />
+            </div>
+
+            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500">
+              Por anunciante
+            </h4>
+            <TablaAnuncios filas={datos.anunciosPorAnunciante} columna="Anunciante" />
+
+            <h4 className="mt-6 mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500">
+              Por hueco
+            </h4>
+            <TablaAnuncios filas={datos.anunciosPorHueco} columna="Hueco" />
+          </>
+        )}
+      </Bloque>
+
       <p className="text-xs text-zinc-500 leading-relaxed">
         <strong>Cómo se cuenta.</strong> «Visitantes» son navegadores distintos
         en un día: quien vuelve mañana cuenta otra vez, porque el identificador
         se genera con una clave que cambia cada día y no permite seguir a nadie
         entre jornadas. «Visitas» son sesiones —una tanda de lectura seguida—.
-        Los rastreadores y buscadores se descartan. Los datos se guardan{' '}
-        {Math.round(400 / 30)} meses.
+        Los rastreadores y buscadores se descartan. Una <strong>impresión</strong>{' '}
+        se cuenta cuando el anuncio entra al menos medio visible en pantalla, una
+        sola vez por página. La <strong>lectura</strong> es hasta dónde bajó el
+        lector, y se mide sólo en las fichas de noticia. Los datos se guardan{' '}
+        {Math.round(400 / 30)} meses, y los de publicidad el doble.
       </p>
     </div>
   );
@@ -359,6 +447,41 @@ const Tarjeta: React.FC<{
     </div>
   );
 };
+
+/** Tabla de rendimiento publicitario, en el formato que espera un cliente. */
+const TablaAnuncios: React.FC<{ filas: Anuncio[]; columna: string }> = ({ filas, columna }) => (
+  <div className="overflow-x-auto">
+    <table className="w-full text-sm min-w-[24rem]">
+      <thead>
+        <tr className="text-left text-[11px] uppercase tracking-wide text-zinc-500">
+          <th className="pb-2 font-bold">{columna}</th>
+          <th className="pb-2 font-bold text-right">Impresiones</th>
+          <th className="pb-2 font-bold text-right">Clics</th>
+          <th className="pb-2 font-bold text-right">Proporción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {filas.map((f) => (
+          <tr key={f.clave} className="border-t border-zinc-100 dark:border-zinc-800">
+            <td className="py-2 font-medium">{f.anunciante ?? f.clave}</td>
+            <td className="py-2 text-right tabular-nums">
+              {f.impresiones.toLocaleString('es-ES')}
+            </td>
+            <td className="py-2 text-right tabular-nums">{f.clics.toLocaleString('es-ES')}</td>
+            <td className="py-2 text-right tabular-nums font-bold">{f.ctr}%</td>
+          </tr>
+        ))}
+        {filas.length === 0 && (
+          <tr>
+            <td colSpan={4} className="py-4 text-center text-zinc-400">
+              Sin datos todavía.
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  </div>
+);
 
 const FilaVacia = () => (
   <tr>

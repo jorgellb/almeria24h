@@ -75,7 +75,7 @@ const Etiqueta = () => (
 );
 
 const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
-  <div data-ad-slot={slot.id} data-ad-formato="ancho">
+  <div data-ad-slot={slot.id} data-anunciante={slot.advertiser} data-ad-formato="ancho">
     <Etiqueta />
     {/*
       Ocupa todo el ancho del carril, sin tope.
@@ -128,6 +128,7 @@ const Marquesina: React.FC<{ slots: AdSlot[] }> = ({ slots }) => {
                   className="shrink-0 overflow-hidden rounded-lg"
                   style={{ width: AD_CENTRAL_PEQUENO.width, height: AD_CENTRAL_PEQUENO.height }}
                   data-ad-slot={copia === 0 ? slot.id : undefined}
+                  data-anunciante={copia === 0 ? slot.advertiser : undefined}
                 >
                   <AdCreative slot={slot} />
                 </div>

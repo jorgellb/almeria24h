@@ -74,6 +74,8 @@ export interface DatosVista {
   sesion: string;
   ruta: string;
   titulo?: string;
+  /** Slug de la sección, que la página declara en una meta. */
+  seccion?: string;
   referente?: string;
   utmSource?: string;
   utmMedium?: string;
@@ -144,9 +146,15 @@ export async function registrarVista(
   );
 
   await pool.query(
-    `insert into estadisticas_visitas (sesion_id, visitante, ruta, titulo)
-     values ($1, $2, $3, $4)`,
-    [limpiar(datos.sesion, 40) ?? '', visitante, ruta, limpiar(datos.titulo, 300)]
+    `insert into estadisticas_visitas (sesion_id, visitante, ruta, titulo, seccion)
+     values ($1, $2, $3, $4, $5)`,
+    [
+      limpiar(datos.sesion, 40) ?? '',
+      visitante,
+      ruta,
+      limpiar(datos.titulo, 300),
+      limpiar(datos.seccion, 60),
+    ]
   );
 
   /*
@@ -169,7 +177,8 @@ export async function registrarVista(
 export async function registrarSalida(
   sesion: string,
   ruta: string,
-  segundos: number
+  segundos: number,
+  profundidad = 0
 ): Promise<void> {
   if (!Number.isFinite(segundos) || segundos <= 0) return;
 
@@ -180,16 +189,19 @@ export async function registrarSalida(
   await ensureStatsSchema();
   const pool = getPool();
 
+  const hastaDonde = Math.min(100, Math.max(0, Math.round(Number(profundidad) || 0)));
+
   await pool.query(
     `update estadisticas_visitas
-        set segundos = greatest(segundos, $3)
+        set segundos = greatest(segundos, $3),
+            profundidad = greatest(profundidad, $4)
       where id = (
         select id from estadisticas_visitas
          where sesion_id = $1 and ruta = $2
          order by creada_en desc
          limit 1
       )`,
-    [sesion.slice(0, 40), ruta.slice(0, 300), acotados]
+    [sesion.slice(0, 40), ruta.slice(0, 300), acotados, hastaDonde]
   );
 
   await pool.query(
@@ -198,4 +210,47 @@ export async function registrarSalida(
       where id = $1`,
     [sesion.slice(0, 40), acotados]
   );
+}
+
+export interface SucesoAnuncio {
+  slot: string;
+  anunciante?: string;
+  impresiones?: number;
+  clics?: number;
+}
+
+/**
+ * Impresiones y clics de publicidad, agregados por día y hueco.
+ *
+ * Llegan en lote y no de uno en uno: con varios anuncios visibles a la vez,
+ * una petición por impresión convertiría cada lectura en media docena de
+ * llamadas. El navegador los junta y los manda al salir de la página.
+ */
+export async function registrarAnuncios(sucesos: SucesoAnuncio[]): Promise<void> {
+  if (!Array.isArray(sucesos) || sucesos.length === 0) return;
+
+  await ensureStatsSchema();
+  const pool = getPool();
+
+  // Tope por lote: un cliente manipulado no puede inflar las cifras a placer.
+  for (const suceso of sucesos.slice(0, 40)) {
+    const slot = limpiar(suceso.slot, 40);
+    if (!slot) continue;
+
+    const impresiones = Math.min(20, Math.max(0, Math.round(Number(suceso.impresiones) || 0)));
+    const clics = Math.min(20, Math.max(0, Math.round(Number(suceso.clics) || 0)));
+    if (impresiones === 0 && clics === 0) continue;
+
+    await pool.query(
+      `insert into estadisticas_anuncios (fecha, slot_id, anunciante, impresiones, clics)
+       values (current_date, $1, $2, $3, $4)
+       on conflict (fecha, slot_id) do update
+         set impresiones = estadisticas_anuncios.impresiones + excluded.impresiones,
+             clics       = estadisticas_anuncios.clics + excluded.clics,
+             -- El anunciante se refresca: si cambia la campaña a mitad de día,
+             -- manda el último que se sirvió, no el que abrió la jornada.
+             anunciante  = coalesce(excluded.anunciante, estadisticas_anuncios.anunciante)`,
+      [slot, limpiar(suceso.anunciante, 120), impresiones, clics]
+    );
+  }
 }

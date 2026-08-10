@@ -111,6 +111,9 @@ const migaJsonLd = {
   <Fragment slot="head">
     <meta property="article:published_time" content={article.publishedAt} />
     <meta property="article:section" content={article.categoryLabel} />
+    {/* La lee el recolector de estadisticas: la ruta /noticia/<slug> no dice
+        a que seccion pertenece, y sin esto no hay reparto por seccion. */}
+    <meta name="seccion" content={article.category} />
     <meta property="article:author" content={article.author} />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(migaJsonLd)} />

@@ -63,6 +63,23 @@ create table if not exists estadisticas_visitas (
   creada_en  timestamptz not null default now()
 );
 
+/*
+  Publicidad, agregada por día y hueco en lugar de una fila por suceso.
+
+  Con catorce huecos y varios visibles en cada página, guardar cada impresión
+  suelta multiplicaría por diez las filas de audiencia para responder siempre
+  la misma pregunta: cuántas veces se vio y cuántas se pulsó. Agregado ocupa
+  nada y el informe al anunciante sale igual de exacto.
+*/
+create table if not exists estadisticas_anuncios (
+  fecha       date    not null,
+  slot_id     text    not null,
+  anunciante  text,
+  impresiones integer not null default 0,
+  clics       integer not null default 0,
+  primary key (fecha, slot_id)
+);
+
 create index if not exists estadisticas_visitas_fecha_idx  on estadisticas_visitas (creada_en desc);
 create index if not exists estadisticas_visitas_ruta_idx   on estadisticas_visitas (ruta);
 create index if not exists estadisticas_visitas_sesion_idx on estadisticas_visitas (sesion_id);
@@ -74,7 +91,23 @@ let creado = false;
 /** Crea las tablas una vez por proceso. */
 export async function ensureStatsSchema(): Promise<void> {
   if (creado) return;
-  await getPool().query(STATS_SCHEMA_SQL);
+  const pool = getPool();
+  await pool.query(STATS_SCHEMA_SQL);
+
+  /*
+    Columnas añadidas después de que la tabla existiera. `profundidad` es hasta
+    dónde bajó el lector, en porcentaje: distingue leer de abrir y cerrar, que
+    para un director es la diferencia entre un titular que funciona y uno que
+    engaña. `seccion` evita tener que deducirla de la ruta al consultar.
+  */
+  await pool.query(
+    'alter table estadisticas_visitas add column if not exists profundidad smallint not null default 0'
+  );
+  await pool.query('alter table estadisticas_visitas add column if not exists seccion text');
+  await pool.query(
+    'create index if not exists estadisticas_visitas_seccion_idx on estadisticas_visitas (seccion)'
+  );
+
   creado = true;
 }
 
@@ -101,4 +134,11 @@ export async function limpiarAntiguas(): Promise<void> {
     `delete from estadisticas_sesiones where inicio < now() - interval '${DIAS_RETENCION} days'`
   );
   await pool.query(`delete from estadisticas_sal where fecha < current_date - 7`);
+  /*
+    La publicidad se conserva el doble: un anunciante puede pedir el histórico
+    de una campaña de hace dos años al renovar, y son cuatro filas por día.
+  */
+  await pool.query(
+    `delete from estadisticas_anuncios where fecha < current_date - ${DIAS_RETENCION * 2}`
+  );
 }

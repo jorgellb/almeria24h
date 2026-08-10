@@ -27,6 +27,18 @@ export interface PaginaVista {
   titulo: string | null;
   visitas: number;
   segundosMedia: number;
+  /** Hasta dónde bajó el lector de media, en porcentaje. */
+  profundidadMedia: number;
+}
+
+/** Rendimiento de un hueco publicitario o de un anunciante. */
+export interface Anuncio {
+  clave: string;
+  anunciante: string | null;
+  impresiones: number;
+  clics: number;
+  /** Porcentaje de clics sobre impresiones, con dos decimales. */
+  ctr: number;
 }
 
 export interface Campana {
@@ -60,6 +72,15 @@ export interface Estadisticas {
   idiomas: Reparto[];
   horas: Reparto[];
   campanas: Campana[];
+  /** Reparto de páginas vistas por sección del diario. */
+  secciones: Reparto[];
+  /** Publicidad: por hueco y agrupada por anunciante. */
+  anunciosPorHueco: Anuncio[];
+  anunciosPorAnunciante: Anuncio[];
+  /** Totales de publicidad en el periodo. */
+  publicidad: { impresiones: number; clics: number; ctr: number };
+  /** Media de cuánto se baja en las fichas de noticia. */
+  lecturaMedia: number;
 }
 
 const num = (valor: unknown): number => {
@@ -110,6 +131,9 @@ export async function obtenerEstadisticas(dias: number): Promise<Estadisticas> {
     idiomas,
     horas,
     campanas,
+    secciones,
+    anunciosPorHueco,
+    lectura,
   ] = await Promise.all([
     pool.query(
       `select
@@ -178,7 +202,8 @@ export async function obtenerEstadisticas(dias: number): Promise<Estadisticas> {
       `select ruta,
               (array_agg(titulo order by creada_en desc))[1] as titulo,
               count(*)::int as visitas,
-              coalesce(avg(nullif(segundos, 0)), 0) as segundos_media
+              coalesce(avg(nullif(segundos, 0)), 0) as segundos_media,
+              coalesce(avg(nullif(profundidad, 0)), 0) as profundidad_media
          from estadisticas_visitas
         where creada_en >= ${rango}
         group by ruta
@@ -215,10 +240,79 @@ export async function obtenerEstadisticas(dias: number): Promise<Estadisticas> {
         limit 15`,
       [dias]
     ),
+
+    pool.query(
+      `select coalesce(nullif(seccion, ''), 'Sin sección') as etiqueta, count(*)::int as valor
+         from estadisticas_visitas
+        where creada_en >= ${rango}
+        group by 1
+        order by valor desc
+        limit 20`,
+      [dias]
+    ),
+
+    pool.query(
+      `select slot_id, anunciante,
+              sum(impresiones)::int as impresiones,
+              sum(clics)::int       as clics
+         from estadisticas_anuncios
+        where fecha >= (now() - make_interval(days => $1::int))::date
+        group by slot_id, anunciante
+        order by impresiones desc`,
+      [dias]
+    ),
+
+    /*
+      Sólo sobre las fichas de noticia: en la portada, «hasta dónde bajó» mide
+      cuánto se hojea el escaparate, no si se lee un texto, y mezclarlo
+      falsearía la cifra que de verdad interesa a la redacción.
+    */
+    pool.query(
+      `select coalesce(avg(nullif(profundidad, 0)), 0) as media
+         from estadisticas_visitas
+        where creada_en >= ${rango}
+          and (ruta like '/noticia/%' or ruta like '/entrada/%')`,
+      [dias]
+    ),
   ]);
 
   const r = resumen.rows[0] ?? {};
   const a = anterior.rows[0] ?? {};
+
+  const huecos: Anuncio[] = anunciosPorHueco.rows.map((f) => ({
+    clave: String(f.slot_id),
+    anunciante: f.anunciante ? String(f.anunciante) : null,
+    impresiones: num(f.impresiones),
+    clics: num(f.clics),
+    ctr: proporcionClics(num(f.impresiones), num(f.clics)),
+  }));
+
+  /*
+    Agrupado por anunciante y no sólo por hueco: al cliente le da igual en qué
+    posición salió su banner, quiere una cifra por su campaña. Un mismo
+    anunciante puede ocupar varios huecos a la vez.
+  */
+  const acumulado = new Map<string, { impresiones: number; clics: number }>();
+  for (const hueco of huecos) {
+    const clave = hueco.anunciante ?? 'Sin anunciante';
+    const previo = acumulado.get(clave) ?? { impresiones: 0, clics: 0 };
+    previo.impresiones += hueco.impresiones;
+    previo.clics += hueco.clics;
+    acumulado.set(clave, previo);
+  }
+
+  const porAnunciante: Anuncio[] = [...acumulado.entries()]
+    .map(([clave, v]) => ({
+      clave,
+      anunciante: clave,
+      impresiones: v.impresiones,
+      clics: v.clics,
+      ctr: proporcionClics(v.impresiones, v.clics),
+    }))
+    .sort((x, y) => y.impresiones - x.impresiones);
+
+  const totalImpresiones = huecos.reduce((t, h) => t + h.impresiones, 0);
+  const totalClics = huecos.reduce((t, h) => t + h.clics, 0);
 
   const filas = (res: { rows: Array<{ etiqueta: string; valor: unknown }> }): Reparto[] =>
     res.rows.map((f) => ({ etiqueta: f.etiqueta, valor: num(f.valor) }));
@@ -252,6 +346,7 @@ export async function obtenerEstadisticas(dias: number): Promise<Estadisticas> {
       titulo: f.titulo ? String(f.titulo) : null,
       visitas: num(f.visitas),
       segundosMedia: Math.round(num(f.segundos_media)),
+      profundidadMedia: Math.round(num(f.profundidad_media)),
     })),
     procedencias: filas(procedencias),
     referentes: filas(referentes),
@@ -271,5 +366,20 @@ export async function obtenerEstadisticas(dias: number): Promise<Estadisticas> {
       campaign: f.campaign ? String(f.campaign) : null,
       sesiones: num(f.sesiones),
     })),
+    secciones: filas(secciones),
+    anunciosPorHueco: huecos,
+    anunciosPorAnunciante: porAnunciante,
+    publicidad: {
+      impresiones: totalImpresiones,
+      clics: totalClics,
+      ctr: proporcionClics(totalImpresiones, totalClics),
+    },
+    lecturaMedia: Math.round(num(lectura.rows[0]?.media)),
   };
+}
+
+/** Clics por cada cien impresiones, con dos decimales. */
+function proporcionClics(impresiones: number, clics: number): number {
+  if (impresiones === 0) return 0;
+  return Math.round((clics / impresiones) * 10000) / 100;
 }

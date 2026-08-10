@@ -108,6 +108,7 @@ const AdUnit: React.FC<{ slot: AdSlot }> = ({ slot }) => {
       className="shrink-0"
       style={{ width: AD_WIDTH, height: AD_HEIGHT }}
       data-ad-slot={slot.id}
+      data-anunciante={slot.advertiser}
     >
       {filled ? (
         <AdCreative slot={slot} />

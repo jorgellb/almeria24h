@@ -67,13 +67,89 @@
     let rutaActual = location.pathname;
     let desde = Date.now();
     let enviadaSalida = false;
+    let profundidad = 0;
+
+    /*
+      Hasta dónde ha bajado el lector, en porcentaje del texto.
+
+      Es lo que distingue leer de abrir y cerrar. Para un director es la
+      diferencia entre un titular que funciona y uno que engaña: mismas
+      visitas, pero uno se lee hasta el final y el otro se abandona en el
+      segundo párrafo.
+    */
+    const medirProfundidad = () => {
+      const alto = document.documentElement.scrollHeight - window.innerHeight;
+      if (alto <= 0) {
+        // La página cabe entera en pantalla: se ha visto del todo.
+        profundidad = 100;
+        return;
+      }
+      const actual = Math.round((window.scrollY / alto) * 100);
+      if (actual > profundidad) profundidad = Math.min(100, actual);
+    };
+
+    /*
+      Publicidad. Se cuenta una impresión por hueco y por página vista, cuando
+      entra de verdad en pantalla: contarla al pintar inflaría las cifras con
+      anuncios que el lector nunca llegó a ver, y eso es lo que se le factura a
+      un anunciante.
+    */
+    const anuncios = new Map();
+    let observador = null;
+
+    const apuntarAnuncio = (nodo, campo) => {
+      const slot = nodo.getAttribute('data-ad-slot');
+      if (!slot) return;
+      const actual = anuncios.get(slot) ?? {
+        slot,
+        anunciante: nodo.getAttribute('data-anunciante') || undefined,
+        impresiones: 0,
+        clics: 0,
+      };
+      actual[campo] += 1;
+      anuncios.set(slot, actual);
+    };
+
+    const vigilarAnuncios = () => {
+      if (observador) observador.disconnect();
+      if (!('IntersectionObserver' in window)) return;
+
+      observador = new IntersectionObserver(
+        (entradas) => {
+          for (const entrada of entradas) {
+            if (!entrada.isIntersecting) continue;
+            apuntarAnuncio(entrada.target, 'impresiones');
+            // Una vez contada, se deja de vigilar: no se cuenta dos veces por
+            // subir y bajar por la misma página.
+            observador.unobserve(entrada.target);
+          }
+        },
+        // La mitad visible: el estándar habitual para dar una impresión por buena.
+        { threshold: 0.5 }
+      );
+
+      document.querySelectorAll('[data-ad-slot]').forEach((n) => observador.observe(n));
+    };
+
+    document.addEventListener('click', (evento) => {
+      const anuncio = evento.target?.closest?.('[data-ad-slot]');
+      if (anuncio) apuntarAnuncio(anuncio, 'clics');
+    });
+
+    const enviarAnuncios = () => {
+      if (anuncios.size === 0) return;
+      enviar({ t: 'anuncios', s: idSesion(), r: rutaActual, a: [...anuncios.values()] });
+      anuncios.clear();
+    };
 
     const marcarSalida = () => {
       if (enviadaSalida) return;
+      medirProfundidad();
       const segundos = Math.round((Date.now() - desde) / 1000);
-      if (segundos <= 0) return;
       enviadaSalida = true;
-      enviar({ t: 'salida', s: idSesion(), r: rutaActual, sec: segundos });
+      enviarAnuncios();
+      if (segundos <= 0) return;
+      enviar({ t: 'salida', s: idSesion(), r: rutaActual, sec: segundos, p: profundidad });
     };
 
     const marcarVista = () => {
@@ -81,12 +157,17 @@
       rutaActual = location.pathname;
       desde = Date.now();
       enviadaSalida = false;
+      profundidad = 0;
+      anuncios.clear();
 
       enviar({
         t: 'vista',
         s: idSesion(),
         r: rutaActual,
         ti: document.title,
+        // La sección la declara la propia página: deducirla de la ruta no se
+        // puede, porque /noticia/<slug> no dice a qué sección pertenece.
+        se: document.querySelector('meta[name="seccion"]')?.content || null,
         rf: document.referrer,
         us: params.get('utm_source'),
         um: params.get('utm_medium'),
@@ -94,7 +175,16 @@
         la: (navigator.language || '').slice(0, 12),
         an: window.innerWidth,
       });
+
+      medirProfundidad();
+      // Los anuncios se piden en el navegador y tardan en aparecer, así que se
+      // vigila también un poco después de cargar.
+      vigilarAnuncios();
+      setTimeout(vigilarAnuncios, 2500);
     };
+
+    // Pasivo: el navegador no espera a este código para desplazar la página.
+    window.addEventListener('scroll', medirProfundidad, { passive: true });
 
     marcarVista();
 

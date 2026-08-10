@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { registrarSalida, registrarVista } from '../../../lib/stats/registrar';
+import { registrarAnuncios, registrarSalida, registrarVista } from '../../../lib/stats/registrar';
 import { leerAgente } from '../../../lib/stats/agente';
 import { consumir, origenDe } from '../../../lib/limitador';
 
@@ -52,7 +52,12 @@ export const POST: APIRoute = async ({ request }) => {
     if (!sesion || !ruta) return vacio;
 
     if (datos.t === 'salida') {
-      await registrarSalida(sesion, ruta, Number(datos.sec));
+      await registrarSalida(sesion, ruta, Number(datos.sec), Number(datos.p));
+      return vacio;
+    }
+
+    if (datos.t === 'anuncios') {
+      await registrarAnuncios(Array.isArray(datos.a) ? (datos.a as never[]) : []);
       return vacio;
     }
 
@@ -61,6 +66,7 @@ export const POST: APIRoute = async ({ request }) => {
         sesion,
         ruta,
         titulo: typeof datos.ti === 'string' ? datos.ti : undefined,
+        seccion: typeof datos.se === 'string' ? datos.se : undefined,
         referente: typeof datos.rf === 'string' ? datos.rf : undefined,
         utmSource: typeof datos.us === 'string' ? datos.us : undefined,
         utmMedium: typeof datos.um === 'string' ? datos.um : undefined,
