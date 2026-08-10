@@ -12,11 +12,24 @@ interface Props {
 export const PanelCategorias: React.FC<Props> = ({ categorias, onCambio }) => {
   const [creando, setCreando] = useState(false);
 
+  /*
+    Cada subsección va justo detrás de la suya. Ordenadas sólo por `orden`, los
+    catorce municipios quedaban repartidos por toda la lista y no había forma
+    de ver de un vistazo qué cuelga de qué.
+  */
+  const ordenadas = React.useMemo(() => {
+    const principales = categorias.filter((c) => !c.padreId);
+    const hijasDe = (id: number) => categorias.filter((c) => c.padreId === id);
+    return principales.flatMap((p) => [p, ...hijasDe(p.id)]);
+  }, [categorias]);
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-zinc-500">
-          El orden define la posición en el menú. Las ocultas siguen existiendo pero no se muestran.
+          El orden define la posición en el menú. Las ocultas siguen existiendo
+          pero no se muestran. Una sección puede colgar de otra: los municipios
+          cuelgan de Pueblos.
         </p>
         <button
           onClick={() => setCreando(true)}
@@ -29,6 +42,7 @@ export const PanelCategorias: React.FC<Props> = ({ categorias, onCambio }) => {
       {creando && (
         <Ficha
           inicial={{ nombre: '', slug: '', orden: 100, visible: true }}
+          todas={categorias}
           onGuardado={() => {
             setCreando(false);
             onCambio();
@@ -38,8 +52,13 @@ export const PanelCategorias: React.FC<Props> = ({ categorias, onCambio }) => {
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        {categorias.map((categoria) => (
-          <Ficha key={categoria.id} inicial={categoria} onGuardado={onCambio} />
+        {ordenadas.map((categoria) => (
+          <Ficha
+            key={categoria.id}
+            inicial={categoria}
+            todas={categorias}
+            onGuardado={onCambio}
+          />
         ))}
       </div>
     </div>
@@ -48,9 +67,10 @@ export const PanelCategorias: React.FC<Props> = ({ categorias, onCambio }) => {
 
 const Ficha: React.FC<{
   inicial: Partial<Categoria>;
+  todas: Categoria[];
   onGuardado: () => void;
   onCancelar?: () => void;
-}> = ({ inicial, onGuardado, onCancelar }) => {
+}> = ({ inicial, todas, onGuardado, onCancelar }) => {
   const [datos, setDatos] = useState<Partial<Categoria>>(inicial);
   const [estado, setEstado] = useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -72,6 +92,7 @@ const Ficha: React.FC<{
       descripcion: datos.descripcion ?? null,
       orden: datos.orden ?? 100,
       visible: datos.visible ?? true,
+      padreId: datos.padreId ?? null,
       metaTitulo: datos.metaTitulo ?? null,
       metaDescripcion: datos.metaDescripcion ?? null,
       metaImagen: datos.metaImagen ?? null,
@@ -120,6 +141,8 @@ const Ficha: React.FC<{
           </span>
           <span className="min-w-0">
             <span className="block font-serif-title text-lg font-bold truncate">
+              {/* Sangría visual: se ve de un vistazo qué cuelga de qué. */}
+              {datos.padreId ? <span className="text-zinc-400">└ </span> : null}
               {datos.nombre || 'Sin nombre'}
             </span>
             <span className="block text-[11px] font-mono text-zinc-500 truncate">
@@ -148,6 +171,33 @@ const Ficha: React.FC<{
             onChange={(v) => cambiar({ descripcion: v })}
             ayuda="Se muestra en la cabecera de la página de la categoría."
           />
+
+          <label className="block">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
+              Sección superior
+            </span>
+            <select
+              value={datos.padreId ?? ''}
+              onChange={(e) =>
+                cambiar({ padreId: e.target.value ? Number(e.target.value) : null })
+              }
+              className="w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600"
+            >
+              <option value="">Ninguna (es una sección principal)</option>
+              {todas
+                /*
+                  No puede colgar de sí misma ni de otra que ya cuelgue: el
+                  servidor lo rechaza igualmente, pero ofrecerlo aquí sería
+                  invitar a un error que luego hay que explicar.
+                */
+                .filter((c) => c.id !== inicial.id && !c.padreId)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+            </select>
+          </label>
 
           <div className="flex items-end gap-4">
             <label className="block w-24">

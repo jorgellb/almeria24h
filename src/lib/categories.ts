@@ -1,97 +1,33 @@
 import type { CategoryId } from '../data/newsData';
+import {
+  CATEGORIA_POR_DEFECTO,
+  PRIORIDAD_CATEGORIAS,
+  WORDPRESS_A_SLUG,
+  normalizarNombre,
+} from '../data/categorias';
 
 /**
- * Mapeo de las etiquetas reales de cada fuente a las secciones del portal.
- * Construido a partir del recuento de etiquetas de los últimos 100-150 posts
- * de cada medio, no a ojo. Las claves se comparan en minúsculas y sin tildes.
+ * En qué sección aterriza cada noticia ingerida.
+ *
+ * Antes había aquí una tabla escrita a mano que traducía etiquetas sueltas
+ * —«guardia civil», «psoe», «ud almeria»— a ocho secciones inventadas para
+ * esta web. Ahora las categorías del diario reproducen las de Actualidad
+ * Almanzora, así que la traducción es directa: el nombre de la categoría en
+ * WordPress es el nombre de la sección aquí, y el mapa se construye solo desde
+ * el árbol de categorías.
+ *
+ * Se gana lo que más falta hacía: crear una sección arriba la deja clasificando
+ * al momento, sin que nadie tenga que acordarse de añadir sus sinónimos.
  */
-const LABEL_TO_CATEGORY: Record<string, CategoryId> = {
-  // --- Sucesos (la sección con más volumen en ambas fuentes) ---
-  sucesos: 'sucesos',
-  'guardia civil': 'sucesos',
-  'policia nacional': 'sucesos',
-  'policia local': 'sucesos',
-  incendio: 'sucesos',
-  incendios: 'sucesos',
-  tribunales: 'sucesos',
-  juicio: 'sucesos',
-  estafa: 'sucesos',
-  muerte: 'sucesos',
-  accidente: 'sucesos',
-  accidentes: 'sucesos',
-  detenido: 'sucesos',
-  emergencias: 'sucesos',
-  '112': 'sucesos',
 
-  // --- Política ---
-  politica: 'politica',
-  psoe: 'politica',
-  pp: 'politica',
-  vox: 'politica',
-  'junta de andalucia': 'politica',
-  diputacion: 'politica',
-  'gobierno central': 'politica',
-  ayuntamiento: 'politica',
-  elecciones: 'politica',
-
-  // --- Economía y agro ---
-  economia: 'economia',
-  agricultura: 'economia',
-  abastecimiento: 'economia',
-  empleo: 'economia',
-  empresas: 'economia',
-
-  // --- Deportes ---
-  deportes: 'deportes',
-  deporte: 'deportes',
-  futbol: 'deportes',
-  'ud almeria': 'deportes',
-  baloncesto: 'deportes',
-
-  // --- Cultura y ocio ---
-  cultura: 'cultura',
-  turismo: 'cultura',
-  ocio: 'cultura',
-  actividades: 'cultura',
-  festejos: 'cultura',
-  fiestas: 'cultura',
-  feria: 'cultura',
-  musica: 'cultura',
-  'el argar': 'cultura',
-  patrimonio: 'cultura',
-  gastronomia: 'cultura',
-
-  // --- Opinión (0FIRMAS es la etiqueta de control de Almería Hoy) ---
-  opinion: 'opinion',
-  '0firmas': 'opinion',
-  firmas: 'opinion',
-  tribuna: 'opinion',
-  editorial: 'opinion',
-
-  /*
-    --- Secciones con banda propia en portada ---
-    Actualidad Almanzora ya las tiene como categorías reales de WordPress, en
-    singular: "Entrevista" y "Mancomunidad". Se aceptan las dos formas por si
-    en algún momento se renombran.
-  */
-  entrevista: 'entrevistas',
-  entrevistas: 'entrevistas',
-  mancomunidad: 'mancomunidad',
-
-  // --- Almería capital y área metropolitana ---
-  almeria: 'almeria-capital',
-  'almeria capital': 'almeria-capital',
-  'roquetas de mar': 'almeria-capital',
-  'el ejido': 'almeria-capital',
-  aguadulce: 'almeria-capital',
-  'centro comercial torrecardenas': 'almeria-capital',
-  torrecardenas: 'almeria-capital',
-};
-
-/** Etiquetas de control editorial que no son secciones reales. */
+/**
+ * Etiquetas que no son secciones sino marcas de control editorial. No sirven
+ * como antetítulo de una tarjeta.
+ */
 export const CONTROL_LABELS = new Set([
-  '0general', '0portada', '0portada2', '0firmas', '0destacado', 'actualidad',
-  'noticias', 'actualidad-cat', 'breves', 'general',
+  '0general', '0portada', '0portada2', '0destacado', '0firmas',
+  'actualidad', 'actualidad-cat', 'noticias', 'noticias-cat', 'general',
+  'anuario 2021',
 ]);
 
 /**
@@ -102,52 +38,111 @@ export function isFrontpageLabel(label: string): boolean {
   return /^0portada\d*$/.test(label.toLowerCase().trim());
 }
 
-function normalize(label: string): string {
-  return label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
-}
+/**
+ * Etiquetas de Almería Hoy que no existen como categoría en Almanzora.
+ *
+ * La otra cabecera no comparte taxonomía: usa palabras sueltas por tema. Sin
+ * estas equivalencias, todo lo suyo caería en la sección por defecto.
+ */
+const EQUIVALENCIAS_SUELTAS: Record<string, string> = {
+  // Sucesos
+  'guardia civil': 'sucesos',
+  'policia nacional': 'sucesos',
+  'policia local': 'sucesos',
+  incendio: 'sucesos',
+  incendios: 'sucesos',
+  tribunales: 'sucesos',
+  juicio: 'sucesos',
+  estafa: 'sucesos',
+  accidente: 'sucesos',
+  accidentes: 'sucesos',
+  detenido: 'sucesos',
+  emergencias: 'sucesos',
+  '112': 'sucesos',
+
+  // Política
+  psoe: 'politica',
+  pp: 'politica',
+  vox: 'politica',
+  'junta de andalucia': 'politica',
+  diputacion: 'politica',
+  'gobierno central': 'politica',
+  ayuntamiento: 'politica',
+  elecciones: 'politica',
+
+  // Economía y agro
+  empleo: 'economia',
+  empresas: 'economia',
+
+  // Deportes
+  deporte: 'deportes',
+  futbol: 'deportes',
+  'ud almeria': 'deportes',
+  baloncesto: 'deportes',
+
+  // Cultura y ocio
+  ocio: 'cultura',
+  musica: 'cultura',
+  'el argar': 'cultura',
+  patrimonio: 'cultura',
+  gastronomia: 'cultura',
+
+  // Fiestas
+  festejos: 'fiestas',
+  fiestas: 'fiestas',
+  feria: 'fiestas',
+
+  // Opinión: 0FIRMAS es la etiqueta de control de Almería Hoy
+  '0firmas': 'opinion',
+  firmas: 'opinion',
+  tribuna: 'opinion',
+  editorial: 'opinion',
+
+  // Almería capital ya no es sección propia: su actualidad va a Noticias
+  almeria: 'noticias',
+  'almeria capital': 'noticias',
+  'roquetas de mar': 'noticias',
+  'el ejido': 'noticias',
+};
+
+/** Posición en el orden de desempate. Lo no listado va al final. */
+const posicion = (slug: string): number => {
+  const i = PRIORIDAD_CATEGORIAS.indexOf(slug);
+  return i === -1 ? PRIORIDAD_CATEGORIAS.length : i;
+};
 
 /**
- * Elige la sección a partir de las etiquetas del post.
- * Gana la primera coincidencia siguiendo el orden de prioridad de PRIORITY,
- * para que "Sucesos + Antas" no acabe archivado como provincia.
+ * Elige la sección a partir de las categorías del post.
+ *
+ * Gana la de mayor prioridad, no la primera que aparezca: en WordPress casi
+ * todo lleva «Noticias» encima y más de la mitad lleva además el municipio, así
+ * que sin un orden un robo en Vera acabaría archivado como «Noticias» —que no
+ * dice nada— o como «Vera» —que dice dónde pero no qué—.
  */
-/*
-  Entrevistas y Mancomunidad van justo detrás de Opinión, y por delante de las
-  secciones temáticas, porque en Almanzora se solapan a menudo y mandan ellas:
-  la entrevista al arqueólogo de El Argar viene con "Entrevista + Mancomunidad"
-  y es una entrevista; el reportaje de los orígenes de Vera viene con "Cultura +
-  Mancomunidad" y es de la Mancomunidad. Sin este orden, las dos acabarían
-  archivadas en la sección genérica y sus bandas saldrían vacías.
-*/
-const PRIORITY: CategoryId[] = [
-  'opinion', 'entrevistas', 'mancomunidad', 'fiestas',
-  'sucesos', 'deportes', 'politica', 'economia', 'cultura', 'almeria-capital',
-];
-
-export function resolveCategory(labels: string[], fallback: CategoryId = 'provincia'): CategoryId {
-  const matched = new Set<CategoryId>();
+export function resolveCategory(
+  labels: string[],
+  fallback: CategoryId = CATEGORIA_POR_DEFECTO
+): CategoryId {
+  const encontradas = new Set<string>();
 
   for (const label of labels) {
-    const category = LABEL_TO_CATEGORY[normalize(label)];
-    if (category) matched.add(category);
+    const normal = normalizarNombre(label);
+    const slug = WORDPRESS_A_SLUG.get(normal) ?? EQUIVALENCIAS_SUELTAS[normal];
+    if (slug) encontradas.add(slug);
   }
 
-  for (const category of PRIORITY) {
-    if (matched.has(category)) return category;
-  }
+  if (encontradas.size === 0) return fallback;
 
-  return fallback;
+  return [...encontradas].sort((a, b) => posicion(a) - posicion(b))[0];
 }
 
 /**
- * Etiqueta visible de la sección (el "antetítulo" rojo de la tarjeta).
- * Prefiere el municipio o tema concreto sobre el nombre genérico de sección.
+ * Antetítulo visible de la tarjeta.
+ *
+ * Prefiere el municipio o el tema concreto sobre el nombre genérico de la
+ * sección: «HUÉRCAL OVERA» dice mucho más que «NOTICIAS» encima de un titular.
  */
 export function resolveCategoryLabel(labels: string[], fallbackLabel: string): string {
-  const meaningful = labels.find((label) => !CONTROL_LABELS.has(normalize(label)));
-  return (meaningful ?? fallbackLabel).toUpperCase();
+  const util = labels.find((label) => !CONTROL_LABELS.has(normalizarNombre(label)));
+  return (util ?? fallbackLabel).toUpperCase();
 }

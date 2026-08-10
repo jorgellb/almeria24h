@@ -1,17 +1,14 @@
-export type CategoryId =
-  | 'almeria-capital'
-  | 'provincia'
-  | 'sucesos'
-  | 'politica'
-  | 'deportes'
-  | 'opinion'
-  | 'cultura'
-  | 'economia'
-  // Secciones con banda propia en portada. Actualidad Almanzora ya las
-  // categoriza así en WordPress, de modo que se clasifican solas.
-  | 'entrevistas'
-  | 'mancomunidad'
-  | 'fiestas';
+import { CATEGORIAS_MENU } from './categorias';
+
+/**
+ * Slug de sección.
+ *
+ * Es `string` y no una unión cerrada a propósito: las secciones son treinta y
+ * nueve y se administran desde el panel, así que enumerarlas aquí obligaría a
+ * tocar código cada vez que la redacción crea una. El árbol vive en
+ * data/categorias.ts.
+ */
+export type CategoryId = string;
 
 export interface Article {
   /** `aa-<id>` para Actualidad Almanzora, `ah-<id>` para Almería Hoy. */
@@ -51,17 +48,16 @@ export interface CategoryDefinition {
   label: string;
 }
 
-/** Única fuente de verdad de las secciones: la usan el Header y las rutas. */
+/**
+ * Secciones del menú.
+ *
+ * Se derivan del árbol de categorías en vez de escribirse aquí: son treinta y
+ * nueve y sólo ocho van al menú, así que mantener dos listas a mano acababa
+ * con una apuntando a secciones que la otra ya había renombrado.
+ */
 export const CATEGORIES: CategoryDefinition[] = [
   { id: 'todas', label: 'PORTADA' },
-  { id: 'almeria-capital', label: 'ALMERÍA CAPITAL' },
-  { id: 'provincia', label: 'PROVINCIA & ALMANZORA' },
-  { id: 'sucesos', label: 'SUCESOS' },
-  { id: 'politica', label: 'POLÍTICA' },
-  { id: 'deportes', label: 'DEPORTES' },
-  { id: 'economia', label: 'ECONOMÍA & AGRO' },
-  { id: 'cultura', label: 'CULTURA' },
-  { id: 'opinion', label: 'OPINIÓN' },
+  ...CATEGORIAS_MENU.map((c) => ({ id: c.slug, label: c.nombre.toUpperCase() })),
 ];
 
 /**

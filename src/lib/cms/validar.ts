@@ -65,6 +65,12 @@ export function validarCategoria(input: Record<string, unknown>): CategoriaInput
   if ('metaImagen' in input) datos.metaImagen = url(input.metaImagen, 'Meta imagen');
   if ('noindex' in input) datos.noindex = Boolean(input.noindex);
 
+  if ('padreId' in input) {
+    // Cadena vacía o nulo significan «categoría principal».
+    const padre = entero(input.padreId, 'Sección superior');
+    datos.padreId = padre && padre > 0 ? padre : null;
+  }
+
   return datos;
 }
 

@@ -1,6 +1,5 @@
 import { getPool } from '../db';
-import { CATEGORIES } from '../../data/newsData';
-import { BLOQUES_DESTACADOS } from '../destacados';
+import { CATEGORIAS } from '../../data/categorias';
 
 /**
  * Esquema del gestor de contenidos.
@@ -69,61 +68,67 @@ create index if not exists entrada_categoria_categoria_idx
 `;
 
 /**
- * Crea las tablas y siembra las secciones que ya usaba la web.
+ * Crea las tablas y siembra el árbol de categorías.
  *
- * Sembrarlas importa: la ingesta de noticias clasifica por esos mismos slugs,
- * así que si faltaran, las noticias de Almanzora y Almería Hoy quedarían sin
- * sección. A partir de aquí se pueden añadir, renombrar o esconder desde el
- * panel sin tocar código.
+ * Sembrarlas importa: la ingesta clasifica por estos mismos slugs, así que si
+ * faltaran, las noticias de Almanzora y Almería Hoy quedarían sin sección. A
+ * partir de aquí se pueden añadir, renombrar o esconder desde el panel.
+ *
+ * La siembra es idempotente y NO pisa lo editado a mano: sólo inserta lo que
+ * no existe y coloca los padres. Si la redacción renombra «Sucesos» o le
+ * escribe una descripción, un despliegue posterior no se lo lleva por delante.
  */
 export async function ensureCmsSchema(): Promise<void> {
   const pool = getPool();
   await pool.query(SCHEMA_SQL);
 
   /*
-    Columna añadida después de que la tabla existiera, de ahí el `alter` en vez
-    de meterla en el `create`: las bases ya creadas no vuelven a ejecutarlo.
+    Columnas añadidas después de que las tablas existieran, de ahí los `alter`
+    en vez de meterlas en el `create`: las bases ya creadas no vuelven a
+    ejecutarlo.
   */
   await pool.query(
     `alter table entradas add column if not exists relacionadas jsonb not null default '[]'::jsonb`
   );
 
-  const semillas = CATEGORIES.filter((c) => c.id !== 'todas');
+  /*
+    Jerarquía de categorías. `on delete set null` y no `cascade`: borrar
+    «Pueblos» no puede llevarse por delante los catorce municipios con todo lo
+    que tengan dentro; se quedan sueltos y se recolocan a mano.
+  */
+  await pool.query(
+    `alter table categorias add column if not exists padre_id integer
+       references categorias(id) on delete set null`
+  );
+  await pool.query(
+    'create index if not exists categorias_padre_idx on categorias (padre_id)'
+  );
 
   await pool.query(
     `insert into categorias (slug, nombre, orden)
      select * from unnest($1::text[], $2::text[], $3::int[])
      on conflict (slug) do nothing`,
     [
-      semillas.map((c) => c.id),
-      // El label viene en mayúsculas para el menú; aquí se guarda legible.
-      semillas.map((c) => capitalizar(c.label)),
-      semillas.map((_, index) => (index + 1) * 10),
+      CATEGORIAS.map((c) => c.slug),
+      CATEGORIAS.map((c) => c.nombre),
+      CATEGORIAS.map((_, indice) => (indice + 1) * 10),
     ]
   );
 
   /*
-    Las categorías de los bloques destacados de portada. Se siembran igual que
-    las demás para que existan en el panel, tengan su SEO y su archivo en
-    /seccion; lo único distinto es cómo se pintan en la portada, y de eso se
-    encarga la configuración de destacados, no la base.
-
-    `opinion` ya viene en las semillas de arriba, y el `do nothing` la respeta.
+    Los municipios cuelgan de Pueblos. Se hace en una sola sentencia por padre
+    en vez de una por hijo, y sólo sobre las que aún no tienen padre, para no
+    deshacer una recolocación hecha desde el panel.
   */
-  await pool.query(
-    `insert into categorias (slug, nombre, orden)
-     select * from unnest($1::text[], $2::text[], $3::int[])
-     on conflict (slug) do nothing`,
-    [
-      BLOQUES_DESTACADOS.map((b) => b.slug),
-      BLOQUES_DESTACADOS.map((b) => b.nombreCategoria),
-      BLOQUES_DESTACADOS.map((_, index) => 100 + index * 10),
-    ]
-  );
-}
+  const conPadre = CATEGORIAS.filter((c) => c.padre);
+  const padres = [...new Set(conPadre.map((c) => c.padre!))];
 
-function capitalizar(texto: string): string {
-  return texto
-    .toLocaleLowerCase('es')
-    .replace(/(^|\s|&\s)([a-zà-ÿ])/g, (m) => m.toLocaleUpperCase('es'));
+  for (const padre of padres) {
+    await pool.query(
+      `update categorias
+          set padre_id = (select id from categorias where slug = $1)
+        where slug = any($2::text[]) and padre_id is null`,
+      [padre, conPadre.filter((c) => c.padre === padre).map((c) => c.slug)]
+    );
+  }
 }

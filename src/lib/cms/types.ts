@@ -13,6 +13,11 @@ export interface Categoria extends SeoMeta {
   descripcion?: string | null;
   orden: number;
   visible: boolean;
+  /**
+   * Categoría de la que cuelga, si es una subsección. Sólo lo usan los
+   * municipios, que cuelgan de Pueblos. `null` es una categoría principal.
+   */
+  padreId?: number | null;
   /** Cuántas entradas publicadas tiene. Sólo se rellena al listar. */
   numEntradas?: number;
 }

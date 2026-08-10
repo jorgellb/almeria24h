@@ -3,9 +3,10 @@ import Layout from '../../layouts/Layout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { ensureCmsSchema } from '../../lib/cms/schema';
-import { obtenerCategoriaPorSlug } from '../../lib/cms/categorias';
+import { obtenerCategoriaPorSlug, slugsConDescendientes } from '../../lib/cms/categorias';
 import { listarEntradas } from '../../lib/cms/entradas';
 import { getNews } from '../../lib/news';
+import { SLUGS_GENERALES } from '../../data/categorias';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -28,10 +29,27 @@ if (!categoria) {
   categoría. Sin lo segundo, pulsar "SUCESOS" en la portada llevaba a una
   página vacía pese a haber decenas de noticias de sucesos.
 */
+/*
+  Una sección incluye lo suyo y lo de sus subsecciones. «Pueblos» no tiene
+  noticias propias —las tienen sus catorce municipios—, así que sin esto su
+  archivo era una página en blanco con catorce secciones llenas debajo.
+*/
+const slugsDeLaSeccion = new Set(await slugsConDescendientes(categoria.slug));
+
+/*
+  «Noticias» es el cajón general y muestra toda la actualidad. En WordPress
+  casi todo lleva esa categoría además de su tema, y como en el desempate gana
+  el tema, aquí no llegaría nunca nada: la primera entrada del menú era una
+  página vacía.
+*/
+const esGeneral = SLUGS_GENERALES.has(categoria.slug);
+
 const [entradas, noticias] = await Promise.all([
   listarEntradas({ soloPublicadas: true, categoriaId: categoria.id, limite: 50 }),
   getNews()
-    .then(({ articles }) => articles.filter((a) => a.category === categoria.slug))
+    .then(({ articles }) =>
+      esGeneral ? articles : articles.filter((a) => slugsDeLaSeccion.has(a.category))
+    )
     .catch(() => []),
 ]);
 
