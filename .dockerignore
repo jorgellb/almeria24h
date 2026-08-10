@@ -1,0 +1,16 @@
+# Lo que no debe viajar al servidor ni ensuciar la caché de Docker.
+node_modules
+dist
+.vercel
+.git
+.github
+.astro
+
+# Los secretos llegan por variables de entorno de Coolify, nunca en la imagen:
+# cualquiera con acceso al registro podría leerlos de las capas.
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store

@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 import react from '@astrojs/react';
 
-import vercel from '@astrojs/vercel';
+import node from '@astrojs/node';
 
 /**
  * URL pública del sitio. Hace falta para el canonical, el RSS y el sitemap.
@@ -31,7 +31,12 @@ export default defineConfig({
     anuncios se leen así en tiempo de ejecución: cambiarlos no exige un build.
   */
   output: 'static',
-  adapter: vercel(),
+  /*
+    Servidor de Node en contenedor, en lugar del adaptador de Vercel. `standalone`
+    genera un servidor que arranca solo con `node ./dist/server/entry.mjs`, que es
+    lo que espera Coolify.
+  */
+  adapter: node({ mode: 'standalone' }),
 
   vite: {
     plugins: [tailwindcss()],
