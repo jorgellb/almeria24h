@@ -94,10 +94,16 @@ const num = (valor: unknown): number => {
  * Se toma el mayor entre el tiempo medido al abandonar cada página y el hueco
  * entre la primera y la última: lo medido es más exacto, pero se pierde cuando
  * el navegador se cierra de golpe y no llega el aviso de salida.
+ *
+ * Ese hueco va acotado a media hora. Es reloj de pared, no lectura: una
+ * pestaña olvidada abierta toda la tarde metía horas en la media y la dejaba
+ * en 92 minutos por visita, una cifra que no se sostiene y que encima es de
+ * las que se le enseñan a un anunciante. Media hora es el mismo corte que ya
+ * aplica el registro a cada página.
  */
 const DURACION = `greatest(
   s.segundos,
-  extract(epoch from (s.ultima_actividad - s.inicio))
+  least(1800, extract(epoch from (s.ultima_actividad - s.inicio)))
 )`;
 
 export async function obtenerEstadisticas(dias: number): Promise<Estadisticas> {
@@ -242,9 +248,17 @@ export async function obtenerEstadisticas(dias: number): Promise<Estadisticas> {
     ),
 
     pool.query(
-      `select coalesce(nullif(seccion, ''), 'Sin sección') as etiqueta, count(*)::int as valor
+      /*
+        Sólo páginas que pertenecen a una sección. La portada, los legales y
+        el contacto no la tienen, y juntas sumaban el 90% del bloque: una
+        lista de «secciones más leídas» encabezada por algo que no es una
+        sección no ordena nada, sólo tapa el reparto real entre Sucesos,
+        Mancomunidad y las demás.
+      */
+      `select seccion as etiqueta, count(*)::int as valor
          from estadisticas_visitas
         where creada_en >= ${rango}
+          and seccion is not null and seccion <> ''
         group by 1
         order by valor desc
         limit 20`,
