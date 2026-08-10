@@ -20,13 +20,31 @@ import { Landmark } from 'lucide-react';
 interface Props {
   /**
    * `etiqueta` para tarjetas y listados; `banda` para la cabecera de la
-   * noticia, donde hay sitio para el nombre completo.
+   * noticia, donde hay sitio para el nombre completo; `icono` para las
+   * miniaturas de 80 píxeles, donde el rótulo no cabe.
    */
-  variante?: 'etiqueta' | 'banda';
+  variante?: 'etiqueta' | 'banda' | 'icono';
   className?: string;
 }
 
 export const SelloMancomunidad: React.FC<Props> = ({ variante = 'etiqueta', className = '' }) => {
+  if (variante === 'icono') {
+    /*
+      Sólo el emblema. En una miniatura de 80×64 el rótulo entero taparía media
+      foto, y el icono ya basta para reconocer la pieza cuando el antetítulo
+      dice MANCOMUNIDAD justo al lado.
+    */
+    return (
+      <span
+        className={`inline-grid place-items-center rounded bg-[#003c86] dark:bg-[#00224d] w-5 h-5 ${className}`}
+        title="Mancomunidad de Municipios"
+        aria-label="Mancomunidad de Municipios"
+      >
+        <Landmark className="w-3 h-3 text-sky-300" aria-hidden="true" />
+      </span>
+    );
+  }
+
   if (variante === 'banda') {
     return (
       <div

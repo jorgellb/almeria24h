@@ -385,23 +385,22 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
             className="md:col-span-6 group cursor-pointer"
             onClick={openUnlessLink(() => onOpenArticle(lead))}
           >
-            <Eyebrow
-                  label={lead.categoryLabel}
-                  timeAgo={lead.timeAgo}
-                  mancomunidad={lead.category === SLUG_MANCOMUNIDAD}
-                />
+            <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
 
             <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
               {lead.title}
             </h2>
 
-            <div className="mt-3 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 aspect-16/9">
+            <div className="relative mt-3 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 aspect-16/9">
               <img
                 src={lead.imageUrl}
                 alt=""
                 loading="eager"
                 className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
               />
+              {lead.category === SLUG_MANCOMUNIDAD && (
+                <SelloMancomunidad className="absolute left-3 bottom-3 shadow-lg" />
+              )}
             </div>
 
             {/* En móvil la entradilla se oculta: se come media pantalla. */}
@@ -555,8 +554,7 @@ const CompactItem: React.FC<{ article: Article; onOpen: (a: Article) => void }> 
 }) => (
   <div className="group cursor-pointer flex gap-3" onClick={openUnlessLink(() => onOpen(article))}>
     <div className="flex-1 min-w-0">
-      <span className="flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
-        {article.category === SLUG_MANCOMUNIDAD && <SelloMancomunidad />}
+      <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
         {article.categoryLabel}
       </span>
       <h3 className="mt-0.5 font-serif-title text-[17px] font-bold leading-snug line-clamp-4 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
@@ -566,13 +564,16 @@ const CompactItem: React.FC<{ article: Article; onOpen: (a: Article) => void }> 
         {article.timeAgo}
       </span>
     </div>
-    <div className="w-20 h-16 shrink-0 overflow-hidden rounded bg-zinc-100 dark:bg-zinc-900">
+    <div className="relative w-20 h-16 shrink-0 overflow-hidden rounded bg-zinc-100 dark:bg-zinc-900">
       <img
         src={article.imageUrl}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
       />
+      {article.category === SLUG_MANCOMUNIDAD && (
+        <SelloMancomunidad variante="icono" className="absolute left-1 bottom-1 shadow" />
+      )}
     </div>
   </div>
 );
@@ -610,13 +611,9 @@ const ThumbCard: React.FC<{ article: Article; onOpen: (a: Article) => void }> = 
   </article>
 );
 
-const Eyebrow: React.FC<{ label: string; timeAgo: string; mancomunidad?: boolean }> = ({
-  label,
-  timeAgo,
-  mancomunidad = false,
-}) => (
+const Eyebrow: React.FC<{ label: string; timeAgo: string }> = ({ label, timeAgo }) => (
   <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
-    {mancomunidad && <SelloMancomunidad />}
+
     <span className="text-brand-600 dark:text-brand-500">{label}</span>
     <span className="text-zinc-300 dark:text-zinc-700">·</span>
     <span className="flex items-center gap-1 font-medium text-zinc-500 normal-case tracking-normal">
