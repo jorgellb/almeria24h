@@ -9,6 +9,9 @@ import { getNews } from '../../lib/news';
 import { SLUGS_GENERALES } from '../../data/categorias';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
+import { AdRail } from '../../components/AdRail';
+import { AdCentralUnidad } from '../../components/AdCentral';
+import { calcularPosiciones, REGLAS_SECCION } from '../../lib/adPlacement';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -107,6 +110,17 @@ const piezas = [
   })),
 ].sort((a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? ''));
 
+/*
+  Publicidad intercalada en la rejilla. El archivo de sección era la única
+  página del diario que no llevaba ninguna: el lector pasaba de una noticia
+  llena de anuncios a una sección sin uno solo, y ese hueco no lo cobraba
+  nadie. El tope de tres es el mismo que en la ficha de noticia.
+*/
+const posicionesAnuncio = calcularPosiciones(piezas.length, {
+  ...REGLAS_SECCION,
+  maximo: 3,
+});
+
 const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
 
 const descripcion =
@@ -137,7 +151,14 @@ Astro.response.headers.set(
 
   <SiteHeader />
 
-  <div class="max-w-5xl mx-auto px-4 py-8">
+  {/*
+    Los raíles se piden en tiempo de ejecución, igual que en la ficha de
+    noticia: así un cambio en el panel se ve sin reconstruir la web.
+  */}
+  <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
+    <AdRail side="left" client:idle />
+
+    <div class="min-w-0 flex-1 max-w-5xl px-4 py-8">
     <nav class="text-xs font-sans text-zinc-500 mb-6 flex items-center gap-2">
       <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
       <span>›</span>
@@ -160,9 +181,17 @@ Astro.response.headers.set(
       </p>
     </header>
 
+    {/*
+      Una sección aún sin noticias no tiene entre qué intercalar, así que
+      llevaría raíles y nada en el centro. Se pone una unidad suelta: el
+      lector que llega ahí ve algo y el hueco no se pierde.
+    */}
+    {piezas.length === 0 && <AdCentralUnidad indice={0} client:idle />}
+
     {piezas.length > 0 && (
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
-        {piezas.map((pieza) => (
+        {piezas.map((pieza, indice) => (
+          <Fragment>
           <article class="group">
             <a href={pieza.href} class="block">
               {pieza.imagen && (
@@ -197,9 +226,24 @@ Astro.response.headers.set(
               </p>
             </a>
           </article>
+
+          {/*
+            El anuncio ocupa la fila entera. Metido como una ficha más se
+            colaría en una columna de 300px y la creatividad ancha saldría
+            aplastada.
+          */}
+          {posicionesAnuncio.includes(indice + 1) && (
+            <div class="sm:col-span-2 lg:col-span-3">
+              <AdCentralUnidad indice={posicionesAnuncio.indexOf(indice + 1)} client:idle />
+            </div>
+          )}
+          </Fragment>
         ))}
       </div>
     )}
+    </div>
+
+    <AdRail side="right" client:idle />
   </div>
 
   <Footer />

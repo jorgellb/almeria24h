@@ -39,6 +39,20 @@ export const REGLAS_PORTADA: Omit<ReglasColocacion, 'maximo'> = {
 };
 
 /**
+ * Archivo de sección: una rejilla de fichas, tres por fila en pantalla ancha.
+ *
+ * Se cuenta por fichas y no por filas porque la rejilla cambia de ancho —una
+ * columna en el móvil, dos en tableta, tres en escritorio— y las cuentas
+ * tienen que valer para las tres. Tres fichas es una fila completa arriba y
+ * tres pantallas en el móvil: en ambos casos, algo ya leído.
+ */
+export const REGLAS_SECCION: Omit<ReglasColocacion, 'maximo'> = {
+  minimoAntes: 3,
+  cada: 6,
+  minimoDespues: 3,
+};
+
+/**
  * Índices DESPUÉS de los cuales va un anuncio.
  *
  * Devolver posiciones en vez de repartir sobre la marcha permite decidir de
