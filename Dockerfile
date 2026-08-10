@@ -8,6 +8,17 @@
 FROM node:24-alpine AS build
 WORKDIR /app
 
+# Misma versión de npm que la que escribió package-lock.json.
+#
+# La imagen trae la suya, y va por delante de la del portátil. Dos versiones de
+# npm no resuelven igual las dependencias opcionales: la nueva esperaba tres
+# paquetes que la vieja no había apuntado en el candado, y `npm ci` —que exige
+# que candado y package.json coincidan al milímetro— se plantó. Fijándola aquí,
+# quien lee el candado es siempre quien lo escribió, y la imagen base puede
+# seguir recibiendo parches de Node sin romper la construcción.
+ARG NPM_VERSION=11.17.0
+RUN npm install --global npm@${NPM_VERSION}
+
 # Las dependencias se copian antes que el código: mientras package.json no
 # cambie, Docker reutiliza la capa de npm y la construcción tarda segundos en
 # vez de minutos.
@@ -30,11 +41,17 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=4321
 
+# La misma versión de npm que en la etapa de construcción, por lo mismo.
+ARG NPM_VERSION=11.17.0
+RUN npm install --global npm@${NPM_VERSION}
+
 # `--omit=dev` deja fuera lo que sólo hacía falta para construir.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
+# El servidor propio, que pone las cabeceras de seguridad delante de todo.
+COPY --from=build /app/servidor.mjs ./servidor.mjs
 # Certificado de la CA de Aiven. No es secreto y va versionado; sin él, la
 # conexión con la base no puede verificarse.
 COPY --from=build /app/certs ./certs
@@ -46,4 +63,7 @@ EXPOSE 4321
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget --quiet --tries=1 --spider http://127.0.0.1:4321/ || exit 1
 
-CMD ["node", "./dist/server/entry.mjs"]
+# servidor.mjs y no dist/server/entry.mjs: arrancar el segundo directamente
+# sirve el portal igual pero sin ninguna cabecera de seguridad, y nadie lo
+# notaría.
+CMD ["node", "./servidor.mjs"]
