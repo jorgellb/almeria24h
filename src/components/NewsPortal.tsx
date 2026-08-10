@@ -9,7 +9,8 @@ import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
-import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from './SelloMancomunidad';
+import { SelloMancomunidad } from './SelloMancomunidad';
+import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
 import {
   BLOQUES_DESTACADOS,
   SLUGS_DESTACADOS,

@@ -73,5 +73,4 @@ export const SelloMancomunidad: React.FC<Props> = ({ variante = 'etiqueta', clas
   );
 };
 
-/** Slug de la sección. Se compara contra él en todos los sitios. */
-export const SLUG_MANCOMUNIDAD = 'mancomunidad';
+

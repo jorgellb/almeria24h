@@ -7,7 +7,8 @@ import { obtenerCategoriaPorSlug, slugsConDescendientes } from '../../lib/cms/ca
 import { listarEntradas } from '../../lib/cms/entradas';
 import { getNews } from '../../lib/news';
 import { SLUGS_GENERALES } from '../../data/categorias';
-import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from '../../components/SelloMancomunidad';
+import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
+import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -141,7 +142,7 @@ Astro.response.headers.set(
                     class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                   />
                   {pieza.mancomunidad && (
-                    <SelloMancomunidad className="absolute left-2 bottom-2 shadow-lg" />
+                    <SelloMancomunidad class="absolute left-2 bottom-2 shadow-lg" />
                   )}
                 </div>
               )}

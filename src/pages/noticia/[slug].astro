@@ -7,7 +7,8 @@ import { AdCentralUnidad } from '../../components/AdCentral';
 import { calcularPosiciones, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { getNews } from '../../lib/news';
 import type { Article } from '../../data/newsData';
-import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from '../../components/SelloMancomunidad';
+import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
+import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 
 export async function getStaticPaths() {
   const { articles } = await getNews();

@@ -10,7 +10,8 @@ import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
 import { listarCategorias } from '../../lib/cms/categorias';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { getNews } from '../../lib/news';
-import { SelloMancomunidad, SLUG_MANCOMUNIDAD } from '../../components/SelloMancomunidad';
+import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
+import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 
 /*
   Se renderiza en el servidor y no en el build: una entrada recién publicada
