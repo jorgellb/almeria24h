@@ -140,6 +140,7 @@
     color: var(--color-zinc-800);
   }
 
+
   :where(html.dark) .cuerpo-entrada,
   :where(html.dark) .prose-editor {
     color: var(--color-zinc-200);
@@ -449,4 +450,42 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+}
+
+/*
+  Tamaño de letra que elige el lector, y párrafo que suena en voz alta.
+
+  Fuera de toda @layer a propósito. Tailwind v4 mete sus utilidades en una
+  capa, y una regla sin capa gana a cualquier regla con capa por mucha
+  especificidad que ésta tenga. Dentro de `components` no servía de nada: el
+  `text-[19px]` de la página seguía mandando y la letra no crecía.
+*/
+.cuerpo-lectura[data-tamano='grande'] {
+  font-size: 20px;
+  line-height: 1.8;
+}
+
+.cuerpo-lectura[data-tamano='enorme'] {
+  font-size: 24px;
+  line-height: 1.85;
+}
+
+@media (min-width: 768px) {
+  .cuerpo-lectura[data-tamano='grande'] {
+    font-size: 22px;
+  }
+
+  .cuerpo-lectura[data-tamano='enorme'] {
+    font-size: 27px;
+  }
+}
+
+/*
+  Lo que suena ahora mismo. Quien escucha suele seguir el texto con la vista;
+  sin esta marca hay que ir buscando por dónde va.
+*/
+.leyendo-ahora {
+  background: color-mix(in oklab, var(--color-brand-500) 16%, transparent);
+  box-shadow: 0 0 0 0.3em color-mix(in oklab, var(--color-brand-500) 16%, transparent);
+  border-radius: 2px;
 }

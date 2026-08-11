@@ -26,7 +26,6 @@ interface NewsPortalProps {
   destacados: ContenidoDestacados;
   /** Slug de la apertura fijada en el panel. Vacío = la más reciente. */
   portadaSlug?: string;
-  onOpenArticle: (article: Article) => void;
   selectedCategory: string;
   searchQuery: string;
 }
@@ -84,24 +83,22 @@ function articuloAPieza(article: Article): PiezaDestacada {
   };
 }
 
-/**
- * Abre el modal salvo que el clic haya salido de un enlace.
- * No usa stopPropagation a propósito: React lo aplica también al evento
- * nativo y eso impide que el enrutador de Astro intercepte la navegación.
- */
-function openUnlessLink(onOpen: () => void) {
-  return (event: React.MouseEvent) => {
-    if ((event.target as HTMLElement).closest('a')) return;
-    onOpen();
-  };
-}
+/*
+  Toda pieza de portada es un enlace a su noticia completa.
+
+  Antes abrían una ventana emergente con una previsualización. Se ha quitado:
+  el lector pulsaba un titular y recibía media noticia dentro de un recuadro,
+  sin dirección propia que compartir, sin poder volver atrás y sin nada de lo
+  que sí tiene la noticia entera —tamaño de letra, escucha, relacionadas,
+  publicidad—. Con un enlace de verdad funcionan el botón de atrás, «abrir en
+  otra pestaña» y el buscador.
+*/
 
 export const NewsPortal: React.FC<NewsPortalProps> = ({
   articles,
   secciones,
   destacados,
   portadaSlug,
-  onOpenArticle,
   selectedCategory,
   searchQuery
 }) => {
@@ -382,10 +379,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       */}
       <div className="grid grid-cols-1 md:grid-cols-12 md:gap-7 pb-6 border-b-2 border-zinc-900 dark:border-zinc-100">
         {lead && (
-          <article
-            className="md:col-span-6 group cursor-pointer"
-            onClick={openUnlessLink(() => onOpenArticle(lead))}
-          >
+          <a href={`/noticia/${lead.slug}`} className="md:col-span-6 group block">
             <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
 
             <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
@@ -413,14 +407,16 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
               <span>
                 Por <strong className="text-zinc-900 dark:text-zinc-100">{lead.author}</strong>
               </span>
-              <a
-                href={`/noticia/${lead.slug}`}
-                className="font-semibold text-brand-600 dark:text-brand-500 hover:underline"
-              >
+              {/*
+                Ya no es un enlace dentro de otro —el HTML no lo admite y el
+                navegador rompía la tarjeta—, sino el rótulo de la propia
+                tarjeta, que entera es el enlace.
+              */}
+              <span className="font-semibold text-brand-600 dark:text-brand-500 group-hover:underline">
                 Ver noticia completa
-              </a>
+              </span>
             </div>
-          </article>
+          </a>
         )}
 
         {support.length > 0 && (
@@ -435,7 +431,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
             <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
               {support.map((article) => (
                 <li key={article.id} className="py-3 first:md:pt-0">
-                  <CompactItem article={article} onOpen={onOpenArticle} />
+                  <CompactItem article={article} />
                 </li>
               ))}
             </ul>
@@ -460,7 +456,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
                     {elemento.seccion.items.slice(0, PER_SECTION).map((article, index) => (
                       <React.Fragment key={article.id}>
-                        <ThumbCard article={article} onOpen={onOpenArticle} />
+                        <ThumbCard article={article} />
                         {/*
                           A mitad de sección. En escritorio va oculto, así
                           que no ocupa celda y no descuadra la parrilla.
@@ -491,7 +487,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
           {visibleRest.map((article, index) => (
             <React.Fragment key={article.id}>
-              <ThumbCard article={article} onOpen={onOpenArticle} />
+              <ThumbCard article={article} />
               {index % 4 === 3 && <AdInline slot={nextAd()} />}
             </React.Fragment>
           ))}
@@ -509,7 +505,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
             {restantes.map((article, index) => (
               <React.Fragment key={article.id}>
-                <ThumbCard article={article} onOpen={onOpenArticle} />
+                <ThumbCard article={article} />
                 {index % 4 === 3 && <AdInline slot={nextAd()} />}
               </React.Fragment>
             ))}
@@ -549,11 +545,8 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 };
 
 /** Titular con miniatura al lado: el patrón denso de las apps de diario. */
-const CompactItem: React.FC<{ article: Article; onOpen: (a: Article) => void }> = ({
-  article,
-  onOpen,
-}) => (
-  <div className="group cursor-pointer flex gap-3" onClick={openUnlessLink(() => onOpen(article))}>
+const CompactItem: React.FC<{ article: Article }> = ({ article }) => (
+  <a href={`/noticia/${article.slug}`} className="group flex gap-3">
     <div className="flex-1 min-w-0">
       <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
         {article.categoryLabel}
@@ -576,15 +569,12 @@ const CompactItem: React.FC<{ article: Article; onOpen: (a: Article) => void }> 
         <SelloMancomunidad variante="icono" className="absolute left-1 bottom-1 shadow" />
       )}
     </div>
-  </div>
+  </a>
 );
 
 /** Pieza de bloque de sección: foto pequeña arriba y titular. Sin entradilla. */
-const ThumbCard: React.FC<{ article: Article; onOpen: (a: Article) => void }> = ({
-  article,
-  onOpen,
-}) => (
-  <article className="group cursor-pointer" onClick={openUnlessLink(() => onOpen(article))}>
+const ThumbCard: React.FC<{ article: Article }> = ({ article }) => (
+  <a href={`/noticia/${article.slug}`} className="group block">
     {/* El sello va sobre la foto: se ve antes que el titular, que es de lo que
         se trata —reconocer la pieza de un vistazo—. */}
     <div className="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900">
@@ -605,11 +595,9 @@ const ThumbCard: React.FC<{ article: Article; onOpen: (a: Article) => void }> = 
     <div className="mt-1 flex items-center gap-2 text-[11px] font-mono uppercase text-zinc-500">
       <span>{article.timeAgo}</span>
       <span>·</span>
-      <a href={`/noticia/${article.slug}`} className="hover:text-brand-600 hover:underline">
-        Leer
-      </a>
+      <span className="group-hover:text-brand-600 group-hover:underline">Leer</span>
     </div>
-  </article>
+  </a>
 );
 
 const Eyebrow: React.FC<{ label: string; timeAgo: string }> = ({ label, timeAgo }) => (

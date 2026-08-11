@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Header } from './Header';
 import { BreakingNewsTicker } from './BreakingNewsTicker';
 import { NewsPortal } from './NewsPortal';
-import { ArticleModal } from './ArticleModal';
 import { AdRail } from './AdRail';
 // `openStudio` salía del lateral que se ha retirado; la ficha de la emisora
 // se abre ahora desde la barra fija de abajo, que es una isla aparte.
@@ -28,7 +27,6 @@ export const MainApp: React.FC<MainAppProps> = ({
   destacados,
   portadaSlug,
 }) => {
-  const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -56,10 +54,7 @@ export const MainApp: React.FC<MainAppProps> = ({
         onToggleRadio={toggleRadio}
       />
 
-      <BreakingNewsTicker
-        articles={tickerArticles}
-        onSelectBreaking={(article) => setSelectedArticle(article)}
-      />
+      <BreakingNewsTicker articles={tickerArticles} />
 
       {/*
         Los raíles envuelven sólo el cuerpo, no la cabecera: así la barra de
@@ -75,7 +70,6 @@ export const MainApp: React.FC<MainAppProps> = ({
             secciones={secciones}
             destacados={destacados}
             portadaSlug={portadaSlug}
-            onOpenArticle={(art) => setSelectedArticle(art)}
             selectedCategory={selectedCategory}
             searchQuery={searchQuery}
           />
@@ -83,12 +77,6 @@ export const MainApp: React.FC<MainAppProps> = ({
 
         <AdRail side="right" />
       </div>
-
-      <ArticleModal
-        article={selectedArticle}
-        onClose={() => setSelectedArticle(null)}
-        onSelectCategory={(cat) => setSelectedCategory(cat)}
-      />
     </div>
   );
 };

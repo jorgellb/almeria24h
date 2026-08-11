@@ -4,6 +4,7 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
+import { HerramientasLectura } from '../../components/HerramientasLectura';
 import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { ensureCmsSchema } from '../../lib/cms/schema';
 import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
@@ -167,6 +168,9 @@ Astro.response.headers.set(
           </div>
         </header>
 
+        {/* Las mismas herramientas que en la ficha de noticia. */}
+        <HerramientasLectura titulo={entrada.titulo} client:idle />
+
         {entrada.imagenUrl && (
           <figure class="my-6 space-y-2">
             <img
@@ -185,7 +189,7 @@ Astro.response.headers.set(
           El cuerpo se sanea al guardarlo en la base, con lista blanca. Aquí
           llega ya limpio, así que set:html es seguro.
         */}
-        <div class="cuerpo-entrada font-news-body">
+        <div id="cuerpo-lectura" class="cuerpo-entrada cuerpo-lectura font-news-body">
           {bloques.map((bloque, indice) => (
             <>
               <Fragment set:html={bloque} />

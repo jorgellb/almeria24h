@@ -4,6 +4,7 @@ import Footer from '../../components/Footer.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
+import { HerramientasLectura } from '../../components/HerramientasLectura';
 import { calcularPosiciones, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { getNews } from '../../lib/news';
 import type { Article } from '../../data/newsData';
@@ -156,6 +157,13 @@ const migaJsonLd = {
         </div>
       </header>
 
+      {/*
+        Antes vivían dentro de la ventana emergente de previsualización, que se
+        ha retirado. Van aquí, entre el titular y la foto: quien necesita letra
+        grande o que se la lean lo necesita antes de empezar, no al final.
+      */}
+      <HerramientasLectura titulo={article.title} client:idle />
+
       <figure class="my-6 space-y-2">
         <img
           src={article.imageUrl}
@@ -166,7 +174,10 @@ const migaJsonLd = {
         <figcaption class="text-xs italic text-zinc-500 text-center">{article.imageCaption}</figcaption>
       </figure>
 
-      <div class="font-news-body space-y-6 text-[17px] md:text-[19px] leading-[1.75] text-zinc-800 dark:text-zinc-200">
+      <div
+        id="cuerpo-lectura"
+        class="cuerpo-lectura font-news-body space-y-6 text-[17px] md:text-[19px] leading-[1.75] text-zinc-800 dark:text-zinc-200"
+      >
         {body.map((paragraph, indice) => (
           <>
             <p>{paragraph}</p>

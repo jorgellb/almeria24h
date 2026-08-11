@@ -4,10 +4,9 @@ import type { Article } from '../data/newsData';
 
 interface BreakingNewsTickerProps {
   articles: Article[];
-  onSelectBreaking: (article: Article) => void;
 }
 
-export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles, onSelectBreaking }) => {
+export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
@@ -44,17 +43,19 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
 
         <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-700 shrink-0" />
 
-        <button
-          onClick={() => onSelectBreaking(current)}
-          className="flex-1 min-w-0 text-left group"
-        >
+        {/*
+          Enlace y no botón: es la última hora, y quien la pulsa quiere leerla
+          entera. Además así funciona abrir en otra pestaña, y el buscador
+          sigue el enlace.
+        */}
+        <a href={`/noticia/${current.slug}`} className="flex-1 min-w-0 text-left group">
           <span className="block truncate text-zinc-800 dark:text-zinc-200 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
             <span className="font-semibold uppercase text-zinc-400 dark:text-zinc-500 mr-2 hidden md:inline">
               {current.categoryLabel}
             </span>
             {current.title}
           </span>
-        </button>
+        </a>
 
         <div className="hidden sm:flex items-center gap-0.5 shrink-0 text-zinc-400">
           <span className="font-mono text-[10px] tabular-nums mr-1">
