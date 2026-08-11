@@ -28,6 +28,17 @@ interface NewsPortalProps {
   portadaSlug?: string;
   selectedCategory: string;
   searchQuery: string;
+  /**
+   * `portada` monta el diario entero —apertura, bloques de sección y bandas
+   * destacadas—. `seccion` monta el archivo de una categoría, que es la misma
+   * maqueta que ya salía en la portada al pulsar una sección: apertura,
+   * columna de apoyo y rejilla.
+   *
+   * Existe porque el archivo de sección era otra página, con otra maqueta, y
+   * pulsar SUCESOS desde la portada y desde una noticia daba dos cosas
+   * distintas. Compartiendo componente no pueden volver a separarse.
+   */
+  modo?: 'portada' | 'seccion';
 }
 
 /**
@@ -64,11 +75,21 @@ function esDeBloqueDestacado(article: Article): boolean {
   return SLUGS_DESTACADOS.has(article.category) || Boolean(article.isOpinion);
 }
 
+/**
+ * Dirección de una pieza.
+ *
+ * Casi siempre es su ficha de noticia. Las entradas escritas en el panel, que
+ * en los archivos de sección se mezclan con las ingeridas, traen la suya.
+ */
+function rutaDe(article: Article): string {
+  return article.href ?? `/noticia/${article.slug}`;
+}
+
 /** Noticia ingerida con la misma forma que una entrada propia. */
 function articuloAPieza(article: Article): PiezaDestacada {
   return {
     id: article.id,
-    href: `/noticia/${article.slug}`,
+    href: rutaDe(article),
     titulo: article.title,
     entradilla: article.subtitle,
     imagen: article.imageUrl,
@@ -100,7 +121,8 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   destacados,
   portadaSlug,
   selectedCategory,
-  searchQuery
+  searchQuery,
+  modo = 'portada',
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   /*
@@ -130,7 +152,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     setMostrarTodas(false);
   }, [selectedCategory, searchQuery]);
 
-  const isFrontPage = selectedCategory === 'todas' && !searchQuery.trim();
+  const isFrontPage = modo === 'portada' && selectedCategory === 'todas' && !searchQuery.trim();
 
   /*
     En portada, el contenido de las secciones destacadas se aparta del flujo
@@ -379,7 +401,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       */}
       <div className="grid grid-cols-1 md:grid-cols-12 md:gap-7 pb-6 border-b-2 border-zinc-900 dark:border-zinc-100">
         {lead && (
-          <a href={`/noticia/${lead.slug}`} className="md:col-span-6 group block">
+          <a href={rutaDe(lead)} className="md:col-span-6 group block">
             <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
 
             <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
@@ -546,7 +568,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
 /** Titular con miniatura al lado: el patrón denso de las apps de diario. */
 const CompactItem: React.FC<{ article: Article }> = ({ article }) => (
-  <a href={`/noticia/${article.slug}`} className="group flex gap-3">
+  <a href={rutaDe(article)} className="group flex gap-3">
     <div className="flex-1 min-w-0">
       <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
         {article.categoryLabel}
@@ -574,7 +596,7 @@ const CompactItem: React.FC<{ article: Article }> = ({ article }) => (
 
 /** Pieza de bloque de sección: foto pequeña arriba y titular. Sin entradilla. */
 const ThumbCard: React.FC<{ article: Article }> = ({ article }) => (
-  <a href={`/noticia/${article.slug}`} className="group block">
+  <a href={rutaDe(article)} className="group block">
     {/* El sello va sobre la foto: se ve antes que el titular, que es de lo que
         se trata —reconocer la pieza de un vistazo—. */}
     <div className="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900">

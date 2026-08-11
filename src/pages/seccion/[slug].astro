@@ -7,11 +7,11 @@ import { obtenerCategoriaPorSlug, slugsConDescendientes } from '../../lib/cms/ca
 import { listarEntradas } from '../../lib/cms/entradas';
 import { getNews } from '../../lib/news';
 import { SLUGS_GENERALES } from '../../data/categorias';
-import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
-import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
-import { calcularPosiciones, REGLAS_SECCION } from '../../lib/adPlacement';
+import { NewsPortal } from '../../components/NewsPortal';
+import type { Article } from '../../data/newsData';
+import { formatDate, formatTimeAgo } from '../../lib/format';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -88,40 +88,43 @@ const [entradas, noticias] = await Promise.all([
     .catch(() => []),
 ]);
 
-/** Ambas fuentes se normalizan a la misma forma para ordenarlas juntas. */
-const piezas = [
-  ...entradas.map((e) => ({
-    href: `/entrada/${e.slug}`,
-    titulo: e.titulo,
-    entradilla: e.entradilla,
-    imagen: e.imagenUrl,
-    fecha: e.publicadaEn,
-    origen: 'Almería 24h',
-    mancomunidad: (categoria?.slug ?? String(slug)) === SLUG_MANCOMUNIDAD,
-  })),
-  ...noticias.map((n) => ({
-    href: `/noticia/${n.slug}`,
-    titulo: n.title,
-    entradilla: n.subtitle,
-    imagen: n.imageUrl,
-    fecha: n.publishedAt,
-    origen: n.sourceName,
-    mancomunidad: n.category === SLUG_MANCOMUNIDAD,
-  })),
-].sort((a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? ''));
+const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
+const slugSeccion = categoria?.slug ?? String(slug);
 
 /*
-  Publicidad intercalada en la rejilla. El archivo de sección era la única
-  página del diario que no llevaba ninguna: el lector pasaba de una noticia
-  llena de anuncios a una sección sin uno solo, y ese hueco no lo cobraba
-  nadie. El tope de tres es el mismo que en la ficha de noticia.
+  Las dos fuentes se unen con la forma de una noticia ingerida, que es la que
+  entiende el portal. Así el archivo de sección pinta exactamente la misma
+  maqueta que la portada al pulsar esa sección —apertura, columna de apoyo y
+  rejilla—, en vez de la parrilla suelta que tenía antes: pulsar SUCESOS desde
+  la portada y desde una noticia daba dos páginas distintas.
 */
-const posicionesAnuncio = calcularPosiciones(piezas.length, {
-  ...REGLAS_SECCION,
-  maximo: 3,
-});
-
-const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
+const piezas: Article[] = [
+  ...entradas.map((e) => {
+    const fecha = e.publicadaEn ? new Date(e.publicadaEn) : new Date();
+    return {
+      id: `entrada-${e.slug}`,
+      slug: e.slug,
+      // Las entradas propias viven en /entrada/, no en /noticia/.
+      href: `/entrada/${e.slug}`,
+      title: e.titulo,
+      subtitle: e.entradilla ?? '',
+      category: slugSeccion as Article['category'],
+      categoryLabel: nombreSeccion,
+      author: e.autor ?? 'Almería 24h',
+      authorRole: '',
+      date: formatDate(fecha),
+      publishedAt: fecha.toISOString(),
+      timeAgo: formatTimeAgo(fecha),
+      readTime: '',
+      imageUrl: e.imagenUrl ?? '',
+      imageCaption: e.imagenPie ?? '',
+      content: [],
+      tags: [],
+      sourceName: 'Almería 24h',
+    } satisfies Article;
+  }),
+  ...noticias,
+].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 
 const descripcion =
   categoria?.metaDescripcion ??
@@ -158,89 +161,57 @@ Astro.response.headers.set(
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
     <AdRail side="left" client:idle />
 
-    <div class="min-w-0 flex-1 max-w-5xl px-4 py-8">
-    <nav class="text-xs font-sans text-zinc-500 mb-6 flex items-center gap-2">
-      <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
-      <span>›</span>
-      <span class="text-brand-600 dark:text-brand-500 font-bold">{nombreSeccion.toUpperCase()}</span>
-    </nav>
+    {/* max-w-7xl, el mismo carril que la portada: la maqueta de dentro cuenta
+        con ese ancho para repartir la apertura y el apoyo a mitades. */}
+    <div class="min-w-0 flex-1 max-w-7xl">
+      <div class="max-w-7xl mx-auto px-4 pt-6">
+        <nav class="text-xs font-sans text-zinc-500 mb-5 flex items-center gap-2">
+          <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
+          <span>›</span>
+          <span class="text-brand-600 dark:text-brand-500 font-bold">{nombreSeccion.toUpperCase()}</span>
+        </nav>
 
-    <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5 mb-8">
-      <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
-        {nombreSeccion}
-      </h1>
-      {categoria?.descripcion && (
-        <p class="mt-3 font-news-body text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          {categoria.descripcion}
-        </p>
-      )}
-      <p class="mt-3 text-sm text-zinc-500">
-        {piezas.length === 0
-          ? 'Todavía no hay entradas en esta sección.'
-          : `${piezas.length} ${piezas.length === 1 ? 'noticia' : 'noticias'}`}
-      </p>
-    </header>
-
-    {/*
-      Una sección aún sin noticias no tiene entre qué intercalar, así que
-      llevaría raíles y nada en el centro. Se pone una unidad suelta: el
-      lector que llega ahí ve algo y el hueco no se pierde.
-    */}
-    {piezas.length === 0 && <AdCentralUnidad indice={0} client:idle />}
-
-    {piezas.length > 0 && (
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
-        {piezas.map((pieza, indice) => (
-          <Fragment>
-          <article class="group">
-            <a href={pieza.href} class="block">
-              {pieza.imagen && (
-                <div class="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900 mb-3">
-                  <img
-                    src={pieza.imagen}
-                    alt=""
-                    loading="lazy"
-                    class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                  />
-                  {pieza.mancomunidad && (
-                    <SelloMancomunidad class="absolute left-2 bottom-2 shadow-lg" />
-                  )}
-                </div>
-              )}
-              <h2 class="font-serif-title text-lg font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-                {pieza.titulo}
-              </h2>
-              {pieza.entradilla && (
-                <p class="mt-2 font-news-body text-sm text-zinc-600 dark:text-zinc-400 line-clamp-3">
-                  {pieza.entradilla}
-                </p>
-              )}
-              <p class="mt-2 text-[11px] font-mono uppercase text-zinc-500">
-                {pieza.fecha &&
-                  new Date(pieza.fecha).toLocaleDateString('es-ES', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  })}
-                {' · '}{pieza.origen}
-              </p>
-            </a>
-          </article>
-
-          {/*
-            El anuncio ocupa la fila entera. Metido como una ficha más se
-            colaría en una columna de 300px y la creatividad ancha saldría
-            aplastada.
-          */}
-          {posicionesAnuncio.includes(indice + 1) && (
-            <div class="sm:col-span-2 lg:col-span-3">
-              <AdCentralUnidad indice={posicionesAnuncio.indexOf(indice + 1)} client:idle />
-            </div>
+        <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
+          <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
+            {nombreSeccion}
+          </h1>
+          {categoria?.descripcion && (
+            <p class="mt-3 font-news-body text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              {categoria.descripcion}
+            </p>
           )}
-          </Fragment>
-        ))}
+          <p class="mt-3 text-sm text-zinc-500">
+            {piezas.length === 0
+              ? 'Todavía no hay entradas en esta sección.'
+              : `${piezas.length} ${piezas.length === 1 ? 'noticia' : 'noticias'}`}
+          </p>
+        </header>
       </div>
-    )}
+
+      {/*
+        Una sección aún sin noticias no tiene entre qué intercalar, así que
+        llevaría raíles y nada en el centro. Se pone una unidad suelta: el
+        lector que llega ahí ve algo y el hueco no se pierde.
+      */}
+      {piezas.length === 0 ? (
+        <div class="max-w-7xl mx-auto px-4 py-8">
+          <AdCentralUnidad indice={0} client:idle />
+        </div>
+      ) : (
+        /*
+          El mismo componente que la portada, en modo sección. No es una copia
+          de su maqueta: es su maqueta.
+        */
+        <NewsPortal
+          articles={piezas}
+          secciones={[]}
+          destacados={{}}
+          selectedCategory="todas"
+          searchQuery=""
+          modo="seccion"
+          client:load
+        />
+      )}
     </div>
 
     <AdRail side="right" client:idle />

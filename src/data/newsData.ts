@@ -15,6 +15,14 @@ export interface Article {
   id: string;
   /** Ruta de la ficha: /noticia/<slug>. Estable entre builds. */
   slug: string;
+  /**
+   * Ruta propia, cuando no vive en /noticia/<slug>.
+   *
+   * Lo usan las entradas escritas en el panel, que están en /entrada/<slug> y
+   * se mezclan con las noticias ingeridas en los archivos de sección. Sin esto
+   * sus tarjetas enlazarían a una ficha de noticia que no existe.
+   */
+  href?: string;
   title: string;
   subtitle: string;
   category: CategoryId;
