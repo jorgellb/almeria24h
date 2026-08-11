@@ -471,3 +471,78 @@
   box-shadow: 0 0 0 0.3em color-mix(in oklab, var(--color-brand-500) 16%, transparent);
   border-radius: 2px;
 }
+
+/*
+  El orbe del asistente. Igual que lo de arriba, fuera de toda @layer.
+
+  Las tres animaciones son lentas a propósito: un elemento que late deprisa en
+  una esquina de la pantalla no deja leer, y esto convive con una noticia.
+*/
+.orbe {
+  display: inline-block;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.orbe-halo {
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+
+.orbe--hablando .orbe-halo,
+.orbe--escuchando .orbe-halo,
+.orbe--pensando .orbe-halo {
+  animation: orbe-respirar 2.6s ease-in-out infinite;
+}
+
+.orbe-cuerpo {
+  transform-origin: 50% 50%;
+}
+
+/* Al hablar, el cuerpo late muy poco: se nota sin distraer. */
+.orbe--hablando .orbe-cuerpo {
+  animation: orbe-latir 1.35s ease-in-out infinite;
+}
+
+/* Escuchando la voz del lector: el latido es más corto y atento. */
+.orbe--escuchando .orbe-cuerpo {
+  animation: orbe-latir 0.85s ease-in-out infinite;
+}
+
+.orbe-anillo {
+  transform-origin: 50% 50%;
+  animation: orbe-girar 7s linear infinite;
+}
+
+.orbe-anillo--2 {
+  animation-duration: 11s;
+  animation-direction: reverse;
+}
+
+@keyframes orbe-respirar {
+  0%, 100% { opacity: 0.25; transform: scale(0.92); }
+  50%      { opacity: 0.7;  transform: scale(1.06); }
+}
+
+@keyframes orbe-latir {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.06); }
+}
+
+@keyframes orbe-girar {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbe-halo,
+  .orbe-cuerpo,
+  .orbe-anillo {
+    animation: none !important;
+  }
+  .orbe--hablando .orbe-halo,
+  .orbe--escuchando .orbe-halo,
+  .orbe--pensando .orbe-halo {
+    opacity: 0.5;
+  }
+}

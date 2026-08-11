@@ -96,6 +96,47 @@ export function frasear(parrafo: string): string[] {
   return frases.length > 0 ? frases : [parrafo];
 }
 
+/** Elementos que se leen de un artículo. El resto —pies, anuncios— se salta. */
+const LEIBLES = 'p, h2, h3, h4, li, blockquote';
+
+/**
+ * Saca el texto del artículo del HTML ya pintado.
+ *
+ * No se pasa por props a propósito: así vale igual para una noticia ingerida
+ * —párrafos sueltos— y para una entrada escrita en el panel —HTML con
+ * títulos, listas y citas—, sin duplicar el contenido en el JavaScript que
+ * descarga el lector.
+ */
+export function recogerArticulo(objetivo: string, titulo: string): TrozoVoz[] {
+  const raiz = typeof document !== 'undefined' ? document.getElementById(objetivo) : null;
+  if (!raiz) return [];
+
+  const trozos: TrozoVoz[] = [];
+  const añadir = (texto: string, elemento: HTMLElement | null, ultimaDelBloque: boolean) => {
+    trozos.push({ texto, elemento, pausa: ultimaDelBloque ? 320 : 0 });
+  };
+
+  // El titular primero, con una pausa larga antes del cuerpo.
+  if (titulo.trim()) añadir(titulo.trim(), null, true);
+
+  for (const nodo of Array.from(raiz.querySelectorAll<HTMLElement>(LEIBLES))) {
+    /*
+      Fuera la publicidad y todo lo marcado como decorativo: los anuncios
+      llevan la palabra «Publicidad» encima, y leerla en mitad de la noticia
+      es lo primero que haría abandonar a quien escucha.
+    */
+    if (nodo.closest('[aria-hidden="true"], [data-ad-formato], figure')) continue;
+
+    const texto = nodo.textContent?.replace(/\s+/g, ' ').trim();
+    if (!texto) continue;
+
+    const frases = frasear(texto);
+    frases.forEach((frase, i) => añadir(frase, nodo, i === frases.length - 1));
+  }
+
+  return trozos;
+}
+
 /** Convierte un texto corrido en trozos listos para locutar. */
 export function trocearTexto(texto: string): TrozoVoz[] {
   const parrafos = texto

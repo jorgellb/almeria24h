@@ -4,7 +4,6 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
-import { HerramientasLectura } from '../../components/HerramientasLectura';
 import { ModoServicio } from '../../components/ModoServicio';
 import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { ensureCmsSchema } from '../../lib/cms/schema';
@@ -169,9 +168,6 @@ Astro.response.headers.set(
           </div>
         </header>
 
-        {/* Las mismas herramientas que en la ficha de noticia. */}
-        <HerramientasLectura titulo={entrada.titulo} client:idle />
-
         {entrada.imagenUrl && (
           <figure class="my-6 space-y-2">
             <img
@@ -254,7 +250,7 @@ Astro.response.headers.set(
   </div>
 
   {/* El mismo asistente que en la ficha de noticia. */}
-  <ModoServicio slug={entrada.slug} tipo="entrada" client:idle />
+  <ModoServicio slug={entrada.slug} titulo={entrada.titulo} tipo="entrada" client:idle />
 
   <Footer />
 </Layout>
