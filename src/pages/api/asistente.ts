@@ -1,0 +1,162 @@
+import type { APIRoute } from 'astro';
+import { getNews } from '../../lib/news';
+import { obtenerEntradaPorSlug } from '../../lib/cms/entradas';
+import { toPlainText } from '../../lib/cms/sanitize';
+import { consumir, origenDe } from '../../lib/limitador';
+import { hayClave, preguntarAlModelo, SinClaveError } from '../../lib/asistente/openrouter';
+import { clave as claveCache, guardar, leer } from '../../lib/asistente/cache';
+import {
+  esIdioma,
+  explicarFacil,
+  responderPregunta,
+  traducir,
+  type Idioma,
+} from '../../lib/asistente/prompts';
+
+export const prerender = false;
+
+/**
+ * Modo Servicio: el asistente de lectura.
+ *
+ * El cliente manda QUÉ pieza y QUÉ quiere, nunca el texto. El servidor lo saca
+ * de lo publicado. Así se cumplen tres cosas de golpe:
+ *
+ *  1. El asistente sólo puede hablar de lo que el diario ha publicado. Es la
+ *     regla que separa una herramienta periodística de una máquina de inventar.
+ *  2. Nadie puede usar esta ruta como un modelo de lenguaje gratis mandándole
+ *     su propio texto, que es lo que pasaría aceptándolo por parámetro.
+ *  3. Viaja mucho menos por la red: un slug en vez de la noticia entera.
+ */
+
+/** Diez peticiones por minuto y origen. Leer no requiere más. */
+const LIMITE = { maximo: 10, ventanaS: 60 };
+
+/** Tope de la pregunta del lector. Más que esto no es una pregunta. */
+const MAXIMO_PREGUNTA = 300;
+
+interface Pieza {
+  titulo: string;
+  texto: string;
+}
+
+const json = (cuerpo: unknown, estado = 200) =>
+  new Response(JSON.stringify(cuerpo), {
+    status: estado,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  });
+
+/** Busca la pieza entre lo publicado. Si no está, no hay nada de qué hablar. */
+async function buscarPieza(tipo: string, slug: string): Promise<Pieza | null> {
+  if (tipo === 'entrada') {
+    const entrada = await obtenerEntradaPorSlug(slug);
+    if (!entrada || entrada.estado !== 'publicada') return null;
+    return {
+      titulo: entrada.titulo,
+      texto: [entrada.entradilla ?? '', toPlainText(entrada.cuerpoHtml)]
+        .filter(Boolean)
+        .join('\n\n'),
+    };
+  }
+
+  const { articles } = await getNews();
+  const noticia = articles.find((a) => a.slug === slug);
+  if (!noticia) return null;
+
+  return {
+    titulo: noticia.title,
+    texto: [noticia.subtitle, ...noticia.content].filter(Boolean).join('\n\n'),
+  };
+}
+
+export const POST: APIRoute = async ({ request }) => {
+  if (!hayClave()) {
+    return json({ error: 'El asistente no está configurado.' }, 503);
+  }
+
+  const cupo = consumir(`asistente:${origenDe(request.headers)}`, LIMITE);
+  if (!cupo.permitido) {
+    return new Response(
+      JSON.stringify({ error: 'Demasiadas peticiones seguidas. Espera un momento.' }),
+      {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': String(cupo.esperaS) },
+      }
+    );
+  }
+
+  let cuerpo: Record<string, unknown>;
+  try {
+    cuerpo = await request.json();
+  } catch {
+    return json({ error: 'Petición mal formada.' }, 400);
+  }
+
+  const tipo = cuerpo.tipo === 'entrada' ? 'entrada' : 'noticia';
+  const slug = typeof cuerpo.slug === 'string' ? cuerpo.slug.slice(0, 200) : '';
+  const accion = String(cuerpo.accion ?? '');
+
+  if (!slug) return json({ error: 'Falta la noticia.' }, 400);
+
+  let pieza: Pieza | null = null;
+  try {
+    pieza = await buscarPieza(tipo, slug);
+  } catch (error) {
+    console.error('[asistente] No se pudo cargar la pieza:', (error as Error).message);
+    return json({ error: 'No se ha podido leer la noticia ahora mismo.' }, 503);
+  }
+
+  if (!pieza || !pieza.texto.trim()) {
+    return json({ error: 'Esa noticia no está publicada.' }, 404);
+  }
+
+  try {
+    /* ---- Explicación en lenguaje llano ---- */
+    if (accion === 'facil') {
+      const llave = claveCache(tipo, slug, 'facil');
+      const guardado = await leer(llave);
+      if (guardado) return json({ texto: guardado, deCache: true, idioma: 'es' });
+
+      const texto = await preguntarAlModelo(explicarFacil(pieza.titulo, pieza.texto));
+      await guardar(llave, texto);
+      return json({ texto, deCache: false, idioma: 'es' });
+    }
+
+    /* ---- Traducción ---- */
+    if (accion === 'traducir') {
+      const idioma = cuerpo.idioma;
+      if (!esIdioma(idioma)) return json({ error: 'Idioma no admitido.' }, 400);
+
+      const llave = claveCache(tipo, slug, 'traducir', idioma);
+      const guardado = await leer(llave);
+      if (guardado) return json({ texto: guardado, deCache: true, idioma });
+
+      const texto = await preguntarAlModelo(traducir(pieza.titulo, pieza.texto, idioma as Idioma));
+      await guardar(llave, texto);
+      return json({ texto, deCache: false, idioma });
+    }
+
+    /* ---- Pregunta del lector ---- */
+    if (accion === 'preguntar') {
+      const pregunta = String(cuerpo.pregunta ?? '').trim().slice(0, MAXIMO_PREGUNTA);
+      if (!pregunta) return json({ error: 'Escribe una pregunta.' }, 400);
+
+      /*
+        Sin caché: cada lector pregunta lo suyo. Y la pregunta no se guarda en
+        ninguna parte —ni en la base ni en el registro—: es de él.
+      */
+      const texto = await preguntarAlModelo(
+        responderPregunta(pieza.titulo, pieza.texto, pregunta)
+      );
+      return json({ texto, deCache: false, idioma: 'es' });
+    }
+
+    return json({ error: 'Acción desconocida.' }, 400);
+  } catch (error) {
+    if (error instanceof SinClaveError) {
+      return json({ error: 'El asistente no está configurado.' }, 503);
+    }
+    // El detalle va al registro del servidor; al lector, algo que entienda.
+    console.error('[asistente] Falló la consulta al modelo:', (error as Error).message);
+    return json({ error: 'El asistente no ha podido responder. Inténtalo otra vez.' }, 502);
+  }
+};

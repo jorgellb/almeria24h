@@ -5,6 +5,7 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { HerramientasLectura } from '../../components/HerramientasLectura';
+import { ModoServicio } from '../../components/ModoServicio';
 import { calcularPosiciones, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { getNews } from '../../lib/news';
 import type { Article } from '../../data/newsData';
@@ -246,6 +247,13 @@ const migaJsonLd = {
 
     <AdRail side="right" client:idle />
   </div>
+
+  {/*
+    El asistente flota sobre la noticia, no dentro de ella: acompaña al lector
+    donde ya está en vez de obligarle a ir a buscarlo. Sólo recibe el slug; el
+    texto lo saca el servidor de lo publicado.
+  */}
+  <ModoServicio slug={article.slug} tipo="noticia" client:idle />
 
   <Footer />
 </Layout>

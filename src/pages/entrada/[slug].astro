@@ -5,6 +5,7 @@ import Footer from '../../components/Footer.astro';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { HerramientasLectura } from '../../components/HerramientasLectura';
+import { ModoServicio } from '../../components/ModoServicio';
 import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { ensureCmsSchema } from '../../lib/cms/schema';
 import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
@@ -251,6 +252,9 @@ Astro.response.headers.set(
 
     <AdRail side="right" client:idle />
   </div>
+
+  {/* El mismo asistente que en la ficha de noticia. */}
+  <ModoServicio slug={entrada.slug} tipo="entrada" client:idle />
 
   <Footer />
 </Layout>

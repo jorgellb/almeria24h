@@ -1,0 +1,262 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/**
+ * Locución en voz alta.
+ *
+ * Vive aquí y no dentro de un componente porque ahora la usan dos: la barra de
+ * la noticia, que lee el artículo, y el Modo Servicio, que lee lo que el
+ * asistente escribe —un resumen fácil, una traducción, una respuesta—. Duplicar
+ * esta lógica habría significado dos voces distintas y dos comportamientos
+ * distintos en la misma página.
+ */
+
+export type EstadoVoz = 'parado' | 'leyendo' | 'pausado';
+
+export interface TrozoVoz {
+  texto: string;
+  /** Elemento que se resalta mientras suena, si lo hay. */
+  elemento?: HTMLElement | null;
+  /** Silencio después, en milisegundos. Marca el final de un párrafo. */
+  pausa?: number;
+}
+
+/**
+ * La mejor voz disponible para un idioma.
+ *
+ * La lista depende del sistema, y va desde las voces de los años dos mil
+ * —metálicas, con entonación plana— hasta las neuronales de ahora, que
+ * respiran y acentúan. Sin elegir, el navegador coge la primera, que suele ser
+ * la peor. Se puntúa lo que delata a las buenas.
+ */
+export function elegirVoz(
+  voces: SpeechSynthesisVoice[],
+  prefijo = 'es'
+): SpeechSynthesisVoice | null {
+  const candidatas = voces.filter((v) => v.lang?.toLowerCase().startsWith(prefijo));
+  if (candidatas.length === 0) return null;
+
+  /** Variante preferida: castellano de España, inglés británico, etc. */
+  const preferida: Record<string, string> = {
+    es: 'es-es',
+    en: 'en-gb',
+    de: 'de-de',
+    fr: 'fr-fr',
+    nl: 'nl-nl',
+  };
+
+  const puntuar = (v: SpeechSynthesisVoice) => {
+    let puntos = 0;
+    // Nombres con los que se anuncian las voces neuronales.
+    if (/natural|neural|premium|enhanced|online/i.test(v.name)) puntos += 100;
+    // Las que no se sintetizan en el aparato suelen ser las de servidor.
+    if (!v.localService) puntos += 50;
+    if (/google/i.test(v.name)) puntos += 40;
+    if (v.lang.toLowerCase() === preferida[prefijo]) puntos += 25;
+    // «Desktop» marca a las viejas voces SAPI de Windows.
+    if (/desktop/i.test(v.name)) puntos -= 40;
+    return puntos;
+  };
+
+  return [...candidatas].sort((a, b) => puntuar(b) - puntuar(a))[0];
+}
+
+/**
+ * Parte un texto en frases, juntando las demasiado cortas.
+ *
+ * Se trocea por dos motivos. Uno técnico: los navegadores cortan la locución a
+ * mitad cuando se les manda un texto largo de una vez. Y otro de oído: entre
+ * dos frases hay una pausa natural. Leído de un tirón suena a máquina
+ * justamente por no respirar nunca.
+ */
+export function frasear(parrafo: string): string[] {
+  const crudas = parrafo.match(/[^.!?…]+[.!?…]*/g) ?? [parrafo];
+  const frases: string[] = [];
+
+  for (const cruda of crudas) {
+    const frase = cruda.trim();
+    if (!frase) continue;
+
+    const anterior = frases[frases.length - 1];
+    /*
+      Una frase de tres palabras suelta deja un silencio raro, y abreviaturas
+      como «Sr.» o «etc.» parten donde no toca. Juntándolas con la anterior
+      mientras quepan, la locución fluye.
+    */
+    if (
+      anterior &&
+      (frase.length < 35 || anterior.length < 35) &&
+      anterior.length + frase.length < 240
+    ) {
+      frases[frases.length - 1] = `${anterior} ${frase}`;
+    } else {
+      frases.push(frase);
+    }
+  }
+
+  return frases.length > 0 ? frases : [parrafo];
+}
+
+/** Convierte un texto corrido en trozos listos para locutar. */
+export function trocearTexto(texto: string): TrozoVoz[] {
+  const parrafos = texto
+    .split(/\n{2,}|\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const trozos: TrozoVoz[] = [];
+  for (const parrafo of parrafos) {
+    const frases = frasear(parrafo);
+    frases.forEach((frase, i) =>
+      trozos.push({ texto: frase, pausa: i === frases.length - 1 ? 320 : 0 })
+    );
+  }
+  return trozos;
+}
+
+export function useLocutor() {
+  const [estado, setEstado] = useState<EstadoVoz>('parado');
+  const [progreso, setProgreso] = useState({ actual: 0, total: 0 });
+  const [voces, setVoces] = useState<SpeechSynthesisVoice[]>([]);
+  const [soportado, setSoportado] = useState(true);
+
+  const trozos = useRef<TrozoVoz[]>([]);
+  const indice = useRef(0);
+  const resaltado = useRef<HTMLElement | null>(null);
+  const vozActual = useRef<SpeechSynthesisVoice | null>(null);
+  // Distingue el parón que pide el lector del que provoca el propio navegador.
+  const detenido = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setSoportado(false);
+      return;
+    }
+    // Las voces llegan tarde: en Chrome la primera llamada devuelve una lista
+    // vacía y el navegador avisa después con este evento.
+    const cargar = () => setVoces(window.speechSynthesis.getVoices());
+    cargar();
+    window.speechSynthesis.addEventListener('voiceschanged', cargar);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', cargar);
+  }, []);
+
+  const limpiarResaltado = useCallback(() => {
+    resaltado.current?.classList.remove('leyendo-ahora');
+    resaltado.current = null;
+  }, []);
+
+  const parar = useCallback(() => {
+    detenido.current = true;
+    window.speechSynthesis?.cancel();
+    limpiarResaltado();
+    setEstado('parado');
+    setProgreso({ actual: 0, total: 0 });
+  }, [limpiarResaltado]);
+
+  // Al salir de la página la locución seguiría sonando sobre la siguiente.
+  useEffect(() => {
+    const alSalir = () => window.speechSynthesis?.cancel();
+    window.addEventListener('pagehide', alSalir);
+    return () => {
+      window.removeEventListener('pagehide', alSalir);
+      alSalir();
+    };
+  }, []);
+
+  const decirSiguiente = useCallback(() => {
+    if (detenido.current) return;
+
+    const trozo = trozos.current[indice.current];
+    if (!trozo) {
+      limpiarResaltado();
+      setEstado('parado');
+      setProgreso({ actual: 0, total: 0 });
+      return;
+    }
+
+    // Se marca lo que suena para poder seguir la lectura con la vista.
+    if (trozo.elemento && trozo.elemento !== resaltado.current) {
+      limpiarResaltado();
+      trozo.elemento.classList.add('leyendo-ahora');
+      resaltado.current = trozo.elemento;
+    }
+    setProgreso({ actual: indice.current + 1, total: trozos.current.length });
+
+    const locucion = new SpeechSynthesisUtterance(trozo.texto);
+    const voz = vozActual.current;
+    locucion.lang = voz?.lang ?? 'es-ES';
+    if (voz) locucion.voice = voz;
+    /*
+      Un pelo por debajo del ritmo por defecto y con el tono sin tocar. Subir
+      el tono es lo que da ese aire de dibujo animado que delata a las voces
+      sintéticas; leer un poco más despacio es lo que hace un locutor.
+    */
+    locucion.rate = 0.97;
+    locucion.pitch = 1;
+
+    const seguir = () => {
+      indice.current += 1;
+      if (trozo.pausa) setTimeout(decirSiguiente, trozo.pausa);
+      else decirSiguiente();
+    };
+
+    locucion.onend = seguir;
+    locucion.onerror = seguir;
+
+    window.speechSynthesis.speak(locucion);
+  }, [limpiarResaltado]);
+
+  const hablar = useCallback(
+    (lista: TrozoVoz[], idioma = 'es') => {
+      if (lista.length === 0 || !window.speechSynthesis) return;
+
+      window.speechSynthesis.cancel();
+      vozActual.current = elegirVoz(window.speechSynthesis.getVoices(), idioma);
+      trozos.current = lista;
+      indice.current = 0;
+      detenido.current = false;
+      setEstado('leyendo');
+      decirSiguiente();
+
+      /*
+        Hay aparatos sin ninguna voz instalada. Ahí `speak` no falla ni avisa:
+        simplemente no suena nada, y el botón se quedaría en «Pausar» para
+        siempre. Si al segundo no ha empezado a hablar, se vuelve al estado
+        inicial en vez de dejar al lector esperando algo que no va a llegar.
+      */
+      setTimeout(() => {
+        const sintesis = window.speechSynthesis;
+        if (!detenido.current && !sintesis.speaking && !sintesis.pending) parar();
+      }, 1200);
+    },
+    [decirSiguiente, parar]
+  );
+
+  /*
+    Chrome deja de hablar solo pasados unos segundos si nadie le toca. Este
+    pellizco periódico lo mantiene despierto; se salta cuando ha sido el lector
+    quien ha pausado, para no reanudar por su cuenta.
+  */
+  useEffect(() => {
+    if (estado !== 'leyendo') return;
+    const reloj = setInterval(() => {
+      if (!window.speechSynthesis.paused) window.speechSynthesis.resume();
+    }, 5000);
+    return () => clearInterval(reloj);
+  }, [estado]);
+
+  const alternarPausa = useCallback(() => {
+    setEstado((previo) => {
+      if (previo === 'leyendo') {
+        window.speechSynthesis.pause();
+        return 'pausado';
+      }
+      if (previo === 'pausado') {
+        window.speechSynthesis.resume();
+        return 'leyendo';
+      }
+      return previo;
+    });
+  }, []);
+
+  return { estado, progreso, voces, soportado, hablar, alternarPausa, parar };
+}

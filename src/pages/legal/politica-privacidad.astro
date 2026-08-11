@@ -22,6 +22,7 @@ const secciones = [
   { id: 'responsable', titulo: 'Responsable del tratamiento' },
   { id: 'tratamientos', titulo: 'Qué datos se tratan y para qué' },
   { id: 'medicion', titulo: 'Medición de audiencia' },
+  { id: 'asistente', titulo: 'Modo Servicio (asistente)' },
   { id: 'origen', titulo: 'De dónde salen los datos' },
   { id: 'conservacion', titulo: 'Cuánto se conservan' },
   { id: 'destinatarios', titulo: 'Quién más los ve' },
@@ -166,8 +167,50 @@ const secciones = [
     </p>
   </section>
 
-  <section id="origen">
+  <section id="asistente">
     <p class="numero">04</p>
+    <h2>Modo Servicio (asistente de lectura)</h2>
+    <p>
+      En cada noticia hay un asistente que puede explicarla en lenguaje llano,
+      traducirla o responder preguntas sobre ella. Funciona con un modelo de
+      inteligencia artificial y sólo se pone en marcha cuando tú lo pulsas.
+    </p>
+    <ul>
+      <li>
+        <strong>Qué sale de aquí.</strong> El texto de la noticia que estás
+        leyendo, que ya es público, y —si escribes una— tu pregunta. Nada más:
+        ni quién eres, ni tu dirección IP, ni tu historial de lectura.
+      </li>
+      <li>
+        <strong>Adónde va.</strong> A <strong>OpenRouter, Inc.</strong>, que
+        encamina la consulta hacia el proveedor del modelo. Actuamos como
+        responsables y ellos como encargados del tratamiento.
+      </li>
+      <li>
+        <strong>Qué guardamos.</strong> Las explicaciones y traducciones se
+        conservan asociadas a la noticia, no a ti, para no tener que generarlas
+        cada vez. <strong>Las preguntas no se guardan</strong> en ninguna parte:
+        ni en nuestra base de datos ni en nuestros registros.
+      </li>
+      <li>
+        <strong>Base legal.</strong> Tu consentimiento, que das al usar el
+        asistente. No usarlo no limita en nada la lectura del periódico.
+      </li>
+    </ul>
+    <p>
+      Los textos que produce el asistente están generados automáticamente y se
+      identifican como tales cada vez que aparecen, conforme al Reglamento
+      europeo de inteligencia artificial. No sustituyen a la noticia: ante
+      cualquier duda, manda el texto original firmado por la redacción.
+    </p>
+    <p>
+      Recomendación sencilla: <strong>no escribas datos personales</strong>
+      —tuyos ni de nadie— en las preguntas al asistente.
+    </p>
+  </section>
+
+  <section id="origen">
+    <p class="numero">05</p>
     <h2>De dónde salen los datos</h2>
     <p>
       Todos los datos personales que tratamos proceden directamente de ti. No
@@ -183,7 +226,7 @@ const secciones = [
   </section>
 
   <section id="conservacion">
-    <p class="numero">05</p>
+    <p class="numero">06</p>
     <h2>Cuánto se conservan</h2>
     <ul>
       <li>
@@ -203,7 +246,7 @@ const secciones = [
   </section>
 
   <section id="destinatarios">
-    <p class="numero">06</p>
+    <p class="numero">07</p>
     <h2>Quién más los ve</h2>
     <p>
       No cedemos datos personales a terceros, salvo obligación legal. Sí
@@ -223,11 +266,16 @@ const secciones = [
         incluye un vídeo de YouTube, que se inserta en su modo sin cookies de
         seguimiento.
       </li>
+      <li>
+        <strong>OpenRouter, Inc.</strong> — sólo si usas el Modo Servicio, para
+        encaminar la consulta hacia el modelo de inteligencia artificial que
+        redacta la explicación, la traducción o la respuesta.
+      </li>
     </ul>
   </section>
 
   <section id="transferencias">
-    <p class="numero">07</p>
+    <p class="numero">08</p>
     <h2>Transferencias fuera de la Unión Europea</h2>
     <p>
       Algunos de nuestros proveedores son empresas estadounidenses o con
@@ -238,7 +286,7 @@ const secciones = [
   </section>
 
   <section id="derechos">
-    <p class="numero">08</p>
+    <p class="numero">09</p>
     <h2>Tus derechos</h2>
     <p>Puedes ejercer en cualquier momento los siguientes derechos:</p>
     <ul>
@@ -274,7 +322,7 @@ const secciones = [
   </section>
 
   <section id="reclamacion">
-    <p class="numero">09</p>
+    <p class="numero">10</p>
     <h2>Reclamar ante la Agencia</h2>
     <p>
       Si consideras que no hemos atendido correctamente tus derechos, puedes
@@ -286,7 +334,7 @@ const secciones = [
   </section>
 
   <section id="seguridad">
-    <p class="numero">10</p>
+    <p class="numero">11</p>
     <h2>Seguridad</h2>
     <p>
       Aplicamos medidas técnicas y organizativas para proteger los datos: la web
@@ -297,7 +345,7 @@ const secciones = [
   </section>
 
   <section id="menores">
-    <p class="numero">11</p>
+    <p class="numero">12</p>
     <h2>Menores de edad</h2>
     <p>
       Los contenidos del Portal son de interés general y no están dirigidos
@@ -308,7 +356,7 @@ const secciones = [
   </section>
 
   <section id="cambios">
-    <p class="numero">12</p>
+    <p class="numero">13</p>
     <h2>Cambios en esta política</h2>
     <p>
       Esta política puede actualizarse para adaptarla a cambios normativos o a
