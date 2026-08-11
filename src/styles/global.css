@@ -93,24 +93,6 @@
   }
 
   /*
-    Cabecera de las páginas interiores: noticias, secciones y legales.
-
-    Se calcula a partir del ajuste de escritorio en vez de fijar un número,
-    así el deslizador del panel también manda aquí. Antes usaban la variante
-    contenida de 34px, pensada para el panel, y el logo quedaba diminuto
-    justo en las páginas por las que entra la gente desde Google.
-  */
-  .logo-marca--interior {
-    height: calc(var(--logo-alto-movil, 46px) * 0.85);
-  }
-
-  @media (min-width: 640px) {
-    .logo-marca--interior {
-      height: calc(var(--logo-alto-escritorio, 62px) * 0.62);
-    }
-  }
-
-  /*
     En oscuro no basta con invertir. El blanco invertido queda en negro puro
     (#000) sobre un fondo que es #09090b, y con el ruido de compresión del JPG
     el recuadro se notaba igual. Con `screen` el negro se vuelve transparente

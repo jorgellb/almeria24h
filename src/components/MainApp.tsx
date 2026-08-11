@@ -3,9 +3,6 @@ import { Header } from './Header';
 import { BreakingNewsTicker } from './BreakingNewsTicker';
 import { NewsPortal } from './NewsPortal';
 import { AdRail } from './AdRail';
-// `openStudio` salía del lateral que se ha retirado; la ficha de la emisora
-// se abre ahora desde la barra fija de abajo, que es una isla aparte.
-import { toggleRadio, useRadio } from '../lib/radioStore';
 import type { Article } from '../data/newsData';
 import type { SeccionPortada } from '../lib/cms/types';
 import { SLUGS_DESTACADOS, type ContenidoDestacados } from '../lib/destacados';
@@ -30,10 +27,6 @@ export const MainApp: React.FC<MainAppProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // El reproductor ya no vive aquí: es una isla aparte que el Layout mantiene
-  // viva entre páginas. Esta isla sólo lee el estado para reflejarlo.
-  const { isPlaying } = useRadio();
-
   // El teletipo es para la actualidad del día: lo que pertenece a una sección
   // destacada vive sólo en su banda y tampoco pasa por aquí.
   const tickerArticles = useMemo(
@@ -47,11 +40,11 @@ export const MainApp: React.FC<MainAppProps> = ({
   return (
     <div className="flex-1 flex flex-col">
       <Header
-        onSearchChange={(q) => setSearchQuery(q)}
-        selectedCategory={selectedCategory}
-        onSelectCategory={(cat) => setSelectedCategory(cat)}
-        isRadioPlaying={isPlaying}
-        onToggleRadio={toggleRadio}
+        filtro={{
+          onSearchChange: (q) => setSearchQuery(q),
+          selectedCategory,
+          onSelectCategory: (cat) => setSelectedCategory(cat),
+        }}
       />
 
       <BreakingNewsTicker articles={tickerArticles} />

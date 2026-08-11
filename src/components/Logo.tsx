@@ -14,10 +14,14 @@ import React from 'react';
 
 interface LogoProps {
   /**
-   * `cabecera` portada · `interior` resto de páginas · `pie` siempre invertido
-   * · `compacto` panel y cajón móvil.
+   * `cabecera` en toda la web · `pie` siempre invertido · `compacto` panel y
+   * cajón móvil.
+   *
+   * Hubo una variante `interior`, más pequeña, para noticias y secciones. Se
+   * retira: la cabecera es ahora la misma en todas las páginas, y con ella el
+   * logo.
    */
-  variante?: 'cabecera' | 'interior' | 'pie' | 'compacto';
+  variante?: 'cabecera' | 'pie' | 'compacto';
   className?: string;
 }
 

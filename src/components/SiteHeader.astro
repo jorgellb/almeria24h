@@ -1,113 +1,20 @@
 ---
 /*
-  Cabecera de las páginas interiores: fichas de noticia, entradas, secciones y
-  legales.
+  Cabecera de las páginas interiores: fichas de noticia, entradas, secciones,
+  contacto y legales.
 
-  Lleva el MISMO menú de secciones que la portada. Antes era otra cosa: una
-  fila de seis nombres en gris pequeño, sin la barra negra, y —peor— con todos
-  los enlaces apuntando a «/». Pulsar SUCESOS desde una noticia devolvía a
-  portada en vez de llevar a su sección, así que el menú no sólo se veía
-  distinto: no funcionaba.
+  Ya no dibuja nada por su cuenta: monta la MISMA cabecera de la portada. Antes
+  era una copia con sus propias medidas, y las dos se fueron separando —logo más
+  pequeño y a un lado, sin fecha, sin el tiempo, sin botón de radio, sin cambio
+  de tema—, de modo que al abrir una noticia parecía otro periódico. Este
+  fichero se queda sólo para pasarle la ruta, que es lo único que la cabecera
+  necesita saber para marcar la sección en la que estamos.
 
-  No usa React porque aquí no hay filtros ni estado: son enlaces. El cajón de
-  móvil se resuelve con <details>, que despliega sin JavaScript.
+  client:load y no client:idle: el cambio de tema, el botón de la radio y el
+  menú de móvil tienen que responder desde el primer toque, y aquí arriba es
+  donde la gente toca primero.
 */
-import { CATEGORIES } from '../data/newsData';
-import { Logo } from './Logo';
-import { RADIO_STATION_INFO } from '../data/newsData';
-
-const rutaActual = Astro.url.pathname;
-
-/** Misma lista y mismo orden que la portada. */
-const secciones = CATEGORIES.map((c) => ({
-  label: c.label,
-  href: c.id === 'todas' ? '/' : `/seccion/${c.id}`,
-}));
-
-const esActual = (href: string) =>
-  href === '/' ? rutaActual === '/' : rutaActual.startsWith(href);
-
-/** Para el botón del cajón: en qué sección estamos, si estamos en alguna. */
-const seccionActual = secciones.find((s) => s.href !== '/' && esActual(s.href));
+import { Header } from './Header';
 ---
 
-<header class="w-full bg-[#FAF8F5] dark:bg-zinc-950 transition-colors">
-  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-    <a href="/" class="shrink-0" aria-label="Actualidad Almanzora — ir a portada">
-      <Logo variante="interior" />
-    </a>
-
-    <span class="text-[11px] tracking-[0.16em] font-semibold text-zinc-500 dark:text-zinc-400 uppercase whitespace-nowrap">
-      Noticias · {RADIO_STATION_INFO.frequency}
-    </span>
-  </div>
-
-  <nav class="bg-zinc-950 text-white sticky top-0 z-30 border-y border-zinc-800">
-    <div class="max-w-7xl mx-auto px-4 flex items-center gap-2">
-
-      {/* Cajón de secciones (sólo móvil), sin JavaScript. */}
-      <details class="md:hidden group flex-1 min-w-0">
-        <summary class="cursor-pointer list-none flex items-center gap-2 py-3 pr-3 font-bold uppercase tracking-wider text-sm">
-          <span class="grid gap-[3px]" aria-hidden="true">
-            <span class="block w-5 h-0.5 bg-white"></span>
-            <span class="block w-5 h-0.5 bg-white"></span>
-            <span class="block w-5 h-0.5 bg-white"></span>
-          </span>
-          <span class="truncate max-w-[9rem]">{seccionActual?.label ?? 'Secciones'}</span>
-        </summary>
-
-        <ul class="pb-2">
-          {secciones.map((s) => (
-            <li>
-              <a
-                href={s.href}
-                aria-current={esActual(s.href) ? 'page' : undefined}
-                class:list={[
-                  'block py-3 border-b border-zinc-900 font-bold uppercase tracking-wide',
-                  esActual(s.href) ? 'text-brand-500' : 'text-zinc-200 hover:text-white',
-                ]}
-              >
-                {s.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </details>
-
-      <div class="hidden md:flex items-center overflow-x-auto no-scrollbar min-w-0 flex-1 text-sm font-bold uppercase tracking-wider">
-        {secciones.map((s) => (
-          <a
-            href={s.href}
-            aria-current={esActual(s.href) ? 'page' : undefined}
-            class:list={[
-              'px-3 py-3 whitespace-nowrap transition-colors border-b-2',
-              esActual(s.href)
-                ? 'border-brand-600 text-white'
-                : 'border-transparent text-zinc-400 hover:text-white',
-            ]}
-          >
-            {s.label}
-          </a>
-        ))}
-      </div>
-
-      {/*
-        El buscador vive en la portada, donde filtra sobre las noticias
-        cargadas. Aquí no hay nada que filtrar, así que la lupa lleva allí en
-        vez de desaparecer y dejar el menú a medias.
-      */}
-      <a
-        href="/"
-        class="ml-auto md:ml-0 shrink-0 p-2.5 text-zinc-400 hover:text-white transition-colors"
-        title="Buscar en portada"
-        aria-label="Buscar en portada"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
-          <circle cx="11" cy="11" r="8"></circle>
-          <path d="m21 21-4.3-4.3"></path>
-        </svg>
-      </a>
-    </div>
-  </nav>
-</header>
+<Header rutaActual={Astro.url.pathname} client:load />

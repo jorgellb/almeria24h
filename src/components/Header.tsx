@@ -3,27 +3,48 @@ import { Radio, Search, Moon, Sun, X, Menu, ChevronRight } from 'lucide-react';
 import { CATEGORIES } from '../data/newsData';
 import { Logo } from './Logo';
 import { Tiempo } from './Tiempo';
+import { toggleRadio, useRadio } from '../lib/radioStore';
+
+/**
+ * Cabecera del diario. La misma en todas las páginas.
+ *
+ * Antes había dos: ésta en la portada y otra distinta en noticias, secciones y
+ * legales. Se separaron solas —logo más pequeño y a un lado, sin fecha, sin el
+ * tiempo, sin botón de radio, sin cambio de tema—, así que al abrir una noticia
+ * el diario parecía otro. Con un único componente eso no puede volver a pasar.
+ *
+ * La única diferencia real entre portada e interiores es qué hace el menú: en
+ * portada filtra las noticias que ya están cargadas, y en el resto no hay nada
+ * que filtrar, así que son enlaces a la sección. Eso se decide con `filtro`.
+ */
 
 interface HeaderProps {
-  onSearchChange: (query: string) => void;
-  selectedCategory: string;
-  onSelectCategory: (cat: string) => void;
-  isRadioPlaying: boolean;
-  onToggleRadio: () => void;
+  /**
+   * Sólo la portada lo pasa. Con él, las secciones y el buscador filtran en el
+   * sitio; sin él, las secciones son enlaces y la lupa lleva a la portada.
+   */
+  filtro?: {
+    onSearchChange: (query: string) => void;
+    selectedCategory: string;
+    onSelectCategory: (cat: string) => void;
+  };
+  /** Ruta actual, para marcar en el menú la sección en la que se está. */
+  rutaActual?: string;
 }
 
-export const Header: React.FC<HeaderProps> = ({
-  onSearchChange,
-  selectedCategory,
-  onSelectCategory,
-  isRadioPlaying,
-  onToggleRadio,
-}) => {
+export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
   const [currentDateStr, setCurrentDateStr] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [isDark, setIsDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  /*
+    El estado de la radio se lee del almacén compartido y no llega por props:
+    así la cabecera funciona igual colgada de la portada que suelta en una
+    ficha de noticia, sin que cada página tenga que cablearlo.
+  */
+  const { isPlaying } = useRadio();
 
   useEffect(() => {
     const formatted = new Date().toLocaleDateString('es-ES', {
@@ -54,7 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSearchChange(searchValue);
+    filtro?.onSearchChange(searchValue);
   };
 
   const toggleTheme = () => {
@@ -68,13 +89,33 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  const pickCategory = (id: string) => {
-    onSelectCategory(id);
-    setMenuOpen(false);
-  };
+  const secciones = CATEGORIES.map((cat) => ({
+    id: cat.id,
+    label: cat.label,
+    href: cat.id === 'todas' ? '/' : `/seccion/${cat.id}`,
+  }));
 
-  const selectedLabel =
-    CATEGORIES.find((c) => c.id === selectedCategory)?.label ?? 'Portada';
+  /** En portada manda la categoría elegida; fuera, la dirección de la página. */
+  const esActiva = (seccion: (typeof secciones)[number]) =>
+    filtro
+      ? filtro.selectedCategory === seccion.id
+      : seccion.href === '/'
+        ? rutaActual === '/'
+        : rutaActual.startsWith(seccion.href);
+
+  const seccionActiva = secciones.find(esActiva);
+  const etiquetaActiva = seccionActiva?.label ?? 'Portada';
+
+  /** Clases del menú de escritorio, iguales para el botón y para el enlace. */
+  const claseSeccion = (activa: boolean) =>
+    `px-3 py-3 whitespace-nowrap transition-colors border-b-2 ${
+      activa ? 'border-brand-600 text-white' : 'border-transparent text-zinc-400 hover:text-white'
+    }`;
+
+  const claseSeccionCajon = (activa: boolean) =>
+    `w-full flex items-center justify-between py-4 border-b border-zinc-900 text-left font-bold uppercase tracking-wide transition-colors ${
+      activa ? 'text-brand-500' : 'text-zinc-200 hover:text-white'
+    }`;
 
   return (
     <header className="w-full bg-[#FAF8F5] dark:bg-zinc-950 transition-colors">
@@ -93,7 +134,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         <a
           href="/"
-          onClick={() => onSelectCategory('todas')}
+          onClick={() => filtro?.onSelectCategory('todas')}
           className="col-start-2 flex flex-col items-center"
           aria-label="Actualidad Almanzora — ir a portada"
         >
@@ -108,17 +149,17 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="col-start-3 flex flex-col items-end gap-1">
           <div className="flex items-center gap-2">
             <button
-              onClick={onToggleRadio}
+              onClick={toggleRadio}
               className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold uppercase tracking-wide transition-colors ${
-                isRadioPlaying
+                isPlaying
                   ? 'bg-brand-600 text-white'
                   : 'bg-zinc-900 text-white hover:bg-brand-600 dark:bg-zinc-800'
               }`}
-              title={isRadioPlaying ? 'Pausar la radio' : 'Escuchar Radio Actualidad'}
+              title={isPlaying ? 'Pausar la radio' : 'Escuchar Radio Actualidad'}
             >
-              <span className={`w-1.5 h-1.5 rounded-full bg-white ${isRadioPlaying ? 'animate-pulse' : ''}`} />
+              <span className={`w-1.5 h-1.5 rounded-full bg-white ${isPlaying ? 'animate-pulse' : ''}`} />
               <Radio className="w-4 h-4" />
-              <span className="hidden sm:inline">{isRadioPlaying ? 'En directo' : 'Escuchar'}</span>
+              <span className="hidden sm:inline">{isPlaying ? 'En directo' : 'Escuchar'}</span>
             </button>
 
             <button
@@ -152,28 +193,49 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Abrir el menú de secciones"
           >
             <Menu className="w-5 h-5" />
-            <span className="truncate max-w-[9rem]">{selectedLabel}</span>
+            <span className="truncate max-w-[9rem]">{etiquetaActiva}</span>
           </button>
 
           <div className="hidden md:flex items-center overflow-x-auto no-scrollbar min-w-0 flex-1 text-sm font-bold uppercase tracking-wider">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => onSelectCategory(cat.id)}
-                aria-current={selectedCategory === cat.id ? 'page' : undefined}
-                className={`px-3 py-3 whitespace-nowrap transition-colors border-b-2 ${
-                  selectedCategory === cat.id
-                    ? 'border-brand-600 text-white'
-                    : 'border-transparent text-zinc-400 hover:text-white'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
+            {secciones.map((seccion) =>
+              filtro ? (
+                <button
+                  key={seccion.id}
+                  onClick={() => filtro.onSelectCategory(seccion.id)}
+                  aria-current={esActiva(seccion) ? 'page' : undefined}
+                  className={claseSeccion(esActiva(seccion))}
+                >
+                  {seccion.label}
+                </button>
+              ) : (
+                <a
+                  key={seccion.id}
+                  href={seccion.href}
+                  aria-current={esActiva(seccion) ? 'page' : undefined}
+                  className={claseSeccion(esActiva(seccion))}
+                >
+                  {seccion.label}
+                </a>
+              )
+            )}
           </div>
 
           <div className="ml-auto md:ml-0 shrink-0">
-            {!searchOpen ? (
+            {!filtro ? (
+              /*
+                El buscador filtra sobre las noticias cargadas en la portada.
+                Fuera de ella no hay nada que filtrar, así que la lupa lleva
+                allí en vez de desaparecer y dejar el menú a medias.
+              */
+              <a
+                href="/"
+                className="block p-2.5 text-zinc-400 hover:text-white transition-colors"
+                title="Buscar en portada"
+                aria-label="Buscar en portada"
+              >
+                <Search className="w-5 h-5" />
+              </a>
+            ) : !searchOpen ? (
               <button
                 onClick={() => setSearchOpen(true)}
                 className="p-2.5 text-zinc-400 hover:text-white transition-colors"
@@ -199,7 +261,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => {
                     setSearchOpen(false);
                     setSearchValue('');
-                    onSearchChange('');
+                    filtro.onSearchChange('');
                   }}
                   className="p-1 text-zinc-400 hover:text-white"
                   aria-label="Cerrar búsqueda"
@@ -227,33 +289,44 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           <nav className="flex-1 overflow-y-auto px-4 py-2">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => pickCategory(cat.id)}
-                aria-current={selectedCategory === cat.id ? 'page' : undefined}
-                className={`w-full flex items-center justify-between py-4 border-b border-zinc-900 text-left font-bold uppercase tracking-wide transition-colors ${
-                  selectedCategory === cat.id
-                    ? 'text-brand-500'
-                    : 'text-zinc-200 hover:text-white'
-                }`}
-              >
-                <span className="text-lg">{cat.label}</span>
-                <ChevronRight className="w-5 h-5 text-zinc-600" />
-              </button>
-            ))}
+            {secciones.map((seccion) =>
+              filtro ? (
+                <button
+                  key={seccion.id}
+                  onClick={() => {
+                    filtro.onSelectCategory(seccion.id);
+                    setMenuOpen(false);
+                  }}
+                  aria-current={esActiva(seccion) ? 'page' : undefined}
+                  className={claseSeccionCajon(esActiva(seccion))}
+                >
+                  <span className="text-lg">{seccion.label}</span>
+                  <ChevronRight className="w-5 h-5 text-zinc-600" />
+                </button>
+              ) : (
+                <a
+                  key={seccion.id}
+                  href={seccion.href}
+                  aria-current={esActiva(seccion) ? 'page' : undefined}
+                  className={claseSeccionCajon(esActiva(seccion))}
+                >
+                  <span className="text-lg">{seccion.label}</span>
+                  <ChevronRight className="w-5 h-5 text-zinc-600" />
+                </a>
+              )
+            )}
           </nav>
 
           <div className="px-4 py-4 border-t border-zinc-800">
             <button
               onClick={() => {
-                onToggleRadio();
+                toggleRadio();
                 setMenuOpen(false);
               }}
               className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-brand-600 text-white font-extrabold uppercase tracking-wide"
             >
               <Radio className="w-5 h-5" />
-              {isRadioPlaying ? 'Pausar la radio' : 'Escuchar la radio'}
+              {isPlaying ? 'Pausar la radio' : 'Escuchar la radio'}
             </button>
           </div>
         </div>
