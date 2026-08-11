@@ -92,12 +92,18 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
   const secciones = CATEGORIES.map((cat) => ({
     id: cat.id,
     label: cat.label,
-    href: cat.id === 'todas' ? '/' : `/seccion/${cat.id}`,
+    href: cat.href ?? (cat.id === 'todas' ? '/' : `/seccion/${cat.id}`),
+    /*
+      La Agenda es una página, no un filtro de titulares: aunque estemos en
+      portada tiene que navegar. Sin esto, pulsarla filtraría por una categoría
+      que no existe y la portada se quedaría en blanco.
+    */
+    siempreEnlace: Boolean(cat.href),
   }));
 
   /** En portada manda la categoría elegida; fuera, la dirección de la página. */
   const esActiva = (seccion: (typeof secciones)[number]) =>
-    filtro
+    filtro && !seccion.siempreEnlace
       ? filtro.selectedCategory === seccion.id
       : seccion.href === '/'
         ? rutaActual === '/'
@@ -198,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
 
           <div className="hidden md:flex items-center overflow-x-auto no-scrollbar min-w-0 flex-1 text-sm font-bold uppercase tracking-wider">
             {secciones.map((seccion) =>
-              filtro ? (
+              filtro && !seccion.siempreEnlace ? (
                 <button
                   key={seccion.id}
                   onClick={() => filtro.onSelectCategory(seccion.id)}
@@ -290,7 +296,7 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
 
           <nav className="flex-1 overflow-y-auto px-4 py-2">
             {secciones.map((seccion) =>
-              filtro ? (
+              filtro && !seccion.siempreEnlace ? (
                 <button
                   key={seccion.id}
                   onClick={() => {

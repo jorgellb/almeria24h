@@ -54,6 +54,12 @@ export interface Article {
 export interface CategoryDefinition {
   id: CategoryId | 'todas';
   label: string;
+  /**
+   * Dirección propia, para las entradas del menú que no son una sección de
+   * noticias. La Agenda es la primera: no filtra titulares, lleva a su
+   * página. Con esto el menú puede crecer sin inventarse categorías vacías.
+   */
+  href?: string;
 }
 
 /**
@@ -66,6 +72,8 @@ export interface CategoryDefinition {
 export const CATEGORIES: CategoryDefinition[] = [
   { id: 'todas', label: 'PORTADA' },
   ...CATEGORIAS_MENU.map((c) => ({ id: c.slug, label: c.nombre.toUpperCase() })),
+  // Después de Opinión, que es la última sección de noticias.
+  { id: 'agenda' as CategoryId, label: 'AGENDA', href: '/agenda' },
 ];
 
 /**

@@ -1,0 +1,122 @@
+---
+import { diaSemana, diasDelMes, nombreMes, type Evento } from '../../lib/eventos';
+
+/*
+  Calendario del mes.
+
+  Se pinta entero en el servidor: son treinta casillas y un puñado de enlaces,
+  no hace falta ni un byte de JavaScript. Cada día con algo programado es un
+  enlace al listado de abajo, así que sirve para lo que sirve un calendario en
+  la pared: mirar el mes de un vistazo y saltar al día que interesa.
+*/
+interface Props {
+  anio: number;
+  mes: number;
+  eventos: Evento[];
+  hoy: string;
+}
+
+const { anio, mes, eventos, hoy } = Astro.props;
+
+const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+/*
+  Dos cuentas distintas y no una.
+
+  `empiezan` son los eventos que arrancan ese día, que son los únicos que
+  tienen entrada propia en el listado de abajo. `ocupados` incluye además los
+  días de en medio de algo que dura una semana.
+
+  Se separan porque el calendario enlaza al listado: marcando los 46 días que
+  ocupan estos nueve eventos, la mitad de las casillas apuntaría a un ancla que
+  no existe y el lector se quedaría donde estaba sin entender por qué.
+*/
+const empiezan = new Map<string, number>();
+const ocupados = new Set<string>();
+
+for (const evento of eventos) {
+  empiezan.set(evento.dia, (empiezan.get(evento.dia) ?? 0) + 1);
+
+  const hasta = evento.diaFin ?? evento.dia;
+  for (let d = 1; d <= diasDelMes(anio, mes); d++) {
+    const clave = `${anio}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (clave >= evento.dia && clave <= hasta) ocupados.add(clave);
+  }
+}
+
+const primerDia = `${anio}-${String(mes).padStart(2, '0')}-01`;
+const huecosIniciales = diaSemana(primerDia);
+const total = diasDelMes(anio, mes);
+
+const casillas: Array<{ clave: string; numero: number } | null> = [
+  ...Array.from({ length: huecosIniciales }, () => null),
+  ...Array.from({ length: total }, (_, i) => ({
+    clave: `${anio}-${String(mes).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`,
+    numero: i + 1,
+  })),
+];
+---
+
+<div class="rounded-2xl border border-sky-200/70 dark:border-sky-900/50 bg-linear-to-b from-sky-50 to-white dark:from-sky-950/30 dark:to-zinc-950 p-4 sm:p-5">
+  <p class="mb-4 font-serif-title text-lg font-black capitalize text-[#02224d] dark:text-sky-200">
+    {nombreMes(mes)} <span class="text-sky-500/70 font-bold">{anio}</span>
+  </p>
+
+  <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+    {DIAS.map((letra) => (
+      <span class="text-center text-[10px] font-bold uppercase tracking-wide text-sky-600/70 dark:text-sky-400/70 pb-1">
+        {letra}
+      </span>
+    ))}
+
+    {casillas.map((casilla) => {
+      if (!casilla) return <span aria-hidden="true"></span>;
+
+      const cuantos = empiezan.get(casilla.clave) ?? 0;
+      const esHoy = casilla.clave === hoy;
+
+      /* Día en que empieza algo: ficha azul y enlace al listado. */
+      if (cuantos > 0) {
+        return (
+          <a
+            href={`#dia-${casilla.clave}`}
+            title={`${cuantos} ${cuantos === 1 ? 'evento' : 'eventos'}`}
+            class:list={[
+              'relative aspect-square flex flex-col items-center justify-center rounded-lg bg-brand-600 text-white font-bold tabular-nums text-sm hover:bg-brand-700 transition-colors',
+              esHoy && 'ring-2 ring-offset-2 ring-amber-400 dark:ring-offset-zinc-950',
+            ]}
+          >
+            {casilla.numero}
+            {/* Un punto por evento, hasta tres: dice si el día está cargado. */}
+            <span class="absolute bottom-1 flex gap-0.5">
+              {Array.from({ length: Math.min(cuantos, 3) }).map(() => (
+                <span class="block w-1 h-1 rounded-full bg-white/80"></span>
+              ))}
+            </span>
+          </a>
+        );
+      }
+
+      /*
+        Día por el que pasa algo que empezó antes: se tiñe pero no enlaza, y
+        así se ve de un vistazo que las fiestas duran una semana.
+      */
+      const enCurso = ocupados.has(casilla.clave);
+
+      return (
+        <span
+          title={enCurso ? 'Continúa un evento de días anteriores' : undefined}
+          class:list={[
+            'aspect-square flex items-center justify-center rounded-lg text-sm tabular-nums',
+            enCurso
+              ? 'bg-brand-600/15 dark:bg-brand-500/20 text-brand-700 dark:text-sky-300 font-semibold'
+              : 'text-zinc-400 dark:text-zinc-600',
+            esHoy && 'ring-2 ring-amber-400 font-bold text-zinc-700 dark:text-zinc-300',
+          ]}
+        >
+          {casilla.numero}
+        </span>
+      );
+    })}
+  </div>
+</div>

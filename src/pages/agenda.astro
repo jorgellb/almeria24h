@@ -1,0 +1,290 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Footer from '../components/Footer.astro';
+import { AdRail } from '../components/AdRail';
+import { AdCentralUnidad } from '../components/AdCentral';
+import CabeceraAgenda from '../components/agenda/CabeceraAgenda.astro';
+import RejillaMes from '../components/agenda/RejillaMes.astro';
+import Icono from '../components/agenda/IconosAgenda.astro';
+import {
+  hoyEnEspana,
+  mesCorto,
+  nombreMes,
+  numeroDia,
+  obtenerAgenda,
+  porMeses,
+  type Evento,
+} from '../lib/eventos';
+
+/*
+  Agenda de la comarca.
+
+  Va en servidor y no en el build: los eventos los publica un tercero cuando le
+  parece, y una agenda que sólo se refresca al desplegar la web anuncia
+  conciertos que ya se han celebrado. La lista se guarda un cuarto de hora en
+  memoria, así que la fuente recibe cuatro peticiones por hora, no una por
+  lector.
+*/
+export const prerender = false;
+
+const agenda = await obtenerAgenda();
+const hoy = hoyEnEspana();
+
+/*
+  Filtro por municipio en la propia dirección, sin JavaScript. Así el enlace de
+  «eventos en Mojácar» se puede mandar por WhatsApp, que es exactamente lo que
+  hace la gente con la agenda de las fiestas.
+*/
+const pueblo = Astro.url.searchParams.get('pueblo');
+const filtrados = pueblo
+  ? agenda.eventos.filter((e) => e.municipio === pueblo)
+  : agenda.eventos;
+
+const meses = porMeses(filtrados);
+
+/** Los eventos de un mes, agrupados por día de comienzo. */
+function porDias(eventos: Evento[]) {
+  const mapa = new Map<string, Evento[]>();
+  for (const evento of eventos) {
+    const lista = mapa.get(evento.dia);
+    if (lista) lista.push(evento);
+    else mapa.set(evento.dia, [evento]);
+  }
+  return [...mapa.entries()];
+}
+
+/** «viernes» a partir de «2026-08-21», sin pasar por zonas horarias. */
+const NOMBRES_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function nombreDiaSemana(dia: string): string {
+  const [a, m, d] = dia.split('-').map(Number);
+  return NOMBRES_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()];
+}
+
+const descripcion =
+  'Fiestas, conciertos, ferias, teatro y deporte en Mojácar, Vera, Garrucha, Turre, Huércal-Overa y el resto del Levante Almeriense.';
+
+Astro.response.headers.set(
+  'Cache-Control',
+  'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
+);
+
+/** Ficha de evento para el buscador: puede salir en los resultados de Google. */
+const jsonLd = filtrados.slice(0, 20).map((e) => ({
+  '@context': 'https://schema.org',
+  '@type': 'Event',
+  name: e.titulo,
+  startDate: e.hora ? `${e.dia}T${e.hora}:00+02:00` : e.dia,
+  endDate: e.diaFin ?? undefined,
+  eventStatus: 'https://schema.org/EventScheduled',
+  image: e.imagen ? [e.imagen] : undefined,
+  url: e.url,
+  location: {
+    '@type': 'Place',
+    name: e.lugar ?? e.municipio ?? 'Levante Almeriense',
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: e.municipio ?? 'Levante Almeriense',
+      addressRegion: 'Almería',
+      addressCountry: 'ES',
+    },
+  },
+}));
+---
+
+<Layout
+  title={pueblo ? `Agenda de ${pueblo} | Almería 24h` : 'Agenda del Levante Almeriense | Almería 24h'}
+  description={descripcion}
+>
+  <Fragment slot="head">
+    {/* Una agenda filtrada es la misma página; el canónico manda a la completa. */}
+    {pueblo && <link rel="canonical" href={new URL('/agenda', Astro.site ?? Astro.url).href} />}
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </Fragment>
+
+  <SiteHeader />
+
+  <CabeceraAgenda eventos={filtrados.length} municipios={agenda.municipios.length} />
+
+  <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
+    <AdRail side="left" client:idle />
+
+    <div class="min-w-0 flex-1 max-w-5xl px-4 py-8">
+      {agenda.falloOrigen && agenda.eventos.length === 0 && (
+        <p class="rounded-xl border border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+          La agenda de Turismo Levante Almeriense no responde en este momento.
+          Vuelve a intentarlo en unos minutos.
+        </p>
+      )}
+
+      {/* -------- Filtros por municipio -------- */}
+      {agenda.municipios.length > 1 && (
+        <nav class="mb-8 flex flex-wrap items-center gap-2" aria-label="Filtrar por municipio">
+          <a
+            href="/agenda"
+            aria-current={!pueblo ? 'page' : undefined}
+            class:list={[
+              'rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wide border transition-colors',
+              !pueblo
+                ? 'bg-brand-600 text-white border-brand-600'
+                : 'border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-950',
+            ]}
+          >
+            Toda la comarca
+          </a>
+          {agenda.municipios.map((m) => (
+            <a
+              href={`/agenda?pueblo=${encodeURIComponent(m)}`}
+              aria-current={pueblo === m ? 'page' : undefined}
+              class:list={[
+                'rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wide border transition-colors',
+                pueblo === m
+                  ? 'bg-brand-600 text-white border-brand-600'
+                  : 'border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-950',
+              ]}
+            >
+              {m}
+            </a>
+          ))}
+        </nav>
+      )}
+
+      {filtrados.length === 0 && !agenda.falloOrigen && (
+        <p class="rounded-xl border border-zinc-200 dark:border-zinc-800 px-4 py-10 text-center text-zinc-500">
+          No hay nada programado {pueblo ? `en ${pueblo}` : 'ahora mismo'}.
+        </p>
+      )}
+
+      {/* -------- Un bloque por mes: calendario y listado -------- */}
+      {meses.map((bloque, indice) => (
+        <section class="mb-12">
+          <div class="grid grid-cols-1 lg:grid-cols-[19rem_1fr] gap-6 lg:gap-8 items-start">
+            <div class="lg:sticky lg:top-20">
+              <RejillaMes anio={bloque.anio} mes={bloque.mes} eventos={bloque.eventos} hoy={hoy} />
+            </div>
+
+            <div>
+              <h2 class="font-serif-title text-2xl font-black capitalize border-b-2 border-brand-600 pb-2 mb-6 text-[#02224d] dark:text-sky-200">
+                {nombreMes(bloque.mes)}
+                <span class="text-sky-500/70"> {bloque.anio}</span>
+              </h2>
+
+              {porDias(bloque.eventos).map(([dia, eventosDelDia]) => (
+                <div id={`dia-${dia}`} class="mb-8 scroll-mt-24">
+                  <p class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                    <Icono nombre="calendario" class="w-4 h-4" />
+                    {nombreDiaSemana(dia)} {numeroDia(dia)}
+                    {dia === hoy && (
+                      <span class="rounded-full bg-amber-400 text-amber-950 px-2 py-0.5 text-[10px]">
+                        hoy
+                      </span>
+                    )}
+                  </p>
+
+                  <div class="space-y-4">
+                    {eventosDelDia.map((evento) => (
+                      <article class="group relative overflow-hidden rounded-2xl border border-sky-200/70 dark:border-sky-900/50 bg-white dark:bg-zinc-900/50 hover:border-brand-600 transition-colors">
+                        <a href={evento.url} target="_blank" rel="noopener noreferrer" class="flex flex-col sm:flex-row">
+                          {/* Ficha de fecha: lo primero que busca el ojo. */}
+                          <div class="shrink-0 sm:w-24 flex sm:flex-col items-center justify-center gap-2 sm:gap-0 bg-linear-to-b from-brand-600 to-[#02224d] text-white px-4 py-3 sm:py-5">
+                            <span class="font-serif-title text-3xl sm:text-4xl font-black leading-none tabular-nums">
+                              {numeroDia(evento.dia)}
+                            </span>
+                            <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-200">
+                              {mesCorto(evento.dia)}
+                            </span>
+                            {evento.diaFin && (
+                              <span class="text-[10px] text-sky-200/80 sm:mt-1">
+                                al {numeroDia(evento.diaFin)} {mesCorto(evento.diaFin)}
+                              </span>
+                            )}
+                          </div>
+
+                          {evento.imagen && (
+                            <div class="sm:w-44 shrink-0 aspect-16/9 sm:aspect-auto overflow-hidden bg-sky-50 dark:bg-zinc-800">
+                              <img
+                                src={evento.imagen}
+                                alt=""
+                                loading="lazy"
+                                class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                              />
+                            </div>
+                          )}
+
+                          <div class="flex-1 min-w-0 p-4">
+                            {evento.municipio && (
+                              <span class="inline-block rounded-full bg-sky-100 dark:bg-sky-950 text-brand-600 dark:text-sky-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                                {evento.municipio}
+                              </span>
+                            )}
+
+                            <h3 class="mt-1.5 font-serif-title text-lg font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-sky-300 transition-colors">
+                              {evento.titulo}
+                            </h3>
+
+                            {evento.resumen && (
+                              <p class="mt-1.5 font-news-body text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2">
+                                {evento.resumen}
+                              </p>
+                            )}
+
+                            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                              <span class="inline-flex items-center gap-1.5">
+                                <Icono nombre="reloj" class="w-3.5 h-3.5 text-brand-600 dark:text-sky-400" />
+                                {evento.todoElDia || !evento.hora ? 'Todo el día' : `${evento.hora} h`}
+                              </span>
+
+                              {evento.lugar && (
+                                <span class="inline-flex items-center gap-1.5 min-w-0">
+                                  <Icono nombre="lugar" class="w-3.5 h-3.5 shrink-0 text-brand-600 dark:text-sky-400" />
+                                  <span class="truncate">{evento.lugar}</span>
+                                </span>
+                              )}
+
+                              {evento.coste && (
+                                <span class="inline-flex items-center gap-1.5">
+                                  <Icono nombre="entrada" class="w-3.5 h-3.5 text-brand-600 dark:text-sky-400" />
+                                  {evento.coste}
+                                </span>
+                              )}
+
+                              <span class="inline-flex items-center gap-1.5 ml-auto font-bold text-brand-600 dark:text-sky-300">
+                                Ver ficha
+                                <Icono nombre="enlace" class="w-3.5 h-3.5" />
+                              </span>
+                            </div>
+                          </div>
+                        </a>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Publicidad entre meses, donde no parte ningún listado. */}
+          {indice === 0 && meses.length > 1 && <AdCentralUnidad indice={0} client:idle />}
+        </section>
+      ))}
+
+      <p class="mt-10 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-900/50 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+        Programación facilitada por{' '}
+        <a
+          href="https://www.turismolevantealmeriense.es/event/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-bold text-brand-600 dark:text-sky-300 hover:underline"
+        >
+          Turismo Levante Almeriense
+        </a>. Las fichas se abren en su web, que es donde se mantienen al día.
+        Horarios y lugares pueden cambiar: conviene confirmarlos antes de salir
+        de casa.
+      </p>
+    </div>
+
+    <AdRail side="right" client:idle />
+  </div>
+
+  <Footer />
+</Layout>
