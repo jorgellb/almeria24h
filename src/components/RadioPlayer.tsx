@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Play, Pause, Volume2, VolumeX, Radio, Share2, AlertCircle, RefreshCw, ExternalLink, Info } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { Play, Pause, Volume2, VolumeX, Radio, Share2, AlertCircle, RefreshCw, ExternalLink, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import { RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL, PROXY_STREAM_PATH, resolveStreamUrl } from '../lib/radioStream';
 
@@ -8,6 +8,9 @@ interface RadioPlayerProps {
   onTogglePlay: () => void;
   onOpenStudio: () => void;
 }
+
+/** Preferencia de barra recogida. Sobrevive a la recarga y al cambio de página. */
+const CLAVE_OCULTA = 'a24h:radio-recogida';
 
 export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   isPlaying,
@@ -20,12 +23,58 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
   const [copiedToast, setCopiedToast] = useState<boolean>(false);
+  const [recogida, setRecogida] = useState<boolean>(false);
+  const barra = useRef<HTMLDivElement | null>(null);
 
   // El src depende del protocolo de la página, así que se fija ya en cliente.
   const [streamUrl, setStreamUrl] = useState<string>(PROXY_STREAM_PATH);
   useEffect(() => {
     setStreamUrl(resolveStreamUrl());
   }, []);
+
+  useEffect(() => {
+    try {
+      setRecogida(localStorage.getItem(CLAVE_OCULTA) === '1');
+    } catch {
+      /* Modo privado: la barra sale desplegada, que es lo de siempre. */
+    }
+  }, []);
+
+  const alternarRecogida = useCallback(() => {
+    setRecogida((previo) => {
+      const siguiente = !previo;
+      try {
+        localStorage.setItem(CLAVE_OCULTA, siguiente ? '1' : '0');
+      } catch {
+        /* ignorado */
+      }
+      return siguiente;
+    });
+  }, []);
+
+  /*
+    La altura real de la barra se publica en una variable de CSS.
+
+    El botón del Modo Servicio flota justo encima y tenía la separación escrita
+    a mano. Al poder recogerse la barra eso deja de valer: recogida, el botón
+    se quedaba flotando en mitad de la nada. Se mide de verdad —con
+    ResizeObserver, porque el aviso de «no se ha podido conectar» la hace más
+    alta— y quien tenga que despejarla lee la variable.
+  */
+  useEffect(() => {
+    const nodo = barra.current;
+    if (!nodo) return;
+
+    const publicar = () => {
+      const alto = nodo.getBoundingClientRect().height;
+      document.documentElement.style.setProperty('--alto-radio', `${Math.round(alto)}px`);
+    };
+
+    publicar();
+    const observador = new ResizeObserver(publicar);
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, [recogida, hasError]);
 
   useEffect(() => {
     if (!audioRef.current) return;
@@ -87,7 +136,41 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
         }}
       />
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/97 text-white border-t-2 border-brand-600 shadow-2xl backdrop-blur-md">
+      {/*
+        Recogida: sólo queda una pestaña pequeña abajo a la izquierda —la
+        derecha es del Modo Servicio— y la emisión NO se corta. Esconder no es
+        apagar: quien está oyendo la radio y quiere ver la noticia entera no
+        quiere quedarse en silencio.
+      */}
+      {recogida && (
+        <div
+          ref={barra}
+          className="fixed bottom-0 left-0 right-0 z-40 flex justify-start px-3 pb-3 pointer-events-none"
+        >
+          <button
+            onClick={alternarRecogida}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-zinc-950/95 text-white pl-3 pr-2.5 py-2 shadow-xl ring-1 ring-white/15 backdrop-blur-md hover:ring-brand-600/60 transition-all"
+            aria-expanded={false}
+            aria-label="Mostrar el reproductor de radio"
+          >
+            <Radio className="w-4 h-4 text-brand-500" />
+            <span className="text-[11px] font-bold uppercase tracking-wider">Radio</span>
+            {isPlaying && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider">
+                <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
+                Directo
+              </span>
+            )}
+            <ChevronUp className="w-4 h-4 text-zinc-400" />
+          </button>
+        </div>
+      )}
+
+      <div
+        ref={recogida ? undefined : barra}
+        hidden={recogida}
+        className="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/97 text-white border-t-2 border-brand-600 shadow-2xl backdrop-blur-md"
+      >
         {/*
           Si el navegador bloquea o corta el stream, no se deja al oyente con
           un botón muerto: se ofrece abrir la emisión en una pestaña aparte.
@@ -199,6 +282,21 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
                   ¡Enlace copiado!
                 </span>
               )}
+            </button>
+
+            {/*
+              Recoger la barra. En móvil y en escritorio: la barra ocupa lo
+              mismo en los dos sitios y estorba en los dos cuando lo que se
+              quiere es leer.
+            */}
+            <button
+              onClick={alternarRecogida}
+              className="p-2.5 text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors"
+              aria-expanded={true}
+              aria-label="Esconder el reproductor de radio"
+              title="Esconder la barra de radio"
+            >
+              <ChevronDown className="w-4 h-4" />
             </button>
           </div>
         </div>

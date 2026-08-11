@@ -48,6 +48,16 @@ const TAMANOS = ['normal', 'grande', 'enorme'] as const;
 type Tamano = (typeof TAMANOS)[number];
 const CLAVE_TAMANO = 'a24h:tamano-lectura';
 
+/**
+ * Justo encima de la barra de la radio, sea cual sea su altura.
+ *
+ * La publica el reproductor midiéndose a sí mismo. Antes esta separación
+ * estaba escrita a mano, y desde que la barra puede recogerse eso ya no vale:
+ * con la barra escondida, el botón se quedaba flotando en mitad de la nada. El
+ * respaldo cubre el instante anterior a que el reproductor se mida.
+ */
+const SOBRE_LA_RADIO = 'calc(var(--alto-radio, 5.5rem) + 1rem)';
+
 interface Props {
   slug: string;
   titulo: string;
@@ -219,7 +229,8 @@ export const ModoServicio: React.FC<Props> = ({
           asistente está hablando, la pastilla se convierte en el orbe: el
           lector puede cerrar el panel y seguir viendo que le están leyendo.
         */
-        className="fixed right-4 bottom-28 z-40 inline-flex items-center gap-2.5 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm py-2 pl-2 pr-4 shadow-xl shadow-brand-950/15 ring-1 ring-zinc-900/10 dark:ring-white/10 hover:ring-brand-600/40 transition-all"
+        style={{ bottom: SOBRE_LA_RADIO }}
+        className="fixed right-4 z-40 inline-flex items-center gap-2.5 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm py-2 pl-2 pr-4 shadow-xl shadow-brand-950/15 ring-1 ring-zinc-900/10 dark:ring-white/10 hover:ring-brand-600/40 transition-all"
         aria-label="Abrir el Modo Servicio: escuchar, agrandar la letra, traducir o preguntar"
       >
         <Orbe estado={estadoOrbe} tamano={30} />
@@ -232,7 +243,8 @@ export const ModoServicio: React.FC<Props> = ({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-28 z-40 sm:w-[23.5rem] max-h-[82vh] sm:max-h-[34rem] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl shadow-2xl shadow-brand-950/25 ring-1 ring-zinc-900/10 dark:ring-white/10 overflow-hidden"
+      style={{ bottom: SOBRE_LA_RADIO }}
+      className="fixed inset-x-0 sm:inset-x-auto sm:right-4 z-40 sm:w-[23.5rem] max-h-[82vh] sm:max-h-[34rem] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl shadow-2xl shadow-brand-950/25 ring-1 ring-zinc-900/10 dark:ring-white/10 overflow-hidden"
       role="dialog"
       aria-label="Modo Servicio"
     >
