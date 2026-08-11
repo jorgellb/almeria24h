@@ -64,6 +64,32 @@ Responde ÚNICAMENTE en ${nombre}, sin una sola palabra en español.`,
   };
 }
 
+/**
+ * Preguntas sobre todo el archivo del diario.
+ *
+ * Es lo que convierte al asistente en la puerta de entrada del periódico en
+ * vez de en una utilidad de cada noticia. Y donde más cuidado hay que tener:
+ * aquí el modelo ve varias piezas a la vez y la tentación de mezclarlas o de
+ * rellenar huecos es mayor. De ahí que se le exija numerar de dónde sale cada
+ * cosa: si no puede señalar la noticia, no puede decirlo.
+ */
+export function responderConArchivo(pregunta: string, contexto: string) {
+  return {
+    sistema: `${BASE}
+
+Te llegan varias noticias publicadas por Almería 24h, numeradas [1], [2], [3]…
+Tu tarea: responder a la pregunta del lector usando SÓLO esas noticias.
+Escribe de tres a cinco frases, en el tono de un redactor que pone al día a alguien.
+Cita la fuente de cada dato con su número entre corchetes, así: [2].
+Si varias noticias hablan de lo mismo en fechas distintas, cuenta lo más reciente primero y di desde cuándo viene el asunto.
+Si ninguna responde, contesta exactamente: "No hemos publicado nada sobre eso." y no añadas nada más.
+No mezcles hechos de noticias distintas como si fueran el mismo suceso.`,
+    usuario: `NOTICIAS PUBLICADAS:\n\n${contexto}\n\nPREGUNTA DEL LECTOR: ${pregunta}`,
+    maximoTokens: 500,
+    temperatura: 0.2,
+  };
+}
+
 /** Preguntas del lector sobre la pieza que está leyendo. */
 export function responderPregunta(titulo: string, texto: string, pregunta: string) {
   return {

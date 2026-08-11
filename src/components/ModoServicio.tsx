@@ -66,11 +66,30 @@ interface Props {
   objetivo?: string;
 }
 
+interface Fuente {
+  titulo: string;
+  href: string;
+  fecha: string | null;
+  seccion: string;
+}
+
 interface Respuesta {
   texto: string;
   idioma: string;
   titulo: string;
+  /** Noticias en las que se apoya la respuesta, cuando busca en el archivo. */
+  fuentes?: Fuente[];
 }
+
+/**
+ * Sobre qué pregunta el lector.
+ *
+ * «esta» usa sólo la noticia abierta; «diario» busca en todo lo publicado. Se
+ * pregunta en vez de adivinarlo: acertar el 80% de las veces significa fallar
+ * el 20%, y un asistente que contesta sobre otra cosa desconcierta más que uno
+ * que pide que elijas.
+ */
+type Ambito = 'esta' | 'diario';
 
 export const ModoServicio: React.FC<Props> = ({
   slug,
@@ -85,6 +104,7 @@ export const ModoServicio: React.FC<Props> = ({
   const [respuesta, setRespuesta] = useState<Respuesta | null>(null);
   const [pregunta, setPregunta] = useState('');
   const [dictando, setDictando] = useState(false);
+  const [ambito, setAmbito] = useState<Ambito>('esta');
   const [tamano, setTamano] = useState<Tamano>('normal');
   /** Qué se está locutando: la noticia o lo que ha escrito el asistente. */
   const [leyendo, setLeyendo] = useState<'nada' | 'noticia' | 'respuesta'>('nada');
@@ -150,7 +170,12 @@ export const ModoServicio: React.FC<Props> = ({
         });
         const datos = await r.json();
         if (!r.ok) throw new Error(datos.error ?? 'No se ha podido completar.');
-        setRespuesta({ texto: datos.texto, idioma: datos.idioma ?? 'es', titulo: rotulo });
+        setRespuesta({
+          texto: datos.texto,
+          idioma: datos.idioma ?? 'es',
+          titulo: rotulo,
+          fuentes: datos.fuentes,
+        });
         setVista('inicio');
       } catch (e) {
         setError((e as Error).message);
@@ -161,11 +186,21 @@ export const ModoServicio: React.FC<Props> = ({
     [slug, tipo, parar]
   );
 
+  const lanzarPregunta = useCallback(
+    (texto: string) => {
+      if (!texto.trim()) return;
+      if (ambito === 'diario') {
+        pedir('buscar', { pregunta: texto }, 'En el diario');
+      } else {
+        pedir('preguntar', { pregunta: texto }, 'Sobre esta noticia');
+      }
+    },
+    [ambito, pedir]
+  );
+
   const preguntar = (e: React.FormEvent) => {
     e.preventDefault();
-    const texto = pregunta.trim();
-    if (!texto) return;
-    pedir('preguntar', { pregunta: texto }, 'Tu pregunta');
+    lanzarPregunta(pregunta);
   };
 
   /*
@@ -183,7 +218,7 @@ export const ModoServicio: React.FC<Props> = ({
     reconocedor.onresult = (evento: any) => {
       const dicho = evento.results?.[0]?.[0]?.transcript ?? '';
       setPregunta(dicho);
-      if (dicho.trim()) pedir('preguntar', { pregunta: dicho.trim() }, 'Tu pregunta');
+      lanzarPregunta(dicho);
     };
     reconocedor.onend = () => setDictando(false);
     reconocedor.onerror = () => setDictando(false);
@@ -442,6 +477,32 @@ export const ModoServicio: React.FC<Props> = ({
             </p>
 
             {/*
+              Las noticias en que se apoya, enlazadas y numeradas igual que en
+              el texto. Es lo que separa esto de un chatbot: cada afirmación se
+              puede ir a comprobar a la pieza firmada por la redacción.
+            */}
+            {respuesta.fuentes && respuesta.fuentes.length > 0 && (
+              <ul className="mt-3 pt-2.5 border-t border-brand-600/15 space-y-1.5">
+                {respuesta.fuentes.map((fuente, i) => (
+                  <li key={fuente.href} className="flex gap-2 text-[11px] leading-snug">
+                    <span className="shrink-0 font-black tabular-nums text-brand-600 dark:text-brand-500">
+                      [{i + 1}]
+                    </span>
+                    <a href={fuente.href} className="min-w-0 hover:underline">
+                      <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
+                        {fuente.titulo}
+                      </span>
+                      <span className="block text-zinc-400">
+                        {fuente.seccion}
+                        {fuente.fecha ? ` · ${fuente.fecha.split('-').reverse().join('/')}` : ''}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/*
               Obligatorio decirlo, y además es lo honrado: el lector tiene que
               saber que esto no lo ha escrito un redactor.
             */}
@@ -454,14 +515,44 @@ export const ModoServicio: React.FC<Props> = ({
       </div>
 
       {/* ---------- preguntar ---------- */}
-      <form
-        onSubmit={preguntar}
-        className="flex items-center gap-1.5 border-t border-zinc-200/70 dark:border-zinc-800 px-3 py-2.5"
-      >
+      <div className="border-t border-zinc-200/70 dark:border-zinc-800 px-3 pt-2.5">
+        {/*
+          Dónde buscar. Dos pestañas y no un desplegable: son dos, y así se ve
+          de un golpe en cuál está el lector antes de escribir la pregunta.
+        */}
+        <div className="inline-flex rounded-lg bg-zinc-100 dark:bg-zinc-900 p-0.5 text-[11px] font-bold">
+          {(
+            [
+              ['esta', 'Esta noticia'],
+              ['diario', 'Todo el diario'],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <button
+              key={valor}
+              type="button"
+              onClick={() => setAmbito(valor)}
+              aria-pressed={ambito === valor}
+              className={`px-2.5 py-1 rounded-md transition-colors ${
+                ambito === valor
+                  ? 'bg-white dark:bg-zinc-800 text-brand-600 dark:text-brand-500 shadow-sm'
+                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <form onSubmit={preguntar} className="flex items-center gap-1.5 px-3 pb-2.5 pt-1.5">
         <input
           value={pregunta}
           onChange={(e) => setPregunta(e.target.value)}
-          placeholder="Pregunta sobre esta noticia…"
+          placeholder={
+            ambito === 'diario'
+              ? 'Busca en todo lo publicado…'
+              : 'Pregunta sobre esta noticia…'
+          }
           className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none placeholder:text-zinc-400"
         />
         {hayDictado && (

@@ -5,9 +5,11 @@ import { toPlainText } from '../../lib/cms/sanitize';
 import { consumir, origenDe } from '../../lib/limitador';
 import { hayClave, preguntarAlModelo, SinClaveError } from '../../lib/asistente/openrouter';
 import { clave as claveCache, guardar, leer } from '../../lib/asistente/cache';
+import { buscarEnArchivo, paraElModelo } from '../../lib/asistente/buscar';
 import {
   esIdioma,
   explicarFacil,
+  responderConArchivo,
   responderPregunta,
   traducir,
   type Idioma,
@@ -95,6 +97,61 @@ export const POST: APIRoute = async ({ request }) => {
   const slug = typeof cuerpo.slug === 'string' ? cuerpo.slug.slice(0, 200) : '';
   const accion = String(cuerpo.accion ?? '');
 
+  /*
+    Buscar en el archivo va antes que todo lo demás: es la única acción que no
+    trata sobre una noticia concreta, así que no necesita slug ni cargar la
+    pieza abierta.
+  */
+  if (accion === 'buscar') {
+    const consulta = String(cuerpo.pregunta ?? '').trim().slice(0, MAXIMO_PREGUNTA);
+    if (!consulta) return json({ error: 'Escribe qué quieres buscar.' }, 400);
+
+    try {
+      const encontradas = await buscarEnArchivo(consulta, 5);
+
+      /*
+        Sin resultados no se llama al modelo. Es lo honrado —no lo hemos
+        publicado— y de paso no se paga por una respuesta que sólo podría
+        salir de inventarla.
+      */
+      if (encontradas.length === 0) {
+        return json({ texto: 'No hemos publicado nada sobre eso.', fuentes: [], idioma: 'es' });
+      }
+
+      const texto = await preguntarAlModelo(
+        responderConArchivo(consulta, paraElModelo(encontradas))
+      );
+
+      /*
+        La búsqueda por palabras es generosa: para «receta de paella» encuentra
+        cinco piezas que comparten alguna palabra suelta, y es el modelo quien
+        se da cuenta de que ninguna responde. Cuando eso pasa, las fuentes
+        sobran: enseñar «no hemos publicado nada» con cinco noticias debajo
+        parece un error del programa.
+      */
+      if (/^no hemos publicado nada/i.test(texto.trim())) {
+        return json({ texto: 'No hemos publicado nada sobre eso.', fuentes: [], idioma: 'es' });
+      }
+
+      return json({
+        texto,
+        idioma: 'es',
+        fuentes: encontradas.map((r) => ({
+          titulo: r.titulo,
+          href: r.href,
+          fecha: r.fecha ? r.fecha.slice(0, 10) : null,
+          seccion: r.seccion,
+        })),
+      });
+    } catch (error) {
+      if (error instanceof SinClaveError) {
+        return json({ error: 'El asistente no está configurado.' }, 503);
+      }
+      console.error('[asistente] Falló la búsqueda en el archivo:', (error as Error).message);
+      return json({ error: 'El asistente no ha podido responder. Inténtalo otra vez.' }, 502);
+    }
+  }
+
   if (!slug) return json({ error: 'Falta la noticia.' }, 400);
 
   let pieza: Pieza | null = null;
@@ -135,7 +192,7 @@ export const POST: APIRoute = async ({ request }) => {
       return json({ texto, deCache: false, idioma });
     }
 
-    /* ---- Pregunta del lector ---- */
+    /* ---- Pregunta del lector sobre la noticia abierta ---- */
     if (accion === 'preguntar') {
       const pregunta = String(cuerpo.pregunta ?? '').trim().slice(0, MAXIMO_PREGUNTA);
       if (!pregunta) return json({ error: 'Escribe una pregunta.' }, 400);
