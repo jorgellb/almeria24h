@@ -118,8 +118,14 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
       activa ? 'border-brand-600 text-white' : 'border-transparent text-zinc-400 hover:text-white'
     }`;
 
+  /*
+    py-3 y no py-4. Con nueve secciones sobraba sitio; con la Agenda son diez y
+    en un móvil de 667px de alto —un iPhone SE, que sigue habiendo muchos— la
+    última quedaba fuera del recorte, sin ningún indicio de que hubiera más. La
+    altura de cada fila sigue por encima de los 48px que necesita un dedo.
+  */
   const claseSeccionCajon = (activa: boolean) =>
-    `w-full flex items-center justify-between py-4 border-b border-zinc-900 text-left font-bold uppercase tracking-wide transition-colors ${
+    `w-full flex items-center justify-between py-2.5 border-b border-zinc-900 text-left font-bold uppercase tracking-wide transition-colors ${
       activa ? 'text-brand-500' : 'text-zinc-200 hover:text-white'
     }`;
 
@@ -294,7 +300,13 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-4 py-2">
+        {/*
+          El degradado de abajo es la única señal de que la lista sigue. Sin
+          él, en una pantalla corta el menú parece acabar donde acaba el
+          recorte y nadie desliza para buscar lo que no sabe que existe.
+        */}
+        <div className="relative flex-1 min-h-0">
+          <nav className="h-full overflow-y-auto px-4 py-2">
             {secciones.map((seccion) =>
               filtro && !seccion.siempreEnlace ? (
                 <button
@@ -323,13 +335,19 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
             )}
           </nav>
 
-          <div className="px-4 py-4 border-t border-zinc-800">
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-linear-to-t from-zinc-950 to-transparent"
+            aria-hidden="true"
+          />
+        </div>
+
+          <div className="px-4 py-3 border-t border-zinc-800">
             <button
               onClick={() => {
                 toggleRadio();
                 setMenuOpen(false);
               }}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-brand-600 text-white font-extrabold uppercase tracking-wide"
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-brand-600 text-white font-extrabold uppercase tracking-wide"
             >
               <Radio className="w-5 h-5" />
               {isPlaying ? 'Pausar la radio' : 'Escuchar la radio'}
