@@ -82,9 +82,18 @@ async function pedirMicrofono(): Promise<string | null> {
   } catch (error) {
     const nombre = (error as DOMException)?.name ?? '';
     switch (nombre) {
+      /*
+        Denegado. Puede ser el lector, pero también un marco: dentro de un
+        iframe sin permiso declarado el navegador deniega sin preguntar, y
+        entonces mandar a alguien al candado es mandarlo a un sitio donde no
+        hay nada que tocar.
+      */
       case 'NotAllowedError':
       case 'SecurityError':
-        return 'has bloqueado el micrófono para esta web. ábrelo en el candado de la barra de direcciones y vuelve a intentarlo.';
+        if (typeof window !== 'undefined' && window.self !== window.top) {
+          return 'esta página está dentro de un marco que no permite el micrófono. ábrela en su propia pestaña y vuelve a intentarlo.';
+        }
+        return 'el micrófono está bloqueado para esta web. pulsa el icono a la izquierda de la dirección, entra en permisos, pon el micrófono en «permitir» y recarga la página.';
       /*
         NotFoundError no siempre significa que falte el aparato. En Windows,
         con el micrófono desactivado en ajustes de privacidad, el navegador
@@ -122,6 +131,36 @@ export function useDictado({ alTerminar }: Opciones) {
 
   useEffect(() => {
     setSoportado(Boolean(constructor()));
+
+    /*
+      Si el permiso ya está denegado, se sabe antes de que el lector pulse. Se
+      dice de entrada en vez de dejarle hablar contra un botón que va a fallar,
+      y se escucha el cambio: en cuanto lo permita desde los ajustes del
+      navegador, el aviso desaparece solo, sin recargar.
+    */
+    let permiso: any = null;
+    const alCambiar = () => {
+      if (permiso?.state === 'denied') {
+        setError(
+          'el micrófono está bloqueado para esta web. pulsa el icono a la izquierda de la dirección, entra en permisos y ponlo en «permitir».'
+        );
+      } else {
+        setError(null);
+      }
+    };
+
+    navigator.permissions
+      ?.query({ name: 'microphone' as PermissionName })
+      .then((estado) => {
+        permiso = estado;
+        alCambiar();
+        estado.addEventListener('change', alCambiar);
+      })
+      .catch(() => {
+        /* Firefox y Safari no admiten consultar este permiso. Se sabrá al pulsar. */
+      });
+
+    return () => permiso?.removeEventListener?.('change', alCambiar);
   }, []);
 
   const parar = useCallback(() => {
