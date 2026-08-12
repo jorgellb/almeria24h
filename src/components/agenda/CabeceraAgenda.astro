@@ -1,19 +1,19 @@
 ---
 /*
-  Ilustración de cabecera de la Agenda.
+  Cabecera de la Agenda.
 
-  Es el Levante Almeriense visto desde el mar: la sierra de Cabrera al fondo,
-  el pueblo blanco encaramado —el perfil de Mojácar es el que reconoce
-  cualquiera de la comarca—, las palmeras del paseo y el agua delante.
+  Dibujada al modo de un grabado: sólo línea, sin masas de color, con las
+  sombras resueltas a base de rayado. Es el registro gráfico de un periódico de
+  toda la vida —los diarios ilustraban así antes de la fotografía— y aguanta
+  mucho mejor que una silueta rellena, que a este tamaño parece un pictograma.
 
-  Va en SVG y no en fotografía por tres motivos: pesa dos kilobytes en vez de
-  doscientos, escala sin romperse de un móvil a un monitor de 4K, y no envejece
-  ni obliga a pedir permisos a nadie. Todo el dibujo usa la gama del azul de la
-  cabecera, así que la página se lee como parte del diario y no como un adorno
-  pegado encima.
+  Lo que se ve es el Levante desde el mar: el sol bajo con su corona de rayos,
+  la sierra de Cabrera rayada, el pueblo blanco encaramado con su torre, dos
+  chumberas en primer término y el agua resuelta en hilos horizontales, que es
+  como se graba el mar desde hace tres siglos.
 
-  El movimiento es sólo del oleaje y se detiene si el lector ha pedido menos
-  animación en su sistema: una agenda no es sitio para marear.
+  Va en SVG y no en fotografía: pesa unos kilobytes, escala de un móvil a un
+  monitor de 4K sin romperse, no envejece y no hay que pedirle permiso a nadie.
 */
 interface Props {
   eventos: number;
@@ -21,170 +21,171 @@ interface Props {
 }
 
 const { eventos, municipios } = Astro.props;
+
+/** Corona del sol: rayos alternando largo y corto, como en un grabado. */
+const RAYOS = Array.from({ length: 48 }, (_, i) => {
+  const angulo = (i / 48) * Math.PI * 2;
+  const dentro = 74;
+  const fuera = i % 2 === 0 ? 104 : 88;
+  return {
+    x1: 940 + Math.cos(angulo) * dentro,
+    y1: 150 + Math.sin(angulo) * dentro,
+    x2: 940 + Math.cos(angulo) * fuera,
+    y2: 150 + Math.sin(angulo) * fuera,
+  };
+});
+
+/** Hilos del mar: más juntos y largos arriba, sueltos y cortos abajo. */
+const OLAS = Array.from({ length: 16 }, (_, i) => ({
+  y: 252 + i * 6.2,
+  opacidad: 0.34 - i * 0.018,
+  guion: `${34 - i} ${16 + i * 2}`,
+  desfase: (i % 4) * 22,
+}));
 ---
 
-<section class="relative overflow-hidden bg-[#02224d] text-white">
-  <!-- Fondo: degradado de noche azul a azul de marca. -->
+<section class="relative overflow-hidden bg-[#01142e] text-white">
   <div
     class="absolute inset-0"
-    style="background: radial-gradient(120% 130% at 18% 0%, #0a4da3 0%, #02224d 55%, #01142e 100%);"
-    aria-hidden="true"
-  >
+    style="background: radial-gradient(115% 125% at 78% 8%, #0a4da3 0%, #02224d 46%, #01142e 100%);"
+    aria-hidden="true">
   </div>
 
-  <!-- Ilustración. preserveAspectRatio slice para que llene siempre. -->
   <svg
     class="absolute inset-0 w-full h-full"
-    viewBox="0 0 1200 340"
+    viewBox="0 0 1200 360"
     preserveAspectRatio="xMidYMax slice"
     aria-hidden="true"
   >
-    <defs>
-      <linearGradient id="ag-sol" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#bfe3ff" stop-opacity="0.95" />
-        <stop offset="100%" stop-color="#4d94f0" stop-opacity="0.15" />
-      </linearGradient>
-      <linearGradient id="ag-sierra" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#1c5fae" stop-opacity="0.55" />
-        <stop offset="100%" stop-color="#02224d" stop-opacity="0.1" />
-      </linearGradient>
-      <linearGradient id="ag-agua" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0a4da3" stop-opacity="0.0" />
-        <stop offset="100%" stop-color="#4d94f0" stop-opacity="0.35" />
-      </linearGradient>
-    </defs>
+    <g stroke="#bfe3ff" fill="none" stroke-linecap="round">
+      <!-- Sol: disco, aro y corona de rayos. -->
+      <g stroke-opacity="0.30" stroke-width="1">
+        {RAYOS.map((r) => <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />)}
+      </g>
+      <circle cx="940" cy="150" r="62" stroke-opacity="0.45" stroke-width="1.2" />
+      <circle cx="940" cy="150" r="68" stroke-opacity="0.18" stroke-width="0.8" />
 
-    <!-- Sol bajo, casi tocando la sierra. -->
-    <circle cx="965" cy="150" r="66" fill="url(#ag-sol)" />
-    <circle cx="965" cy="150" r="66" fill="none" stroke="#bfe3ff" stroke-opacity="0.35" />
+      <!-- Rayado del disco solar: sólo la mitad baja, para que pese hacia el mar. -->
+      <g stroke-opacity="0.16" stroke-width="0.8">
+        <path d="M886 172 h108" /><path d="M890 182 h100" />
+        <path d="M896 192 h88" /><path d="M906 202 h68" />
+      </g>
 
-    <!-- Sierra de Cabrera al fondo. -->
-    <path
-      d="M0 214 L120 168 L196 196 L286 138 L360 178 L440 150 L520 192 L604 160 L700 200 L790 172 L880 206 L980 178 L1080 208 L1200 176 L1200 340 L0 340 Z"
-      fill="url(#ag-sierra)"
-    />
+      <!-- Sierra de Cabrera. Perfil y rayado interior en diagonal. -->
+      <path
+        d="M0 236 L118 186 L196 214 L286 150 L358 192 L442 162 L520 206 L604 172 L700 214 L792 184 L880 220 L980 190 L1084 222 L1200 188"
+        stroke-opacity="0.5"
+        stroke-width="1.4"
+      />
+      <g stroke-opacity="0.13" stroke-width="0.7">
+        <path d="M300 168 L272 236" /><path d="M320 162 L300 236" />
+        <path d="M340 176 L326 236" /><path d="M452 172 L432 236" />
+        <path d="M470 182 L456 236" /><path d="M616 182 L598 236" />
+        <path d="M636 192 L624 236" /><path d="M806 194 L790 240" />
+        <path d="M990 200 L976 240" /><path d="M1010 208 L1000 240" />
+      </g>
 
-    <!-- El pueblo blanco: casas cúbicas escalonadas sobre el cerro. -->
-    <g fill="#dbeaff" fill-opacity="0.5">
-      <rect x="292" y="150" width="20" height="18" rx="1.5" />
-      <rect x="314" y="142" width="16" height="26" rx="1.5" />
-      <rect x="272" y="158" width="18" height="20" rx="1.5" />
-      <rect x="332" y="152" width="22" height="22" rx="1.5" />
-      <rect x="256" y="166" width="14" height="16" rx="1.5" />
-      <rect x="356" y="162" width="16" height="18" rx="1.5" />
-      <!-- La torre de la iglesia, que es lo que remata el perfil. -->
-      <rect x="318" y="122" width="8" height="22" rx="1" />
-    </g>
+      {/*
+        El pueblo blanco: cubos y torre, sólo contorno.
 
-    <!-- Palmeras del paseo. -->
-    <g stroke="#9ecbff" stroke-opacity="0.45" stroke-width="2" fill="none" stroke-linecap="round">
-      <path d="M96 268 L96 226" />
-      <path d="M96 226 q-16-12-26-6 M96 226 q16-12 26-6 M96 226 q-10-18-2-26 M96 226 q12-16 22-14" />
-      <path d="M1108 276 L1108 238" />
-      <path d="M1108 238 q-14-10-22-5 M1108 238 q14-10 22-5 M1108 238 q-8-16-1-22 M1108 238 q10-14 19-12" />
-    </g>
+        Va encaramado al pico del centro y no al de la izquierda, que es donde
+        estaba: allí caía justo detrás del titular y las dos cosas se
+        estorbaban. Aquí queda a la vista, entre el texto y el sol.
+      */}
+      <g stroke-opacity="0.6" stroke-width="1.1">
+        <rect x="586" y="152" width="19" height="20" rx="1" />
+        <rect x="606" y="144" width="15" height="28" rx="1" />
+        <rect x="567" y="162" width="17" height="21" rx="1" />
+        <rect x="623" y="156" width="20" height="24" rx="1" />
+        <rect x="551" y="172" width="14" height="17" rx="1" />
+        <rect x="645" y="168" width="15" height="19" rx="1" />
+        <!-- Torre de la iglesia, que es lo que remata el perfil. -->
+        <rect x="609" y="120" width="9" height="24" rx="1" />
+        <path d="M609 120 l4.5 -9 l4.5 9" />
+      </g>
 
-    <!-- Mar: tres capas de oleaje, cada una más lenta que la de arriba. -->
-    <g fill="url(#ag-agua)">
-      <path class="ola ola--1"
-        d="M-600 258 q150-22 300 0 t300 0 t300 0 t300 0 t300 0 t300 0 L1800 340 L-600 340 Z" />
-      <path class="ola ola--2" fill-opacity="0.55"
-        d="M-600 282 q170-24 340 0 t340 0 t340 0 t340 0 t340 0 L1800 340 L-600 340 Z" />
-      <path class="ola ola--3" fill-opacity="0.4"
-        d="M-600 306 q130-18 260 0 t260 0 t260 0 t260 0 t260 0 t260 0 t260 0 L1800 340 L-600 340 Z" />
-    </g>
+      <!-- Mar grabado en hilos. -->
+      <g stroke-width="1">
+        {OLAS.map((o) => (
+          <line
+            x1={-60 + o.desfase}
+            y1={o.y}
+            x2={1260}
+            y2={o.y}
+            stroke-opacity={o.opacidad}
+            stroke-dasharray={o.guion}
+          />
+        ))}
+      </g>
 
-    <!-- Reflejo del sol sobre el agua. -->
-    <g stroke="#bfe3ff" stroke-opacity="0.3" stroke-linecap="round">
-      <path d="M940 272 h50" stroke-width="3" />
-      <path d="M952 288 h28" stroke-width="2.5" />
-      <path d="M946 302 h40" stroke-width="2" />
+      <!-- Reflejo del sol: hilos rotos justo bajo el disco. -->
+      <g stroke-opacity="0.34" stroke-width="1.4" stroke-dasharray="7 9">
+        <path d="M900 262 h80" /><path d="M908 276 h64" />
+        <path d="M898 290 h84" /><path d="M912 304 h56" />
+      </g>
+
+      <!-- Chumberas: la planta del paisaje de aquí, no palmeras de postal. -->
+      <g stroke-opacity="0.4" stroke-width="1.2">
+        <ellipse cx="78" cy="272" rx="16" ry="21" />
+        <ellipse cx="104" cy="252" rx="12" ry="16" transform="rotate(24 104 252)" />
+        <ellipse cx="56" cy="246" rx="11" ry="15" transform="rotate(-28 56 246)" />
+        <path d="M78 293 v26" />
+        <ellipse cx="1132" cy="286" rx="14" ry="19" />
+        <ellipse cx="1156" cy="268" rx="10" ry="14" transform="rotate(26 1156 268)" />
+        <path d="M1132 305 v22" />
+      </g>
     </g>
   </svg>
 
   <!--
-    Velo sobre el dibujo, sólo por la izquierda. El perfil del pueblo caía
-    justo detrás de la entradilla y las dos cosas competían: se leía peor el
-    texto y se entendía peor el dibujo. Así el titular se lee limpio y la
-    ilustración sigue entera por la derecha.
+    Velo por la izquierda: el grabado es de línea fina y el titular encima lo
+    volvía ilegible a los dos. Así el texto se lee limpio y el dibujo se
+    entiende entero por la derecha.
   -->
   <div
     class="absolute inset-0"
-    style="background: linear-gradient(100deg, rgba(1,20,46,0.82) 0%, rgba(1,20,46,0.55) 34%, rgba(1,20,46,0) 62%);"
-    aria-hidden="true"
-  >
+    style="background: linear-gradient(100deg, rgba(1,20,46,0.92) 0%, rgba(1,20,46,0.6) 36%, rgba(1,20,46,0) 64%);"
+    aria-hidden="true">
   </div>
 
-  <div class="relative max-w-7xl mx-auto px-4 py-12 md:py-16">
-    <p class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.22em] text-sky-200">
-      <span class="inline-block w-8 h-px bg-sky-300"></span>
+  <div class="relative max-w-7xl mx-auto px-4 py-14 md:py-20">
+    <!-- Antetítulo entre filetes, como el ladillo de una sección impresa. -->
+    <p class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.34em] text-sky-200/80">
+      <span class="inline-block w-10 h-px bg-sky-300/60"></span>
       Levante Almeriense
     </p>
 
-    <h1 class="mt-3 font-serif-title text-[2.75rem] md:text-[4.5rem] font-black leading-[0.95] drop-shadow-sm">
+    <h1 class="mt-4 font-serif-title text-[3.25rem] md:text-[5.5rem] font-black leading-[0.9] tracking-[-0.02em]">
       Agenda
     </h1>
 
-    <p class="mt-3 max-w-xl font-news-body text-base md:text-lg text-sky-100/90 leading-relaxed">
+    <p class="mt-4 max-w-lg font-news-body text-base md:text-lg text-sky-100/75 leading-relaxed">
       Fiestas, conciertos, ferias, teatro y deporte de la comarca. Todo lo que
       se puede hacer estos días, día a día.
     </p>
 
-    <div class="mt-6 flex flex-wrap items-center gap-2.5">
-      <span class="inline-flex items-baseline gap-2 rounded-full bg-white/12 backdrop-blur-sm px-4 py-2 ring-1 ring-white/20">
-        <strong class="font-serif-title text-xl font-black tabular-nums">{eventos}</strong>
-        <span class="text-xs uppercase tracking-wide text-sky-100">
-          {eventos === 1 ? 'evento' : 'eventos'}
-        </span>
-      </span>
-      <span class="inline-flex items-baseline gap-2 rounded-full bg-white/12 backdrop-blur-sm px-4 py-2 ring-1 ring-white/20">
-        <strong class="font-serif-title text-xl font-black tabular-nums">{municipios}</strong>
-        <span class="text-xs uppercase tracking-wide text-sky-100">
+    <!--
+      Las cifras en columnas separadas por filete, a la manera de un sumario
+      impreso. Antes iban en pastillas redondeadas, que es lenguaje de
+      aplicación y no de periódico.
+    -->
+    <dl class="mt-9 flex items-stretch gap-6 sm:gap-8">
+      <div class="pr-6 sm:pr-8 border-r border-white/15">
+        <dd class="font-serif-title text-3xl sm:text-4xl font-black tabular-nums leading-none">
+          {eventos}
+        </dd>
+        <dt class="mt-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-sky-200/70">
+          {eventos === 1 ? 'convocatoria' : 'convocatorias'}
+        </dt>
+      </div>
+      <div>
+        <dd class="font-serif-title text-3xl sm:text-4xl font-black tabular-nums leading-none">
+          {municipios}
+        </dd>
+        <dt class="mt-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-sky-200/70">
           {municipios === 1 ? 'municipio' : 'municipios'}
-        </span>
-      </span>
-    </div>
+        </dt>
+      </div>
+    </dl>
   </div>
-
-  <!-- Corte de ola contra el papel del diario: cose la cabecera con la página. -->
-  <svg
-    class="relative block w-full h-6 md:h-9 text-[#FAF8F5] dark:text-zinc-950"
-    viewBox="0 0 1200 40"
-    preserveAspectRatio="none"
-    aria-hidden="true"
-  >
-    <path d="M0 40 V16 q150-20 300 0 t300 0 t300 0 t300 0 V40 Z" fill="currentColor" />
-  </svg>
 </section>
-
-<style>
-  .ola {
-    animation: derivar 22s linear infinite;
-  }
-  .ola--2 {
-    animation-duration: 32s;
-    animation-direction: reverse;
-  }
-  .ola--3 {
-    animation-duration: 44s;
-  }
-
-  /*
-    Se desplaza exactamente el ancho de un ciclo del patrón, así que al
-    reiniciarse la ola cae donde estaba y no se ve el salto.
-  */
-  @keyframes derivar {
-    from {
-      transform: translateX(0);
-    }
-    to {
-      transform: translateX(600px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ola {
-      animation: none;
-    }
-  }
-</style>

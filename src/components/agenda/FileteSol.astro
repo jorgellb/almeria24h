@@ -1,0 +1,43 @@
+---
+/*
+  Filete ornamental con un sol al centro.
+
+  Es un recurso de imprenta de toda la vida: la regla que separa dos bloques no
+  se corta en seco, se abre para dejar pasar un adorno. Aquí el adorno es el
+  mismo sol de la cabecera, reducido, para que la página tenga un motivo propio
+  que se repite en vez de tres dibujos distintos sin relación.
+
+  Se usa entre meses. Puramente decorativo, así que va oculto para el lector de
+  pantalla.
+*/
+interface Props {
+  class?: string;
+}
+
+const { class: clase = '' } = Astro.props;
+
+const RAYOS = Array.from({ length: 16 }, (_, i) => {
+  const angulo = (i / 16) * Math.PI * 2;
+  const dentro = 5.5;
+  const fuera = i % 2 === 0 ? 10 : 8;
+  return {
+    x1: 12 + Math.cos(angulo) * dentro,
+    y1: 12 + Math.sin(angulo) * dentro,
+    x2: 12 + Math.cos(angulo) * fuera,
+    y2: 12 + Math.sin(angulo) * fuera,
+  };
+});
+---
+
+<div class:list={['flex items-center gap-4 text-brand-600/35 dark:text-sky-400/30', clase]} aria-hidden="true">
+  <span class="flex-1 h-px bg-linear-to-r from-transparent to-current"></span>
+
+  <svg viewBox="0 0 24 24" class="w-6 h-6 shrink-0" fill="none" stroke="currentColor">
+    <g stroke-width="1" stroke-linecap="round">
+      {RAYOS.map((r) => <line x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />)}
+    </g>
+    <circle cx="12" cy="12" r="3.6" stroke-width="1.2" />
+  </svg>
+
+  <span class="flex-1 h-px bg-linear-to-l from-transparent to-current"></span>
+</div>
