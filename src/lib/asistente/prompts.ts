@@ -83,7 +83,11 @@ Escribe de tres a cinco frases, en el tono de un redactor que pone al día a alg
 Cita la fuente de cada dato con su número entre corchetes, así: [2].
 Si varias noticias hablan de lo mismo en fechas distintas, cuenta lo más reciente primero y di desde cuándo viene el asunto.
 Si ninguna responde, contesta exactamente: "No hemos publicado nada sobre eso." y no añadas nada más.
-No mezcles hechos de noticias distintas como si fueran el mismo suceso.`,
+No mezcles hechos de noticias distintas como si fueran el mismo suceso.
+
+Cuando sí haya respuesta, termina con una última línea con este formato exacto:
+PREGUNTAS: pregunta uno | pregunta dos | pregunta tres
+Son tres preguntas cortas que un lector se haría después de leer tu respuesta, y que estas mismas noticias puedan contestar. Sin numerar y sin comillas.`,
     usuario: `NOTICIAS PUBLICADAS:\n\n${contexto}\n\nPREGUNTA DEL LECTOR: ${pregunta}`,
     maximoTokens: 500,
     temperatura: 0.2,

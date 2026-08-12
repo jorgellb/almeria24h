@@ -133,8 +133,26 @@ export const POST: APIRoute = async ({ request }) => {
         return json({ texto: 'No hemos publicado nada sobre eso.', fuentes: [], idioma: 'es' });
       }
 
+      /*
+        Las preguntas de seguimiento viajan pegadas a la respuesta, en una
+        última línea con formato fijo. Se piden en la misma llamada y no en
+        otra aparte: son cuarenta palabras más y evitan pagar dos veces por
+        mandarle al modelo las mismas cinco noticias.
+      */
+      const corte = texto.lastIndexOf('PREGUNTAS:');
+      const siguientes =
+        corte === -1
+          ? []
+          : texto
+              .slice(corte + 'PREGUNTAS:'.length)
+              .split('|')
+              .map((p) => p.trim().replace(/^[-–—\d.\s]+/, ''))
+              .filter((p) => p.length > 8)
+              .slice(0, 3);
+
       return json({
-        texto,
+        texto: corte === -1 ? texto : texto.slice(0, corte).trim(),
+        siguientes,
         idioma: 'es',
         fuentes: encontradas.map((r) => ({
           titulo: r.titulo,
