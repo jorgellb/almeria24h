@@ -3,10 +3,12 @@ import React from 'react';
 /**
  * El orbe del asistente.
  *
- * Es la única parte del Modo Servicio que se mueve, y existe para responder a
- * una pregunta que si no queda en el aire: ¿me está escuchando, está pensando
- * o está hablando? Sin una señal así, el lector se queda mirando un panel
- * quieto sin saber si ha pasado algo.
+ * Lleva el icono de la casa grabado en el centro, en blanco, y alrededor los
+ * anillos y el halo. Así el asistente es reconociblemente del periódico —el
+ * mismo dibujo que en la pestaña del navegador— sin perder lo que el orbe
+ * hacía: responder a una pregunta que si no queda en el aire, ¿me está
+ * escuchando, está pensando o está hablando? Poniendo el logo a secas se ganaba
+ * la marca y se perdía el estado, que es justo lo que se pidió antes.
  *
  * Deliberadamente sobrio: una esfera, dos anillos finos y un halo. Nada de
  * caras, ni ojos, ni ondas de colores. Va dentro de un periódico.
@@ -90,8 +92,26 @@ export const Orbe: React.FC<Props> = ({ estado, tamano = 40, className = '' }) =
           </>
         )}
 
+        {/*
+          El icono de la marca, grabado en el centro.
+
+          Va en blanco puro con un filtro y no en su azul original: sobre una
+          esfera azul, el azul del logo desaparecía. Blanco sobre el degradado
+          se lee a los 28 píxeles de la pastilla flotante, que es el tamaño más
+          pequeño en que aparece.
+        */}
+        <image
+          href="/img/logo-actualidad-peque.png"
+          x="30"
+          y="31"
+          width="40"
+          height="40"
+          style={{ filter: 'brightness(0) invert(1)' }}
+          opacity="0.92"
+        />
+
         {/* Reflejo fijo: ancla la esfera y evita que parezca una burbuja. */}
-        <ellipse cx="40" cy="38" rx="9" ry="6" fill="#ffffff" fillOpacity="0.5" />
+        <ellipse cx="37" cy="34" rx="7" ry="4.5" fill="#ffffff" fillOpacity="0.35" />
       </svg>
     </span>
   );

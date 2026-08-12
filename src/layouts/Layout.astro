@@ -76,6 +76,13 @@ const datosDelMedio = {
     <link rel="stylesheet" href="/api/estilos.css" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    {/*
+      El icono de la marca. Va antes que el .ico y que el .svg a propósito: el
+      navegador se queda con el primero que entienda, y así el genérico de Astro
+      sólo aparece donde el PNG no sirva.
+    */}
+    <link rel="icon" type="image/png" sizes="64x64" href="/img/logo-actualidad-peque.png" />
+    <link rel="apple-touch-icon" href="/img/logo-actualidad-peque.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="generator" content={Astro.generator} />
     
