@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
@@ -9,7 +9,9 @@ import Highlight from '@tiptap/extension-highlight';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import Youtube from '@tiptap/extension-youtube';
-import { CharacterCount } from '@tiptap/extensions';
+import { CharacterCount, Placeholder } from '@tiptap/extensions';
+import { TipografiaEspanola } from './tipografia';
+import { useBorrador } from './borrador';
 import {
   Bold, Italic, Underline as UnderlineIcon, Strikethrough, Highlighter,
   Superscript as SuperIcon, Subscript as SubIcon, Code2, RemoveFormatting,
@@ -19,6 +21,7 @@ import {
   // `Youtube` ya no existe: lucide retiró los iconos de marca en la versión 1.
   Link2, Link2Off, Image as ImageIcon, Table as TableIcon, MonitorPlay,
   Undo2, Redo2, Rows3, Columns3, Trash2, Heading1,
+  Maximize2, Minimize2, Code, Newspaper, Search, X, RotateCcw,
 } from 'lucide-react';
 
 /**
@@ -37,9 +40,19 @@ import {
 interface Props {
   value: string;
   onChange: (html: string) => void;
+  /**
+   * Identifica la entrada para guardar su borrador. Con la misma clave para
+   * todas, el texto de una se ofrecería al abrir otra.
+   */
+  borradorClave?: string;
 }
 
-export const EditorVisual: React.FC<Props> = ({ value, onChange }) => {
+export const EditorVisual: React.FC<Props> = ({ value, onChange, borradorClave = 'nueva' }) => {
+  const [pantallaCompleta, setPantallaCompleta] = useState(false);
+  const [verHtml, setVerHtml] = useState(false);
+  const [htmlCrudo, setHtmlCrudo] = useState('');
+  const [buscador, setBuscador] = useState(false);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -79,6 +92,10 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange }) => {
         height: 360,
       }),
       CharacterCount,
+      Placeholder.configure({
+        placeholder: 'Escribe aquí la noticia. Con ## al principio de línea sale un titular de sección, con > una cita, y con - una lista.',
+      }),
+      TipografiaEspanola,
     ],
     content: value,
     immediatelyRender: false, // se renderiza en cliente; evita descuadres
@@ -118,6 +135,25 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange }) => {
     editor.commands.setYoutubeVideo({ src: url });
   }, [editor]);
 
+  const borrador = useBorrador(borradorClave, value);
+
+  /*
+    Pantalla completa sin API del navegador: basta con sacar el editor del
+    flujo y cubrir la ventana. La del navegador esconde la barra de direcciones
+    y algunos teclados de portátil salen de ella con Escape, que es justo la
+    tecla que uno pulsa para cerrar un diálogo del editor.
+  */
+  useEffect(() => {
+    if (!pantallaCompleta) return;
+    const alPulsar = (e: KeyboardEvent) => e.key === 'Escape' && setPantallaCompleta(false);
+    window.addEventListener('keydown', alPulsar);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', alPulsar);
+      document.body.style.overflow = '';
+    };
+  }, [pantallaCompleta]);
+
   const ponerTabla = useCallback(() => {
     if (!editor) return;
     editor
@@ -138,9 +174,17 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange }) => {
   const enTabla = editor.isActive('table');
   const palabras = editor.storage.characterCount?.words?.() ?? 0;
   const caracteres = editor.storage.characterCount?.characters?.() ?? 0;
+  /* 200 palabras por minuto es el ritmo con que se cuenta en prensa. */
+  const minutos = Math.max(1, Math.round(palabras / 200));
 
   return (
-    <div className="rounded-lg border border-zinc-300 dark:border-zinc-700 overflow-hidden">
+    <div
+      className={
+        pantallaCompleta
+          ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-zinc-950'
+          : 'rounded-lg border border-zinc-300 dark:border-zinc-700 overflow-hidden'
+      }
+    >
       <div className="flex flex-wrap items-center gap-0.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5">
         <Boton editor={editor} accion={() => editor.chain().focus().toggleBold().run()} activo="bold" titulo="Negrita">
           <Bold className="w-4 h-4" />
@@ -236,8 +280,34 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange }) => {
         <Boton editor={editor} accion={ponerTabla} activo="table" titulo="Insertar tabla">
           <TableIcon className="w-4 h-4" />
         </Boton>
+        {/*
+          Enlazar a una pieza propia. Es lo que más se hace en un periódico al
+          redactar —«como informamos ayer»— y hasta ahora exigía abrir otra
+          pestaña, buscar la noticia y copiar su dirección a mano.
+        */}
+        <Boton editor={editor} accion={() => setBuscador(true)} titulo="Enlazar a una noticia nuestra">
+          <Newspaper className="w-4 h-4" />
+        </Boton>
 
         <div className="ml-auto flex items-center gap-0.5">
+          <Boton
+            editor={editor}
+            accion={() => {
+              setHtmlCrudo(editor.getHTML());
+              setVerHtml((v) => !v);
+            }}
+            titulo="Ver y editar el HTML"
+          >
+            <Code className="w-4 h-4" />
+          </Boton>
+          <Boton
+            editor={editor}
+            accion={() => setPantallaCompleta((v) => !v)}
+            titulo={pantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          >
+            {pantallaCompleta ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </Boton>
+          <Separador />
           <Boton editor={editor} accion={() => editor.chain().focus().undo().run()} titulo="Deshacer">
             <Undo2 className="w-4 h-4" />
           </Boton>
@@ -246,6 +316,87 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange }) => {
           </Boton>
         </div>
       </div>
+
+      {/* ── Copia recuperada ─────────────────────────────────── */}
+      {borrador.recuperable && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-amber-300/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50 px-3 py-2 text-sm">
+          <RotateCcw className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-400" />
+          <span className="text-amber-900 dark:text-amber-200">
+            Hay una copia sin guardar de {haceCuanto(borrador.recuperable.cuando)}.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              editor.commands.setContent(borrador.recuperable!.html);
+              onChange(borrador.recuperable!.html);
+              borrador.olvidar();
+            }}
+            className="font-bold text-amber-900 dark:text-amber-200 underline"
+          >
+            recuperarla
+          </button>
+          <button
+            type="button"
+            onClick={borrador.descartar}
+            className="text-amber-800/70 dark:text-amber-300/70 hover:underline"
+          >
+            descartar
+          </button>
+        </div>
+      )}
+
+      {/* ── Buscador de noticias propias ─────────────────────── */}
+      {buscador && (
+        <BuscadorDeNoticias
+          onCerrar={() => setBuscador(false)}
+          onElegir={(pieza) => {
+            const href = pieza.tipo === 'entrada' ? `/entrada/${pieza.slug}` : `/noticia/${pieza.slug}`;
+            const cadena = editor.chain().focus();
+            /*
+              Con texto seleccionado se enlaza lo seleccionado; sin nada
+              seleccionado se inserta el titular ya enlazado, que es lo que
+              hace falta para un «como contamos el martes».
+            */
+            if (editor.state.selection.empty) {
+              cadena.insertContent(`<a href="${href}">${pieza.titulo}</a>`).run();
+            } else {
+              cadena.extendMarkRange('link').setLink({ href }).run();
+            }
+            setBuscador(false);
+          }}
+        />
+      )}
+
+      {/* ── HTML a la vista ──────────────────────────────────── */}
+      {verHtml && (
+        <div className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 p-3">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+            HTML del cuerpo. Al aplicar se sustituye todo lo escrito.
+          </p>
+          <textarea
+            value={htmlCrudo}
+            onChange={(e) => setHtmlCrudo(e.target.value)}
+            spellCheck={false}
+            className="w-full h-48 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2 font-mono text-xs"
+          />
+          <div className="mt-2 flex gap-3 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                editor.commands.setContent(htmlCrudo);
+                onChange(editor.getHTML());
+                setVerHtml(false);
+              }}
+              className="text-brand-600"
+            >
+              aplicar
+            </button>
+            <button type="button" onClick={() => setVerHtml(false)} className="text-zinc-500">
+              cancelar
+            </button>
+          </div>
+        </div>
+      )}
 
       {/*
         Los controles de tabla sólo aparecen con el cursor dentro de una. Diez
@@ -306,16 +457,34 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange }) => {
         </div>
       )}
 
-      <EditorContent editor={editor} />
+      {/* En pantalla completa el texto se centra y respira, como al leerlo. */}
+      <div className={pantallaCompleta ? 'flex-1 overflow-y-auto' : undefined}>
+        <div className={pantallaCompleta ? 'max-w-3xl mx-auto py-8' : undefined}>
+          <EditorContent editor={editor} />
+        </div>
+      </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-500">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-500">
         <span>
           <strong className="text-zinc-700 dark:text-zinc-300 tabular-nums">{palabras}</strong>{' '}
           {palabras === 1 ? 'palabra' : 'palabras'} ·{' '}
           <span className="tabular-nums">{caracteres}</span> caracteres
         </span>
-        {/* Ritmo de lectura habitual en prensa: 200 palabras por minuto. */}
-        <span>{Math.max(1, Math.round(palabras / 200))} min de lectura</span>
+        <span>{minutos} min de lectura</span>
+
+        {/*
+          Que se vea que hay copia. Sin esta línea, el guardado automático es
+          un acto de fe: nadie confía en algo que no da señales.
+        */}
+        {borrador.guardadoEn && (
+          <span className="ml-auto text-zinc-400">
+            copia guardada en este navegador a las{' '}
+            {new Date(borrador.guardadoEn).toLocaleTimeString('es-ES', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -353,5 +522,105 @@ const Boton: React.FC<{
     >
       {children}
     </button>
+  );
+};
+
+/* ---------------------------------------------------------------- */
+
+/** «hace 4 minutos», para el aviso de copia recuperable. */
+function haceCuanto(cuando: number): string {
+  const minutos = Math.round((Date.now() - cuando) / 60000);
+  if (minutos < 1) return 'hace unos segundos';
+  if (minutos < 60) return `hace ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}`;
+  const horas = Math.round(minutos / 60);
+  if (horas < 24) return `hace ${horas} ${horas === 1 ? 'hora' : 'horas'}`;
+  const dias = Math.round(horas / 24);
+  return `hace ${dias} ${dias === 1 ? 'día' : 'días'}`;
+}
+
+interface Pieza {
+  tipo: 'noticia' | 'entrada';
+  slug: string;
+  titulo: string;
+  seccion?: string;
+  fecha?: string;
+}
+
+/**
+ * Buscar una pieza del propio diario para enlazarla.
+ *
+ * Pide la lista una sola vez y filtra en el navegador: son ochenta y pico
+ * titulares, así que una consulta por tecleo sería gasto sin ninguna mejora
+ * perceptible.
+ */
+const BuscadorDeNoticias: React.FC<{
+  onElegir: (pieza: Pieza) => void;
+  onCerrar: () => void;
+}> = ({ onElegir, onCerrar }) => {
+  const [piezas, setPiezas] = useState<Pieza[]>([]);
+  const [termino, setTermino] = useState('');
+  const [cargando, setCargando] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/admin/noticias')
+      .then((r) => r.json())
+      .then((d) => setPiezas(Array.isArray(d) ? d : (d.piezas ?? d.noticias ?? [])))
+      .catch(() => setPiezas([]))
+      .finally(() => setCargando(false));
+  }, []);
+
+  const encontradas = useMemo(() => {
+    const t = termino
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    const limpio = (s: string) =>
+      s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const lista = t
+      ? piezas.filter((p) => limpio(p.titulo).includes(t) || limpio(p.seccion ?? '').includes(t))
+      : piezas;
+    return lista.slice(0, 12);
+  }, [piezas, termino]);
+
+  return (
+    <div className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 p-3">
+      <div className="flex items-center gap-2">
+        <Search className="w-4 h-4 text-zinc-400 shrink-0" />
+        <input
+          autoFocus
+          value={termino}
+          onChange={(e) => setTermino(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && onCerrar()}
+          placeholder="Busca una noticia por titular o sección…"
+          className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none"
+        />
+        <button type="button" onClick={onCerrar} aria-label="Cerrar el buscador" className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <ul className="mt-2 max-h-56 overflow-y-auto">
+        {cargando && <li className="py-3 text-sm text-zinc-500">Cargando el archivo…</li>}
+        {!cargando && encontradas.length === 0 && (
+          <li className="py-3 text-sm text-zinc-500">Ninguna pieza coincide.</li>
+        )}
+        {encontradas.map((pieza) => (
+          <li key={`${pieza.tipo}-${pieza.slug}`}>
+            <button
+              type="button"
+              onClick={() => onElegir(pieza)}
+              className="w-full border-b border-zinc-200 dark:border-zinc-800 py-2 text-left last:border-0 hover:text-brand-600"
+            >
+              <span className="block text-sm font-medium leading-snug">{pieza.titulo}</span>
+              <span className="block text-[11px] text-zinc-500">
+                {pieza.tipo === 'entrada' ? 'Entrada propia' : pieza.seccion}
+                {pieza.fecha ? ` · ${new Date(pieza.fecha).toLocaleDateString('es-ES')}` : ''}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 };

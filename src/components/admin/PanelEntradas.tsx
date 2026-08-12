@@ -302,6 +302,11 @@ const Editor: React.FC<{
           <EditorVisual
             value={datos.cuerpoHtml ?? ''}
             onChange={(html) => cambiar({ cuerpoHtml: html })}
+            /*
+              La copia de seguridad se guarda por entrada. Con una clave común,
+              el borrador de una noticia se ofrecería al abrir otra distinta.
+            */
+            borradorClave={datos.id ? String(datos.id) : `nueva-${datos.slug ?? ''}`}
           />
         </div>
 
