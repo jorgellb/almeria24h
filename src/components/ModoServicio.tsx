@@ -406,9 +406,19 @@ export const ModoServicio: React.FC<Props> = ({
         )}
 
         {dictado.error && (
-          <p className="mt-3 border-l-2 pl-3 py-1 text-sm" style={{ borderColor: 'var(--directo)', color: 'var(--directo)' }}>
-            {dictado.error}
-          </p>
+          <div className="mt-3 border-l-2 pl-3 py-1" style={{ borderColor: 'var(--directo)' }}>
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--directo)' }}>
+              {dictado.error}
+            </p>
+            {/*
+              Reintentar aquí mismo. Tras cambiar el permiso en los ajustes del
+              teléfono, obligar a buscar otra vez el botón de hablar es una
+              vuelta de más justo cuando el lector ya ha hecho el trabajo.
+            */}
+            <button onClick={dictado.empezar} className="util-ia mt-1.5" style={{ color: 'var(--azul)' }}>
+              probar otra vez
+            </button>
+          </div>
         )}
 
         {/* ── la respuesta, como una pieza breve ─────────────── */}

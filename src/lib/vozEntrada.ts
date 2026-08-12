@@ -36,6 +36,33 @@ function constructor(): (new () => Reconocedor) | null {
   );
 }
 
+/**
+ * En qué aparato está el lector.
+ *
+ * Importa porque la ruta para reponer el permiso no se parece en nada de un
+ * aparato a otro, y una instrucción que no encaja con lo que uno ve en pantalla
+ * es peor que ninguna: manda a buscar un candado donde hay tres puntos.
+ */
+function aparato(): 'android' | 'ios' | 'escritorio' {
+  if (typeof navigator === 'undefined') return 'escritorio';
+  const ua = navigator.userAgent;
+  if (/android/i.test(ua)) return 'android';
+  if (/iphone|ipad|ipod/i.test(ua) || (/mac/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return 'escritorio';
+}
+
+/** Dónde se repone el permiso del micrófono en cada sitio. */
+function comoDesbloquear(): string {
+  switch (aparato()) {
+    case 'android':
+      return 'toca el candado junto a la dirección › permisos › micrófono › permitir. si ahí no aparece, es que Chrome no tiene micrófono concedido en el móvil: ajustes de Android › aplicaciones › Chrome › permisos › micrófono.';
+    case 'ios':
+      return 'toca «aA» junto a la dirección › ajustes del sitio web › micrófono › permitir. si no aparece, míralo en ajustes del iPhone › Safari.';
+    default:
+      return 'pulsa el icono a la izquierda de la dirección, entra en permisos, pon el micrófono en «permitir» y recarga la página.';
+  }
+}
+
 /** El motivo, dicho de manera que el lector pueda hacer algo al respecto. */
 function explicar(codigo: string): string {
   switch (codigo) {
@@ -122,7 +149,7 @@ async function pedirMicrofono(): Promise<string | null> {
         if (typeof window !== 'undefined' && window.self !== window.top) {
           return 'esta página está dentro de un marco que no permite el micrófono. ábrela en su propia pestaña y vuelve a intentarlo.';
         }
-        return 'el micrófono está bloqueado para esta web. pulsa el icono a la izquierda de la dirección, entra en permisos, pon el micrófono en «permitir» y recarga la página.';
+        return `el micrófono está bloqueado para esta web. ${comoDesbloquear()}`;
       /*
         NotFoundError no siempre significa que falte el aparato. En Windows,
         con el micrófono desactivado en ajustes de privacidad, el navegador
@@ -170,9 +197,7 @@ export function useDictado({ alTerminar }: Opciones) {
     let permiso: any = null;
     const alCambiar = () => {
       if (permiso?.state === 'denied') {
-        setError(
-          'el micrófono está bloqueado para esta web. pulsa el icono a la izquierda de la dirección, entra en permisos y ponlo en «permitir».'
-        );
+        setError(`el micrófono está bloqueado para esta web. ${comoDesbloquear()}`);
       } else {
         setError(null);
       }
