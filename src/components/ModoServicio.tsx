@@ -276,35 +276,46 @@ export const ModoServicio: React.FC<Props> = ({
       className="dial-ia fixed inset-x-2 sm:inset-x-auto sm:right-4 z-40 sm:w-[25rem] max-h-[82vh] flex flex-col rounded-sm border border-[color:var(--filete)] bg-[color:var(--cal)] text-[color:var(--tinta)] shadow-[0_2px_12px_rgba(16,20,28,.14)] overflow-hidden"
       aria-label="Redactor de guardia"
     >
-      {/* ── mancheta ─────────────────────────────────────────── */}
-      <header className="flex items-baseline gap-3 px-4 pt-3.5 pb-2.5">
+      {/*
+        Mancheta. Dos tonos, como el logotipo de la casa: «Actualidad» en tinta
+        y «Almanzora» en azul. El rol baja a la línea de utilidad de abajo: con
+        el nombre completo ya no cabían los dos en la misma línea sin apretarlo
+        todo, y la mancheta es lo que manda.
+      */}
+      <header className="flex items-baseline gap-3 px-4 pt-3.5 pb-2">
         <span className="font-serif-title text-[15px] font-black leading-none tracking-tight">
-          Almería<span className="text-[color:var(--azul)]">24h</span>
+          Actualidad <span className="text-[color:var(--azul)]">Almanzora</span>
         </span>
-        <span className="util-ia flex-1">redactor de guardia</span>
         <button
           onClick={() => setAbierto(false)}
-          className="util-ia hover:text-[color:var(--tinta)] transition-colors"
+          className="util-ia ml-auto hover:text-[color:var(--tinta)] transition-colors"
           aria-label="Cerrar"
         >
           cerrar
         </button>
       </header>
 
-      {/* ── la emisora, siempre presente ─────────────────────── */}
-      <div className="flex items-center gap-2.5 px-4 pb-3 border-b border-[color:var(--filete)]">
-        <span className="font-util text-sm tracking-tight" style={{ fontFamily: 'var(--font-util)' }}>
+      {/*
+        El rol a la izquierda y la emisora a la derecha, en una sola línea.
+
+        «Fuera de antena» se ha caído: con él, los cuatro rótulos no cabían en
+        los 368px útiles del panel y la línea se partía en cuatro trozos. La
+        frecuencia sola ya dice que hay emisora; el estado sólo habla cuando
+        hay algo que decir, y entonces lo hace en rojo.
+      */}
+      <div className="flex items-baseline gap-2.5 px-4 pb-3 border-b border-[color:var(--filete)]">
+        <span className="util-ia">redactor de guardia</span>
+        <span className="ml-auto text-[13px] tracking-tight" style={{ fontFamily: 'var(--font-util)' }}>
           105.6 <span className="util-ia">fm</span>
         </span>
-        <span
-          className="util-ia"
-          style={{ color: isPlaying ? 'var(--directo)' : undefined }}
-        >
-          {isPlaying ? 'en directo' : 'fuera de antena'}
-        </span>
+        {isPlaying && (
+          <span className="util-ia" style={{ color: 'var(--directo)' }}>
+            en directo
+          </span>
+        )}
         {estado !== 'parado' && (
-          <span className="util-ia ml-auto">
-            leyendo {progreso.actual}/{progreso.total}
+          <span className="util-ia">
+            {progreso.actual}/{progreso.total}
           </span>
         )}
       </div>
