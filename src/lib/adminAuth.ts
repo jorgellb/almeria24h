@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import type { APIContext } from 'astro';
-import { env } from './env';
+import { envSecreto } from './env';
 
 /**
  * Sesión del panel de administración.
@@ -15,7 +15,7 @@ export const SESSION_COOKIE = 'a24h_admin';
 const SESSION_MAX_AGE_S = 60 * 60 * 8; // 8 horas
 
 function secret(): string {
-  const value = env('ADMIN_SESSION_SECRET');
+  const value = envSecreto('ADMIN_SESSION_SECRET');
   if (!value || value.length < 16) {
     throw new Error('[auth] ADMIN_SESSION_SECRET falta o es demasiado corto');
   }
@@ -35,9 +35,20 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export function checkPassword(candidate: string): boolean {
-  const expected = env('ADMIN_PASSWORD');
-  if (!expected || expected.length < 8) {
-    throw new Error('[auth] ADMIN_PASSWORD falta o es demasiado corta');
+  const expected = envSecreto('ADMIN_PASSWORD');
+
+  /*
+    Los dos motivos van separados en el registro. Con un solo mensaje, quien
+    mira los logs del servidor no sabe si la variable no ha llegado o si lo que
+    falla es lo que se escribe, que son problemas distintos y se arreglan en
+    sitios distintos. La contraseña no se escribe nunca; su longitud sí, porque
+    delata al instante unas comillas o un espacio de más.
+  */
+  if (!expected) {
+    throw new Error('[auth] ADMIN_PASSWORD no ha llegado al servidor');
+  }
+  if (expected.length < 8) {
+    throw new Error(`[auth] ADMIN_PASSWORD sólo tiene ${expected.length} caracteres`);
   }
   /*
     Se comparan los HMAC y no las contraseñas.
@@ -48,7 +59,21 @@ export function checkPassword(candidate: string): boolean {
     revela cuántos caracteres tiene la contraseña, que es justo por donde se
     empieza a adivinarla. Los resúmenes miden siempre lo mismo.
   */
-  return safeEqual(sign(candidate), sign(expected));
+  /*
+    Se recorta lo que llega escrito: el teclado del móvil añade un espacio al
+    final al autocompletar, y un gestor de contraseñas puede arrastrar otro al
+    pegar. Ninguno de los dos es la contraseña.
+  */
+  const escrito = candidate.trim();
+  const coincide = safeEqual(sign(escrito), sign(expected));
+
+  if (!coincide) {
+    console.warn(
+      `[auth] contraseña incorrecta (esperada de ${expected.length} caracteres, recibida de ${escrito.length})`
+    );
+  }
+
+  return coincide;
 }
 
 export function createSessionValue(): string {
