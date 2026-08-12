@@ -27,6 +27,13 @@
   --font-serif-title: "Playfair Display", Georgia, serif;
   --font-news-body: "Merriweather", Georgia, serif;
   --font-sans: "Inter", system-ui, sans-serif;
+  /*
+    Mono de utilidad: frecuencia, municipio, cabecera, fecha y numeración de
+    fuentes en el asistente. Es el detalle que cose la parte de imprenta con la
+    parte de emisora; con la sans corriente esos rótulos se leen como interfaz
+    de aplicación y no como los de un receptor de radio.
+  */
+  --font-util: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -618,4 +625,69 @@
     animation: none;
   }
   .entra { opacity: 1; transform: none; }
+}
+
+/*
+  Asistente: el lenguaje del dial.
+
+  Los siete colores del encargo, aquí como variables para que el panel no
+  dependa de la paleta general del diario. En modo noche cambian el papel y la
+  tinta; los acentos son los mismos.
+*/
+.dial-ia {
+  --cal:      #F6F7F4;
+  --tinta:    #10141C;
+  --levante:  #79818C;
+  --azul:     #005AC0;
+  --ocre:     #C2691A;
+  --directo:  #D93025;
+  --filete:   #E1E3DE;
+}
+
+:where(html.dark) .dial-ia {
+  --cal:     #0C0F14;
+  --tinta:   #E8EAE5;
+  --levante: #8B939D;
+  --filete:  #232830;
+}
+
+/* Versalitas de utilidad: frecuencia, municipio, cabecera, fecha, numeración. */
+.util-ia {
+  font-family: var(--font-util);
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--levante);
+}
+
+/* Frase anclada a su fuente. El vínculo en los dos sentidos es el diseño. */
+.frase-ia {
+  cursor: default;
+  padding-bottom: 1px;
+  transition: box-shadow 0.16s ease;
+}
+
+.frase-ia:hover,
+.frase-ia.activa {
+  box-shadow: inset 0 -1px 0 var(--azul);
+}
+
+.frase-ia sup {
+  font-family: var(--font-util);
+  font-size: 0.5625rem;
+  color: var(--ocre);
+  margin-left: 0.15em;
+}
+
+/* Aguja de la sintonía: se engorda y se pone azul al enlazarse con su frase. */
+.aguja-ia {
+  background: var(--levante);
+  transition: background 0.16s ease, height 0.16s ease;
+}
+
+.sintonia-ia.activa .aguja-ia { background: var(--azul); height: 2px; }
+.sintonia-ia.activa .titular-ia { color: var(--azul); }
+
+@media (prefers-reduced-motion: reduce) {
+  .frase-ia, .aguja-ia { transition: none; }
 }

@@ -154,11 +154,18 @@ export const POST: APIRoute = async ({ request }) => {
         texto: corte === -1 ? texto : texto.slice(0, corte).trim(),
         siguientes,
         idioma: 'es',
+        /*
+          El municipio y la cabecera de origen viajan con cada fuente. En este
+          periódico eso no es letra pequeña: son dos cabeceras distintas y la
+          proximidad es lo que hace útil la respuesta. La sección de una noticia
+          ingerida ya es el municipio o el tema concreto.
+        */
         fuentes: encontradas.map((r) => ({
           titulo: r.titulo,
           href: r.href,
           fecha: r.fecha ? r.fecha.slice(0, 10) : null,
           seccion: r.seccion,
+          cabecera: r.origen,
         })),
       });
     } catch (error) {
