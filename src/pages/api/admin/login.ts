@@ -52,9 +52,18 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   try {
     ok = checkPassword(password);
   } catch (error) {
-    // Falta configuración del servidor; no es culpa de quien entra.
-    console.error('[admin/login]', (error as Error).message);
-    return json({ error: 'El panel no está configurado' }, 500);
+    /*
+      Falta configuración del servidor; no es culpa de quien entra.
+
+      El motivo se dice también en pantalla, y no sólo en el registro. «El panel
+      no está configurado» obliga a quien administra a entrar en los logs del
+      servidor para averiguar cuál de las tres variables falla, y desde el móvil
+      eso no se hace. Lo que se cuenta es qué falta —nunca su valor—, y a quien
+      no tenga la contraseña no le sirve de nada saberlo: tampoco iba a entrar.
+    */
+    const motivo = (error as Error).message.replace('[auth] ', '');
+    console.error('[admin/login]', motivo);
+    return json({ error: `El panel no está configurado: ${motivo}` }, 500);
   }
 
   if (!ok) {
