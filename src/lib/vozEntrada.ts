@@ -81,6 +81,35 @@ async function pedirMicrofono(): Promise<string | null> {
     return null;
   } catch (error) {
     const nombre = (error as DOMException)?.name ?? '';
+    const detalle = (error as DOMException)?.message ?? '';
+
+    /*
+      Quién ha dicho que no: el navegador o el sistema.
+
+      Es la confusión más cara de este trámite. Cuando Windows tiene cerrado el
+      micrófono para las aplicaciones, Chrome deniega igual que si el lector
+      hubiera pulsado «bloquear», y el aviso lo manda al candado, donde no hay
+      nada que arreglar porque el permiso del navegador está intacto.
+
+      Se distingue por dos señales: Chrome añade «by system» al motivo, y el
+      permiso del propio navegador sigue concedido o sin decidir. Con
+      cualquiera de las dos, el problema está fuera del navegador.
+    */
+    if (nombre === 'NotAllowedError') {
+      let permisoDelNavegador = '';
+      try {
+        permisoDelNavegador = (
+          await navigator.permissions.query({ name: 'microphone' as PermissionName })
+        ).state;
+      } catch {
+        /* Navegador que no sabe responder: se decide sólo con el motivo. */
+      }
+
+      if (/system|policy/i.test(detalle) || permisoDelNavegador === 'granted') {
+        return 'el micrófono lo tiene cerrado el sistema, no esta web. en Windows: ajustes › privacidad y seguridad › micrófono, y activa el acceso para las aplicaciones y para las de escritorio.';
+      }
+    }
+
     switch (nombre) {
       /*
         Denegado. Puede ser el lector, pero también un marco: dentro de un
