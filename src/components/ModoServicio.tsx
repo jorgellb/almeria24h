@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { recogerArticulo, trocearTexto, useLocutor } from '../lib/voz';
-import { useDictado } from '../lib/vozEntrada';
 import { EJEMPLOS, interpretar } from '../lib/asistente/ordenes';
 import { useRadio } from '../lib/radioStore';
 
@@ -233,7 +232,6 @@ export const ModoServicio: React.FC<Props> = ({
     [ambito, leerNoticia, moverTamano, parar, pedir]
   );
 
-  const dictado = useDictado({ alTerminar: atender });
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
@@ -380,11 +378,14 @@ export const ModoServicio: React.FC<Props> = ({
                 </span>
               </div>
 
-              {dictado.soportado && !dictado.error && (
-                <p className="util-ia mt-3.5 leading-relaxed normal-case tracking-normal">
-                  o dime «{EJEMPLOS[0]}», «{EJEMPLOS[1]}» o «{EJEMPLOS[2]}»
-                </p>
-              )}
+              {/*
+                El campo de abajo no es sólo para preguntar: también entiende
+                órdenes escritas. Sin decirlo, nadie escribe «léemela» a una
+                caja que pone «pregunta sobre esta pieza».
+              */}
+              <p className="util-ia mt-3.5 leading-relaxed normal-case tracking-normal">
+                o escribe «{EJEMPLOS[0]}», «{EJEMPLOS[1]}» o «{EJEMPLOS[2]}»
+              </p>
             </>
           )
         )}
@@ -405,34 +406,6 @@ export const ModoServicio: React.FC<Props> = ({
           </p>
         )}
 
-        {dictado.error && (
-          <div className="mt-3 border-l-2 pl-3 py-1" style={{ borderColor: 'var(--directo)' }}>
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--directo)' }}>
-              {dictado.error}
-            </p>
-            {/*
-              Reintentar aquí mismo. Tras cambiar el permiso en los ajustes del
-              teléfono, obligar a buscar otra vez el botón de hablar es una
-              vuelta de más justo cuando el lector ya ha hecho el trabajo.
-            */}
-            <span className="mt-1.5 flex items-baseline gap-3">
-              <button onClick={dictado.empezar} className="util-ia" style={{ color: 'var(--azul)' }}>
-                probar otra vez
-              </button>
-              {/*
-                El motivo técnico, en cuerpo diminuto. No es para el lector: es
-                para que quien tenga que arreglarlo sepa qué ha dicho el
-                navegador en vez de deducirlo del texto en cristiano. Cabe en el
-                registro de esta interfaz, donde los rótulos ya son de mono.
-              */}
-              {dictado.motivo && (
-                <span className="util-ia normal-case" style={{ fontSize: '9px', opacity: 0.7 }}>
-                  {dictado.motivo}
-                </span>
-              )}
-            </span>
-          </div>
-        )}
 
         {/* ── la respuesta, como una pieza breve ─────────────── */}
         {respuesta && !ocupado && (
@@ -570,17 +543,6 @@ export const ModoServicio: React.FC<Props> = ({
             placeholder={ambito === 'diario' ? 'pregunta al archivo…' : 'pregunta sobre esta pieza…'}
             className="flex-1 min-w-0 bg-transparent font-serif-title text-lg focus:outline-none placeholder:text-[color:var(--levante)] placeholder:font-normal"
           />
-          {dictado.soportado && (
-            <button
-              type="button"
-              onClick={dictado.estado === 'escuchando' ? dictado.parar : dictado.empezar}
-              disabled={dictado.estado === 'permiso'}
-              className="util-ia"
-              style={{ color: dictado.estado === 'escuchando' ? 'var(--directo)' : 'var(--azul)' }}
-            >
-              {dictado.estado === 'escuchando' ? 'te escucho' : dictado.estado === 'permiso' ? 'permiso…' : 'hablar'}
-            </button>
-          )}
           <button
             type="submit"
             disabled={!escrito.trim() || ocupado}
@@ -591,11 +553,6 @@ export const ModoServicio: React.FC<Props> = ({
           </button>
         </form>
 
-        {dictado.estado === 'escuchando' && (
-          <p className="mt-2 font-serif-title text-sm italic text-[color:var(--levante)]">
-            {dictado.parcial || '…'}
-          </p>
-        )}
       </div>
     </section>
   );

@@ -1,10 +1,12 @@
 /**
  * Qué ha querido decir el lector.
  *
- * El asistente se maneja hablando, y hablando nadie dice «acción: traducir,
- * idioma: inglés»: dice «pónmelo en inglés» o «léemela». Sin esto, cualquier
- * orden acababa tratada como una pregunta y el modelo contestaba explicando en
- * vez de hacer.
+ * Nadie escribe «acción: traducir, idioma: inglés»: escribe «ponla en inglés»
+ * o «léemela». Sin esto, cualquier orden acabaría tratada como una pregunta y
+ * el modelo contestaría explicando en vez de hacer.
+ *
+ * Se escribe: el dictado por voz se retiró, y el campo de texto es ahora la
+ * única entrada. La salida sí sigue siendo hablada cuando el lector lo pide.
  *
  * Se resuelve aquí, en el navegador y sin coste: reconocer «para» no merece una
  * llamada a un modelo de lenguaje. Lo que no encaja en ninguna orden se manda
@@ -85,7 +87,7 @@ export function interpretar(dicho: string): Orden {
   return { tipo: 'preguntar', consulta: dicho };
 }
 
-/** Lo que se le enseña al lector como ejemplos de lo que puede decir. */
+/** Lo que se le enseña al lector como ejemplos de lo que puede escribir. */
 export const EJEMPLOS = [
   'Léemela',
   'Explícamela fácil',
