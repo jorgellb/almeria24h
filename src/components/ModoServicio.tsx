@@ -265,11 +265,11 @@ export const ModoServicio: React.FC<Props> = ({
           lector puede cerrar el panel y seguir viendo que le están leyendo.
         */
         style={{ bottom: SOBRE_LA_RADIO }}
-        className="fixed right-4 z-40 inline-flex items-center gap-2.5 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm py-2 pl-2 pr-4 shadow-xl shadow-brand-950/15 ring-1 ring-zinc-900/10 dark:ring-white/10 hover:ring-brand-600/40 transition-all"
+        className="fixed right-4 z-40 inline-flex items-center gap-2.5 rounded-full bg-[#0b1220]/95 backdrop-blur-md py-2 pl-2 pr-4 shadow-2xl shadow-[#01142e]/40 ring-1 ring-white/12 hover:ring-sky-300/40 transition-all"
         aria-label="Abrir el Modo Servicio: escuchar, agrandar la letra, traducir o preguntar"
       >
         <Orbe estado={estadoOrbe} tamano={30} />
-        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-700 dark:text-zinc-200">
+        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-100">
           {hablando ? 'Leyendo…' : 'Modo Servicio'}
         </span>
       </button>
@@ -279,7 +279,7 @@ export const ModoServicio: React.FC<Props> = ({
   return (
     <div
       style={{ bottom: SOBRE_LA_RADIO }}
-      className="fixed inset-x-0 sm:inset-x-auto sm:right-4 z-40 sm:w-[23.5rem] max-h-[82vh] sm:max-h-[34rem] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl shadow-2xl shadow-brand-950/25 ring-1 ring-zinc-900/10 dark:ring-white/10 overflow-hidden"
+      className="fixed inset-x-0 sm:inset-x-auto sm:right-4 z-40 sm:w-[23.5rem] max-h-[82vh] sm:max-h-[34rem] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#0b1220]/96 text-sky-50 backdrop-blur-xl shadow-2xl shadow-[#01142e]/50 ring-1 ring-white/12 overflow-hidden"
       role="dialog"
       aria-label="Modo Servicio"
     >
@@ -287,13 +287,14 @@ export const ModoServicio: React.FC<Props> = ({
       <header className="relative flex items-center gap-3 px-4 py-3.5">
         {/* Velo azulado muy leve: separa la cabecera sin una línea dura. */}
         <span
-          className="absolute inset-0 bg-linear-to-b from-brand-600/8 to-transparent"
+          className="absolute inset-0"
+          style={{ background: "radial-gradient(120% 140% at 12% 0%, rgba(10,77,163,0.55) 0%, transparent 70%)" }}
           aria-hidden="true"
         />
         <Orbe estado={estadoOrbe} tamano={38} className="relative" />
         <span className="relative min-w-0 flex-1">
-          <span className="block text-sm font-black leading-tight">Modo Servicio</span>
-          <span className="block text-[11px] text-zinc-500 truncate">
+          <span className="block text-sm font-black leading-tight text-white">Modo Servicio</span>
+          <span className="block text-[11px] text-sky-300/70 truncate">
             {dictando
               ? 'Te escucho…'
               : cargando
@@ -307,7 +308,7 @@ export const ModoServicio: React.FC<Props> = ({
         </span>
         <button
           onClick={() => setAbierto(false)}
-          className="relative p-1.5 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+          className="relative p-1.5 rounded-full text-sky-200/60 hover:text-white hover:bg-white/10 transition-colors"
           aria-label="Cerrar"
         >
           <X className="w-5 h-5" />
@@ -319,7 +320,7 @@ export const ModoServicio: React.FC<Props> = ({
           <div>
             <button
               onClick={() => setVista('inicio')}
-              className="mb-2.5 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-zinc-500 hover:text-brand-600"
+              className="mb-2.5 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-sky-300/70 hover:text-white"
             >
               <ChevronLeft className="w-3.5 h-3.5" /> Volver
             </button>
@@ -329,7 +330,7 @@ export const ModoServicio: React.FC<Props> = ({
                   key={idioma.codigo}
                   onClick={() => pedir('traducir', { idioma: idioma.codigo }, idioma.nombre)}
                   disabled={cargando !== null}
-                  className="flex items-center gap-2 rounded-xl bg-zinc-100/70 dark:bg-zinc-900 px-3 py-2.5 text-sm font-semibold ring-1 ring-transparent hover:ring-brand-600/40 hover:text-brand-600 disabled:opacity-50 transition-all"
+                  className="flex items-center gap-2 rounded-xl bg-white/6 px-3 py-2.5 text-sm font-semibold text-sky-50 ring-1 ring-white/10 hover:ring-sky-300/50 hover:bg-white/10 disabled:opacity-50 transition-all"
                 >
                   <span aria-hidden="true">{idioma.bandera}</span>
                   {idioma.nombre}
@@ -345,7 +346,7 @@ export const ModoServicio: React.FC<Props> = ({
                 {leyendo !== 'noticia' || estado === 'parado' ? (
                   <button
                     onClick={leerNoticia}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-700 shadow-lg shadow-brand-600/20 transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-lg shadow-brand-600/30 ring-1 ring-sky-300/25 hover:brightness-110 transition-all" style={{ background: 'linear-gradient(135deg, #0a63d6 0%, #005ac0 55%, #00347a 100%)' }}
                   >
                     <Headphones className="w-4 h-4" />
                     Escuchar la noticia
@@ -354,7 +355,7 @@ export const ModoServicio: React.FC<Props> = ({
                   <>
                     <button
                       onClick={alternarPausa}
-                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-700 transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-lg shadow-brand-600/30 ring-1 ring-sky-300/25 hover:brightness-110 transition-all" style={{ background: 'linear-gradient(135deg, #0a63d6 0%, #005ac0 55%, #00347a 100%)' }}
                     >
                       {estado === 'leyendo' ? (
                         <>
@@ -369,7 +370,7 @@ export const ModoServicio: React.FC<Props> = ({
                     <button
                       onClick={parar}
                       aria-label="Detener la lectura"
-                      className="rounded-xl bg-zinc-100 dark:bg-zinc-900 px-3.5 py-3 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+                      className="rounded-xl bg-white/8 ring-1 ring-white/10 px-3.5 py-3 text-sky-100 hover:bg-white/15 transition-colors"
                     >
                       <Square className="w-4 h-4" />
                     </button>
@@ -396,8 +397,8 @@ export const ModoServicio: React.FC<Props> = ({
             </div>
 
             {/* ---------- tamaño de letra ---------- */}
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-100/70 dark:bg-zinc-900 px-3 py-2">
-              <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-white/6 ring-1 ring-white/10 px-3 py-2">
+              <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-sky-300/70">
                 <Type className="w-3.5 h-3.5" />
                 Tamaño de letra
               </span>
@@ -435,22 +436,22 @@ export const ModoServicio: React.FC<Props> = ({
         )}
 
         {cargando && (
-          <p className="flex items-center gap-2 rounded-xl bg-zinc-100/70 dark:bg-zinc-900 px-3 py-3 text-sm text-zinc-500">
+          <p className="flex items-center gap-2 rounded-xl bg-white/6 ring-1 ring-white/10 px-3 py-3 text-sm text-sky-200/80">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             {cargando}…
           </p>
         )}
 
         {error && (
-          <p className="rounded-xl bg-red-50 dark:bg-red-950/40 px-3 py-2.5 text-sm text-red-800 dark:text-red-300">
+          <p className="rounded-xl bg-red-500/12 ring-1 ring-red-400/30 px-3 py-2.5 text-sm text-red-200">
             {error}
           </p>
         )}
 
         {respuesta && !cargando && (
-          <div className="rounded-2xl bg-linear-to-b from-brand-600/8 to-transparent ring-1 ring-brand-600/15 p-3.5">
+          <div className="rounded-2xl bg-white/6 ring-1 ring-sky-300/20 p-3.5">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-brand-600 dark:text-brand-500">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-300">
                 <Sparkles className="w-3.5 h-3.5" />
                 {respuesta.titulo}
               </span>
@@ -458,7 +459,7 @@ export const ModoServicio: React.FC<Props> = ({
                 (leyendo === 'respuesta' && estado !== 'parado' ? (
                   <button
                     onClick={parar}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-200 dark:bg-zinc-800 px-2.5 py-1.5 text-[11px] font-bold"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 ring-1 ring-white/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-100"
                   >
                     <Square className="w-3 h-3" /> Parar
                   </button>
@@ -472,7 +473,7 @@ export const ModoServicio: React.FC<Props> = ({
                 ))}
             </div>
 
-            <p className="text-sm leading-relaxed whitespace-pre-line text-zinc-800 dark:text-zinc-200">
+            <p className="text-sm leading-relaxed whitespace-pre-line text-sky-50/90">
               {respuesta.texto}
             </p>
 
@@ -482,17 +483,17 @@ export const ModoServicio: React.FC<Props> = ({
               puede ir a comprobar a la pieza firmada por la redacción.
             */}
             {respuesta.fuentes && respuesta.fuentes.length > 0 && (
-              <ul className="mt-3 pt-2.5 border-t border-brand-600/15 space-y-1.5">
+              <ul className="mt-3 pt-2.5 border-t border-white/10 space-y-1.5">
                 {respuesta.fuentes.map((fuente, i) => (
                   <li key={fuente.href} className="flex gap-2 text-[11px] leading-snug">
-                    <span className="shrink-0 font-black tabular-nums text-brand-600 dark:text-brand-500">
+                    <span className="shrink-0 font-black tabular-nums text-sky-300">
                       [{i + 1}]
                     </span>
                     <a href={fuente.href} className="min-w-0 hover:underline">
-                      <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
+                      <span className="block font-semibold text-sky-50/90">
                         {fuente.titulo}
                       </span>
-                      <span className="block text-zinc-400">
+                      <span className="block text-sky-300/45">
                         {fuente.seccion}
                         {fuente.fecha ? ` · ${fuente.fecha.split('-').reverse().join('/')}` : ''}
                       </span>
@@ -506,7 +507,7 @@ export const ModoServicio: React.FC<Props> = ({
               Obligatorio decirlo, y además es lo honrado: el lector tiene que
               saber que esto no lo ha escrito un redactor.
             */}
-            <p className="mt-3 pt-2 border-t border-brand-600/15 text-[10px] leading-snug text-zinc-400">
+            <p className="mt-3 pt-2 border-t border-white/10 text-[10px] leading-snug text-sky-300/45">
               Generado automáticamente a partir de esta noticia. Ante cualquier
               duda, manda el texto original.
             </p>
@@ -515,12 +516,12 @@ export const ModoServicio: React.FC<Props> = ({
       </div>
 
       {/* ---------- preguntar ---------- */}
-      <div className="border-t border-zinc-200/70 dark:border-zinc-800 px-3 pt-2.5">
+      <div className="border-t border-white/10 px-3 pt-2.5">
         {/*
           Dónde buscar. Dos pestañas y no un desplegable: son dos, y así se ve
           de un golpe en cuál está el lector antes de escribir la pregunta.
         */}
-        <div className="inline-flex rounded-lg bg-zinc-100 dark:bg-zinc-900 p-0.5 text-[11px] font-bold">
+        <div className="inline-flex rounded-lg bg-white/6 ring-1 ring-white/10 p-0.5 text-[11px] font-bold">
           {(
             [
               ['esta', 'Esta noticia'],
@@ -534,8 +535,8 @@ export const ModoServicio: React.FC<Props> = ({
               aria-pressed={ambito === valor}
               className={`px-2.5 py-1 rounded-md transition-colors ${
                 ambito === valor
-                  ? 'bg-white dark:bg-zinc-800 text-brand-600 dark:text-brand-500 shadow-sm'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  ? 'bg-sky-300/20 text-white shadow-sm ring-1 ring-sky-300/30'
+                  : 'text-sky-300/60 hover:text-sky-100'
               }`}
             >
               {rotulo}
@@ -553,7 +554,7 @@ export const ModoServicio: React.FC<Props> = ({
               ? 'Busca en todo lo publicado…'
               : 'Pregunta sobre esta noticia…'
           }
-          className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none placeholder:text-zinc-400"
+          className="flex-1 min-w-0 bg-transparent text-sm text-sky-50 focus:outline-none placeholder:text-sky-300/40"
         />
         {hayDictado && (
           <button
@@ -563,7 +564,7 @@ export const ModoServicio: React.FC<Props> = ({
             className={`p-2 rounded-lg transition-colors ${
               dictando
                 ? 'bg-brand-600 text-white'
-                : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                : 'text-sky-300/70 hover:bg-white/10 hover:text-white'
             }`}
           >
             <Mic className="w-4 h-4" />
@@ -592,14 +593,14 @@ const Accion: React.FC<{
   <button
     onClick={onClick}
     disabled={ocupado}
-    className="group flex flex-col items-start gap-1.5 rounded-xl bg-zinc-100/70 dark:bg-zinc-900 px-3 py-2.5 text-left ring-1 ring-transparent hover:ring-brand-600/40 disabled:opacity-50 transition-all"
+    className="group flex flex-col items-start gap-1.5 rounded-xl bg-white/6 px-3 py-2.5 text-left ring-1 ring-white/10 hover:ring-sky-300/45 hover:bg-white/10 disabled:opacity-50 transition-all"
   >
-    <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-brand-600/10 text-brand-600 dark:text-brand-500 group-hover:bg-brand-600 group-hover:text-white transition-colors">
+    <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-sky-300/12 text-sky-300 group-hover:bg-sky-300 group-hover:text-[#01142e] transition-colors">
       {icono}
     </span>
     <span className="min-w-0">
-      <span className="block text-[13px] font-bold leading-tight">{titulo}</span>
-      <span className="block text-[10px] text-zinc-500">{nota}</span>
+      <span className="block text-[13px] font-bold leading-tight text-sky-50">{titulo}</span>
+      <span className="block text-[10px] text-sky-300/55">{nota}</span>
     </span>
   </button>
 );

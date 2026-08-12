@@ -5,9 +5,17 @@ import { diaSemana, diasDelMes, nombreMes, type Evento } from '../../lib/eventos
   Calendario del mes.
 
   Se pinta entero en el servidor: son treinta casillas y un puñado de enlaces,
-  no hace falta ni un byte de JavaScript. Cada día con algo programado es un
-  enlace al listado de abajo, así que sirve para lo que sirve un calendario en
-  la pared: mirar el mes de un vistazo y saltar al día que interesa.
+  no hace falta ni un byte de JavaScript. Cada día en que empieza algo es un
+  enlace al listado, así que sirve para lo que sirve un calendario en la pared:
+  mirar el mes de un vistazo y saltar al día que interesa.
+
+  Sobre el diseño: fondo azul noche, el mismo de la cabecera, para que el
+  calendario se lea como una pieza del conjunto y no como un recuadro pegado.
+  Nada de casillas rellenas de azul plano —eso pesaba mucho y convertía el mes
+  en un tablero de ajedrez—: el día con acto lleva una ficha traslúcida con
+  filete, y lo que dura varios días se dibuja como una barra continua por
+  debajo de los números, que es como se entiende de un golpe que las fiestas
+  van del 27 al 31.
 */
 interface Props {
   anio: number;
@@ -20,103 +28,165 @@ const { anio, mes, eventos, hoy } = Astro.props;
 
 const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
+const clave = (d: number) =>
+  `${anio}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
 /*
   Dos cuentas distintas y no una.
 
-  `empiezan` son los eventos que arrancan ese día, que son los únicos que
-  tienen entrada propia en el listado de abajo. `ocupados` incluye además los
-  días de en medio de algo que dura una semana.
-
-  Se separan porque el calendario enlaza al listado: marcando los 46 días que
-  ocupan estos nueve eventos, la mitad de las casillas apuntaría a un ancla que
-  no existe y el lector se quedaría donde estaba sin entender por qué.
+  `empiezan` son los actos que arrancan ese día, los únicos con entrada propia
+  en el listado. `ocupados` incluye además los días de en medio. Se separan
+  porque el calendario enlaza al listado: marcando los 46 días que ocupan nueve
+  eventos, la mitad de las casillas apuntaría a un ancla que no existe.
 */
 const empiezan = new Map<string, number>();
 const ocupados = new Set<string>();
+const total = diasDelMes(anio, mes);
 
 for (const evento of eventos) {
   empiezan.set(evento.dia, (empiezan.get(evento.dia) ?? 0) + 1);
-
   const hasta = evento.diaFin ?? evento.dia;
-  for (let d = 1; d <= diasDelMes(anio, mes); d++) {
-    const clave = `${anio}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    if (clave >= evento.dia && clave <= hasta) ocupados.add(clave);
+  for (let d = 1; d <= total; d++) {
+    const dia = clave(d);
+    if (dia >= evento.dia && dia <= hasta) ocupados.add(dia);
   }
 }
 
-const primerDia = `${anio}-${String(mes).padStart(2, '0')}-01`;
-const huecosIniciales = diaSemana(primerDia);
-const total = diasDelMes(anio, mes);
+const huecosIniciales = diaSemana(clave(1));
 
-const casillas: Array<{ clave: string; numero: number } | null> = [
+const casillas: Array<{ dia: string; numero: number } | null> = [
   ...Array.from({ length: huecosIniciales }, () => null),
-  ...Array.from({ length: total }, (_, i) => ({
-    clave: `${anio}-${String(mes).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`,
-    numero: i + 1,
-  })),
+  ...Array.from({ length: total }, (_, i) => ({ dia: clave(i + 1), numero: i + 1 })),
 ];
+
+/** Barra de continuidad: se estira hacia el vecino cuando también está ocupado. */
+function barra(indice: number, dia: string) {
+  if (!ocupados.has(dia)) return null;
+  const columna = indice % 7;
+  const anterior = casillas[indice - 1];
+  const siguiente = casillas[indice + 1];
+  return {
+    izquierda: columna > 0 && anterior && ocupados.has(anterior.dia) ? '-4px' : '6px',
+    derecha: columna < 6 && siguiente && ocupados.has(siguiente.dia) ? '-4px' : '6px',
+    // Redondea sólo por donde la racha empieza o acaba.
+    inicio: !(anterior && ocupados.has(anterior.dia)) || columna === 0,
+    fin: !(siguiente && ocupados.has(siguiente.dia)) || columna === 6,
+  };
+}
+
+const citas = eventos.length;
 ---
 
-<div class="rounded-2xl border border-sky-200/70 dark:border-sky-900/50 bg-linear-to-b from-sky-50 to-white dark:from-sky-950/30 dark:to-zinc-950 p-4 sm:p-5">
-  <p class="mb-4 font-serif-title text-lg font-black capitalize text-[#02224d] dark:text-sky-200">
-    {nombreMes(mes)} <span class="text-sky-500/70 font-bold">{anio}</span>
-  </p>
+<div
+  class="relative overflow-hidden rounded-2xl p-5 shadow-xl shadow-[#01142e]/25 ring-1 ring-white/10"
+  style="background: radial-gradient(130% 120% at 20% 0%, #0a4da3 0%, #02224d 52%, #01142e 100%);"
+>
+  <!-- Halo tenue en la esquina: da profundidad sin dibujar nada encima. -->
+  <span
+    class="pointer-events-none absolute -top-16 -right-10 w-44 h-44 rounded-full"
+    style="background: radial-gradient(circle, rgba(159,203,255,0.20) 0%, transparent 70%);"
+    aria-hidden="true"></span>
 
-  <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
-    {DIAS.map((letra) => (
-      <span class="text-center text-[10px] font-bold uppercase tracking-wide text-sky-600/70 dark:text-sky-400/70 pb-1">
+  <header class="relative flex items-baseline justify-between gap-3 mb-4">
+    <p class="font-serif-title text-xl font-black capitalize text-white leading-none">
+      {nombreMes(mes)}
+      <span class="ml-1 text-sky-300/60 font-bold">{anio}</span>
+    </p>
+    <span class="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300/70 whitespace-nowrap">
+      {citas} {citas === 1 ? 'cita' : 'citas'}
+    </span>
+  </header>
+
+  <div class="relative grid grid-cols-7 gap-1.5 mb-1.5">
+    {DIAS.map((letra, i) => (
+      <span
+        class:list={[
+          'text-center text-[10px] font-bold uppercase tracking-[0.12em] pb-2',
+          i > 4 ? 'text-sky-300/35' : 'text-sky-300/65',
+        ]}
+      >
         {letra}
       </span>
     ))}
+  </div>
 
-    {casillas.map((casilla) => {
+  <!-- Filete que separa la cabecera de la rejilla, desvanecido en los extremos. -->
+  <span
+    class="relative block h-px mb-2"
+    style="background: linear-gradient(90deg, transparent, rgba(159,203,255,0.28), transparent);"
+    aria-hidden="true"></span>
+
+  <div class="relative grid grid-cols-7 gap-1.5">
+    {casillas.map((casilla, indice) => {
       if (!casilla) return <span aria-hidden="true"></span>;
 
-      const cuantos = empiezan.get(casilla.clave) ?? 0;
-      const esHoy = casilla.clave === hoy;
+      const arranca = empiezan.get(casilla.dia) ?? 0;
+      const esHoy = casilla.dia === hoy;
+      const finde = indice % 7 > 4;
+      const linea = barra(indice, casilla.dia);
 
-      /* Día en que empieza algo: ficha azul y enlace al listado. */
-      if (cuantos > 0) {
+      const contenido = (
+        <>
+          {/* La barra va detrás del número y cose los días de una misma racha. */}
+          {linea && (
+            <span
+              class:list={[
+                'absolute bottom-1 h-[3px] bg-sky-300/45',
+                linea.inicio && 'rounded-l-full',
+                linea.fin && 'rounded-r-full',
+              ]}
+              style={`left:${linea.izquierda};right:${linea.derecha}`}
+              aria-hidden="true"></span>
+          )}
+          <span class="relative tabular-nums">{casilla.numero}</span>
+        </>
+      );
+
+      if (arranca > 0) {
         return (
           <a
-            href={`#dia-${casilla.clave}`}
-            title={`${cuantos} ${cuantos === 1 ? 'evento' : 'eventos'}`}
+            href={`#dia-${casilla.dia}`}
+            title={`${arranca} ${arranca === 1 ? 'acto' : 'actos'}`}
             class:list={[
-              'relative aspect-square flex flex-col items-center justify-center rounded-lg bg-brand-600 text-white font-bold tabular-nums text-sm hover:bg-brand-700 transition-colors',
-              esHoy && 'ring-2 ring-offset-2 ring-amber-400 dark:ring-offset-zinc-950',
+              'group relative aspect-square flex items-center justify-center rounded-xl text-sm font-bold text-white',
+              'bg-white/12 ring-1 ring-sky-200/35 shadow-lg shadow-[#01142e]/40',
+              'hover:bg-white/20 hover:ring-sky-200/70 transition-all',
+              esHoy && 'ring-amber-300/80',
             ]}
           >
-            {casilla.numero}
-            {/* Un punto por evento, hasta tres: dice si el día está cargado. */}
-            <span class="absolute bottom-1 flex gap-0.5">
-              {Array.from({ length: Math.min(cuantos, 3) }).map(() => (
-                <span class="block w-1 h-1 rounded-full bg-white/80"></span>
-              ))}
-            </span>
+            {contenido}
           </a>
         );
       }
 
-      /*
-        Día por el que pasa algo que empezó antes: se tiñe pero no enlaza, y
-        así se ve de un vistazo que las fiestas duran una semana.
-      */
-      const enCurso = ocupados.has(casilla.clave);
-
       return (
         <span
-          title={enCurso ? 'Continúa un evento de días anteriores' : undefined}
+          title={linea ? 'Continúa un acto de días anteriores' : undefined}
           class:list={[
-            'aspect-square flex items-center justify-center rounded-lg text-sm tabular-nums',
-            enCurso
-              ? 'bg-brand-600/15 dark:bg-brand-500/20 text-brand-700 dark:text-sky-300 font-semibold'
-              : 'text-zinc-400 dark:text-zinc-600',
-            esHoy && 'ring-2 ring-amber-400 font-bold text-zinc-700 dark:text-zinc-300',
+            'relative aspect-square flex items-center justify-center rounded-xl text-sm',
+            linea ? 'text-sky-100/80 font-semibold' : finde ? 'text-sky-100/25' : 'text-sky-100/45',
+            esHoy && 'ring-1 ring-amber-300/70 text-amber-200 font-bold',
           ]}
         >
-          {casilla.numero}
+          {contenido}
         </span>
       );
     })}
+  </div>
+
+  <!-- Leyenda: sin ella, la barra y la ficha hay que adivinarlas. -->
+  <div class="relative mt-4 pt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10px] text-sky-200/60 border-t border-white/10">
+    <span class="inline-flex items-center gap-1.5">
+      <span class="w-3.5 h-3.5 rounded-md bg-white/12 ring-1 ring-sky-200/35"></span>
+      empieza algo
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span class="w-4 h-[3px] rounded-full bg-sky-300/45"></span>
+      continúa
+    </span>
+    <span class="inline-flex items-center gap-1.5">
+      <span class="w-3.5 h-3.5 rounded-md ring-1 ring-amber-300/70"></span>
+      hoy
+    </span>
   </div>
 </div>
