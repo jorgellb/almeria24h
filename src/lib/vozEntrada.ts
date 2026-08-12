@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/**
+ * Escuchar al lector.
+ *
+ * El dictado ya existía dentro del asistente, pero fallaba en silencio: si el
+ * navegador no tenía permiso de micrófono, o no se oía nada, o el reconocedor
+ * se caía, el botón se apagaba y no pasaba nada más. Desde fuera eso es
+ * exactamente igual que «no funciona».
+ *
+ * Aquí cada fallo tiene un motivo escrito en cristiano, y mientras se habla se
+ * devuelve lo que se va entendiendo, para que el lector vea que le están
+ * oyendo en vez de mirar un botón encendido sin saber si sirve de algo.
+ */
+
+export type EstadoDictado = 'parado' | 'escuchando';
+
+interface Reconocedor {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((evento: any) => void) | null;
+  onerror: ((evento: any) => void) | null;
+  onend: (() => void) | null;
+  onstart: (() => void) | null;
+}
+
+function constructor(): (new () => Reconocedor) | null {
+  if (typeof window === 'undefined') return null;
+  return (
+    (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null
+  );
+}
+
+/** El motivo, dicho de manera que el lector pueda hacer algo al respecto. */
+function explicar(codigo: string): string {
+  switch (codigo) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'No tengo permiso para usar el micrófono. Búscalo en el candado de la barra de direcciones y actívalo.';
+    case 'no-speech':
+      return 'No te he oído. Acerca el micrófono y prueba otra vez.';
+    case 'audio-capture':
+      return 'No encuentro ningún micrófono conectado.';
+    case 'network':
+      return 'El reconocimiento de voz no ha podido conectarse.';
+    case 'aborted':
+      return '';
+    default:
+      return 'No he podido escucharte. Prueba otra vez o escríbelo.';
+  }
+}
+
+interface Opciones {
+  /** Se llama con la frase definitiva cuando el lector termina de hablar. */
+  alTerminar: (texto: string) => void;
+}
+
+export function useDictado({ alTerminar }: Opciones) {
+  const [estado, setEstado] = useState<EstadoDictado>('parado');
+  const [parcial, setParcial] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [soportado, setSoportado] = useState(false);
+
+  const reconocedor = useRef<Reconocedor | null>(null);
+  const definitivo = useRef('');
+  // El callback cambia en cada render; la referencia no.
+  const alTerminarRef = useRef(alTerminar);
+  alTerminarRef.current = alTerminar;
+
+  useEffect(() => {
+    setSoportado(Boolean(constructor()));
+  }, []);
+
+  const parar = useCallback(() => {
+    reconocedor.current?.abort();
+    reconocedor.current = null;
+    setEstado('parado');
+    setParcial('');
+  }, []);
+
+  const empezar = useCallback(() => {
+    const Motor = constructor();
+    if (!Motor) {
+      setError('Este navegador no puede escuchar. Prueba con Chrome, o escríbelo aquí abajo.');
+      return;
+    }
+
+    /*
+      Sin conexión segura el navegador ni siquiera pide permiso: falla y ya.
+      Decirlo antes ahorra al lector pelearse con un botón que no va a
+      funcionar nunca en esa dirección.
+    */
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      setError('El micrófono sólo funciona en conexión segura (https).');
+      return;
+    }
+
+    // Llamar a start() sobre uno que ya escucha lanza una excepción.
+    reconocedor.current?.abort();
+
+    const motor = new Motor();
+    motor.lang = 'es-ES';
+    /*
+      `continuous` en false: una intervención y a responder. Dejarlo abierto
+      obliga al lector a saber cuándo callarse y deja el micrófono encendido,
+      que en un periódico es lo último que uno quiere.
+    */
+    motor.continuous = false;
+    motor.interimResults = true;
+    motor.maxAlternatives = 1;
+
+    definitivo.current = '';
+    setError(null);
+    setParcial('');
+
+    motor.onstart = () => setEstado('escuchando');
+
+    motor.onresult = (evento: any) => {
+      let enCurso = '';
+      for (let i = evento.resultIndex; i < evento.results.length; i++) {
+        const trozo = evento.results[i][0]?.transcript ?? '';
+        if (evento.results[i].isFinal) definitivo.current += trozo;
+        else enCurso += trozo;
+      }
+      setParcial(definitivo.current + enCurso);
+    };
+
+    motor.onerror = (evento: any) => {
+      const motivo = explicar(String(evento?.error ?? ''));
+      if (motivo) setError(motivo);
+      setEstado('parado');
+      setParcial('');
+    };
+
+    motor.onend = () => {
+      setEstado('parado');
+      const dicho = definitivo.current.trim();
+      setParcial('');
+      if (dicho) alTerminarRef.current(dicho);
+    };
+
+    reconocedor.current = motor;
+
+    try {
+      motor.start();
+    } catch {
+      setError('No he podido encender el micrófono. Prueba otra vez.');
+      setEstado('parado');
+    }
+  }, []);
+
+  // Al desmontar, el micrófono no puede quedarse abierto.
+  useEffect(() => () => reconocedor.current?.abort(), []);
+
+  return { estado, parcial, error, soportado, empezar, parar, limpiarError: () => setError(null) };
+}
