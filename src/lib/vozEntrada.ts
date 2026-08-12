@@ -51,6 +51,25 @@ function aparato(): 'android' | 'ios' | 'escritorio' {
   return 'escritorio';
 }
 
+/**
+ * Dónde se repone cuando el que cierra es el sistema y no la web.
+ *
+ * Es un sitio distinto del anterior y por eso va aparte: aquí el permiso de la
+ * página está concedido y el que dice que no es el aparato. Antes este aviso
+ * hablaba de Windows siempre, así que a quien lo leía desde un móvil le mandaba
+ * a unos ajustes que no existen en su teléfono.
+ */
+function comoDesbloquearElSistema(): string {
+  switch (aparato()) {
+    case 'android':
+      return 'el permiso de la web está bien, pero Chrome no tiene micrófono concedido en el teléfono: ajustes de Android › aplicaciones › Chrome › permisos › micrófono › permitir.';
+    case 'ios':
+      return 'el permiso de la web está bien, pero el navegador no tiene micrófono concedido en el teléfono: ajustes del iPhone › privacidad y seguridad › micrófono, y activa el navegador.';
+    default:
+      return 'el micrófono lo tiene cerrado el sistema, no esta web. en Windows: ajustes › privacidad y seguridad › micrófono, y activa el acceso para las aplicaciones y para las de escritorio.';
+  }
+}
+
 /** Dónde se repone el permiso del micrófono en cada sitio. */
 function comoDesbloquear(): string {
   switch (aparato()) {
@@ -96,10 +115,25 @@ function explicar(codigo: string): string {
  * el suyo, y dejarlo vivo mantendría encendido el indicador de micrófono del
  * navegador todo el rato.
  */
-async function pedirMicrofono(): Promise<string | null> {
+interface Fallo {
+  /** Lo que lee el lector. */
+  mensaje: string;
+  /** Lo que hace falta para saber qué ha pasado de verdad. */
+  motivo: string;
+}
+
+async function pedirMicrofono(): Promise<Fallo | null> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    // Sin esta API no se puede preguntar; que lo intente el reconocedor.
-    return null;
+    /*
+      El navegador esconde esta API entera cuando la dirección no es segura, así
+      que llegar aquí ya es el diagnóstico: no falta permiso, falta https. Antes
+      se seguía adelante en silencio y el reconocedor acababa diciendo «no tengo
+      permiso», que manda al lector a pelearse con un candado sin culpa.
+    */
+    return {
+      mensaje: 'esta dirección no es segura y el navegador no deja usar el micrófono en ella. entra por https.',
+      motivo: 'sin mediaDevices · origen no seguro',
+    };
   }
 
   try {
@@ -109,6 +143,7 @@ async function pedirMicrofono(): Promise<string | null> {
   } catch (error) {
     const nombre = (error as DOMException)?.name ?? '';
     const detalle = (error as DOMException)?.message ?? '';
+    let denegadoCon = '';
 
     /*
       Quién ha dicho que no: el navegador o el sistema.
@@ -133,8 +168,9 @@ async function pedirMicrofono(): Promise<string | null> {
       }
 
       if (/system|policy/i.test(detalle) || permisoDelNavegador === 'granted') {
-        return 'el micrófono lo tiene cerrado el sistema, no esta web. en Windows: ajustes › privacidad y seguridad › micrófono, y activa el acceso para las aplicaciones y para las de escritorio.';
+        return { mensaje: comoDesbloquearElSistema(), motivo: `bloqueo del sistema · permiso web: ${permisoDelNavegador || '?'}` };
       }
+      denegadoCon = permisoDelNavegador;
     }
 
     switch (nombre) {
@@ -147,9 +183,12 @@ async function pedirMicrofono(): Promise<string | null> {
       case 'NotAllowedError':
       case 'SecurityError':
         if (typeof window !== 'undefined' && window.self !== window.top) {
-          return 'esta página está dentro de un marco que no permite el micrófono. ábrela en su propia pestaña y vuelve a intentarlo.';
+          return { mensaje: 'esta página está dentro de un marco que no permite el micrófono. ábrela en su propia pestaña y vuelve a intentarlo.', motivo: 'denegado dentro de un marco' };
         }
-        return `el micrófono está bloqueado para esta web. ${comoDesbloquear()}`;
+        return {
+          mensaje: `el micrófono está bloqueado para esta web. ${comoDesbloquear()}`,
+          motivo: `${nombre} · permiso web: ${denegadoCon || '?'}`,
+        };
       /*
         NotFoundError no siempre significa que falte el aparato. En Windows,
         con el micrófono desactivado en ajustes de privacidad, el navegador
@@ -158,12 +197,12 @@ async function pedirMicrofono(): Promise<string | null> {
       */
       case 'NotFoundError':
       case 'OverconstrainedError':
-        return 'no llego a ningún micrófono. si tienes uno, comprueba que el sistema deje usarlo: en Windows, ajustes › privacidad › micrófono.';
+        return { mensaje: 'no llego a ningún micrófono. si tienes uno, comprueba que el sistema deje usarlo: en Windows, ajustes › privacidad › micrófono.', motivo: nombre };
       case 'NotReadableError':
       case 'AbortError':
-        return 'otro programa está usando el micrófono. ciérralo y prueba otra vez.';
+        return { mensaje: 'otro programa está usando el micrófono. ciérralo y prueba otra vez.', motivo: nombre };
       default:
-        return 'no he podido abrir el micrófono. prueba otra vez o escríbelo.';
+        return { mensaje: 'no he podido abrir el micrófono. prueba otra vez o escríbelo.', motivo: `${nombre}: ${detalle}`.slice(0, 90) };
     }
   }
 }
@@ -177,6 +216,8 @@ export function useDictado({ alTerminar }: Opciones) {
   const [estado, setEstado] = useState<EstadoDictado>('parado');
   const [parcial, setParcial] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /* El motivo técnico, para poder decir qué ha pasado sin adivinarlo. */
+  const [motivo, setMotivo] = useState<string | null>(null);
   const [soportado, setSoportado] = useState(false);
 
   const reconocedor = useRef<Reconocedor | null>(null);
@@ -246,10 +287,12 @@ export function useDictado({ alTerminar }: Opciones) {
 
     const problema = await pedirMicrofono();
     if (problema) {
-      setError(problema);
+      setError(problema.mensaje);
+      setMotivo(problema.motivo);
       setEstado('parado');
       return;
     }
+    setMotivo(null);
 
     // Llamar a start() sobre uno que ya escucha lanza una excepción.
     reconocedor.current?.abort();
@@ -282,8 +325,8 @@ export function useDictado({ alTerminar }: Opciones) {
     };
 
     motor.onerror = (evento: any) => {
-      const motivo = explicar(String(evento?.error ?? ''));
-      if (motivo) setError(motivo);
+      const explicacion = explicar(String(evento?.error ?? ''));
+      if (explicacion) { setError(explicacion); setMotivo(String(evento?.error ?? '')); }
       setEstado('parado');
       setParcial('');
     };
@@ -308,5 +351,5 @@ export function useDictado({ alTerminar }: Opciones) {
   // Al desmontar, el micrófono no puede quedarse abierto.
   useEffect(() => () => reconocedor.current?.abort(), []);
 
-  return { estado, parcial, error, soportado, empezar, parar, limpiarError: () => setError(null) };
+  return { estado, parcial, error, motivo, soportado, empezar, parar, limpiarError: () => setError(null) };
 }

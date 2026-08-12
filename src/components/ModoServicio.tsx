@@ -415,9 +415,22 @@ export const ModoServicio: React.FC<Props> = ({
               teléfono, obligar a buscar otra vez el botón de hablar es una
               vuelta de más justo cuando el lector ya ha hecho el trabajo.
             */}
-            <button onClick={dictado.empezar} className="util-ia mt-1.5" style={{ color: 'var(--azul)' }}>
-              probar otra vez
-            </button>
+            <span className="mt-1.5 flex items-baseline gap-3">
+              <button onClick={dictado.empezar} className="util-ia" style={{ color: 'var(--azul)' }}>
+                probar otra vez
+              </button>
+              {/*
+                El motivo técnico, en cuerpo diminuto. No es para el lector: es
+                para que quien tenga que arreglarlo sepa qué ha dicho el
+                navegador en vez de deducirlo del texto en cristiano. Cabe en el
+                registro de esta interfaz, donde los rótulos ya son de mono.
+              */}
+              {dictado.motivo && (
+                <span className="util-ia normal-case" style={{ fontSize: '9px', opacity: 0.7 }}>
+                  {dictado.motivo}
+                </span>
+              )}
+            </span>
           </div>
         )}
 
