@@ -9,13 +9,17 @@ import { diaSemana, diasDelMes, nombreMes, type Evento } from '../../lib/eventos
   enlace al listado, así que sirve para lo que sirve un calendario en la pared:
   mirar el mes de un vistazo y saltar al día que interesa.
 
-  Sobre el diseño: fondo azul noche, el mismo de la cabecera, para que el
-  calendario se lea como una pieza del conjunto y no como un recuadro pegado.
-  Nada de casillas rellenas de azul plano —eso pesaba mucho y convertía el mes
-  en un tablero de ajedrez—: el día con acto lleva una ficha traslúcida con
-  filete, y lo que dura varios días se dibuja como una barra continua por
-  debajo de los números, que es como se entiende de un golpe que las fiestas
-  van del 27 al 31.
+  Sobre el diseño: azul noche liso, sin degradado ni halos. Todo lo que había
+  alrededor de los números —fichas con filete, recuadros, una leyenda de tres
+  entradas al pie— se ha quitado. Lo que queda dice lo mismo con menos:
+
+    día con acto      el número en blanco, con un punto debajo
+    días encadenados  un hilo bajo los números, que los cose
+    hoy               el número en ámbar
+
+  La leyenda sobraba: si hay que explicar un calendario, es que el calendario
+  está mal. Y el recuento tampoco hacía falta aquí, porque la cabecera del mes,
+  a dos dedos a la derecha, ya dice cuántas citas hay.
 */
 interface Props {
   anio: number;
@@ -74,35 +78,24 @@ function barra(indice: number, dia: string) {
   };
 }
 
-const citas = eventos.length;
 ---
 
 <div
-  class="relative overflow-hidden rounded-2xl p-5 shadow-xl shadow-[#01142e]/25 ring-1 ring-white/10"
-  style="background: radial-gradient(130% 120% at 20% 0%, #0a4da3 0%, #02224d 52%, #01142e 100%);"
+  class="rounded-2xl bg-[#02224d] p-5 ring-1 ring-white/8"
 >
-  <!-- Halo tenue en la esquina: da profundidad sin dibujar nada encima. -->
-  <span
-    class="pointer-events-none absolute -top-16 -right-10 w-44 h-44 rounded-full"
-    style="background: radial-gradient(circle, rgba(159,203,255,0.20) 0%, transparent 70%);"
-    aria-hidden="true"></span>
-
-  <header class="relative flex items-baseline justify-between gap-3 mb-4">
+  <header class="mb-5">
     <p class="font-serif-title text-xl font-black capitalize text-white leading-none">
       {nombreMes(mes)}
-      <span class="ml-1 text-sky-300/60 font-bold">{anio}</span>
+      <span class="ml-1.5 font-normal text-sky-300/45">{anio}</span>
     </p>
-    <span class="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300/70 whitespace-nowrap">
-      {citas} {citas === 1 ? 'cita' : 'citas'}
-    </span>
   </header>
 
-  <div class="relative grid grid-cols-7 gap-1.5 mb-1.5">
+  <div class="grid grid-cols-7 gap-y-2 mb-2">
     {DIAS.map((letra, i) => (
       <span
         class:list={[
-          'text-center text-[10px] font-bold uppercase tracking-[0.12em] pb-2',
-          i > 4 ? 'text-sky-300/35' : 'text-sky-300/65',
+          'text-center text-[10px] font-semibold uppercase tracking-[0.14em]',
+          i > 4 ? 'text-sky-300/25' : 'text-sky-300/45',
         ]}
       >
         {letra}
@@ -110,13 +103,7 @@ const citas = eventos.length;
     ))}
   </div>
 
-  <!-- Filete que separa la cabecera de la rejilla, desvanecido en los extremos. -->
-  <span
-    class="relative block h-px mb-2"
-    style="background: linear-gradient(90deg, transparent, rgba(159,203,255,0.28), transparent);"
-    aria-hidden="true"></span>
-
-  <div class="relative grid grid-cols-7 gap-1.5">
+  <div class="grid grid-cols-7 gap-y-1">
     {casillas.map((casilla, indice) => {
       if (!casilla) return <span aria-hidden="true"></span>;
 
@@ -127,18 +114,27 @@ const citas = eventos.length;
 
       const contenido = (
         <>
-          {/* La barra va detrás del número y cose los días de una misma racha. */}
+          {/* El hilo cose los días de una misma racha, por debajo del número. */}
           {linea && (
             <span
               class:list={[
-                'absolute bottom-1 h-[3px] bg-sky-300/45',
+                'absolute bottom-1.5 h-px bg-sky-300/40',
                 linea.inicio && 'rounded-l-full',
                 linea.fin && 'rounded-r-full',
               ]}
               style={`left:${linea.izquierda};right:${linea.derecha}`}
               aria-hidden="true"></span>
           )}
-          <span class="relative tabular-nums">{casilla.numero}</span>
+          <span class="relative tabular-nums leading-none">{casilla.numero}</span>
+          {/* Punto: la única marca que llevan los días en que empieza algo. */}
+          {arranca > 0 && (
+            <span
+              class:list={[
+                'absolute bottom-[3px] w-1 h-1 rounded-full',
+                esHoy ? 'bg-amber-300' : 'bg-sky-300',
+              ]}
+              aria-hidden="true"></span>
+          )}
         </>
       );
 
@@ -148,10 +144,8 @@ const citas = eventos.length;
             href={`#dia-${casilla.dia}`}
             title={`${arranca} ${arranca === 1 ? 'acto' : 'actos'}`}
             class:list={[
-              'group relative aspect-square flex items-center justify-center rounded-xl text-sm font-bold text-white',
-              'bg-white/12 ring-1 ring-sky-200/35 shadow-lg shadow-[#01142e]/40',
-              'hover:bg-white/20 hover:ring-sky-200/70 transition-all',
-              esHoy && 'ring-amber-300/80',
+              'relative aspect-square flex items-center justify-center rounded-lg text-sm font-semibold transition-colors',
+              esHoy ? 'text-amber-200' : 'text-white hover:bg-white/8',
             ]}
           >
             {contenido}
@@ -161,32 +155,14 @@ const citas = eventos.length;
 
       return (
         <span
-          title={linea ? 'Continúa un acto de días anteriores' : undefined}
           class:list={[
-            'relative aspect-square flex items-center justify-center rounded-xl text-sm',
-            linea ? 'text-sky-100/80 font-semibold' : finde ? 'text-sky-100/25' : 'text-sky-100/45',
-            esHoy && 'ring-1 ring-amber-300/70 text-amber-200 font-bold',
+            'relative aspect-square flex items-center justify-center text-sm',
+            esHoy ? 'text-amber-200 font-semibold' : linea ? 'text-sky-100/55' : finde ? 'text-sky-100/20' : 'text-sky-100/35',
           ]}
         >
           {contenido}
         </span>
       );
     })}
-  </div>
-
-  <!-- Leyenda: sin ella, la barra y la ficha hay que adivinarlas. -->
-  <div class="relative mt-4 pt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10px] text-sky-200/60 border-t border-white/10">
-    <span class="inline-flex items-center gap-1.5">
-      <span class="w-3.5 h-3.5 rounded-md bg-white/12 ring-1 ring-sky-200/35"></span>
-      empieza algo
-    </span>
-    <span class="inline-flex items-center gap-1.5">
-      <span class="w-4 h-[3px] rounded-full bg-sky-300/45"></span>
-      continúa
-    </span>
-    <span class="inline-flex items-center gap-1.5">
-      <span class="w-3.5 h-3.5 rounded-md ring-1 ring-amber-300/70"></span>
-      hoy
-    </span>
   </div>
 </div>
