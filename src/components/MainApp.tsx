@@ -3,13 +3,13 @@ import { Header } from './Header';
 import { BreakingNewsTicker } from './BreakingNewsTicker';
 import { NewsPortal } from './NewsPortal';
 import { AdRail } from './AdRail';
-import type { Article } from '../data/newsData';
+import type { ArticuloEnPortada } from '../data/newsData';
 import type { SeccionPortada } from '../lib/cms/types';
 import { SLUGS_DESTACADOS, type ContenidoDestacados } from '../lib/destacados';
 
 interface MainAppProps {
   /** Ingestadas en el build desde Actualidad Almanzora y Almería Hoy. */
-  articles: Article[];
+  articles: ArticuloEnPortada[];
   /** Secciones configuradas en el panel: orden y visibilidad salen de ahí. */
   secciones: SeccionPortada[];
   /** Entradas propias de las secciones destacadas, por slug de categoría. */

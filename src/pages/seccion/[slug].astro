@@ -10,7 +10,7 @@ import { SLUGS_GENERALES } from '../../data/categorias';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { NewsPortal } from '../../components/NewsPortal';
-import type { Article } from '../../data/newsData';
+import { paraLaPortada, type Article } from '../../data/newsData';
 import { formatDate, formatTimeAgo } from '../../lib/format';
 
 /*
@@ -203,7 +203,7 @@ Astro.response.headers.set(
           de su maqueta: es su maqueta.
         */
         <NewsPortal
-          articles={piezas}
+          articles={piezas.map(paraLaPortada)}
           secciones={[]}
           destacados={{}}
           selectedCategory="todas"

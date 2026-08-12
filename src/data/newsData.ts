@@ -51,6 +51,56 @@ export interface Article {
   sourceUrl?: string;
 }
 
+/**
+ * Lo único que la portada necesita de una noticia.
+ *
+ * La portada es una isla de React, y Astro serializa en el HTML todas las props
+ * que se le pasan. Pasándole la noticia entera, el cuerpo completo de las
+ * setenta y seis piezas viajaba dentro de la página —422 KB de los 495 que
+ * pesaba— para no pintarse en ninguna parte: en portada sólo se ven titulares.
+ *
+ * El tipo se declara aparte y no como comentario para que no vuelva a pasar:
+ * quien añada un campo pesado a `Article` tendrá que decidir aquí, a la vista,
+ * si de verdad hace falta en la portada.
+ */
+export type ArticuloEnPortada = Pick<
+  Article,
+  | 'id'
+  | 'slug'
+  | 'href'
+  | 'title'
+  | 'subtitle'
+  | 'category'
+  | 'categoryLabel'
+  | 'author'
+  | 'publishedAt'
+  | 'timeAgo'
+  | 'imageUrl'
+  | 'tags'
+  | 'sourceName'
+  | 'isOpinion'
+>;
+
+export function paraLaPortada(a: Article): ArticuloEnPortada {
+  return {
+    id: a.id,
+    slug: a.slug,
+    href: a.href,
+    title: a.title,
+    subtitle: a.subtitle,
+    category: a.category,
+    categoryLabel: a.categoryLabel,
+    author: a.author,
+    publishedAt: a.publishedAt,
+    timeAgo: a.timeAgo,
+    imageUrl: a.imageUrl,
+    // Las etiquetas se quedan: el buscador de la portada filtra por ellas.
+    tags: a.tags,
+    sourceName: a.sourceName,
+    isOpinion: a.isOpinion,
+  };
+}
+
 export interface CategoryDefinition {
   id: CategoryId | 'todas';
   label: string;

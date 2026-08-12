@@ -63,7 +63,33 @@ const anfitrion = process.env.HOST ?? '0.0.0.0';
 
 servidor.listen(puerto, anfitrion, () => {
   console.log(`[portal] escuchando en http://${anfitrion}:${puerto}`);
+  precalentar();
 });
+
+/**
+ * Pide un par de páginas a sí mismo nada más arrancar.
+ *
+ * Las secciones y la Agenda salen a buscar fuera —a WordPress y Blogger las
+ * unas, a Turismo Levante la otra— y guardan el resultado en memoria. Como esa
+ * memoria nace vacía en cada despliegue, el primero que entraba pagaba la
+ * espera entera: 3,4 s en una sección y 2,7 s en la Agenda, medidos.
+ *
+ * Haciéndolo aquí, esa espera la paga el contenedor mientras nadie mira. Si
+ * falla no importa: es un adelanto, no un requisito, y la página volverá a
+ * intentarlo cuando llegue el primer lector de verdad.
+ */
+function precalentar() {
+  const rutas = ['/seccion/noticias', '/agenda'];
+
+  for (const ruta of rutas) {
+    fetch(`http://127.0.0.1:${puerto}${ruta}`, {
+      headers: { 'User-Agent': 'Almeria24h/precalentado' },
+      signal: AbortSignal.timeout(20_000),
+    })
+      .then((r) => console.log(`[portal] precalentado ${ruta} (${r.status})`))
+      .catch((error) => console.warn(`[portal] no se pudo precalentar ${ruta}:`, error.message));
+  }
+}
 
 /*
   Al desplegar, Coolify manda SIGTERM y espera. Sin esto el proceso muere de

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 // CATEGORIES y RADIO_STATION_INFO ya no se usan aquí: el mapa de etiquetas
 // estaba muerto y la caja de radio del lateral se ha retirado.
-import type { Article, CategoryId } from '../data/newsData';
+import type { ArticuloEnPortada, CategoryId } from '../data/newsData';
 import { Clock, Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
@@ -19,7 +19,7 @@ import {
 } from '../lib/destacados';
 
 interface NewsPortalProps {
-  articles: Article[];
+  articles: ArticuloEnPortada[];
   /** Secciones del panel, ya ordenadas y filtradas por visibilidad. */
   secciones: SeccionPortada[];
   /** Entradas propias de los bloques destacados, por slug de categoría. */
@@ -71,7 +71,7 @@ const POR_DESTACADO = 8;
  * así que esta prueba se usa para apartarlo de la apertura, de los bloques
  * genéricos y de los breves.
  */
-function esDeBloqueDestacado(article: Article): boolean {
+function esDeBloqueDestacado(article: ArticuloEnPortada): boolean {
   return SLUGS_DESTACADOS.has(article.category) || Boolean(article.isOpinion);
 }
 
@@ -81,12 +81,12 @@ function esDeBloqueDestacado(article: Article): boolean {
  * Casi siempre es su ficha de noticia. Las entradas escritas en el panel, que
  * en los archivos de sección se mezclan con las ingeridas, traen la suya.
  */
-function rutaDe(article: Article): string {
+function rutaDe(article: ArticuloEnPortada): string {
   return article.href ?? `/noticia/${article.slug}`;
 }
 
 /** Noticia ingerida con la misma forma que una entrada propia. */
-function articuloAPieza(article: Article): PiezaDestacada {
+function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
   return {
     id: article.id,
     href: rutaDe(article),
@@ -567,7 +567,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 };
 
 /** Titular con miniatura al lado: el patrón denso de las apps de diario. */
-const CompactItem: React.FC<{ article: Article }> = ({ article }) => (
+const CompactItem: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
   <a href={rutaDe(article)} className="group flex gap-3">
     <div className="flex-1 min-w-0">
       <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
@@ -595,7 +595,7 @@ const CompactItem: React.FC<{ article: Article }> = ({ article }) => (
 );
 
 /** Pieza de bloque de sección: foto pequeña arriba y titular. Sin entradilla. */
-const ThumbCard: React.FC<{ article: Article }> = ({ article }) => (
+const ThumbCard: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
   <a href={rutaDe(article)} className="group block">
     {/* El sello va sobre la foto: se ve antes que el titular, que es de lo que
         se trata —reconocer la pieza de un vistazo—. */}

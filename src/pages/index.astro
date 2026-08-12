@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import { MainApp } from '../components/MainApp';
 import Footer from '../components/Footer.astro';
 import { getNews } from '../lib/news';
+import { paraLaPortada } from '../data/newsData';
 import { seccionesDePortada } from '../lib/cms/portada';
 import { contenidoDestacados } from '../lib/cms/destacadosServidor';
 import { leerAjustes } from '../lib/cms/ajustes';
@@ -41,7 +42,12 @@ const description = lead
     y Google puede indexar la portada sin ejecutar JavaScript.
   */}
   <MainApp
-    articles={articles}
+    {/*
+      Recortadas: la portada sólo pinta titulares, pero Astro serializa en el
+      HTML todo lo que se le pasa a una isla. Mandando la noticia entera, el
+      cuerpo de las setenta y seis viajaba dentro de la página sin usarse.
+    */}
+    articles={articles.map(paraLaPortada)}
     secciones={secciones}
     destacados={destacados}
     portadaSlug={ajustes.portadaSlug}

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Zap, ChevronRight, ChevronLeft } from 'lucide-react';
-import type { Article } from '../data/newsData';
+import type { ArticuloEnPortada } from '../data/newsData';
 
 interface BreakingNewsTickerProps {
-  articles: Article[];
+  articles: ArticuloEnPortada[];
 }
 
 export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles }) => {
