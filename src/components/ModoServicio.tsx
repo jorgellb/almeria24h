@@ -551,10 +551,11 @@ export const ModoServicio: React.FC<Props> = ({
             <button
               type="button"
               onClick={dictado.estado === 'escuchando' ? dictado.parar : dictado.empezar}
+              disabled={dictado.estado === 'permiso'}
               className="util-ia"
               style={{ color: dictado.estado === 'escuchando' ? 'var(--directo)' : 'var(--azul)' }}
             >
-              {dictado.estado === 'escuchando' ? 'te escucho' : 'hablar'}
+              {dictado.estado === 'escuchando' ? 'te escucho' : dictado.estado === 'permiso' ? 'permiso…' : 'hablar'}
             </button>
           )}
           <button

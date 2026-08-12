@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * oyendo en vez de mirar un botón encendido sin saber si sirve de algo.
  */
 
-export type EstadoDictado = 'parado' | 'escuchando';
+export type EstadoDictado = 'parado' | 'permiso' | 'escuchando';
 
 interface Reconocedor {
   lang: string;
@@ -41,17 +41,65 @@ function explicar(codigo: string): string {
   switch (codigo) {
     case 'not-allowed':
     case 'service-not-allowed':
-      return 'No tengo permiso para usar el micrófono. Búscalo en el candado de la barra de direcciones y actívalo.';
+      return 'no tengo permiso para usar el micrófono. búscalo en el candado de la barra de direcciones y actívalo.';
     case 'no-speech':
-      return 'No te he oído. Acerca el micrófono y prueba otra vez.';
+      return 'no te he oído. acerca el micrófono y prueba otra vez.';
     case 'audio-capture':
-      return 'No encuentro ningún micrófono conectado.';
+      return 'no encuentro ningún micrófono conectado.';
     case 'network':
-      return 'El reconocimiento de voz no ha podido conectarse.';
+      return 'el reconocimiento de voz no ha podido conectarse.';
     case 'aborted':
       return '';
     default:
-      return 'No he podido escucharte. Prueba otra vez o escríbelo.';
+      return 'no he podido escucharte. prueba otra vez o escríbelo.';
+  }
+}
+
+/**
+ * Pide el micrófono de forma explícita.
+ *
+ * El reconocedor del navegador debería pedirlo solo, pero en la práctica no
+ * siempre lo hace: unas veces falla directamente con «audio-capture» —que se
+ * traducía como «no hay micrófono», cuando lo que faltaba era el permiso— y
+ * otras el aviso no llega a aparecer. Pidiéndolo aquí, el navegador enseña su
+ * diálogo cuando el lector pulsa «hablar», que es cuando lo espera, y además
+ * los motivos de fallo que devuelve son mucho más precisos.
+ *
+ * El flujo se cierra en cuanto se concede: no hace falta, el reconocedor abre
+ * el suyo, y dejarlo vivo mantendría encendido el indicador de micrófono del
+ * navegador todo el rato.
+ */
+async function pedirMicrofono(): Promise<string | null> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    // Sin esta API no se puede preguntar; que lo intente el reconocedor.
+    return null;
+  }
+
+  try {
+    const flujo = await navigator.mediaDevices.getUserMedia({ audio: true });
+    flujo.getTracks().forEach((pista) => pista.stop());
+    return null;
+  } catch (error) {
+    const nombre = (error as DOMException)?.name ?? '';
+    switch (nombre) {
+      case 'NotAllowedError':
+      case 'SecurityError':
+        return 'has bloqueado el micrófono para esta web. ábrelo en el candado de la barra de direcciones y vuelve a intentarlo.';
+      /*
+        NotFoundError no siempre significa que falte el aparato. En Windows,
+        con el micrófono desactivado en ajustes de privacidad, el navegador
+        informa exactamente igual que si no hubiera ninguno conectado. Decir
+        sólo «no hay micrófono» manda al lector a buscar un cable que sí está.
+      */
+      case 'NotFoundError':
+      case 'OverconstrainedError':
+        return 'no llego a ningún micrófono. si tienes uno, comprueba que el sistema deje usarlo: en Windows, ajustes › privacidad › micrófono.';
+      case 'NotReadableError':
+      case 'AbortError':
+        return 'otro programa está usando el micrófono. ciérralo y prueba otra vez.';
+      default:
+        return 'no he podido abrir el micrófono. prueba otra vez o escríbelo.';
+    }
   }
 }
 
@@ -83,10 +131,10 @@ export function useDictado({ alTerminar }: Opciones) {
     setParcial('');
   }, []);
 
-  const empezar = useCallback(() => {
+  const empezar = useCallback(async () => {
     const Motor = constructor();
     if (!Motor) {
-      setError('Este navegador no puede escuchar. Prueba con Chrome, o escríbelo aquí abajo.');
+      setError('este navegador no puede escuchar. prueba con Chrome, o escríbelo aquí abajo.');
       return;
     }
 
@@ -96,7 +144,17 @@ export function useDictado({ alTerminar }: Opciones) {
       funcionar nunca en esa dirección.
     */
     if (typeof window !== 'undefined' && !window.isSecureContext) {
-      setError('El micrófono sólo funciona en conexión segura (https).');
+      setError('el micrófono sólo funciona en conexión segura (https).');
+      return;
+    }
+
+    setError(null);
+    setEstado('permiso');
+
+    const problema = await pedirMicrofono();
+    if (problema) {
+      setError(problema);
+      setEstado('parado');
       return;
     }
 
@@ -149,7 +207,7 @@ export function useDictado({ alTerminar }: Opciones) {
     try {
       motor.start();
     } catch {
-      setError('No he podido encender el micrófono. Prueba otra vez.');
+      setError('no he podido encender el micrófono. prueba otra vez.');
       setEstado('parado');
     }
   }, []);
