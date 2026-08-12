@@ -115,9 +115,44 @@ export function hoyEnEspana(): string {
   }).format(new Date());
 }
 
+/**
+ * La agenda, sin hacer esperar a nadie.
+ *
+ * Antes, cada vez que la copia en memoria caducaba, el lector que llegaba justo
+ * en ese momento pagaba la visita a la fuente entera: casi tres segundos
+ * mirando una página en blanco, y una vez cada cuarto de hora había alguien a
+ * quien le tocaba.
+ *
+ * Ahora sólo se espera cuando no hay absolutamente nada que enseñar. Si la
+ * copia existe pero ha caducado, se sirve tal cual —una agenda de hace un rato
+ * es la misma agenda— y la actualización se lanza por detrás para el siguiente.
+ * Y las peticiones que coinciden comparten la misma llamada, en vez de salir
+ * todas a la fuente a la vez.
+ */
 export async function obtenerAgenda(): Promise<Agenda> {
   if (memoria && memoria.caduca > Date.now()) return memoria.agenda;
 
+  if (memoria) {
+    if (!enCurso) {
+      enCurso = pedirALaFuente().finally(() => {
+        enCurso = null;
+      });
+      // Nadie la espera: un fallo aquí no puede tumbar la petición en curso.
+      enCurso.catch(() => {});
+    }
+    return memoria.agenda;
+  }
+
+  enCurso ??= pedirALaFuente().finally(() => {
+    enCurso = null;
+  });
+  return enCurso;
+}
+
+/** Petición en vuelo, para que varias visitas a la vez no se dupliquen. */
+let enCurso: Promise<Agenda> | null = null;
+
+async function pedirALaFuente(): Promise<Agenda> {
   try {
     /*
       La API pagina de 10 en 10 por defecto. Con 50 caben todos los eventos
