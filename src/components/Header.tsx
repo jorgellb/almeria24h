@@ -25,8 +25,6 @@ interface HeaderProps {
    */
   filtro?: {
     onSearchChange: (query: string) => void;
-    selectedCategory: string;
-    onSelectCategory: (cat: string) => void;
   };
   /** Ruta actual, para marcar en el menú la sección en la que se está. */
   rutaActual?: string;
@@ -94,20 +92,25 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
     label: cat.label,
     href: cat.href ?? (cat.id === 'todas' ? '/' : `/seccion/${cat.id}`),
     /*
-      La Agenda es una página, no un filtro de titulares: aunque estemos en
-      portada tiene que navegar. Sin esto, pulsarla filtraría por una categoría
-      que no existe y la portada se quedaría en blanco.
+      Todas navegan, también desde la portada.
+
+      Antes, en portada filtraban en memoria lo que ya estaba cargado, y sólo la
+      Agenda navegaba —porque filtrar por ella dejaba la portada en blanco—. Ese
+      mismo problema acabó alcanzando al resto: la portada trae una ventana de
+      las 120 piezas más recientes y cada una lleva una sola categoría, así que
+      al filtrar por una sección tranquila no encontraba nada y salía «No hay
+      noticias que coincidan». Una ventana de 120 no puede responder por 1507
+      piezas repartidas en 39 secciones; la página de sección sí, porque va a la
+      base a buscarlas.
     */
-    siempreEnlace: Boolean(cat.href),
+    siempreEnlace: true,
   }));
 
-  /** En portada manda la categoría elegida; fuera, la dirección de la página. */
+  /** La sección activa es la de la dirección: ya no hay filtrado en memoria. */
   const esActiva = (seccion: (typeof secciones)[number]) =>
-    filtro && !seccion.siempreEnlace
-      ? filtro.selectedCategory === seccion.id
-      : seccion.href === '/'
-        ? rutaActual === '/'
-        : rutaActual.startsWith(seccion.href);
+    seccion.href === '/'
+      ? rutaActual === '/'
+      : rutaActual.startsWith(seccion.href);
 
   const seccionActiva = secciones.find(esActiva);
   const etiquetaActiva = seccionActiva?.label ?? 'Portada';
@@ -146,7 +149,6 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
 
         <a
           href="/"
-          onClick={() => filtro?.onSelectCategory('todas')}
           className="col-start-2 flex flex-col items-center"
           aria-label="Actualidad Almanzora — ir a portada"
         >
@@ -209,17 +211,7 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
           </button>
 
           <div className="hidden md:flex items-center overflow-x-auto no-scrollbar min-w-0 flex-1 text-sm font-bold uppercase tracking-wider">
-            {secciones.map((seccion) =>
-              filtro && !seccion.siempreEnlace ? (
-                <button
-                  key={seccion.id}
-                  onClick={() => filtro.onSelectCategory(seccion.id)}
-                  aria-current={esActiva(seccion) ? 'page' : undefined}
-                  className={claseSeccion(esActiva(seccion))}
-                >
-                  {seccion.label}
-                </button>
-              ) : (
+            {secciones.map((seccion) => (
                 <a
                   key={seccion.id}
                   href={seccion.href}
@@ -307,21 +299,7 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
         */}
         <div className="relative flex-1 min-h-0">
           <nav className="h-full overflow-y-auto px-4 py-2">
-            {secciones.map((seccion) =>
-              filtro && !seccion.siempreEnlace ? (
-                <button
-                  key={seccion.id}
-                  onClick={() => {
-                    filtro.onSelectCategory(seccion.id);
-                    setMenuOpen(false);
-                  }}
-                  aria-current={esActiva(seccion) ? 'page' : undefined}
-                  className={claseSeccionCajon(esActiva(seccion))}
-                >
-                  <span className="text-lg">{seccion.label}</span>
-                  <ChevronRight className="w-5 h-5 text-zinc-600" />
-                </button>
-              ) : (
+            {secciones.map((seccion) => (
                 <a
                   key={seccion.id}
                   href={seccion.href}

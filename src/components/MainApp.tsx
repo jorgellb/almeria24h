@@ -24,7 +24,6 @@ export const MainApp: React.FC<MainAppProps> = ({
   destacados,
   portadaSlug,
 }) => {
-  const [selectedCategory, setSelectedCategory] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // El teletipo es para la actualidad del día: lo que pertenece a una sección
@@ -40,11 +39,7 @@ export const MainApp: React.FC<MainAppProps> = ({
   return (
     <div className="flex-1 flex flex-col">
       <Header
-        filtro={{
-          onSearchChange: (q) => setSearchQuery(q),
-          selectedCategory,
-          onSelectCategory: (cat) => setSelectedCategory(cat),
-        }}
+        filtro={{ onSearchChange: (q) => setSearchQuery(q) }}
       />
 
       <BreakingNewsTicker articles={tickerArticles} />
@@ -63,7 +58,12 @@ export const MainApp: React.FC<MainAppProps> = ({
             secciones={secciones}
             destacados={destacados}
             portadaSlug={portadaSlug}
-            selectedCategory={selectedCategory}
+            /*
+              Siempre 'todas': el menú de secciones navega a /seccion/<slug> en
+              vez de filtrar aquí dentro. Lo que queda del filtro es el buscador,
+              que sí tiene sentido sobre lo que hay cargado.
+            */
+            selectedCategory="todas"
             searchQuery={searchQuery}
           />
         </div>
