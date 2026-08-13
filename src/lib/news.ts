@@ -1,7 +1,7 @@
 import type { Article } from '../data/newsData';
 import { listarEntradas } from './cms/entradas';
 import { listarCategorias } from './cms/categorias';
-import { entradaAArticulo } from './cms/aArticulo';
+import { entradaAArticulo, deduplicar } from './cms/aArticulo';
 
 export interface NewsBundle {
   articles: Article[];
@@ -64,44 +64,11 @@ async function loadNews(): Promise<NewsBundle> {
   console.log(`[news] ${articles.length} piezas del gestor`);
 
   return {
-    articles: markFrontPage(sortByDate(dedupe(articles))),
+    articles: markFrontPage(sortByDate(deduplicar(articles))),
     // Ya no hay fuentes externas que puedan caerse.
     failedSources: [],
     generatedAt: new Date().toISOString(),
   };
-}
-
-/**
- * Quita duplicados por id y por título normalizado: los dos medios publican
- * a menudo la misma nota. Se queda con la primera aparición, pero hereda del
- * descartado la marca de portada, que sólo trae Almería Hoy.
- */
-function dedupe(articles: Article[]): Article[] {
-  const seenIds = new Set<string>();
-  const positionByTitle = new Map<string, number>();
-  const unique: Article[] = [];
-
-  for (const article of articles) {
-    if (seenIds.has(article.id)) continue;
-    seenIds.add(article.id);
-
-    const titleKey = article.title
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '');
-
-    const existing = positionByTitle.get(titleKey);
-    if (existing !== undefined) {
-      unique[existing].isFrontpagePick ||= article.isFrontpagePick;
-      continue;
-    }
-
-    positionByTitle.set(titleKey, unique.length);
-    unique.push({ ...article });
-  }
-
-  return unique;
 }
 
 function sortByDate(articles: Article[]): Article[] {
@@ -110,26 +77,22 @@ function sortByDate(articles: Article[]): Article[] {
   );
 }
 
-const FRONTPAGE_PICK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
 /**
- * Elige la apertura respetando el criterio editorial de Almería Hoy
- * (etiqueta 0PORTADA2), pero sólo si su elección es de las últimas 24 h;
- * si está caducada manda la noticia más reciente.
+ * Marca la apertura y las piezas del teletipo.
+ *
+ * Antes respetaba `isFrontpagePick`, que traía Almería Hoy en una etiqueta suya
+ * (0PORTADA2) y caducaba a las 24 h. Esa fuente ya no existe y nadie asigna ese
+ * campo, así que la condición no se cumplía nunca y siempre caía en la rama de
+ * abajo. La apertura se fija desde el panel —`portadaSlug` en los ajustes—, que
+ * es donde tiene que decidirse.
  */
 function markFrontPage(articles: Article[]): Article[] {
-  const now = Date.now();
-  const isFresh = (article: Article) =>
-    now - Date.parse(article.publishedAt) < FRONTPAGE_PICK_MAX_AGE_MS;
-
-  const lead =
-    articles.find((article) => article.isFrontpagePick && !article.isOpinion && isFresh(article)) ??
-    articles.find((article) => !article.isOpinion) ??
-    articles[0];
+  const lead = articles.find((article) => !article.isOpinion) ?? articles[0];
 
   return articles.map((article, index) => ({
     ...article,
     isLead: article.id === lead?.id,
+    // Las cinco más recientes alimentan el teletipo de última hora.
     isBreaking: index < 5,
   }));
 }

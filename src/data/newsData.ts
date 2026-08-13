@@ -30,7 +30,6 @@ export interface Article {
   categoryLabel: string;
   author: string;
   authorRole: string;
-  authorAvatar?: string;
   /** Fecha ya formateada en español para pintar directamente. */
   date: string;
   /** ISO 8601, para ordenar y para <time datetime>. */
@@ -43,7 +42,6 @@ export interface Article {
   isLead?: boolean;
   isOpinion?: boolean;
   /** Marcado con la etiqueta 0PORTADA2 en Almería Hoy. */
-  isFrontpagePick?: boolean;
   content: string[];
   tags: string[];
   /** Medio de origen y enlace al original (para el rel=canonical). */

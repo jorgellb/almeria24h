@@ -17,6 +17,19 @@ import { toPlainText } from './sanitize';
  * que cualquier diferencia entre ellas se notaría en una página y no en otra.
  */
 
+/**
+ * Imagen de respaldo para las entradas que no tienen ninguna.
+ *
+ * No es cosmética. Sin ella, `imageUrl` salía como cadena vacía y las tarjetas
+ * pintaban `<img src="">`, que el navegador interpreta como «vuelve a pedir
+ * esta misma página»: una descarga entera de más por cada hueco. Son 46
+ * entradas del archivo sin foto, así que en la portada y en los archivos de
+ * sección se notaba.
+ *
+ * La usaba la ingesta y se quedó sin dueño al retirarla.
+ */
+const IMAGEN_DE_RESPALDO = '/img/placeholder-almeria.svg';
+
 /** Ruta pública de una entrada. Viven en /entrada/, no en /noticia/. */
 export function rutaDeEntrada(slug: string): string {
   return `/entrada/${slug}`;
@@ -49,7 +62,7 @@ export function entradaAArticulo(
     timeAgo: formatTimeAgo(fecha),
     // Espera párrafos, no una cadena: en un array de uno cuenta igual.
     readTime: estimateReadTime([texto]),
-    imageUrl: entrada.imagenUrl ?? '',
+    imageUrl: entrada.imagenUrl || IMAGEN_DE_RESPALDO,
     imageCaption: entrada.imagenPie ?? '',
     content: [],
     tags: [],
