@@ -110,7 +110,17 @@ function reescribirEnlaces(html: string): string {
     const destino = mapaSlugs.get(primero);
     if (destino) {
       cuenta.aNoticia += 1;
-      return `/noticia/${destino}`;
+      /*
+        /entrada/ y NO /noticia/.
+
+        Son dos rutas distintas y se parecen lo suficiente para equivocarse:
+        /noticia/<slug> sirve lo que llega de la ingesta, que es una ventana de
+        las últimas treinta piezas, mientras que /entrada/<slug> sirve lo que
+        vive en el gestor. Lo que importamos pasa a ser contenido propio, así
+        que va en la segunda. Apuntando a la primera, 588 entradas quedaban con
+        enlaces que sólo funcionaban para las treinta más recientes.
+      */
+      return `/entrada/${destino}`;
     }
 
     if (slugsSeccion.has(primero)) {
