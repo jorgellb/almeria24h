@@ -81,6 +81,19 @@ const TIPOS = {
   '.avif': 'image/avif',
   '.gif': 'image/gif',
   '.pdf': 'application/pdf',
+  /*
+    Audio y vídeo del archivo: 74 ogg, 32 mp4 y 27 mp3 de declaraciones y
+    entrevistas. Estaban subidos al volumen y daban 404 porque esta lista sólo
+    tenía imágenes, así que el material estaba ahí sin que nadie pudiera oírlo.
+  */
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
 };
 
 /** Devuelve true si ya ha respondido; false si la petición no era para él. */
@@ -129,20 +142,63 @@ function servirMedio(peticion, respuesta, ruta) {
   if (!info.isFile()) return noEncontrado();
 
   respuesta.setHeader('Content-Type', tipo);
-  respuesta.setHeader('Content-Length', info.size);
   respuesta.setHeader('Last-Modified', info.mtime.toUTCString());
   /*
-    Un año e inmutable: son fotos de un archivo cerrado, no cambian nunca. Y si
-    alguna se sustituye, WordPress ya versionaba el nombre del fichero.
+    Un año e inmutable: son ficheros de un archivo cerrado, no cambian nunca. Y
+    si alguno se sustituye, WordPress ya versionaba el nombre.
   */
   respuesta.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  /*
+    Sin esto no se puede avanzar dentro de un audio.
+
+    El navegador pide trozos con `Range` para poder saltar al minuto cinco de
+    una declaración sin descargarse los sesenta megas anteriores, y si el
+    servidor no lo admite, la barra de progreso no se deja arrastrar. Con
+    ficheros de 60 MB eso convierte un reproductor en algo inservible.
+  */
+  respuesta.setHeader('Accept-Ranges', 'bytes');
+
+  let inicio = 0;
+  let fin = info.size - 1;
+  let parcial = false;
+
+  const pedido = peticion.headers.range;
+  if (pedido) {
+    // Sólo un rango, que es lo que piden los navegadores para audio y vídeo.
+    const trozos = /^bytes=(\d*)-(\d*)$/.exec(String(pedido).trim());
+    if (trozos) {
+      const desde = trozos[1];
+      const hasta = trozos[2];
+
+      if (desde === '' && hasta !== '') {
+        // `bytes=-500`: los últimos 500 bytes.
+        inicio = Math.max(0, info.size - Number(hasta));
+      } else if (desde !== '') {
+        inicio = Number(desde);
+        if (hasta !== '') fin = Math.min(fin, Number(hasta));
+      }
+
+      if (inicio > fin || inicio >= info.size) {
+        respuesta.writeHead(416, { 'Content-Range': `bytes */${info.size}` });
+        respuesta.end();
+        return true;
+      }
+      parcial = true;
+    }
+  }
+
+  if (parcial) {
+    respuesta.setHeader('Content-Range', `bytes ${inicio}-${fin}/${info.size}`);
+  }
+  respuesta.setHeader('Content-Length', fin - inicio + 1);
 
   if (peticion.method === 'HEAD') {
-    respuesta.writeHead(200).end();
+    respuesta.writeHead(parcial ? 206 : 200).end();
     return true;
   }
 
-  const flujo = createReadStream(destino);
+  respuesta.writeHead(parcial ? 206 : 200);
+  const flujo = createReadStream(destino, { start: inicio, end: fin });
   flujo.on('error', () => respuesta.destroy());
   flujo.pipe(respuesta);
   return true;

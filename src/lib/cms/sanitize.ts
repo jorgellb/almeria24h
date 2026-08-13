@@ -25,6 +25,21 @@ const CONFIG: sanitizeHtml.IOptions = {
     'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
     // Vídeo incrustado. Ver `allowedIframeHostnames`: sólo YouTube.
     'iframe',
+    /*
+      Audio y vídeo propios, servidos desde /medios/.
+
+      Se añadieron al traer el archivo de Actualidad Almanzora: allí había 112
+      audios y 22 vídeos subidos al propio WordPress —declaraciones de alcaldes,
+      entrevistas grabadas—, y sin estas tres etiquetas el saneador los borraba
+      enteros. En un medio local eso no es decoración: es la mitad de la
+      información de la pieza.
+
+      No abren agujero: no ejecutan nada, los atributos van en lista blanca
+      —así que un `onerror` se cae solo— y el esquema queda limitado a http y
+      https. `autoplay` se deja fuera a propósito: nadie quiere que una noticia
+      empiece a hablarle sola.
+    */
+    'audio', 'video', 'source',
   ],
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
@@ -39,6 +54,9 @@ const CONFIG: sanitizeHtml.IOptions = {
     h4: ['style'],
     li: ['style'],
     iframe: ['src', 'width', 'height', 'allow', 'allowfullscreen', 'frameborder', 'title'],
+    audio: ['src', 'controls', 'preload', 'loop'],
+    video: ['src', 'controls', 'preload', 'poster', 'width', 'height', 'loop', 'playsinline'],
+    source: ['src', 'type'],
   },
   /*
     De `style` sólo sobrevive la alineación, y sólo con los cuatro valores de
@@ -58,7 +76,13 @@ const CONFIG: sanitizeHtml.IOptions = {
   allowIframeRelativeUrls: false,
   // Sin data: ni javascript:, que son las vías clásicas de colar código.
   allowedSchemes: ['http', 'https', 'mailto'],
-  allowedSchemesByTag: { img: ['http', 'https'], iframe: ['https'] },
+  allowedSchemesByTag: {
+    img: ['http', 'https'],
+    iframe: ['https'],
+    audio: ['http', 'https'],
+    video: ['http', 'https'],
+    source: ['http', 'https'],
+  },
   transformTags: {
     // Un enlace a otro sitio siempre con rel de seguridad: sin noopener, la
     // página de destino puede manipular la nuestra a través de window.opener.
