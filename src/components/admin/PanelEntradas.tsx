@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Plus, Save, Trash2, ArrowLeft, Loader2, Check, AlertCircle,
-  Eye, FileText, Search, ChevronRight,
+  Eye, FileText, Search, ChevronRight, Images,
 } from 'lucide-react';
 import { EditorVisual } from './EditorVisual';
+import { ModalMedios } from './ArchivoMedios';
 import { CampoSeo } from './CampoSeo';
 import { SelectorRelacionadas } from './SelectorRelacionadas';
 import type { Categoria, Entrada } from '../../lib/cms/types';
@@ -334,8 +335,11 @@ const Editor: React.FC<{
 
           <Bloque titulo="Ficha">
             <Campo etiqueta="Autor" value={datos.autor ?? ''} onChange={(v) => cambiar({ autor: v })} placeholder="Redacción" />
-            <Campo etiqueta="Imagen destacada (URL)" value={datos.imagenUrl ?? ''} onChange={(v) => cambiar({ imagenUrl: v })} placeholder="https://…" />
-            <Campo etiqueta="Pie de foto" value={datos.imagenPie ?? ''} onChange={(v) => cambiar({ imagenPie: v })} />
+            <ImagenDestacada
+              url={datos.imagenUrl ?? ''}
+              pie={datos.imagenPie ?? ''}
+              onChange={(cambios) => cambiar(cambios)}
+            />
           </Bloque>
 
           <SelectorRelacionadas
@@ -407,3 +411,91 @@ const Aviso: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <span>{children}</span>
   </p>
 );
+
+
+/**
+ * Imagen principal de la entrada.
+ *
+ * Era un campo de texto donde había que pegar una URL a mano. Con el archivo de
+ * medios delante eso ya no tiene sentido: se elige de la biblioteca, se ve lo
+ * que se ha elegido —que es la mitad del asunto— y se puede quitar.
+ *
+ * El pie hereda el texto alternativo que la imagen tenga guardado en el archivo,
+ * pero SÓLO si está vacío: quien ya escribió un pie para esta entrada no quiere
+ * que se lo pise elegir otra foto. Son dos cosas distintas aunque se parezcan
+ * —el alt describe la imagen para quien no la ve, el pie la contextualiza para
+ * quien sí—, así que el heredado es un punto de partida, no la respuesta.
+ */
+const ImagenDestacada: React.FC<{
+  url: string;
+  pie: string;
+  onChange: (cambios: { imagenUrl?: string | null; imagenPie?: string | null }) => void;
+}> = ({ url, pie, onChange }) => {
+  const [eligiendo, setEligiendo] = useState(false);
+
+  return (
+    <div className="space-y-2">
+      <span className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+        Imagen destacada
+      </span>
+
+      {url ? (
+        <div className="flex gap-3">
+          <img
+            src={url}
+            alt=""
+            className="h-24 w-32 shrink-0 rounded-lg object-cover bg-zinc-100 dark:bg-zinc-800"
+          />
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="truncate font-mono text-[11px] text-zinc-500" title={url}>{url}</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setEligiendo(true)}
+                className="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700"
+              >
+                Cambiar
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange({ imagenUrl: null })}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+              >
+                Quitar
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEligiendo(true)}
+          className="flex h-24 w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-zinc-300 dark:border-zinc-700 text-sm font-semibold text-zinc-500 hover:border-brand-600 hover:text-brand-600"
+        >
+          <Images className="w-4 h-4" /> Elegir del archivo de medios
+        </button>
+      )}
+
+      <Campo etiqueta="Pie de foto" value={pie} onChange={(v) => onChange({ imagenPie: v })} />
+
+      {eligiendo && (
+        <ModalMedios
+          titulo="Imagen destacada"
+          soloClase="imagen"
+          onElegir={(elegidas) => {
+            const m = elegidas[0];
+            if (m) {
+              onChange({
+                imagenUrl: m.url,
+                // Sólo si no había pie: ver el comentario de arriba.
+                ...(pie.trim() ? {} : { imagenPie: m.alt ?? '' }),
+              });
+            }
+            setEligiendo(false);
+          }}
+          onCerrar={() => setEligiendo(false)}
+        />
+      )}
+    </div>
+  );
+};

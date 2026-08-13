@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3,
+  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images,
 } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
@@ -8,6 +8,7 @@ import { PanelCategorias } from './admin/PanelCategorias';
 import { PanelAjustes } from './admin/PanelAjustes';
 import { PanelPortada } from './admin/PanelPortada';
 import { PanelEstadisticas } from './admin/PanelEstadisticas';
+import { ArchivoMedios } from './admin/ArchivoMedios';
 import type { Categoria } from '../lib/cms/types';
 
 /**
@@ -19,12 +20,14 @@ import type { Categoria } from '../lib/cms/types';
  * consultara por separado se vería desincronizado al crear una nueva.
  */
 
-type Pestana = 'estadisticas' | 'portada' | 'entradas' | 'categorias' | 'publicidad' | 'ajustes';
+type Pestana =
+  | 'estadisticas' | 'portada' | 'entradas' | 'medios' | 'categorias' | 'publicidad' | 'ajustes';
 
 const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
   { id: 'estadisticas', label: 'Estadísticas', icono: <BarChart3 className="w-4 h-4" /> },
   { id: 'portada', label: 'Portada', icono: <Star className="w-4 h-4" /> },
   { id: 'entradas', label: 'Entradas', icono: <FileText className="w-4 h-4" /> },
+  { id: 'medios', label: 'Medios', icono: <Images className="w-4 h-4" /> },
   { id: 'categorias', label: 'Categorías', icono: <FolderTree className="w-4 h-4" /> },
   { id: 'publicidad', label: 'Publicidad', icono: <Megaphone className="w-4 h-4" /> },
   { id: 'ajustes', label: 'Ajustes', icono: <Settings className="w-4 h-4" /> },
@@ -132,6 +135,7 @@ export const AdminPanel: React.FC = () => {
       {pestana === 'entradas' && (
         <PanelEntradas categorias={categorias} onCambio={cargarCategorias} />
       )}
+      {pestana === 'medios' && <ArchivoMedios modo="biblioteca" />}
       {pestana === 'categorias' && (
         <PanelCategorias categorias={categorias} onCambio={cargarCategorias} />
       )}

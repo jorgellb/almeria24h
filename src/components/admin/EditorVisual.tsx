@@ -13,6 +13,7 @@ import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { TipografiaEspanola } from './tipografia';
 import { useBorrador } from './borrador';
 import type { PiezaElegible } from '../../lib/cms/types';
+import { ModalMedios } from './ArchivoMedios';
 import {
   Bold, Italic, Underline as UnderlineIcon, Strikethrough, Highlighter,
   Superscript as SuperIcon, Subscript as SubIcon, Code2, RemoveFormatting,
@@ -53,6 +54,7 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange, borradorClave =
   const [verHtml, setVerHtml] = useState(false);
   const [htmlCrudo, setHtmlCrudo] = useState('');
   const [buscador, setBuscador] = useState(false);
+  const [selectorMedios, setSelectorMedios] = useState(false);
 
   const editor = useEditor({
     extensions: [
@@ -121,13 +123,27 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange, borradorClave =
     editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
   }, [editor]);
 
-  const ponerImagen = useCallback(() => {
-    if (!editor) return;
-    const url = window.prompt('URL de la imagen');
-    if (!url) return;
-    const alt = window.prompt('Texto alternativo (describe la foto para quien no la ve)') ?? '';
-    editor.chain().focus().setImage({ src: url, alt }).run();
-  }, [editor]);
+  /*
+    Insertar imagen abre el archivo de medios.
+
+    Antes eran dos `window.prompt` seguidos pidiendo una URL y un texto
+    alternativo a pelo. Eso obligaba a tener la dirección apuntada en otro sitio
+    y, en la práctica, a dejar el alt en blanco: nadie escribe una descripción
+    en un diálogo del navegador. Eligiendo del archivo, el alt viene ya escrito
+    de la ficha de la imagen.
+  */
+  const ponerImagen = useCallback(() => setSelectorMedios(true), []);
+
+  const insertarDelArchivo = useCallback(
+    (elegidas: { url: string; alt: string | null }[]) => {
+      setSelectorMedios(false);
+      if (!editor) return;
+      const cadena = editor.chain().focus();
+      for (const m of elegidas) cadena.setImage({ src: m.url, alt: m.alt ?? '' });
+      cadena.run();
+    },
+    [editor]
+  );
 
   const ponerVideo = useCallback(() => {
     if (!editor) return;
@@ -272,7 +288,7 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange, borradorClave =
         <Boton editor={editor} accion={() => editor.chain().focus().unsetLink().run()} titulo="Quitar enlace">
           <Link2Off className="w-4 h-4" />
         </Boton>
-        <Boton editor={editor} accion={ponerImagen} titulo="Insertar imagen por URL">
+        <Boton editor={editor} accion={ponerImagen} titulo="Insertar imagen del archivo">
           <ImageIcon className="w-4 h-4" />
         </Boton>
         <Boton editor={editor} accion={ponerVideo} titulo="Insertar vídeo de YouTube">
@@ -346,12 +362,24 @@ export const EditorVisual: React.FC<Props> = ({ value, onChange, borradorClave =
         </div>
       )}
 
+      {/* ── Archivo de medios ────────────────────────────────── */}
+      {selectorMedios && (
+        <ModalMedios
+          titulo="Insertar imagen"
+          soloClase="imagen"
+          multiple
+          onElegir={insertarDelArchivo}
+          onCerrar={() => setSelectorMedios(false)}
+        />
+      )}
+
       {/* ── Buscador de noticias propias ─────────────────────── */}
       {buscador && (
         <BuscadorDeNoticias
           onCerrar={() => setBuscador(false)}
           onElegir={(pieza) => {
-            const href = pieza.tipo === 'entrada' ? `/entrada/${pieza.slug}` : `/noticia/${pieza.slug}`;
+            // Las dos viven en /entrada/: /noticia/ ya sólo redirige.
+            const href = `/entrada/${pieza.slug}`;
             const cadena = editor.chain().focus();
             /*
               Con texto seleccionado se enlaza lo seleccionado; sin nada
