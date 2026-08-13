@@ -128,6 +128,26 @@ async function construirEsquema(): Promise<void> {
     'create index if not exists categorias_padre_idx on categorias (padre_id)'
   );
 
+  /*
+    Metadatos de los ficheros del archivo de medios.
+
+    El disco manda sobre qué existe: los ficheros viven en el volumen y esta
+    tabla sólo guarda lo que un fichero no sabe de sí mismo, que hoy es el texto
+    alternativo. Al revés —la base como inventario— habría obligado a sembrar
+    las 1775 imágenes ya subidas y a mantener las dos cosas de acuerdo cada vez
+    que alguien tocara el volumen por su cuenta.
+
+    `ruta` es la relativa dentro del volumen, sin la barra inicial:
+    `2026/07/foto.jpg` para lo que se sirve en /medios/2026/07/foto.jpg.
+  */
+  await pool.query(`
+    create table if not exists medios (
+      ruta       text primary key,
+      alt        text,
+      subido_en  timestamptz not null default now()
+    )
+  `);
+
   await pool.query(
     `insert into categorias (slug, nombre, orden)
      select * from unnest($1::text[], $2::text[], $3::int[])
