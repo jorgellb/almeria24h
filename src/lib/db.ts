@@ -4,19 +4,43 @@ import { env } from './env';
 import { ALL_SLOTS, type AdMedia, type AdSlot, type FormatoCentral } from '../data/ads';
 
 /**
- * Acceso a la base de datos (Aiven Postgres).
+ * Acceso a la base de datos.
  *
- * Dos cosas condicionan el diseño:
- *  - El plan gratuito de Aiven tiene pocas conexiones y no trae agrupador, y
- *    cada función serverless abriría la suya. Por eso el pool es mínimo y las
- *    conexiones se sueltan pronto.
- *  - La lectura pública se cachea en el CDN, así que la base recibe como mucho
- *    una consulta por minuto aunque haya miles de visitas.
+ * Sirve para los dos escenarios: una base remota con TLS verificado —como la de
+ * Aiven— y una en la misma red de Docker que el portal, sin TLS.
+ *
+ * El pool es pequeño a propósito. Viene de cuando esto corría en funciones
+ * serverless, donde cada instancia abría su conexión contra un plan gratuito con
+ * pocas plazas. Con un contenedor de proceso largo ya no hace falta ser tan
+ * estricto, pero tampoco molesta: la lectura pública se cachea, así que la base
+ * recibe como mucho una consulta por minuto aunque haya miles de visitas.
  */
 
 let pool: pg.Pool | null = null;
 
-function sslConfig(): pg.ConnectionConfig['ssl'] {
+/**
+ * ¿Pide la cadena de conexión que no se use TLS?
+ *
+ * Se mira `sslmode=disable`, que es la forma estándar de Postgres y viaja
+ * dentro de la propia DATABASE_URL, en vez de inventar otra variable que haya
+ * que recordar poner en el sitio correcto.
+ */
+function sslDesactivado(raw: string): boolean {
+  try {
+    return new URL(raw).searchParams.get('sslmode') === 'disable';
+  } catch {
+    return /[?&]sslmode=disable\b/.test(raw);
+  }
+}
+
+function sslConfig(raw: string): pg.ConnectionConfig['ssl'] {
+  /*
+    Conexión en claro, pedida explícitamente. Es lo correcto cuando la base vive
+    en la misma red de Docker que el portal: el tráfico no sale de la máquina y
+    el servidor no tiene TLS levantado, así que exigirlo sólo impide conectar.
+  */
+  if (sslDesactivado(raw)) return false;
+
   const inline = env('PGSSLROOTCERT_PEM');
   if (inline) return { ca: inline, rejectUnauthorized: true };
 
@@ -30,9 +54,16 @@ function sslConfig(): pg.ConnectionConfig['ssl'] {
     }
   }
 
-  // Sin CA no se puede verificar; se prefiere fallar a conectar a ciegas.
+  /*
+    Sin CA no se puede verificar, y aquí se falla en vez de conectar a ciegas.
+    No hay término medio a propósito: caer en una conexión sin verificar porque
+    «no había certificado» es lo que convierte un despiste de configuración en
+    tráfico en claro por internet sin que nadie se entere. Si de verdad no
+    quieres TLS, se pide con sslmode=disable y queda escrito en la cadena.
+  */
   throw new Error(
-    '[db] Falta el certificado de Aiven. Define PGSSLROOTCERT_PEM (contenido) o PGSSLROOTCERT (ruta).'
+    '[db] Falta el certificado de la CA. Define PGSSLROOTCERT_PEM (contenido) o ' +
+      'PGSSLROOTCERT (ruta), o pide conexión en claro con ?sslmode=disable en DATABASE_URL.'
   );
 }
 
@@ -62,8 +93,10 @@ export function getPool(): pg.Pool {
   if (!connectionString) throw new Error('[db] Falta DATABASE_URL');
 
   pool = new pg.Pool({
+    // El orden importa: sslConfig lee `sslmode` de la cadena y normalize lo
+    // borra, así que se decide antes de limpiarla.
+    ssl: sslConfig(connectionString),
     connectionString: normalizeConnectionString(connectionString),
-    ssl: sslConfig(),
     max: 2,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
