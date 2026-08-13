@@ -16,6 +16,8 @@
  */
 
 import http from 'node:http';
+import { createReadStream, statSync } from 'node:fs';
+import { normalize, resolve, sep, extname } from 'node:path';
 
 // El módulo de Astro arranca su propio servidor al importarlo si no se le dice
 // lo contrario, y entonces sobraría este.
@@ -42,6 +44,110 @@ const CABECERAS = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 };
 
+/**
+ * Archivo de imágenes de Actualidad Almanzora, servido desde un volumen.
+ *
+ * Son 236 MB y no pueden ir ni en el repositorio ni en la imagen de Docker: en
+ * el repositorio no son código y en la imagen habría que reconstruirla entera
+ * para añadir una foto. Viven en un volumen persistente de Coolify montado en
+ * /img, que sobrevive a los despliegues.
+ *
+ * Se sirven en /medios/ y NO en /img/, aunque el volumen se monte ahí: la web
+ * ya usa /img/ para sus propios recursos —el logo, la imagen de respaldo—, que
+ * salen de public/. Compartir el prefijo haría que uno tapara al otro según
+ * quién resolviera primero, y eso se descubre el día que desaparece el logo.
+ *
+ *   URL   /medios/2021/12/foto.jpg
+ *   disco /img/2021/12/foto.jpg
+ */
+const MEDIOS_URL = '/medios/';
+const MEDIOS_DIR = resolve(process.env.MEDIOS_DIR ?? '/img');
+
+/*
+  Lista blanca, no lista negra. Sólo se sirve lo que se sabe qué es, porque la
+  cabecera `nosniff` obliga a acertar con el tipo y porque un directorio de
+  subidas ajenas no es sitio para servir cualquier extensión que aparezca.
+
+  Sin SVG a propósito: comprobado que el archivo no tiene ninguno, y un SVG
+  puede llevar scripts dentro que se ejecutarían en nuestro propio dominio.
+  Los dos PDF que hay sí entran, que venían puestos como imagen de alguna
+  entrada.
+*/
+const TIPOS = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.gif': 'image/gif',
+  '.pdf': 'application/pdf',
+};
+
+/** Devuelve true si ya ha respondido; false si la petición no era para él. */
+function servirMedio(peticion, respuesta, ruta) {
+  if (!ruta.startsWith(MEDIOS_URL)) return false;
+
+  if (peticion.method !== 'GET' && peticion.method !== 'HEAD') {
+    respuesta.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    return true;
+  }
+
+  const noEncontrado = () => {
+    respuesta.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    respuesta.end('No encontrado');
+    return true;
+  };
+
+  let relativa;
+  try {
+    relativa = decodeURIComponent(ruta.slice(MEDIOS_URL.length));
+  } catch {
+    return noEncontrado(); // porcentaje mal formado
+  }
+
+  // Un byte nulo trunca la ruta en algunas capas de C: fuera antes de tocar disco.
+  if (!relativa || relativa.includes('\0')) return noEncontrado();
+
+  const tipo = TIPOS[extname(relativa).toLowerCase()];
+  if (!tipo) return noEncontrado();
+
+  /*
+    La comprobación que de verdad importa. `normalize` resuelve los `..`, y
+    después se exige que el resultado siga estando DENTRO de la carpeta: sin
+    esto, /medios/../../etc/passwd sería una lectura arbitraria del contenedor.
+    Se compara con el separador pegado para que /imgtrampa no cuele como /img.
+  */
+  const destino = resolve(MEDIOS_DIR, normalize(relativa));
+  if (destino !== MEDIOS_DIR && !destino.startsWith(MEDIOS_DIR + sep)) return noEncontrado();
+
+  let info;
+  try {
+    info = statSync(destino);
+  } catch {
+    return noEncontrado();
+  }
+  if (!info.isFile()) return noEncontrado();
+
+  respuesta.setHeader('Content-Type', tipo);
+  respuesta.setHeader('Content-Length', info.size);
+  respuesta.setHeader('Last-Modified', info.mtime.toUTCString());
+  /*
+    Un año e inmutable: son fotos de un archivo cerrado, no cambian nunca. Y si
+    alguna se sustituye, WordPress ya versionaba el nombre del fichero.
+  */
+  respuesta.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+
+  if (peticion.method === 'HEAD') {
+    respuesta.writeHead(200).end();
+    return true;
+  }
+
+  const flujo = createReadStream(destino);
+  flujo.on('error', () => respuesta.destroy());
+  flujo.pipe(respuesta);
+  return true;
+}
+
 const servidor = http.createServer((peticion, respuesta) => {
   for (const [clave, valor] of Object.entries(CABECERAS)) {
     respuesta.setHeader(clave, valor);
@@ -63,6 +169,10 @@ const servidor = http.createServer((peticion, respuesta) => {
   if (esPanel) {
     respuesta.setHeader('Cache-Control', 'no-store');
   }
+
+  // El archivo de imágenes va antes que Astro: vive fuera del proyecto, en un
+  // volumen, así que el servidor de Astro no sabe nada de él.
+  if (servirMedio(peticion, respuesta, ruta)) return;
 
   handler(peticion, respuesta);
 });
