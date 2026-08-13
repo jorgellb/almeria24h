@@ -8,15 +8,21 @@ import react from '@astrojs/react';
 import node from '@astrojs/node';
 
 /**
- * URL pública del sitio. Hace falta para el canonical, el RSS y el sitemap.
- * En Vercel se resuelve sola con VERCEL_PROJECT_PRODUCTION_URL; en local o
- * con dominio propio se fija con SITE_URL.
+ * URL pública del sitio. Hace falta para el canonical, el RSS y el sitemap, y
+ * se lee AL CONSTRUIR: en el contenedor tiene que llegar como build-arg, no
+ * sólo como variable de entorno (ver el Dockerfile).
+ *
+ * Sin ella se cae a localhost, que sirve para trabajar en local y se nota
+ * enseguida en producción porque los canónicos salen apuntando ahí.
  */
-const site =
-  process.env.SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : 'http://localhost:4321');
+const site = process.env.SITE_URL ?? 'http://localhost:4321';
+
+/*
+  Dominio propio para autorizar las cabeceras del proxy (ver `security` abajo).
+  Si SITE_URL viniera mal escrita, un fallo aquí es preferible a construir una
+  web con los canónicos apuntando a cualquier sitio.
+*/
+const dominio = new URL(site).hostname;
 
 // https://astro.build/config
 export default defineConfig({
@@ -37,6 +43,30 @@ export default defineConfig({
     lo que espera Coolify.
   */
   adapter: node({ mode: 'standalone' }),
+
+  /*
+    El TLS lo termina el proxy de Coolify, así que al servidor de Node la
+    petición le llega por HTTP plano y con el original contado en cabeceras
+    `x-forwarded-*`. Astro no se las cree si no se le dice qué dominio son de
+    fiar, y entonces `Astro.url` sale como http://. Dos consecuencias, las dos
+    medidas contra el servidor de producción antes de esto:
+
+      · La cookie de sesión del panel se emitía SIN `Secure`, porque el flag se
+        decide con `url.protocol` (src/pages/api/admin/login.ts).
+      · El cierre de sesión respondía 403. El navegador manda
+        `Origin: https://…` y el chequeo de origen de Astro lo comparaba contra
+        http://, así que no coincidía nunca.
+
+    En Vercel no se notaba: allí el protocolo era https de verdad. Apareció al
+    mudarse a un servidor propio, que es cuando aparecen estas cosas.
+
+    Se autoriza sólo el dominio del sitio y no cualquiera (`[{}]`, que también
+    vale): pinchando el hostname, una cabecera `x-forwarded-host` falsificada
+    no puede cambiar `Astro.url` para colar enlaces a otro dominio.
+  */
+  security: {
+    allowedDomains: [{ hostname: dominio, protocol: 'https' }],
+  },
 
   vite: {
     plugins: [tailwindcss()],

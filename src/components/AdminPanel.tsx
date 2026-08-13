@@ -91,7 +91,27 @@ export const AdminPanel: React.FC = () => {
 
         <button
           onClick={async () => {
-            await fetch('/api/admin/login', { method: 'DELETE' });
+            /*
+              El Content-Type no es adorno. Sin él, el chequeo de origen de
+              Astro trata la petición como el envío de un formulario y la
+              rechaza con 403; con JSON se salta ese chequeo porque es el propio
+              navegador quien exige preflight a lo que venga de otro sitio.
+
+              Y se mira la respuesta antes de dar por cerrada la sesión: antes
+              se cambiaba la pantalla sin comprobar nada, así que un 403 dejaba
+              la cookie viva ocho horas mientras el panel decía que habías
+              salido. En un ordenador compartido eso no es un detalle.
+            */
+            const r = await fetch('/api/admin/login', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+            });
+
+            if (!r.ok) {
+              setError('No se ha podido cerrar la sesión. Recarga la página e inténtalo de nuevo.');
+              return;
+            }
+
             setAutenticado(false);
           }}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-brand-600 pb-3"

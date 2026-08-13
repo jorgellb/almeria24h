@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getPool } from '../db';
 import { ensureStatsSchema, limpiarAntiguas } from './schema';
 import { leerAgente, leerProcedencia } from './agente';
+import { origenDe } from '../limitador';
 
 /**
  * Registro de visitas.
@@ -45,14 +46,14 @@ function hashVisitante(sal: string, ip: string, ua: string): string {
   return createHash('sha256').update(`${sal}|${ip}|${ua}`).digest('hex').slice(0, 32);
 }
 
-/** Primera IP de la cadena de proxys. Sólo vive dentro de esta función. */
-function ipDe(cabeceras: Headers): string {
-  const reenviada = cabeceras.get('x-forwarded-for');
-  if (reenviada) return reenviada.split(',')[0].trim();
-  return cabeceras.get('x-real-ip') ?? '';
-}
+/*
+  Cabeceras de geolocalización del borde.
 
-/** Cabeceras de geolocalización que añade Vercel en el borde. */
+  Las ponía Vercel. En un servidor propio detrás de Coolify no las pone nadie,
+  así que país, región y ciudad salen vacíos y el desglose por procedencia del
+  panel se queda en blanco. No se inventa una alternativa aquí: hace falta un
+  proxy que resuelva la IP, y eso es una decisión de infraestructura.
+*/
 function geoDe(cabeceras: Headers) {
   const decodificar = (valor: string | null) => {
     if (!valor) return null;
@@ -105,7 +106,13 @@ export async function registrarVista(
   await ensureStatsSchema();
 
   const sal = await salDelDia();
-  const visitante = hashVisitante(sal, ipDe(cabeceras), ua ?? '');
+  /*
+    La IP la resuelve `origenDe`, el mismo ayudante que el limitador. Aquí había
+    una copia que leía la PRIMERA de la cadena `x-forwarded-for`, y esa la
+    escribe el visitante: cambiándola en cada visita se contaba como una persona
+    distinta cada vez, o sea que las cifras de únicos se podían inflar a mano.
+  */
+  const visitante = hashVisitante(sal, origenDe(cabeceras), ua ?? '');
   const geo = geoDe(cabeceras);
   const procedencia = leerProcedencia(datos.referente, datos.utmSource, propioHost);
 

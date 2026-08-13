@@ -27,6 +27,18 @@ RUN npm ci
 
 COPY . .
 
+# La URL pública hace falta AL CONSTRUIR, no al arrancar: es cuando Astro
+# congela los canónicos, el RSS y el sitemap. Sin declararla aquí, la variable
+# de Coolify no llega hasta el `npm run build` —Docker descarta los build-arg
+# que el Dockerfile no nombra— y las tres cosas salen apuntando a
+# http://localhost:4321, que es lo que estaba pasando.
+#
+# En Coolify hay que marcarla además como variable de construcción («Build
+# Variable?»); si sólo está como variable de entorno, llega al servidor pero no
+# al build, y el síntoma es exactamente el mismo.
+ARG SITE_URL
+ENV SITE_URL=$SITE_URL
+
 # El build sale a buscar las noticias a WordPress y Blogger para congelar la
 # portada, así que el contenedor necesita red en esta etapa.
 RUN npm run build

@@ -51,7 +51,23 @@ export interface Resultado {
 /** Identifica el origen sin guardarlo: sólo vive en memoria y caduca. */
 export function origenDe(cabeceras: Headers): string {
   const reenviada = cabeceras.get('x-forwarded-for');
-  if (reenviada) return reenviada.split(',')[0].trim();
+  if (reenviada) {
+    /*
+      La ÚLTIMA de la cadena, no la primera.
+
+      El proxy añade la IP real al final de lo que ya viniera en la cabecera,
+      sin comprobarlo: quien manda `X-Forwarded-For: 1.2.3.4` llega aquí como
+      `1.2.3.4, <su IP de verdad>`. Leyendo la primera se estaba leyendo lo que
+      escribe el visitante, así que bastaba cambiarla en cada intento para
+      tener cupo nuevo. Medido contra el login: diez intentos agotaban el
+      límite y el undécimo, con otra IP inventada delante, volvía a pasar.
+
+      La última es la que pone el proxy, y el visitante no la controla.
+    */
+    const cadena = reenviada.split(',');
+    const delProxy = cadena[cadena.length - 1].trim();
+    if (delProxy) return delProxy;
+  }
   return cabeceras.get('x-real-ip') ?? 'desconocido';
 }
 
