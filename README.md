@@ -99,7 +99,7 @@ Configuración:
    - Secret `DEPLOY_HOOK_URL` con esa URL.
    - Secret `DEPLOY_HOOK_TOKEN` si el endpoint pide Bearer, como el API de
      Coolify. Con un webhook sin autenticar se deja sin crear.
-   - Variable `SITE_URL` con la URL pública (p. ej. `https://almeria24h.es`).
+   - Variable `SITE_URL` con la URL pública (p. ej. `https://almerianoticias24h.es`).
 
 Si falta `SITE_URL`, el workflow **falla en rojo** a propósito. Antes se lo
 callaba: informaba «sin noticias nuevas», salía con éxito y llevaba días sin

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { SeoMeta } from '../../lib/cms/types';
+import { DOMINIO } from '../../data/legal';
 
 /**
  * Metas de SEO, con vista previa de cómo queda en Google.
@@ -41,7 +42,8 @@ export const CampoSeo: React.FC<Props> = ({
 
       {/* Cómo se vería en un resultado de búsqueda */}
       <div className="rounded-lg bg-zinc-50 dark:bg-zinc-900 p-3 space-y-0.5">
-        <p className="text-[11px] text-zinc-500 truncate">almeria24h.es{urlPrevia}</p>
+        {/* El dominio, de la constante: la vista previa enseñaba otro distinto. */}
+        <p className="text-[11px] text-zinc-500 truncate">{DOMINIO}{urlPrevia}</p>
         <p className="text-[15px] text-blue-700 dark:text-blue-400 leading-snug line-clamp-2">
           {recortar(titulo, LIMITE_TITULO)}
         </p>

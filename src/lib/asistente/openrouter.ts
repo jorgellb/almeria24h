@@ -7,6 +7,7 @@
  */
 
 import { env, envSecreto } from '../env';
+import { DOMINIO } from '../../data/legal';
 
 const URL_OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -73,7 +74,7 @@ export async function preguntarAlModelo({
         su panel qué se está gastando y desde dónde, que es justo lo que hace
         falta cuando la factura no cuadra.
       */
-      'HTTP-Referer': env('SITE_URL') ?? 'https://almeria24h.es',
+      'HTTP-Referer': env('SITE_URL') ?? `https://${DOMINIO}`,
       // Sin tildes ni rayas: una cabecera HTTP sólo admite ASCII, y con
       // «Almería 24h — Modo Servicio» la petición ni llegaba a salir.
       'X-Title': 'Almeria 24h - Modo Servicio',

@@ -1,4 +1,12 @@
-const USER_AGENT = 'Almeria24h-NewsAggregator/1.0 (+https://almeria24h.es)';
+import { DOMINIO } from '../data/legal';
+
+/*
+  El dominio sale de la constante y no escrito aquí. Esta cadena la ven
+  WordPress y Blogger en cada peticion de la ingesta, y llevaba un dominio que
+  no es el del portal: quien mirara sus logs para saber quién les entra habría
+  ido a parar a una web que no existe.
+*/
+const USER_AGENT = `Almeria24h-NewsAggregator/1.0 (+https://${DOMINIO})`;
 const DEFAULT_TIMEOUT_MS = 20_000;
 
 /**

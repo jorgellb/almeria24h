@@ -4,5 +4,5 @@ compatibility_date = "2026-08-05"
 
 # Descomenta y ajusta cuando el dominio esté en Cloudflare:
 # routes = [
-#   { pattern = "radio.almeria24h.es/stream", custom_domain = true }
+#   { pattern = "radio.almerianoticias24h.es/stream", custom_domain = true }
 # ]

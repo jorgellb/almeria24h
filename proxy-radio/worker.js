@@ -12,7 +12,7 @@
  * Despliegue:
  *   1. npm i -g wrangler && wrangler login
  *   2. wrangler deploy   (desde esta carpeta)
- *   3. Asigna la ruta radio.almeria24h.es/stream en el panel de Cloudflare
+ *   3. Asigna la ruta radio.almerianoticias24h.es/stream en el panel de Cloudflare
  *   4. Pon esa URL en PUBLIC_RADIO_STREAM_URL en Vercel
  */
 
