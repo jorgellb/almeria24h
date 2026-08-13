@@ -75,44 +75,20 @@ La lista completa de variables, con explicación de cada una, está en
 
 ### 2. Que se actualice al publicar
 
-El contenido se congela en cada build, así que hay que redesplegar cuando las
-fuentes publican. Hay dos vías, y conviene tener las dos:
+La portada es estática: se arma en el build y ahí se congela. Las fichas de
+entrada y los archivos de sección van por servidor y se refrescan solos, pero
+una entrada nueva no aparecería en su banda de portada hasta el siguiente
+despliegue.
 
-**a) Aviso inmediato desde WordPress.** Sube
-`wordpress/almeria24h-deploy-hook.php` a `wp-content/mu-plugins/` en
-actualidadalmanzora.es y define la URL del hook en `wp-config.php`. Al publicar
-una noticia pide el redespliegue y la portada se rehace en un par de minutos.
-Los avisos se agrupan para que guardar una entrada varias veces no encadene
-builds.
+De eso se encarga el propio panel: al publicar, editar o borrar una entrada
+llama a `pedirReconstruccion` (`src/lib/cms/reconstruir.ts`), que pide el
+despliegue a Coolify con `DEPLOY_HOOK_URL`. Hay un minuto de espera entre
+peticiones, así que guardar tres veces seguidas no encadena tres builds.
 
-**b) Comprobación periódica.** Almería Hoy es Blogger y no tiene webhooks, así
-que hay que preguntar. `.github/workflows/rebuild.yml` mira cada 10 minutos si
-alguna fuente ha publicado algo que la web todavía no tiene y **sólo entonces**
-despliega. La comparación la hace `scripts/check-updates.mjs` contra el
-`/rss.xml` de la propia web, de modo que no hay estado que guardar ni caché que
-caduque, y un build fallido se reintenta solo al ciclo siguiente.
-
-Configuración:
-
-1. En Coolify, el endpoint de despliegue del recurso.
-2. GitHub → Settings → Secrets and variables → Actions:
-   - Secret `DEPLOY_HOOK_URL` con esa URL.
-   - Secret `DEPLOY_HOOK_TOKEN` si el endpoint pide Bearer, como el API de
-     Coolify. Con un webhook sin autenticar se deja sin crear.
-   - Variable `SITE_URL` con la URL pública (p. ej. `https://almerianoticias24h.es`).
-
-Si falta `SITE_URL`, el workflow **falla en rojo** a propósito. Antes se lo
-callaba: informaba «sin noticias nuevas», salía con éxito y llevaba días sin
-comprobar nada ni desplegar nunca. Un fallo de red sí se sigue callando, porque
-ese se arregla solo al ciclo siguiente.
-
-Dos avisos sobre el cron de GitHub Actions: se ejecuta con retraso variable
-cuando hay cola, y **se desactiva solo tras 60 días sin actividad en el repo**
-(GitHub avisa por email; se reactiva desde la pestaña Actions). Por eso el
-workflow incluye además una reconstrucción diaria incondicional.
-
-Para forzar una actualización ya: pestaña Actions → *Actualizar noticias* →
-Run workflow → marcar «Desplegar aunque no haya noticias nuevas».
+Aquí hubo un workflow que cada diez minutos preguntaba a Actualidad Almanzora y
+a Almería Hoy si habían publicado algo, y desplegaba sólo en ese caso. Se retiró
+al dejar de ingerir: el diario ya no vigila fuentes ajenas, publica lo suyo, y
+sabe exactamente cuándo hay algo nuevo porque lo escribe él.
 
 ### 3. Radio (pendiente de acción)
 

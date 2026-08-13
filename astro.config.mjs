@@ -29,8 +29,10 @@ export default defineConfig({
   site,
 
   /*
-    Las noticias siguen siendo estáticas: se congelan en cada despliegue y se
-    refrescan con el rebuild programado (.github/workflows/rebuild.yml).
+    La portada sigue siendo estática: se congela en cada despliegue. Quien pide
+    el siguiente es el propio panel al publicar (lib/cms/reconstruir.ts), que es
+    lo único que sabe cuándo hay algo nuevo desde que el diario dejó de ingerir
+    de fuentes ajenas.
 
     El adaptador está para las rutas que sí necesitan servidor —el panel y su
     API—, que se marcan una a una con `export const prerender = false`. Los
