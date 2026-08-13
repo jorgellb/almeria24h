@@ -1,6 +1,7 @@
 import type { Article } from '../data/newsData';
-import { fetchBloggerArticles } from './sources/blogger';
-import { fetchWordPressArticles, fetchWordPressDestacados } from './sources/wordpress';
+import { listarEntradas } from './cms/entradas';
+import { listarCategorias } from './cms/categorias';
+import { entradaAArticulo } from './cms/aArticulo';
 
 export interface NewsBundle {
   articles: Article[];
@@ -20,45 +21,52 @@ export function getNews(): Promise<NewsBundle> {
   return cached;
 }
 
+/**
+ * Cuántas piezas alimentan la portada y los archivos de sección.
+ *
+ * Antes eran las 30 últimas de cada medio porque eso era lo que daba la
+ * ingesta. Ahora el archivo entero vive en el gestor, así que el número lo
+ * decidimos nosotros: 120 llena de sobra la portada y sus bandas sin traerse
+ * mil quinientas filas en cada render.
+ */
+const PIEZAS_EN_PORTADA = 120;
+
 async function loadNews(): Promise<NewsBundle> {
   /*
-    Tres peticiones y no dos: además de lo último de cada medio se piden las
-    secciones con banda propia en portada. Publican con cuentagotas —una
-    entrevista al mes, la Mancomunidad a rachas— así que casi nunca entran en
-    los 30 posts recientes y sus bandas salían vacías. Los repetidos los quita
-    `dedupe`, que compara por identificador.
+    El diario ya no ingiere de nadie: lo que publica sale de su propio gestor.
+    Actualidad Almanzora se volcó entero aquí y Almería Hoy quedó fuera, así que
+    esto pasó de ser un agregador de dos cabeceras a leer la casa.
+
+    Se mantiene la forma `Article` y la memoización porque las consumen la
+    portada, las secciones, el RSS, el sitemap, el buscador del asistente y el
+    panel. Cambiar el origen sin cambiar la forma deja intactos esos seis.
   */
-  const results = await Promise.allSettled([
-    fetchWordPressArticles(30),
-    fetchBloggerArticles(30),
-    fetchWordPressDestacados(8),
+  const [entradas, categorias] = await Promise.all([
+    listarEntradas({ soloPublicadas: true, limite: PIEZAS_EN_PORTADA }),
+    listarCategorias().catch(() => []),
   ]);
 
-  const sourceNames = ['Actualidad Almanzora', 'Almería Hoy', 'Almanzora (secciones destacadas)'];
-  const collected: Article[] = [];
-  const failedSources: string[] = [];
-
-  results.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
-      console.log(`[news] ${sourceNames[index]}: ${result.value.length} noticias`);
-      collected.push(...result.value);
-    } else {
-      failedSources.push(sourceNames[index]);
-      console.error(`[news] ${sourceNames[index]} falló:`, result.reason?.message ?? result.reason);
-    }
+  /*
+    La sección de cada pieza se resuelve con la primera categoría que tenga.
+    Una entrada puede estar en varias —«Sucesos» y «Garrucha»—, y para el
+    antetítulo de la tarjeta hace falta una sola.
+  */
+  const porId = new Map(categorias.map((c) => [c.id, c]));
+  const articles = entradas.map((entrada) => {
+    const primera = entrada.categorias?.[0];
+    const categoria = primera != null ? porId.get(primera) : undefined;
+    return entradaAArticulo(
+      entrada,
+      categoria ? { slug: categoria.slug, nombre: categoria.nombre } : undefined
+    );
   });
 
-  // Si caen las dos fuentes preferimos romper el build: Vercel mantiene el
-  // despliegue anterior con noticias reales en vez de publicar una web vacía.
-  if (collected.length === 0) {
-    throw new Error(
-      '[news] Ninguna fuente devolvió noticias. Se aborta el build para conservar el despliegue anterior.'
-    );
-  }
+  console.log(`[news] ${articles.length} piezas del gestor`);
 
   return {
-    articles: markFrontPage(sortByDate(dedupe(collected))),
-    failedSources,
+    articles: markFrontPage(sortByDate(dedupe(articles))),
+    // Ya no hay fuentes externas que puedan caerse.
+    failedSources: [],
     generatedAt: new Date().toISOString(),
   };
 }

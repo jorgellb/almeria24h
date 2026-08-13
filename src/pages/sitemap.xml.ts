@@ -50,7 +50,8 @@ export const GET: APIRoute = async ({ site }) => {
     { loc: base, lastmod: ahora, changefreq: 'hourly', priority: '1.0' },
 
     ...articles.map((articulo) => ({
-      loc: new URL(`/noticia/${articulo.slug}`, base).href,
+      // Un sitemap no debe listar redirecciones: se da la direccion final.
+      loc: new URL(articulo.href ?? `/noticia/${articulo.slug}`, base).href,
       lastmod: articulo.publishedAt,
       changefreq: 'weekly',
       priority: '0.8',

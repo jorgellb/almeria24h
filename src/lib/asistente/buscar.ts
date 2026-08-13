@@ -68,7 +68,7 @@ export async function reunirArchivo(): Promise<Pieza[]> {
 
   const piezas: Pieza[] = noticias.map((n) => ({
     titulo: n.title,
-    href: `/noticia/${n.slug}`,
+    href: n.href ?? `/noticia/${n.slug}`,
     fecha: n.publishedAt,
     seccion: n.categoryLabel,
     texto: [n.subtitle, ...n.content].filter(Boolean).join(' '),

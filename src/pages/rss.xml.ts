@@ -14,7 +14,9 @@ export const GET: APIRoute = async ({ site }) => {
 
   const items = articles
     .map((article) => {
-      const url = new URL(`/noticia/${article.slug}`, base).href;
+      // `href` cuando la pieza vive en el gestor. Publicar la que redirige
+      // haria que cada lector del RSS pagase un salto de mas.
+      const url = new URL(article.href ?? `/noticia/${article.slug}`, base).href;
       return `    <item>
       <title>${escapeXml(article.title)}</title>
       <link>${escapeXml(url)}</link>
