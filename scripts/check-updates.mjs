@@ -17,6 +17,12 @@ import { appendFileSync } from 'node:fs';
 const SITE_URL = process.env.SITE_URL;
 const TIMEOUT_MS = 20_000;
 
+/**
+ * Falta configuración. Se distingue de un fallo de red porque no se arregla
+ * esperando: hay que ir a tocar algo, y por tanto tiene que verse.
+ */
+class ErrorDeConfiguracion extends Error {}
+
 const WP_ENDPOINT =
   // El orden por defecto de esta web NO es cronológico: hay que forzarlo.
   'https://www.actualidadalmanzora.es/wp-json/wp/v2/posts' +
@@ -91,7 +97,10 @@ function report(changed, reason) {
 
 async function main() {
   if (!SITE_URL) {
-    throw new Error('Falta la variable SITE_URL');
+    throw new ErrorDeConfiguracion(
+      'Falta la variable SITE_URL. Créala en GitHub > Settings > Secrets and ' +
+        'variables > Actions > Variables con la URL pública de la web.'
+    );
   }
 
   const [wp, blogger] = await Promise.allSettled([latestFromWordPress(), latestFromBlogger()]);
@@ -144,7 +153,25 @@ async function main() {
 }
 
 main().catch((error) => {
+  /*
+    Un fallo de configuración sale en rojo; uno de red, no.
+
+    La diferencia costó cara. Mientras faltó SITE_URL, este catch informaba
+    «sin novedades» y salía con éxito, así que el workflow llevaba días dando
+    «success» y «Sin noticias nuevas. No se despliega.» en cada ciclo de diez
+    minutos, sin comprobar nada y sin desplegar nunca. Un error que se presenta
+    en verde no se arregla, porque nadie sabe que está ahí.
+
+    Un fallo de red sí merece callarse: el ciclo siguiente lo reintenta en diez
+    minutos y no tiene sentido avisar por un corte pasajero del runner.
+  */
+  if (error instanceof ErrorDeConfiguracion) {
+    console.error(`::error::${error.message}`);
+    process.exitCode = 1;
+    return;
+  }
+
   console.error('Error comprobando novedades:', error.message);
   report(false, 'la comprobación falló');
-  process.exitCode = 0; // No se marca el workflow en rojo por un fallo de red.
+  process.exitCode = 0;
 });
