@@ -255,7 +255,7 @@ const EstadoTiempo: React.FC = () => {
 
   const EXPLICACIONES: Record<string, string> = {
     'sin-clave':
-      'La web no ve la clave. Revisa que AEMET_API_KEY esté en Vercel y marcada para Production.',
+      'La web no ve la clave. Revisa que AEMET_API_KEY esté entre las variables de entorno del servidor en Coolify.',
     'aemet-rechaza':
       'AEMET rechaza la clave. Suele ser que falta confirmar el correo con el que se activa.',
     'aemet-sin-datos':

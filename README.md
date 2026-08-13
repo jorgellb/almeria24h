@@ -39,18 +39,39 @@ src/lib/
 
 ## Puesta en marcha
 
-### 1. Vercel
+### 1. Coolify
 
-Importa el repo. El preset de Astro detecta todo solo (`astro build` → `dist`).
-Comprueba que la versión de Node del proyecto sea **22.x o superior**
-(Settings → General → Node.js Version), como pide `engines` en `package.json`.
+Se despliega como contenedor a partir del `Dockerfile`, y arranca por
+`servidor.mjs` —nunca por `dist/server/entry.mjs` directamente, que sirve el
+portal igual pero sin ninguna cabecera de seguridad.
 
-Variables de entorno (Settings → Environment Variables):
+Variables de entorno:
 
 | Variable | Para qué |
 | :-- | :-- |
-| `SITE_URL` | Sólo si usas dominio propio. Si no, se deduce de Vercel. |
+| `SITE_URL` | **Obligatoria, y marcada como «Build Variable».** Ver el aviso de abajo. |
+| `DATABASE_URL` | Postgres de Aiven, para el panel. |
+| `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` | Entrada al panel. |
+| `DEPLOY_HOOK_URL`, `DEPLOY_HOOK_TOKEN` | Redespliegue al publicar (ver 2). |
+| `AEMET_API_KEY` | El tiempo en la cabecera. |
+| `OPENROUTER_API_KEY` | Modo Servicio. Sin ella no aparece. |
 | `PUBLIC_RADIO_STREAM_URL` | URL HTTPS del stream (ver abajo). |
+
+> **`SITE_URL` tiene que estar disponible al construir, no sólo al arrancar.**
+> Es cuando Astro congela los canónicos, el RSS y el sitemap. En Coolify hay que
+> marcarla como variable de construcción; si sólo está como variable de entorno,
+> llega al servidor pero no al `npm run build` y las tres cosas salen apuntando
+> a `http://localhost:4321`.
+
+El TLS lo termina el proxy de Coolify, así que la petición llega al contenedor
+por HTTP plano. Astro sólo se cree las cabeceras `x-forwarded-*` de los dominios
+declarados en `security.allowedDomains` (`astro.config.mjs`, derivado de
+`SITE_URL`). Sin eso, `Astro.url` sale como `http://` y se rompen tres cosas a
+la vez, en silencio: la cookie de sesión del panel pierde el flag `Secure`, el
+cierre de sesión responde 403 y la analítica rechaza cada visita con 403.
+
+La lista completa de variables, con explicación de cada una, está en
+`.env.example`.
 
 ### 2. Que se actualice al publicar
 
@@ -60,8 +81,9 @@ fuentes publican. Hay dos vías, y conviene tener las dos:
 **a) Aviso inmediato desde WordPress.** Sube
 `wordpress/almeria24h-deploy-hook.php` a `wp-content/mu-plugins/` en
 actualidadalmanzora.es y define la URL del hook en `wp-config.php`. Al publicar
-una noticia avisa a Vercel y la portada se rehace en un par de minutos. Los
-avisos se agrupan para que guardar una entrada varias veces no encadene builds.
+una noticia pide el redespliegue y la portada se rehace en un par de minutos.
+Los avisos se agrupan para que guardar una entrada varias veces no encadene
+builds.
 
 **b) Comprobación periódica.** Almería Hoy es Blogger y no tiene webhooks, así
 que hay que preguntar. `.github/workflows/rebuild.yml` mira cada 10 minutos si
@@ -72,10 +94,17 @@ caduque, y un build fallido se reintenta solo al ciclo siguiente.
 
 Configuración:
 
-1. Vercel → Project Settings → Git → **Deploy Hooks**. Crea uno sobre `main`.
+1. En Coolify, el endpoint de despliegue del recurso.
 2. GitHub → Settings → Secrets and variables → Actions:
-   - Secret `VERCEL_DEPLOY_HOOK_URL` con la URL del hook.
+   - Secret `DEPLOY_HOOK_URL` con esa URL.
+   - Secret `DEPLOY_HOOK_TOKEN` si el endpoint pide Bearer, como el API de
+     Coolify. Con un webhook sin autenticar se deja sin crear.
    - Variable `SITE_URL` con la URL pública (p. ej. `https://almeria24h.es`).
+
+Si falta `SITE_URL`, el workflow **falla en rojo** a propósito. Antes se lo
+callaba: informaba «sin noticias nuevas», salía con éxito y llevaba días sin
+comprobar nada ni desplegar nunca. Un fallo de red sí se sigue callando, porque
+ese se arregla solo al ciclo siguiente.
 
 Dos avisos sobre el cron de GitHub Actions: se ejecuta con retraso variable
 cuando hay cola, y **se desactiva solo tras 60 días sin actividad en el repo**
@@ -93,8 +122,11 @@ mixed content, así que el reproductor no sonará hasta resolverlo. Opciones:
 
 1. **Poner TLS en el Icecast** — lo mejor si controlas el servidor.
 2. **Proxy en Cloudflare Workers** — `proxy-radio/worker.js`, ya escrito.
-   Una función de Vercel no vale: corta la emisión al llegar a su límite de
-   duración.
+
+Mientras no haya ninguna de las dos, el portal hace de puente él mismo en
+`src/pages/radio/stream.ts`: pide el audio por HTTP y lo reenvía por HTTPS, así
+que la radio suena. Tiene un coste, y conviene saberlo: cada oyente mantiene una
+conexión abierta contra el contenedor durante todo el rato que escucha.
 
 Después, apunta `PUBLIC_RADIO_STREAM_URL` a la URL HTTPS resultante.
 

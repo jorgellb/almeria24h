@@ -6,6 +6,8 @@
  * que se cae, cuota agotada.
  */
 
+import { env, envSecreto } from '../env';
+
 const URL_OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 
 /**
@@ -27,8 +29,17 @@ export class SinClaveError extends Error {
   }
 }
 
+/*
+  Se lee con los ayudantes de lib/env y no con `process.env` a secas.
+
+  El motivo está explicado en ese fichero: con `astro dev`, el .env se carga en
+  `import.meta.env` y no en `process.env`, así que mirando sólo uno de los dos la
+  clave se ve en el servidor y no en local —o al revés—. `envSecreto` mira los
+  dos y además quita las comillas y los espacios que arrastra un valor pegado en
+  el panel de Coolify, que es por donde entran estas claves.
+*/
 export function hayClave(): boolean {
-  return Boolean(process.env.OPENROUTER_API_KEY);
+  return Boolean(envSecreto('OPENROUTER_API_KEY'));
 }
 
 interface Peticion {
@@ -46,7 +57,7 @@ export async function preguntarAlModelo({
   maximoTokens = 700,
   temperatura = 0.2,
 }: Peticion): Promise<string> {
-  const clave = process.env.OPENROUTER_API_KEY;
+  const clave = envSecreto('OPENROUTER_API_KEY');
   if (!clave) throw new SinClaveError();
 
   const corte = AbortSignal.timeout(ESPERA_MAXIMA_MS);
@@ -62,13 +73,13 @@ export async function preguntarAlModelo({
         su panel qué se está gastando y desde dónde, que es justo lo que hace
         falta cuando la factura no cuadra.
       */
-      'HTTP-Referer': process.env.SITE_URL ?? 'https://almerianoticias24h.es',
+      'HTTP-Referer': env('SITE_URL') ?? 'https://almeria24h.es',
       // Sin tildes ni rayas: una cabecera HTTP sólo admite ASCII, y con
       // «Almería 24h — Modo Servicio» la petición ni llegaba a salir.
       'X-Title': 'Almeria 24h - Modo Servicio',
     },
     body: JSON.stringify({
-      model: process.env.OPENROUTER_MODELO ?? MODELO_POR_DEFECTO,
+      model: env('OPENROUTER_MODELO') ?? MODELO_POR_DEFECTO,
       temperature: temperatura,
       max_tokens: maximoTokens,
       messages: [

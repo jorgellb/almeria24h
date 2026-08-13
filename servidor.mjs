@@ -49,8 +49,19 @@ const servidor = http.createServer((peticion, respuesta) => {
 
   // El panel y la API no aportan nada a un buscador.
   const ruta = (peticion.url ?? '/').split('?')[0];
-  if (ruta === '/admin' || ruta.startsWith('/admin/') || ruta.startsWith('/api/')) {
+  const esPanel = ruta === '/admin' || ruta.startsWith('/admin/');
+  if (esPanel || ruta.startsWith('/api/')) {
     respuesta.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  }
+
+  /*
+    El panel no se guarda en ninguna caché intermedia. Lo declaraba vercel.json,
+    que fuera de Vercel no lee nadie; al mudarse el portal se quedó sin esta
+    cabecera y nada avisaba. Las respuestas de la API ya la traen puesta una a
+    una, pero el HTML del panel no.
+  */
+  if (esPanel) {
+    respuesta.setHeader('Cache-Control', 'no-store');
   }
 
   handler(peticion, respuesta);

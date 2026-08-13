@@ -9,10 +9,14 @@
  *   1. Sube este fichero a  wp-content/mu-plugins/
  *      Si la carpeta no existe, créala. Los "must-use plugins" se activan
  *      solos: no hay que tocar nada en el panel.
- *   2. Añade la URL del Deploy Hook en wp-config.php:
- *        define( 'ALMERIA24H_DEPLOY_HOOK', 'https://api.vercel.com/v1/integrations/deploy/…' );
+ *   2. Añade la URL del endpoint de despliegue en wp-config.php:
+ *        define( 'ALMERIA24H_DEPLOY_HOOK', 'https://coolify.ejemplo.com/api/v1/deploy?uuid=…' );
  *      Va en wp-config.php y no aquí para no dejar la URL en un fichero que
  *      pueda acabar en un repositorio.
+ *   3. Si ese endpoint pide autenticación —el API de Coolify la pide—, añade
+ *      también el token:
+ *        define( 'ALMERIA24H_DEPLOY_TOKEN', '…' );
+ *      Con un webhook sin autenticar no hace falta definirlo.
  *
  * Sin webhook configurado el plugin no hace nada, así que es inofensivo.
  */
@@ -61,13 +65,19 @@ function almeria24h_lanzar_despliegue() {
 		return;
 	}
 
-	$respuesta = wp_remote_post(
-		ALMERIA24H_DEPLOY_HOOK,
-		array(
-			'timeout'  => 15,
-			'blocking' => false,
-		)
+	$argumentos = array(
+		'timeout'  => 15,
+		'blocking' => false,
 	);
+
+	// El API de Coolify pide Bearer; un webhook sin autenticar no lo necesita.
+	if ( defined( 'ALMERIA24H_DEPLOY_TOKEN' ) && ALMERIA24H_DEPLOY_TOKEN ) {
+		$argumentos['headers'] = array(
+			'Authorization' => 'Bearer ' . ALMERIA24H_DEPLOY_TOKEN,
+		);
+	}
+
+	$respuesta = wp_remote_post( ALMERIA24H_DEPLOY_HOOK, $argumentos );
 
 	if ( is_wp_error( $respuesta ) ) {
 		error_log( '[Almeria24h] No se pudo avisar del despliegue: ' . $respuesta->get_error_message() );

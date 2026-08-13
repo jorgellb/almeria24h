@@ -7,8 +7,9 @@
  * código. Por eso se resuelve en tres capas, de mejor a peor:
  *
  *   1. PUBLIC_RADIO_STREAM_URL — si algún día hay TLS propio o un Worker.
- *   2. /radio/stream — proxy de mismo origen (rewrite de vercel.json). Al ser
- *      relativo hereda el HTTPS de la web, así que no hay mixed content.
+ *   2. /radio/stream — proxy de mismo origen, servido por el propio portal en
+ *      src/pages/radio/stream.ts. Al ser relativo hereda el HTTPS de la web,
+ *      así que no hay mixed content.
  *   3. La URL HTTP directa — válida en local, donde la página también es HTTP.
  *
  * Y si todo falla, queda abrir el stream en una pestaña aparte: una
@@ -18,7 +19,7 @@
 /** URL cruda del Icecast. Sirve de destino del proxy y del enlace de rescate. */
 export const DIRECT_STREAM_URL = 'http://94.177.245.40:8000/actualidadalmanzora';
 
-/** Ruta del proxy declarado en vercel.json. */
+/** Ruta del proxy que sirve el propio portal. */
 export const PROXY_STREAM_PATH = '/radio/stream';
 
 const CONFIGURED_URL = import.meta.env.PUBLIC_RADIO_STREAM_URL as string | undefined;

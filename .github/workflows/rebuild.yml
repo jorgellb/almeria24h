@@ -2,7 +2,7 @@ name: Actualizar noticias
 
 # La web es estática: las noticias se congelan en cada build. Este workflow
 # comprueba si Actualidad Almanzora o Almería Hoy han publicado algo que la
-# web todavía no tiene y, sólo en ese caso, dispara el Deploy Hook de Vercel.
+# web todavía no tiene y, sólo en ese caso, pide a Coolify que redespliegue.
 #
 # Se comprueba antes de desplegar para no gastar un build cada vez: en un
 # medio local la mayoría de los ciclos no traen nada nuevo.
@@ -54,18 +54,30 @@ jobs:
             echo "desplegar=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Disparar el Deploy Hook de Vercel
+      - name: Pedir el despliegue
         if: steps.decidir.outputs.desplegar == 'true'
         env:
-          DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+          # Sólo hace falta si el hook es el API de Coolify, que pide Bearer.
+          # Un webhook sin autenticar funciona dejándolo vacío.
+          DEPLOY_HOOK_TOKEN: ${{ secrets.DEPLOY_HOOK_TOKEN }}
         run: |
           if [ -z "$DEPLOY_HOOK_URL" ]; then
-            echo "::error::Falta el secret VERCEL_DEPLOY_HOOK_URL."
-            echo "Créalo en Vercel > Project Settings > Git > Deploy Hooks y"
-            echo "guárdalo en GitHub > Settings > Secrets and variables > Actions."
+            echo "::error::Falta el secret DEPLOY_HOOK_URL."
+            echo "En Coolify, el endpoint de despliegue del recurso; guárdalo en"
+            echo "GitHub > Settings > Secrets and variables > Actions > Secrets."
             exit 1
           fi
-          curl --fail --silent --show-error --max-time 30 -X POST "$DEPLOY_HOOK_URL"
+
+          # --fail para que un 4xx/5xx del servidor ponga el paso en rojo en vez
+          # de dar por hecho un despliegue que nadie recogió.
+          if [ -n "$DEPLOY_HOOK_TOKEN" ]; then
+            curl --fail --silent --show-error --max-time 30 \
+              -H "Authorization: Bearer $DEPLOY_HOOK_TOKEN" \
+              -X POST "$DEPLOY_HOOK_URL"
+          else
+            curl --fail --silent --show-error --max-time 30 -X POST "$DEPLOY_HOOK_URL"
+          fi
           echo "Despliegue solicitado."
 
       - name: Nada que hacer

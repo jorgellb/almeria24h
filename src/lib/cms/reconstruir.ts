@@ -1,7 +1,7 @@
-import { env } from '../env';
+import { env, envSecreto } from '../env';
 
 /**
- * Pide a Vercel que reconstruya la web.
+ * Pide un redespliegue de la web.
  *
  * Hace falta porque la portada es estática: se arma en el build y ahí se
  * congela. Las fichas de entrada y los archivos de sección van por servidor y
@@ -12,6 +12,10 @@ import { env } from '../env';
  * o Almería Hoy: no sabe nada de lo que se escribe en el panel. Sin esta
  * llamada, publicar una entrada podía tardar horas en verse en portada.
  *
+ * Es el mismo destino que usa el workflow (DEPLOY_HOOK_URL), así que el valor
+ * se pone en los dos sitios: aquí en el entorno del servidor y allí como
+ * secret del repositorio.
+ *
  * Sin la variable configurada no hace nada y lo dice por consola: es preferible
  * a reventar el guardado de una entrada por un despliegue que no se pudo pedir.
  */
@@ -21,10 +25,10 @@ const ESPERA_MS = 60_000;
 let ultimaPeticion = 0;
 
 export async function pedirReconstruccion(motivo: string): Promise<void> {
-  const url = env('VERCEL_DEPLOY_HOOK_URL');
+  const url = env('DEPLOY_HOOK_URL');
   if (!url) {
     console.info(
-      `[reconstruir] Sin VERCEL_DEPLOY_HOOK_URL: ${motivo} no se verá en portada hasta el siguiente despliegue.`
+      `[reconstruir] Sin DEPLOY_HOOK_URL: ${motivo} no se verá en portada hasta el siguiente despliegue.`
     );
     return;
   }
@@ -36,12 +40,16 @@ export async function pedirReconstruccion(motivo: string): Promise<void> {
   }
   ultimaPeticion = ahora;
 
+  // El API de Coolify pide Bearer; un webhook sin autenticar no lo necesita.
+  const token = envSecreto('DEPLOY_HOOK_TOKEN');
+
   try {
     const respuesta = await fetch(url, {
       method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       signal: AbortSignal.timeout(10_000),
     });
-    if (!respuesta.ok) throw new Error(`Vercel respondió ${respuesta.status}`);
+    if (!respuesta.ok) throw new Error(`el servidor respondió ${respuesta.status}`);
     console.info(`[reconstruir] Despliegue solicitado: ${motivo}`);
   } catch (error) {
     // Nunca se propaga: la entrada ya está guardada y eso es lo que importa.
