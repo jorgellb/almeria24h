@@ -195,43 +195,6 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     [bodyArticles, lead]
   );
 
-  const support = sinApertura.slice(0, SUPPORT_COUNT);
-  const rest = sinApertura.slice(SUPPORT_COUNT);
-  const visibleRest = rest.slice(0, visibleCount);
-
-  /*
-    Un bloque por cada categoría configurada en el panel, en su orden.
-
-    Antes se agrupaba lo que sobraba y se ordenaba por cantidad, así que el
-    orden de la portada cambiaba cada día según lo que hubieran publicado las
-    fuentes. Ahora cada sección va a buscar SUS noticias más recientes, y las
-    que ya están arriba (apertura y apoyo) no se repiten.
-  */
-  const sections = useMemo(() => {
-    if (!isFrontPage) return [];
-
-    const yaVistas = new Set([lead?.id, ...support.map((a) => a.id)].filter(Boolean));
-
-    return secciones
-      // Las destacadas tienen su propia banda: aquí sólo van las corrientes.
-      .filter((seccion) => !SLUGS_DESTACADOS.has(seccion.slug))
-      .map((seccion) => ({
-        id: seccion.slug,
-        label: seccion.nombre.toUpperCase(),
-        href: `/seccion/${seccion.slug}`,
-        items: articles
-          .filter(
-            (a) => a.category === seccion.slug && !esDeBloqueDestacado(a) && !yaVistas.has(a.id)
-          )
-          .slice(0, PER_SECTION),
-      }))
-      /*
-        Un bloque con una sola noticia queda descolgado en una parrilla de
-        cuatro columnas, así que se exige un mínimo para pintarlo.
-      */
-      .filter((seccion) => seccion.items.length >= MIN_POR_SECCION);
-  }, [articles, secciones, isFrontPage, lead, support]);
-
   /*
     Contenido de las bandas destacadas. Cada una reúne las entradas escritas en
     el panel y las noticias ingeridas que caen en esa categoría, ordenadas por
@@ -258,7 +221,19 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         .filter((a) => a.id !== lead?.id)
         .map(articuloAPieza);
 
+      /*
+        Se deduplica por enlace. `propias` e `ingeridas` eran conjuntos ajenos
+        —una del panel, otra de la ingesta— y no podían pisarse; desde que el
+        diario publica sólo lo suyo salen las dos del gestor y la misma pieza
+        aparecía dos veces en su banda.
+      */
+      const vistas = new Set<string>();
       const piezas = [...propias, ...ingeridas]
+        .filter((p) => {
+          if (!p.href || vistas.has(p.href)) return false;
+          vistas.add(p.href);
+          return true;
+        })
         .sort((a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? ''))
         .slice(0, POR_DESTACADO);
 
@@ -269,6 +244,74 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       (banda) => banda.piezas.length > 0 || banda.bloque.mostrarVacio
     );
   }, [articles, destacados, isFrontPage, lead]);
+
+  /*
+    Lo que ya luce en una banda destacada se cae de la rejilla.
+
+    Antes no hacía falta: la rejilla venía de la ingesta y las bandas del panel.
+    Ahora ambas leen el gestor, y una entrevista salía dos veces en la misma
+    portada —una en su banda y otra entre los titulares—. Manda la banda: si algo
+    se ha destacado, ése es su sitio.
+  */
+  const enBandas = useMemo(
+    () => new Set(bandasDestacadas.flatMap((b) => b.piezas.map((p) => p.href))),
+    [bandasDestacadas]
+  );
+  const paraLaRejilla = useMemo(
+    () => sinApertura.filter((a) => !enBandas.has(a.href ?? `/noticia/${a.slug}`)),
+    [sinApertura, enBandas]
+  );
+
+  const support = paraLaRejilla.slice(0, SUPPORT_COUNT);
+  const rest = paraLaRejilla.slice(SUPPORT_COUNT);
+  const visibleRest = rest.slice(0, visibleCount);
+
+  /*
+    Un bloque por cada categoría configurada en el panel, en su orden.
+
+    Antes se agrupaba lo que sobraba y se ordenaba por cantidad, así que el
+    orden de la portada cambiaba cada día según lo que hubieran publicado las
+    fuentes. Ahora cada sección va a buscar SUS noticias más recientes, y las
+    que ya están arriba (apertura y apoyo) no se repiten.
+  */
+  const sections = useMemo(() => {
+    if (!isFrontPage) return [];
+
+    const yaVistas = new Set([lead?.id, ...support.map((a) => a.id)].filter(Boolean));
+
+    return secciones
+      // Las destacadas tienen su propia banda: aquí sólo van las corrientes.
+      .filter((seccion) => !SLUGS_DESTACADOS.has(seccion.slug))
+      .map((seccion) => ({
+        id: seccion.slug,
+        label: seccion.nombre.toUpperCase(),
+        href: `/seccion/${seccion.slug}`,
+        items: articles
+          .filter(
+            (a) =>
+              a.category === seccion.slug &&
+              !esDeBloqueDestacado(a) &&
+              !yaVistas.has(a.id) &&
+              /*
+                Y tampoco lo que ya luce en una banda.
+
+                `esDeBloqueDestacado` mira la categoría de la pieza, que es una
+                sola, pero una entrada puede estar en varias: la de Mancomunidad
+                que además es de Antas entra en la banda por una y en el bloque
+                de sección por la otra. Comprobando el enlace se cierra ese hueco.
+              */
+              !enBandas.has(a.href ?? `/noticia/${a.slug}`)
+          )
+          .slice(0, PER_SECTION),
+      }))
+      /*
+        Un bloque con una sola noticia queda descolgado en una parrilla de
+        cuatro columnas, así que se exige un mínimo para pintarlo.
+      */
+      .filter((seccion) => seccion.items.length >= MIN_POR_SECCION);
+  }, [articles, secciones, isFrontPage, lead, support, enBandas]);
+
+
 
   /*
     Bloques corrientes y bandas destacadas en una sola lista, intercaladas.

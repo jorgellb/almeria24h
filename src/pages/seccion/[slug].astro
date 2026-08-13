@@ -11,7 +11,7 @@ import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { NewsPortal } from '../../components/NewsPortal';
 import { paraLaPortada, type Article } from '../../data/newsData';
-import { formatDate, formatTimeAgo } from '../../lib/format';
+import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -92,39 +92,28 @@ const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
 const slugSeccion = categoria?.slug ?? String(slug);
 
 /*
-  Las dos fuentes se unen con la forma de una noticia ingerida, que es la que
-  entiende el portal. Así el archivo de sección pinta exactamente la misma
+  Las dos listas se unen con la forma de `Article`, que es la que entiende el
+  portal.
+
+  Y se deduplican, que antes no hacía falta: eran conjuntos ajenos —una traía lo
+  del gestor y otra lo de la ingesta— y no podían solaparse. Desde que el diario
+  publica sólo lo suyo, `getNews()` devuelve también entradas del gestor, así que
+  la mayoría de las de esta sección aparecían DOS veces en la misma página.
+  Medido en producción: nueve repetidas en Sucesos y ocho en Noticias.
+
+  Las dos siguen haciendo falta pese al solape: `listarEntradas` baja hasta 50 de
+  esta sección aunque sean viejas, y `getNews()` trae las 120 más recientes de
+  todo el diario. Una sección tranquila se quedaría corta sólo con la segunda. Así el archivo de sección pinta exactamente la misma
   maqueta que la portada al pulsar esa sección —apertura, columna de apoyo y
   rejilla—, en vez de la parrilla suelta que tenía antes: pulsar SUCESOS desde
   la portada y desde una noticia daba dos páginas distintas.
 */
-const piezas: Article[] = [
-  ...entradas.map((e) => {
-    const fecha = e.publicadaEn ? new Date(e.publicadaEn) : new Date();
-    return {
-      id: `entrada-${e.slug}`,
-      slug: e.slug,
-      // Las entradas propias viven en /entrada/, no en /noticia/.
-      href: `/entrada/${e.slug}`,
-      title: e.titulo,
-      subtitle: e.entradilla ?? '',
-      category: slugSeccion as Article['category'],
-      categoryLabel: nombreSeccion,
-      author: e.autor ?? 'Almería 24h',
-      authorRole: '',
-      date: formatDate(fecha),
-      publishedAt: fecha.toISOString(),
-      timeAgo: formatTimeAgo(fecha),
-      readTime: '',
-      imageUrl: e.imagenUrl ?? '',
-      imageCaption: e.imagenPie ?? '',
-      content: [],
-      tags: [],
-      sourceName: 'Almería 24h',
-    } satisfies Article;
-  }),
+const piezas: Article[] = deduplicar([
+  ...entradas.map((e) =>
+    entradaAArticulo(e, { slug: slugSeccion, nombre: nombreSeccion })
+  ),
   ...noticias,
-].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+]).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 
 const descripcion =
   categoria?.metaDescripcion ??

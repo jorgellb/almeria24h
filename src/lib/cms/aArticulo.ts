@@ -57,3 +57,25 @@ export function entradaAArticulo(
     sourceUrl: undefined,
   };
 }
+
+/**
+ * Quita repetidas conservando la primera aparición.
+ *
+ * Hace falta al juntar dos listas que salen del mismo sitio por caminos
+ * distintos: los archivos de sección piden por un lado las entradas de esa
+ * categoría y por otro las piezas recientes del diario, y desde que ambas
+ * consultas leen del gestor la mayoría aparecía dos veces en la misma página.
+ *
+ * Se compara por `id`, que para una entrada es `entrada-<slug>` y por tanto
+ * estable venga por donde venga —siempre que las dos usen `entradaAArticulo`,
+ * que es la razón de que el conversor esté aquí y no copiado en cada página.
+ */
+export function deduplicar(articulos: Article[]): Article[] {
+  const vistos = new Set<string>();
+  return articulos.filter((a) => {
+    const clave = a.id || a.href || a.slug;
+    if (vistos.has(clave)) return false;
+    vistos.add(clave);
+    return true;
+  });
+}
