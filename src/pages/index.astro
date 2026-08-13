@@ -40,13 +40,18 @@ const description = lead
   {/*
     client:load y no client:only: así los titulares salen en el HTML servido
     y Google puede indexar la portada sin ejecutar JavaScript.
+
+    Y `articles` va recortado con `paraLaPortada`: la portada sólo pinta
+    titulares, pero Astro serializa en el HTML todo lo que se le pasa a una
+    isla. Mandando la noticia entera, el cuerpo de las setenta y seis viajaba
+    dentro de la página sin usarse.
+
+    Los dos comentarios van aquí, encima, y no entre los atributos: ahí dentro
+    no es sintaxis válida. El compilador de Astro lo dejaba pasar y el HTML
+    salía bien, pero el analizador de tipos se perdía y daba cuatro errores de
+    parseo en las líneas siguientes, que no tenían nada que ver.
   */}
   <MainApp
-    {/*
-      Recortadas: la portada sólo pinta titulares, pero Astro serializa en el
-      HTML todo lo que se le pasa a una isla. Mandando la noticia entera, el
-      cuerpo de las setenta y seis viajaba dentro de la página sin usarse.
-    */}
     articles={articles.map(paraLaPortada)}
     secciones={secciones}
     destacados={destacados}

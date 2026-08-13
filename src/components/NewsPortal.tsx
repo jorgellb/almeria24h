@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 // CATEGORIES y RADIO_STATION_INFO ya no se usan aquí: el mapa de etiquetas
 // estaba muerto y la caja de radio del lateral se ha retirado.
-import type { ArticuloEnPortada, CategoryId } from '../data/newsData';
+import type { ArticuloEnPortada } from '../data/newsData';
 import { Clock, Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';

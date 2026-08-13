@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, Loader2, Search, Star, X } from 'lucide-react';
+import type { PiezaElegible } from '../../lib/cms/types';
 
 /**
  * Elección de la apertura de portada.
@@ -12,17 +13,8 @@ import { AlertCircle, Check, Loader2, Search, Star, X } from 'lucide-react';
  * Al guardar se pide un despliegue, porque la portada se arma en el build.
  */
 
-interface Noticia {
-  slug: string;
-  titulo: string;
-  seccion: string;
-  fecha: string;
-  imagen: string;
-  fuente: string;
-}
-
 export const PanelPortada: React.FC = () => {
-  const [noticias, setNoticias] = useState<Noticia[] | null>(null);
+  const [noticias, setNoticias] = useState<PiezaElegible[] | null>(null);
   const [elegida, setElegida] = useState<string>('');
   const [guardado, setGuardado] = useState<string>('');
   const [busqueda, setBusqueda] = useState('');
@@ -233,7 +225,15 @@ export const PanelPortada: React.FC = () => {
   );
 };
 
-function fechaLegible(iso: string): string {
+/*
+  Acepta el nulo explícitamente, y hay que descartarlo ANTES de construir la
+  fecha. `new Date(null)` no da fecha inválida: da el 1 de enero de 1970, así
+  que el guardián de `Number.isNaN` lo dejaba pasar y una entrada propia sin
+  fecha de publicación se pintaba en la lista como «1 ene 70». No se veía porque
+  el tipo de aquí decía `string` mientras el servidor mandaba `string | null`.
+*/
+function fechaLegible(iso: string | null): string {
+  if (!iso) return '';
   const f = new Date(iso);
   if (Number.isNaN(f.getTime())) return '';
   return f.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit' });

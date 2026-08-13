@@ -10,12 +10,12 @@
     "build": "astro build",
     "start": "node ./servidor.mjs",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "check": "astro check"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.0",
     "@astrojs/react": "^6.0.2",
-    "@astrojs/vercel": "^11.0.5",
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/vite": "^4.3.3",
     "@tiptap/extension-highlight": "^3.29.2",
@@ -30,9 +30,6 @@
     "@tiptap/pm": "^3.29.2",
     "@tiptap/react": "^3.29.2",
     "@tiptap/starter-kit": "^3.29.2",
-    "@types/canvas-confetti": "^1.9.0",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.4",
     "astro": "^7.2.0",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.30.0",
@@ -43,6 +40,13 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
-    "@types/sanitize-html": "^2.16.1"
+    "@astrojs/check": "^0.9.10",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^26.2.0",
+    "@types/pg": "^8.21.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@types/sanitize-html": "^2.16.1",
+    "typescript": "^6.0.3"
   }
 }

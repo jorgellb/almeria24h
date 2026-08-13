@@ -45,6 +45,33 @@ export interface Relacionada {
   urlOrigen?: string | null;
 }
 
+/**
+ * Pieza del diario que se puede elegir a mano en el panel: la apertura de
+ * portada, una relacionada del pie, un enlace desde el editor. La sirve
+ * /api/admin/noticias, mezclando lo ingerido con lo que escribe la casa.
+ *
+ * Vive aquí porque la forma la escribían por separado el endpoint y los tres
+ * componentes que la consumen, y habían divergido. `fecha` es el ejemplo de por
+ * qué importa: el servidor manda `string | null` —una entrada propia puede no
+ * tener fecha de publicación—, pero dos de los tres la declaraban `string`, así
+ * que el compilador no podía avisar de que faltaba tratar el nulo. En
+ * PanelPortada eso se veía en pantalla: `new Date(null)` no da fecha inválida,
+ * da el 1 de enero de 1970, y el guardián de `Number.isNaN` no lo cazaba.
+ */
+export interface PiezaElegible {
+  /** `entrada` es propia y permanente; `noticia` viene de la ingesta. */
+  tipo: 'entrada' | 'noticia';
+  slug: string;
+  titulo: string;
+  seccion: string;
+  /** Nulo si es una entrada propia que aún no tiene fecha de publicación. */
+  fecha: string | null;
+  imagen: string;
+  fuente: string;
+  /** Publicación original. Nulo en las entradas propias. */
+  urlOrigen: string | null;
+}
+
 export interface Entrada extends SeoMeta {
   id: number;
   slug: string;

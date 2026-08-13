@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Save, Trash2, Loader2, Check, AlertCircle, EyeOff } from 'lucide-react';
 import { CampoSeo } from './CampoSeo';
-import { Bloque, Campo } from './PanelEntradas';
+import { Campo } from './PanelEntradas';
 import type { Categoria } from '../../lib/cms/types';
 
 interface Props {

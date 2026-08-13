@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, GripVertical, Loader2, Search, X } from 'lucide-react';
-import type { Relacionada } from '../../lib/cms/types';
+import { Check, Loader2, Search, X } from 'lucide-react';
+import type { PiezaElegible, Relacionada } from '../../lib/cms/types';
 
 /**
  * Elección a mano de las noticias que cierran una entrada.
@@ -15,17 +15,6 @@ import type { Relacionada } from '../../lib/cms/types';
  * ocuparse de esto no tiene que hacer nada.
  */
 
-interface Candidata {
-  tipo: 'noticia' | 'entrada';
-  slug: string;
-  titulo: string;
-  seccion: string;
-  fecha: string | null;
-  imagen: string;
-  fuente: string;
-  urlOrigen: string | null;
-}
-
 interface Props {
   valor: Relacionada[];
   onChange: (relacionadas: Relacionada[]) => void;
@@ -36,7 +25,7 @@ interface Props {
 const MAXIMO = 8;
 
 export const SelectorRelacionadas: React.FC<Props> = ({ valor, onChange, slugPropio }) => {
-  const [candidatas, setCandidatas] = useState<Candidata[] | null>(null);
+  const [candidatas, setCandidatas] = useState<PiezaElegible[] | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +46,7 @@ export const SelectorRelacionadas: React.FC<Props> = ({ valor, onChange, slugPro
   }, [cargar]);
 
   const elegidas = valor ?? [];
-  const yaElegida = (c: Candidata) =>
+  const yaElegida = (c: PiezaElegible) =>
     elegidas.some((r) => r.tipo === c.tipo && r.slug === c.slug);
 
   const resultados = useMemo(() => {
@@ -76,7 +65,7 @@ export const SelectorRelacionadas: React.FC<Props> = ({ valor, onChange, slugPro
       .slice(0, q ? 30 : 8);
   }, [candidatas, busqueda, elegidas, slugPropio]);
 
-  const anadir = (c: Candidata) => {
+  const anadir = (c: PiezaElegible) => {
     if (elegidas.length >= MAXIMO) return;
     onChange([
       ...elegidas,

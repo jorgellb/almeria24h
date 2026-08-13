@@ -12,6 +12,7 @@ import Youtube from '@tiptap/extension-youtube';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { TipografiaEspanola } from './tipografia';
 import { useBorrador } from './borrador';
+import type { PiezaElegible } from '../../lib/cms/types';
 import {
   Bold, Italic, Underline as UnderlineIcon, Strikethrough, Highlighter,
   Superscript as SuperIcon, Subscript as SubIcon, Code2, RemoveFormatting,
@@ -538,14 +539,6 @@ function haceCuanto(cuando: number): string {
   return `hace ${dias} ${dias === 1 ? 'día' : 'días'}`;
 }
 
-interface Pieza {
-  tipo: 'noticia' | 'entrada';
-  slug: string;
-  titulo: string;
-  seccion?: string;
-  fecha?: string;
-}
-
 /**
  * Buscar una pieza del propio diario para enlazarla.
  *
@@ -554,10 +547,10 @@ interface Pieza {
  * perceptible.
  */
 const BuscadorDeNoticias: React.FC<{
-  onElegir: (pieza: Pieza) => void;
+  onElegir: (pieza: PiezaElegible) => void;
   onCerrar: () => void;
 }> = ({ onElegir, onCerrar }) => {
-  const [piezas, setPiezas] = useState<Pieza[]>([]);
+  const [piezas, setPiezas] = useState<PiezaElegible[]>([]);
   const [termino, setTermino] = useState('');
   const [cargando, setCargando] = useState(true);
 

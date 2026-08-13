@@ -3,6 +3,7 @@ import { requireAdmin } from '../../../lib/adminAuth';
 import { getNews } from '../../../lib/news';
 import { listarEntradas } from '../../../lib/cms/entradas';
 import { ensureCmsSchema } from '../../../lib/cms/schema';
+import type { PiezaElegible } from '../../../lib/cms/types';
 
 export const prerender = false;
 
@@ -25,27 +26,29 @@ export const GET: APIRoute = async (context) => {
   try {
     const { articles, generatedAt } = await getNews();
 
-    const noticias = articles.map((a) => ({
-      tipo: 'noticia' as const,
+    const noticias: PiezaElegible[] = articles.map((a) => ({
+      tipo: 'noticia',
       slug: a.slug,
       titulo: a.title,
       seccion: a.categoryLabel,
       fecha: a.publishedAt,
       imagen: a.imageUrl,
       fuente: a.sourceName,
-      urlOrigen: a.sourceUrl,
+      // A null y no undefined: `undefined` desaparece al serializar a JSON, y
+      // el panel espera la clave presente.
+      urlOrigen: a.sourceUrl ?? null,
     }));
 
     /*
       Si la base fallara, la lista sale sólo con las ingeridas en vez de dejar
       el buscador inservible: media herramienta es mejor que ninguna.
     */
-    let propias: typeof noticias = [];
+    let propias: PiezaElegible[] = [];
     try {
       await ensureCmsSchema();
       const entradas = await listarEntradas({ soloPublicadas: true, limite: 200 });
       propias = entradas.map((e) => ({
-        tipo: 'entrada' as const,
+        tipo: 'entrada',
         slug: e.slug,
         titulo: e.titulo,
         seccion: 'Propia',
@@ -53,7 +56,7 @@ export const GET: APIRoute = async (context) => {
         imagen: e.imagenUrl ?? '',
         fuente: 'Redacción',
         urlOrigen: null,
-      })) as typeof noticias;
+      }));
     } catch (error) {
       console.warn('[api/noticias] Sin entradas propias:', (error as Error).message);
     }
