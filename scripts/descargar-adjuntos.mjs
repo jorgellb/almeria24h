@@ -1,12 +1,16 @@
 /**
- * Descarga las imágenes del archivo de Actualidad Almanzora.
+ * Descarga los adjuntos del archivo de Actualidad Almanzora.
  *
- * El volcado de exportar-wordpress.mjs guarda las URLs de las fotos, no las
- * fotos. Mientras el WordPress siga en pie eso da igual, porque las sirve él;
- * el día que se apague, las 1669 imágenes del archivo se convierten en 1669
- * huecos y no hay vuelta atrás. Este script las trae al disco.
+ * El volcado de exportar-wordpress.mjs guarda las URLs de los ficheros, no los
+ * ficheros. Mientras el WordPress siga en pie eso da igual, porque los sirve él;
+ * el día que se apague se convierten en huecos y no hay vuelta atrás.
  *
- *   node scripts/descargar-imagenes.mjs <archivo.json> <carpeta-destino>
+ * Empezó trayendo sólo imágenes, y se quedaba corto: al medir qué se perdía al
+ * importar aparecieron 112 audios y 22 vídeos subidos al propio WordPress
+ * —declaraciones de alcaldes, entrevistas grabadas—, que son material
+ * periodístico y no decoración. Ahora se recogen también.
+ *
+ *   node scripts/descargar-adjuntos.mjs <archivo.json> <carpeta-destino>
  *
  * Se conserva la estructura de WordPress —año/mes/fichero— por dos razones:
  * reescribir los cuerpos pasa a ser sustituir un prefijo por otro, y si alguna
@@ -35,14 +39,21 @@ if (!origen || !destino) {
   process.exit(1);
 }
 
-/** Saca todas las imágenes propias: las destacadas y las de dentro del cuerpo. */
+/**
+ * Saca todos los adjuntos propios: la imagen destacada y lo que vaya dentro del
+ * cuerpo en img, audio, video o source. `source` importa: un <audio> con varios
+ * formatos no lleva src propio, lo llevan sus <source>, y sin mirarlos se
+ * escapaban los audios que tienen versión ogg y mp3.
+ */
 function recogerUrls(archivo) {
   const urls = new Set();
   const esPropia = (u) => u.includes(PREFIJO) && /actualidadalmanzora\.es/i.test(u);
 
   for (const entrada of archivo.entradas) {
     if (entrada.imagen && esPropia(entrada.imagen)) urls.add(entrada.imagen);
-    for (const m of (entrada.cuerpoHtml ?? '').matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) {
+
+    const cuerpo = entrada.cuerpoHtml ?? '';
+    for (const m of cuerpo.matchAll(/<(?:img|audio|video|source)[^>]+src=["']([^"']+)["']/gi)) {
       if (esPropia(m[1])) urls.add(m[1]);
     }
   }
