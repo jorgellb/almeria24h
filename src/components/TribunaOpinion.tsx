@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 
@@ -41,6 +41,34 @@ interface Props {
 const ES_LA_CASA = /^(editor\s+)?actualidad\s+almanzora$/i;
 const firmaDe = (autor?: string) =>
   !autor || ES_LA_CASA.test(autor.trim()) ? 'Redacción' : autor.trim();
+
+/**
+ * El nombre de la firma, en capital.
+ *
+ * En la base vienen gritados —«CLEMENTE FLORES», «JOSE Mª MARTÍNEZ DE HARO»—
+ * porque así se escribieron en WordPress. Un índice de firmas en mayúsculas
+ * sostenidas se lee peor y, en una página de opinión, parece un titular de
+ * sucesos.
+ *
+ * Sólo se toca lo que viene entero en mayúsculas: si alguien escribió «Enrique
+ * Fernández Bolea» con su capitalización, se respeta. Y las partículas se
+ * quedan en minúscula, que es como se escribe un apellido en español: «Martínez
+ * de Haro», no «Martínez De Haro».
+ */
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'do', 'dos', 'van', 'von', 'di', 'el']);
+
+function enCapital(nombre: string): string {
+  if (nombre !== nombre.toUpperCase()) return nombre;
+  return nombre
+    .toLowerCase()
+    .split(/\s+/)
+    .map((palabra, i) =>
+      i > 0 && PARTICULAS.has(palabra)
+        ? palabra
+        : palabra.charAt(0).toUpperCase() + palabra.slice(1)
+    )
+    .join(' ');
+}
 
 /** Iniciales para cuando la columna no trae fotografía. */
 const iniciales = (nombre: string) =>
@@ -94,7 +122,7 @@ const Credito: React.FC<{ pieza: ArticuloEnPortada; grande?: boolean }> = ({ pie
             grande ? 'text-sm' : 'text-[11px]'
           }`}
         >
-          {firmaDe(pieza.author)}
+          {enCapital(firmaDe(pieza.author))}
         </span>
         <span className="mt-0.5 block font-mono text-[10px] uppercase text-zinc-500">
           {fechaCorta(pieza.publishedAt)}
@@ -106,21 +134,36 @@ const Credito: React.FC<{ pieza: ArticuloEnPortada; grande?: boolean }> = ({ pie
 );
 
 export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descripcion }) => {
-  const ordenadas = useMemo(
+  /*
+    Firma elegida. El filtrado se hace aquí y no navegando porque en esta
+    sección tenemos el archivo COMPLETO: 43 columnas de un límite de 50. En la
+    portada esto mismo salió mal —se filtraba una ventana de 120 piezas sobre
+    1507— pero aquí no hay ventana que valga.
+  */
+  const [firmaActiva, setFirmaActiva] = useState<string | null>(null);
+
+  const todas = useMemo(
     () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
     [piezas]
   );
 
+  /* El índice se calcula sobre TODAS, no sobre lo filtrado: si no, al elegir
+     una firma el índice se quedaría con una sola entrada y no habría vuelta. */
   const firmas = useMemo(() => {
     const cuenta = new Map<string, number>();
-    for (const p of ordenadas) {
+    for (const p of todas) {
       const f = firmaDe(p.author);
       cuenta.set(f, (cuenta.get(f) ?? 0) + 1);
     }
     return [...cuenta.entries()]
       .filter(([n]) => n !== 'Redacción')
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [ordenadas]);
+  }, [todas]);
+
+  const ordenadas = useMemo(
+    () => (firmaActiva ? todas.filter((p) => firmaDe(p.author) === firmaActiva) : todas),
+    [todas, firmaActiva]
+  );
 
   if (ordenadas.length === 0) {
     return (
@@ -144,10 +187,18 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           <h1 className="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
             {nombreSeccion}
           </h1>
-          {descripcion && (
-            <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-              {descripcion}
+          {firmaActiva ? (
+            /* Con filtro puesto manda saber qué se está viendo, no la
+               descripción de la sección. */
+            <p className="mt-3 font-news-body text-sm text-zinc-600 dark:text-zinc-400">
+              Columnas de <span className="font-bold">{enCapital(firmaActiva)}</span>
             </p>
+          ) : (
+            descripcion && (
+              <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                {descripcion}
+              </p>
+            )
           )}
         </header>
 
@@ -172,13 +223,43 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
             <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-amber-800/70 dark:text-amber-500/70">
               Firmas
             </p>
-            <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
-              {firmas.map(([nombre, n]) => (
-                <li key={nombre} className="flex items-baseline gap-1.5">
-                  <span className="font-serif-title text-[15px] font-bold italic">{nombre}</span>
-                  <span className="font-mono text-[10px] tabular-nums text-zinc-500">{n}</span>
+            <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+              {firmas.map(([nombre, n]) => {
+                const activa = firmaActiva === nombre;
+                return (
+                  <li key={nombre}>
+                    <button
+                      type="button"
+                      /* Pulsar la misma firma deshace el filtro: es lo que
+                         espera quien la pulsa por segunda vez. */
+                      onClick={() => setFirmaActiva(activa ? null : nombre)}
+                      aria-pressed={activa}
+                      className={`flex items-baseline gap-1.5 border-b transition-colors ${
+                        activa
+                          ? 'border-amber-800 text-amber-800 dark:border-amber-500 dark:text-amber-500'
+                          : 'border-transparent hover:border-amber-900/40 dark:hover:border-amber-500/40'
+                      }`}
+                    >
+                      <span className="font-serif-title text-[15px] font-bold italic">
+                        {enCapital(nombre)}
+                      </span>
+                      <span className="font-mono text-[10px] tabular-nums text-zinc-500">{n}</span>
+                    </button>
+                  </li>
+                );
+              })}
+
+              {firmaActiva && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setFirmaActiva(null)}
+                    className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500 underline underline-offset-4 hover:text-amber-800 dark:hover:text-amber-500"
+                  >
+                    Ver todas
+                  </button>
                 </li>
-              ))}
+              )}
             </ul>
           </nav>
         )}
