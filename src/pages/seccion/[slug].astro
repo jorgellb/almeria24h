@@ -12,7 +12,11 @@ import { AdCentralUnidad } from '../../components/AdCentral';
 import { NewsPortal } from '../../components/NewsPortal';
 import { TribunaOpinion } from '../../components/TribunaOpinion';
 import { SeccionMancomunidad } from '../../components/SeccionMancomunidad';
+import { SeccionAgricultura } from '../../components/SeccionAgricultura';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
+
+/** Secciones cuyo archivo se ordena por municipio y necesita el árbol entero. */
+const SLUG_AGRICULTURA = 'agricultura';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -80,9 +84,27 @@ const slugsDeLaSeccion = new Set(
 */
 const esGeneral = SLUGS_GENERALES.has(categoria?.slug ?? String(slug));
 
+/*
+  Cuántas entradas se bajan.
+
+  Las secciones con maqueta propia enseñan el ARCHIVO COMPLETO y además lo
+  filtran en el navegador —por firma en Opinión, por pueblo aquí y en la
+  Mancomunidad—, así que lo que no se baje no existe para ese filtro. Con el
+  tope en cincuenta, Agricultura —que tiene sesenta y tres— perdía trece, y
+  como su archivo va ordenado por años el hilo se cortaba en 2025 sin decirlo:
+  las piezas de 2021 y 2022 no aparecían por ningún lado.
+
+  Las demás secciones se quedan en cincuenta: pintan una parrilla paginada y
+  no filtran nada en el navegador, así que bajar más sería trabajo tirado en
+  cada visita.
+*/
+const conArchivoPropio =
+  slug === 'opinion' || slug === SLUG_MANCOMUNIDAD || slug === SLUG_AGRICULTURA;
+const TOPE_ENTRADAS = conArchivoPropio ? 200 : 50;
+
 const [entradas, noticias] = await Promise.all([
   categoria
-    ? listarEntradas({ soloPublicadas: true, categoriaId: categoria.id, limite: 50 }).catch(() => [])
+    ? listarEntradas({ soloPublicadas: true, categoriaId: categoria.id, limite: TOPE_ENTRADAS }).catch(() => [])
     : Promise.resolve([]),
   getNews()
     .then(({ articles }) =>
@@ -94,9 +116,13 @@ const [entradas, noticias] = await Promise.all([
 const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
 const slugSeccion = categoria?.slug ?? String(slug);
 
-/* Sólo la Mancomunidad necesita el árbol entero, para cruzar municipios. */
-const todasLasCategorias =
-  slugSeccion === SLUG_MANCOMUNIDAD ? await listarCategorias().catch(() => []) : [];
+/*
+  La Mancomunidad y Agricultura ordenan su archivo por municipio, así que las
+  dos necesitan el árbol entero para cruzarlo. Las demás no lo piden: es una
+  consulta de más en cada visita a cualquier otra sección.
+*/
+const porMunicipios = slugSeccion === SLUG_MANCOMUNIDAD || slugSeccion === SLUG_AGRICULTURA;
+const todasLasCategorias = porMunicipios ? await listarCategorias().catch(() => []) : [];
 
 /*
   Las dos listas se unen con la forma de `Article`, que es la que entiende el
@@ -131,7 +157,7 @@ const piezas: Article[] = deduplicar([
   de cada entrada con las que cuelgan de «Pueblos».
 */
 const municipiosPorEntrada: Record<string, { slug: string; nombre: string }[]> =
-  slugSeccion === SLUG_MANCOMUNIDAD
+  porMunicipios
     ? Object.fromEntries(
         entradas.map((e) => [
           e.slug,
@@ -193,7 +219,9 @@ Astro.response.headers.set(
           sobra: se veía el nombre dos veces, y debajo un recuento de
           «noticias» que en una tribuna no son noticias, son columnas.
         */}
-        {slugSeccion !== 'opinion' && slugSeccion !== SLUG_MANCOMUNIDAD && (
+        {slugSeccion !== 'opinion' &&
+          slugSeccion !== SLUG_MANCOMUNIDAD &&
+          slugSeccion !== SLUG_AGRICULTURA && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -228,6 +256,24 @@ Astro.response.headers.set(
           que ya le dio su banda de portada, extendida a todo el archivo.
         */
         <SeccionMancomunidad
+          piezas={piezas.map(paraLaPortada)}
+          municipios={municipiosPorEntrada}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
+      ) : slugSeccion === SLUG_AGRICULTURA ? (
+        /*
+          Agricultura tiene maqueta propia: verde de campo y el archivo colgado
+          de una acequia, por años.
+
+          Leídas las sesenta y tres piezas seguidas, esta sección no es «el
+          campo» en general sino EL AGUA —trasvase, Negratín, desaladora,
+          pozos, regantes—, y lo cuenta midiendo el tiempo que pasa: «14 años
+          después», «cumple dos años de letargo». Un archivo así pide hilo, no
+          rejilla: el orden es la información.
+        */
+        <SeccionAgricultura
           piezas={piezas.map(paraLaPortada)}
           municipios={municipiosPorEntrada}
           nombreSeccion={nombreSeccion}

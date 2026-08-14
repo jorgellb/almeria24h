@@ -1,0 +1,311 @@
+import React, { useMemo, useState } from 'react';
+import { Sprout } from 'lucide-react';
+import type { ArticuloEnPortada } from '../data/newsData';
+import { sinFirmaDuplicada } from './BloquesDestacados';
+
+/**
+ * Agricultura: el archivo de la sección colgado de una acequia.
+ *
+ * Leídos los sesenta y tres titulares seguidos, esta sección no es «el campo»
+ * en general: es EL AGUA. El trasvase Tajo-Segura, el Negratín, la desaladora
+ * de la vergüenza, los pozos de Antas, la Mesa del Agua, los regantes de
+ * Huércal-Overa. De cada diez piezas, siete hablan de agua.
+ *
+ * Y hablan de ella contando el tiempo que pasa. Está en los propios titulares:
+ * «14 años después de ser inaugurada», «cumple dos años de letargo», «los
+ * millones anunciados hace más de 4 años», «5 Hm3 anunciados hace 2 años
+ * siguen atascados», «podrán acceder al empleo agrario después de 30 años».
+ * Esto no es una sucesión de noticias sueltas: es un pleito largo, y lo que
+ * más pesa en cada pieza es cuándo pasó.
+ *
+ * De ahí la maqueta, que es lo único que no comparte con Opinión y con la
+ * Mancomunidad:
+ *
+ *   · El archivo va en HILO, no en rejilla, colgado de una acequia que baja
+ *     por la izquierda con el año marcado en su cauce. La rejilla reparte las
+ *     piezas como iguales e intercambiables; el hilo dice que van en orden y
+ *     que el orden es la información. Además la acequia es, literalmente, la
+ *     infraestructura de la que trata media sección.
+ *   · El índice es por MUNICIPIO, como en la Mancomunidad, porque aquí el
+ *     dato lo sostiene: cuarenta y una de las piezas llevan pueblo —Antas
+ *     quince, Cuevas ocho, Huércal-Overa ocho, Pulpí siete— y los pleitos del
+ *     agua son municipales, no comarcales.
+ *
+ * Las fotografías van pequeñas y cuadradas, al lado del titular, como en el
+ * bloque de portada. Sesenta y dos de las sesenta y tres la traen, así que
+ * ninguna fila queda coja.
+ *
+ * La tipografía no se toca: los mismos tres papeles de siempre —titulares en
+ * la serif, entradillas en la de cuerpo, fechas y rótulos en monoespaciada—.
+ */
+
+export interface MunicipioAgro {
+  slug: string;
+  nombre: string;
+}
+
+interface Props {
+  piezas: ArticuloEnPortada[];
+  /** Municipios de cada pieza, por slug. Los calcula la página de sección. */
+  municipios: Record<string, MunicipioAgro[]>;
+  nombreSeccion: string;
+  descripcion?: string | null;
+}
+
+const RESPALDO = '/img/placeholder-almeria.svg';
+const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
+
+const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+
+const anioDe = (iso: string) => new Date(iso).getFullYear();
+
+/** El rótulo verde de la sección. El mismo gesto que el sello azul de la Mancomunidad. */
+const Rotulo: React.FC<{ children: React.ReactNode; claro?: boolean }> = ({ children, claro }) => (
+  <span
+    className={`flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] ${
+      claro ? 'text-lime-200/90' : 'text-[#3d5a22] dark:text-lime-400'
+    }`}
+  >
+    <Sprout className="h-3.5 w-3.5" aria-hidden="true" />
+    {children}
+  </span>
+);
+
+export const SeccionAgricultura: React.FC<Props> = ({
+  piezas,
+  municipios,
+  nombreSeccion,
+  descripcion,
+}) => {
+  const [pueblo, setPueblo] = useState<string | null>(null);
+
+  const todas = useMemo(
+    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    [piezas]
+  );
+
+  const de = (p: ArticuloEnPortada) => municipios[p.slug] ?? [];
+
+  /* El índice se calcula sobre TODAS: si saliera de lo filtrado, al elegir un
+     pueblo se quedaría con ése solo y no habría manera de volver. */
+  const pueblos = useMemo(() => {
+    const cuenta = new Map<string, { nombre: string; n: number }>();
+    for (const p of todas) {
+      for (const m of de(p)) {
+        const previo = cuenta.get(m.slug);
+        cuenta.set(m.slug, { nombre: m.nombre, n: (previo?.n ?? 0) + 1 });
+      }
+    }
+    return [...cuenta.entries()].sort(
+      (a, b) => b[1].n - a[1].n || a[1].nombre.localeCompare(b[1].nombre)
+    );
+  }, [todas, municipios]);
+
+  const visibles = useMemo(
+    () => (pueblo ? todas.filter((p) => de(p).some((m) => m.slug === pueblo)) : todas),
+    [todas, pueblo, municipios]
+  );
+
+  if (visibles.length === 0) {
+    return (
+      <p className="py-16 text-center font-serif-title text-2xl">
+        Todavía no hay piezas en esta sección.
+      </p>
+    );
+  }
+
+  const [abre, ...resto] = visibles;
+  const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
+  const nombrePueblo = pueblos.find(([s]) => s === pueblo)?.[1].nombre;
+
+  /*
+    El hilo se corta por años y el año se marca en el cauce.
+
+    Arranca en cero para que la PRIMERA fila lleve también su marca. Arrancó
+    con el año de la pieza que abre, por no repetirlo, y el resultado fue que
+    todo el tramo de 2026 —veintiuna piezas— bajaba sin etiquetar y la primera
+    marca que se veía era «2025», a media página: parecía que ahí empezaba el
+    archivo. Si el cauce se corta por años, el primer tramo también es un año.
+  */
+  let anioAnterior = 0;
+
+  return (
+    <div className="bg-[#eaf0dc] text-zinc-900 ring-1 ring-inset ring-[#3d5a22]/10 dark:bg-[#151b0f] dark:text-zinc-100 dark:ring-lime-200/10">
+      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        {/* Cabecera: el mismo orden que en Opinión y la Mancomunidad */}
+        <header className="border-b border-[#3d5a22]/25 pb-5 dark:border-lime-200/20">
+          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#3d5a22] dark:text-lime-400">
+            <Sprout className="h-4 w-4" aria-hidden="true" />
+            Campo y agua
+          </p>
+          <h1 className="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+            {nombreSeccion}
+          </h1>
+          {pueblo ? (
+            <p className="mt-3 font-news-body text-sm text-zinc-700 dark:text-zinc-400">
+              Piezas de <span className="font-bold">{nombrePueblo}</span>
+            </p>
+          ) : (
+            descripcion && (
+              <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-700 dark:text-zinc-400">
+                {descripcion}
+              </p>
+            )
+          )}
+        </header>
+
+        {/* La pieza que abre, con su fotografía a lo ancho */}
+        <article className="border-b border-[#3d5a22]/15 py-8 dark:border-lime-200/10">
+          <a href={enlace(abre)} className="group grid gap-5 sm:grid-cols-[1.1fr_1fr] sm:items-center">
+            {hayFoto(abre.imageUrl) && (
+              <span className="block overflow-hidden rounded-lg bg-[#3d5a22]/10">
+                <img
+                  src={abre.imageUrl}
+                  alt=""
+                  className="aspect-16/9 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                />
+              </span>
+            )}
+            <span className="block">
+              <Rotulo>
+                {de(abre).length > 0 ? de(abre).map((m) => m.nombre).join(' · ') : 'Comarca'}
+              </Rotulo>
+              <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.15] transition-colors group-hover:text-[#3d5a22] dark:group-hover:text-lime-400 sm:text-[2rem]">
+                {abre.title}
+              </h2>
+              {sinFirmaDuplicada(abre.subtitle, abre.author) && (
+                <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                  {sinFirmaDuplicada(abre.subtitle, abre.author)}
+                </p>
+              )}
+              <span className="mt-3 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                {new Date(abre.publishedAt).toLocaleDateString('es-ES', {
+                  day: '2-digit',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </span>
+            </span>
+          </a>
+        </article>
+
+        {/* Índice de municipios */}
+        {pueblos.length > 1 && (
+          <nav className="border-b border-[#3d5a22]/15 py-5 dark:border-lime-200/10">
+            <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#3d5a22]/70 dark:text-lime-400/70">
+              Pueblos
+            </p>
+            <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+              {pueblos.map(([slug, { nombre, n }]) => {
+                const activo = pueblo === slug;
+                return (
+                  <li key={slug}>
+                    <button
+                      type="button"
+                      onClick={() => setPueblo(activo ? null : slug)}
+                      aria-pressed={activo}
+                      className={`flex items-baseline gap-1.5 border-b transition-colors ${
+                        activo
+                          ? 'border-[#3d5a22] text-[#3d5a22] dark:border-lime-400 dark:text-lime-400'
+                          : 'border-transparent hover:border-[#3d5a22]/40 dark:hover:border-lime-400/40'
+                      }`}
+                    >
+                      <span className="font-serif-title text-[15px] font-bold">{nombre}</span>
+                      <span className="font-mono text-[10px] tabular-nums text-zinc-500">{n}</span>
+                    </button>
+                  </li>
+                );
+              })}
+              {pueblo && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setPueblo(null)}
+                    className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500 underline underline-offset-4 hover:text-[#3d5a22] dark:hover:text-lime-400"
+                  >
+                    Ver todas
+                  </button>
+                </li>
+              )}
+            </ul>
+          </nav>
+        )}
+
+        {/*
+          El hilo. La acequia es el borde izquierdo de la lista y cada pieza
+          cuelga de ella por su nudo; el año va marcado en el cauce.
+        */}
+        <ol className="ml-1 border-l-2 border-[#3d5a22]/25 pt-2 pl-5 sm:pl-8 dark:border-lime-200/20">
+          {resto.map((p) => {
+            const anio = anioDe(p.publishedAt);
+            const cambiaAnio = anio !== anioAnterior;
+            anioAnterior = anio;
+            const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+            const suyos = de(p);
+
+            return (
+              <React.Fragment key={p.id}>
+                {cambiaAnio && (
+                  <li className="relative pt-7 pb-1">
+                    {/* Compuerta: el nudo macizo que parte el cauce por años */}
+                    <span
+                      className="absolute -left-[calc(1.25rem+5px)] top-[calc(1.75rem+2px)] h-2 w-2 rounded-full bg-[#3d5a22] sm:-left-[calc(2rem+5px)] dark:bg-lime-400"
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-xs font-bold uppercase tracking-[0.22em] tabular-nums text-[#3d5a22] dark:text-lime-400">
+                      {anio}
+                    </span>
+                  </li>
+                )}
+
+                <li className="relative border-b border-[#3d5a22]/12 py-5 last:border-b-0 dark:border-lime-200/8">
+                  {/* Nudo de la pieza: hueco, para que la compuerta del año mande */}
+                  <span
+                    className="absolute -left-[calc(1.25rem+4px)] top-[1.9rem] h-1.5 w-1.5 rounded-full bg-[#eaf0dc] ring-2 ring-[#3d5a22]/40 sm:-left-[calc(2rem+4px)] dark:bg-[#151b0f] dark:ring-lime-200/30"
+                    aria-hidden="true"
+                  />
+
+                  <a href={enlace(p)} className="group flex items-start gap-4">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-baseline gap-x-2.5">
+                        <span className="font-mono text-[10px] uppercase tracking-wide tabular-nums text-zinc-500">
+                          {fechaCorta(p.publishedAt)}
+                        </span>
+                        {suyos.length > 0 && (
+                          <Rotulo>{suyos.map((m) => m.nombre).join(' · ')}</Rotulo>
+                        )}
+                      </span>
+
+                      <h3 className="mt-1.5 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#3d5a22] dark:group-hover:text-lime-400 sm:text-xl">
+                        {p.title}
+                      </h3>
+
+                      {entradilla && (
+                        <p className="mt-1.5 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
+                          {entradilla}
+                        </p>
+                      )}
+                    </span>
+
+                    {/* La foto, pequeña y cuadrada, como en el bloque de portada */}
+                    {hayFoto(p.imageUrl) && (
+                      <span className="block shrink-0 overflow-hidden rounded-md bg-[#3d5a22]/10">
+                        <img
+                          src={p.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="h-16 w-16 object-cover transition-transform duration-700 group-hover:scale-[1.06] sm:h-24 sm:w-32"
+                        />
+                      </span>
+                    )}
+                  </a>
+                </li>
+              </React.Fragment>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+};
