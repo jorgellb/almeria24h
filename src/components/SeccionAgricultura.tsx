@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Sprout } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { sinPrefijoMancomunidad } from '../lib/titulos';
 
 /**
  * Agricultura: el archivo de la sección colgado de una acequia.
@@ -172,7 +173,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
                 {de(abre).length > 0 ? de(abre).map((m) => m.nombre).join(' · ') : 'Comarca'}
               </Rotulo>
               <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.15] transition-colors group-hover:text-[#3d5a22] dark:group-hover:text-lime-400 sm:text-[2rem]">
-                {abre.title}
+                {sinPrefijoMancomunidad(abre.title)}
               </h2>
               {sinFirmaDuplicada(abre.subtitle, abre.author) && (
                 <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
@@ -278,7 +279,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
                       </span>
 
                       <h3 className="mt-1.5 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#3d5a22] dark:group-hover:text-lime-400 sm:text-xl">
-                        {p.title}
+                        {sinPrefijoMancomunidad(p.title)}
                       </h3>
 
                       {entradilla && (

@@ -50,6 +50,14 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     migaActiva: 'text-[#3d5a22] dark:text-lime-400',
     separador: 'text-[#3d5a22]/35 dark:text-lime-200/25',
   },
+  cultura: {
+    /* Barro argárico: más rosado que el crema de Opinión, para que las dos
+       secciones cálidas no se confundan de un vistazo. */
+    fondo: 'bg-[#f4e6e0] dark:bg-[#1c1310]',
+    miga: 'text-[#8a3d2a]/75 hover:text-[#8a3d2a] dark:text-orange-200/60 dark:hover:text-orange-300',
+    migaActiva: 'text-[#8a3d2a] dark:text-orange-300',
+    separador: 'text-[#8a3d2a]/35 dark:text-orange-200/25',
+  },
   turismo: {
     fondo: 'bg-[#e3eeec] dark:bg-[#0d1a18]',
     miga: 'text-[#0f5a54]/75 hover:text-[#0f5a54] dark:text-teal-200/60 dark:hover:text-teal-300',

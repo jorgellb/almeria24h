@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Landmark } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { sinPrefijoMancomunidad } from '../lib/titulos';
 
 /**
  * La Mancomunidad: el archivo de la sección con maqueta propia.
@@ -41,18 +42,6 @@ interface Props {
   municipios: Record<string, Municipio[]>;
   nombreSeccion: string;
   descripcion?: string | null;
-}
-
-/**
- * Fuera el «Mancomunidad » del principio del titular.
- *
- * Se quita sólo si está al principio y seguido de algo: un titular que fuera
- * exactamente «Mancomunidad» se quedaría vacío, y vale más un titular redundante
- * que ninguno.
- */
-function sinPrefijo(titulo: string): string {
-  const limpio = titulo.replace(/^\s*mancomunidad\s*[:\-–—]?\s*/i, '');
-  return limpio.length > 0 ? limpio : titulo;
 }
 
 const fechaCorta = (iso: string) =>
@@ -162,7 +151,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
             <span className="absolute inset-x-0 bottom-0 max-w-3xl p-5 sm:p-7">
               <Antetitulo municipios={de(abre)} claro />
               <h2 className="mt-2 font-serif-title text-xl font-bold leading-[1.15] drop-shadow-sm transition-colors group-hover:text-sky-200 sm:text-3xl">
-                {sinPrefijo(abre.title)}
+                {sinPrefijoMancomunidad(abre.title)}
               </h2>
               <span className="mt-2.5 block font-mono text-[11px] uppercase tracking-wide text-sky-200/80">
                 {fechaCorta(abre.publishedAt)}
@@ -240,7 +229,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
                   </span>
 
                   <h3 className="mt-2 font-serif-title text-xl font-bold leading-snug transition-colors group-hover:text-sky-200">
-                    {sinPrefijo(p.title)}
+                    {sinPrefijoMancomunidad(p.title)}
                   </h3>
 
                   {entradilla && (

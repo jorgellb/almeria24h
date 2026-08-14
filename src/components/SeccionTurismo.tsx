@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { MapPin } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { sinPrefijoMancomunidad } from '../lib/titulos';
 
 /**
  * Turismo: el archivo montado como una guía de destinos.
@@ -91,7 +92,7 @@ const Ficha: React.FC<{ pieza: ArticuloEnPortada }> = ({ pieza }) => {
           {fechaCorta(pieza.publishedAt)}
         </span>
         <h3 className="mt-1.5 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#0f5a54] dark:group-hover:text-teal-300">
-          {pieza.title}
+          {sinPrefijoMancomunidad(pieza.title)}
         </h3>
         {entradilla && (
           <p className="mt-2 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
@@ -191,7 +192,7 @@ export const SeccionTurismo: React.FC<Props> = ({
                   : COMARCA.nombre}
               </Rotulo>
               <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.15] transition-colors group-hover:text-[#0f5a54] dark:group-hover:text-teal-300 sm:text-[2rem]">
-                {abre.title}
+                {sinPrefijoMancomunidad(abre.title)}
               </h2>
               {sinFirmaDuplicada(abre.subtitle, abre.author) && (
                 <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">

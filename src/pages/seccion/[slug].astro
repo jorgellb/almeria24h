@@ -14,12 +14,14 @@ import { TribunaOpinion } from '../../components/TribunaOpinion';
 import { SeccionMancomunidad } from '../../components/SeccionMancomunidad';
 import { SeccionAgricultura } from '../../components/SeccionAgricultura';
 import { SeccionTurismo } from '../../components/SeccionTurismo';
+import { SeccionCultura } from '../../components/SeccionCultura';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { paletaDe } from '../../lib/paletaSeccion';
 
 /** Secciones cuyo archivo se ordena por municipio y necesita el árbol entero. */
 const SLUG_AGRICULTURA = 'agricultura';
 const SLUG_TURISMO = 'turismo';
+const SLUG_CULTURA = 'cultura';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -105,7 +107,8 @@ const conArchivoPropio =
   slug === 'opinion' ||
   slug === SLUG_MANCOMUNIDAD ||
   slug === SLUG_AGRICULTURA ||
-  slug === SLUG_TURISMO;
+  slug === SLUG_TURISMO ||
+  slug === SLUG_CULTURA;
 const TOPE_ENTRADAS = conArchivoPropio ? 200 : 50;
 
 const [entradas, noticias] = await Promise.all([
@@ -260,7 +263,8 @@ Astro.response.headers.set(
         {slugSeccion !== 'opinion' &&
           slugSeccion !== SLUG_MANCOMUNIDAD &&
           slugSeccion !== SLUG_AGRICULTURA &&
-          slugSeccion !== SLUG_TURISMO && (
+          slugSeccion !== SLUG_TURISMO &&
+          slugSeccion !== SLUG_CULTURA && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -297,6 +301,22 @@ Astro.response.headers.set(
         <SeccionMancomunidad
           piezas={piezas.map(paraLaPortada)}
           municipios={municipiosPorEntrada}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
+      ) : slugSeccion === SLUG_CULTURA ? (
+        /*
+          Cultura tiene maqueta propia: el suplemento.
+
+          Es la sección más grande y la más desigual —excavaciones, novelas,
+          cine de verano, fiestas, un derribo—, y no admite índice: por asunto
+          la clasificación erraba (el cajón de «El Argar» se tragaba todo lo
+          del CICA) y por municipio sería el cuarto índice igual. Aquí navega
+          la jerarquía: apertura, cuatro destacadas y el archivo denso.
+        */
+        <SeccionCultura
+          piezas={piezas.map(paraLaPortada)}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load

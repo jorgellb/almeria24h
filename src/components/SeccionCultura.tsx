@@ -1,0 +1,216 @@
+import React, { useMemo } from 'react';
+import { Amphora } from 'lucide-react';
+import type { ArticuloEnPortada } from '../data/newsData';
+import { sinFirmaDuplicada } from './BloquesDestacados';
+import { sinPrefijoMancomunidad } from '../lib/titulos';
+
+/**
+ * Cultura: el suplemento. Jerarquía escalonada y ningún índice.
+ *
+ * Es la sección más grande —ochenta y nueve piezas, contra sesenta de Turismo
+ * y sesenta y tres de Agricultura— y la más desigual: excavaciones en el
+ * Cabezo María, presentaciones de novela, el cine de verano de Garrucha, los
+ * Moros y Cristianos, el derribo del convento de Cuevas, una copa argárica.
+ * No es un tema, son muchos.
+ *
+ * POR QUÉ NO LLEVA ÍNDICE, que es lo primero que se echa en falta viniendo de
+ * las otras tres. Se intentó, y los datos dijeron que no:
+ *
+ *   · Por asunto no sale. Buscando los nombres propios que se repiten, la
+ *     clasificación cubría 58 de 89 y encima erraba: el cajón de «El Argar» se
+ *     tragaba TODO lo del CICA —porque CICA es Centro de Interpretación de la
+ *     Cultura Argárica— y colgaba esa etiqueta a un recital de lírica; el de
+ *     «Cabezo María» se llevaba el Pendón del siglo XVIII de Vera. Un índice
+ *     que mete piezas donde no van es peor que no tenerlo.
+ *   · Por municipio sí saldría —Antas 33, Cuevas 21, Vera 10—, pero ése es ya
+ *     el recurso de la Mancomunidad, de Agricultura y de Turismo. Repetirlo
+ *     una cuarta vez no es darle diseño propio a Cultura.
+ *
+ * Así que aquí la navegación no la da un índice: la da la JERARQUÍA. Una
+ * apertura grande, cuatro destacadas debajo y el resto en un archivo denso a
+ * dos columnas, que es exactamente cómo está montado el cuadernillo cultural
+ * de un periódico —portada, páginas centrales y las de índice al final— y lo
+ * que permite recorrer ochenta y cuatro titulares sin fatiga.
+ *
+ * La escala baja con la fecha, que es lo único que aquí es verdad: lo último
+ * manda. Ninguna pieza queda etiquetada con algo que no dice.
+ *
+ * El barro: el color sale de la cerámica argárica y de la tierra de la
+ * comarca, y va más rosado que el crema de Opinión para que no se confundan.
+ * La tipografía, la de siempre.
+ */
+
+interface Props {
+  piezas: ArticuloEnPortada[];
+  nombreSeccion: string;
+  descripcion?: string | null;
+}
+
+const RESPALDO = '/img/placeholder-almeria.svg';
+const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
+
+const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
+
+const fechaLarga = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+
+const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+
+/** Cuántas van en el segundo escalón, con fotografía mediana. */
+const DESTACADAS = 4;
+
+/** El antetítulo de la sección. El mismo gesto que el sello de las otras. */
+const Rotulo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#8a3d2a] dark:text-orange-300">
+    <Amphora className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    {children}
+  </span>
+);
+
+export const SeccionCultura: React.FC<Props> = ({ piezas, nombreSeccion, descripcion }) => {
+  const todas = useMemo(
+    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    [piezas]
+  );
+
+  if (todas.length === 0) {
+    return (
+      <p className="py-16 text-center font-serif-title text-2xl">
+        Todavía no hay piezas en esta sección.
+      </p>
+    );
+  }
+
+  const [abre, ...resto] = todas;
+  const destacadas = resto.slice(0, DESTACADAS);
+  const archivo = resto.slice(DESTACADAS);
+
+  return (
+    <div className="text-zinc-900 dark:text-zinc-100">
+      <div className="mx-auto max-w-7xl px-4 pb-5 md:pb-6">
+        {/* Cabecera: el mismo orden que en las otras secciones con maqueta propia */}
+        <header className="border-b border-[#8a3d2a]/25 pb-5 dark:border-orange-200/20">
+          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#8a3d2a] dark:text-orange-300">
+            <Amphora className="h-4 w-4" aria-hidden="true" />
+            Patrimonio y creación
+          </p>
+          <h1 className="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+            {nombreSeccion}
+          </h1>
+          {descripcion && (
+            <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-700 dark:text-zinc-400">
+              {descripcion}
+            </p>
+          )}
+        </header>
+
+        {/* La apertura del suplemento: fotografía a lo ancho y titular grande */}
+        <article className="border-b border-[#8a3d2a]/15 py-8 dark:border-orange-200/10">
+          <a href={enlace(abre)} className="group grid gap-6 md:grid-cols-[1.25fr_1fr] md:items-center">
+            {hayFoto(abre.imageUrl) && (
+              <span className="block overflow-hidden rounded-lg bg-[#8a3d2a]/10">
+                <img
+                  src={abre.imageUrl}
+                  alt=""
+                  className="aspect-16/9 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                />
+              </span>
+            )}
+            <span className="block">
+              <Rotulo>Lo último</Rotulo>
+              <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.12] transition-colors group-hover:text-[#8a3d2a] dark:group-hover:text-orange-300 sm:text-[2.1rem]">
+                {sinPrefijoMancomunidad(abre.title)}
+              </h2>
+              {sinFirmaDuplicada(abre.subtitle, abre.author) && (
+                <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                  {sinFirmaDuplicada(abre.subtitle, abre.author)}
+                </p>
+              )}
+              <span className="mt-3 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                {fechaLarga(abre.publishedAt)}
+              </span>
+            </span>
+          </a>
+        </article>
+
+        {/* Segundo escalón: cuatro destacadas con fotografía mediana */}
+        {destacadas.length > 0 && (
+          <ul className="grid grid-cols-1 gap-x-8 gap-y-7 border-b border-[#8a3d2a]/15 py-8 sm:grid-cols-2 dark:border-orange-200/10">
+            {destacadas.map((p) => {
+              const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+              return (
+                <li key={p.id}>
+                  <a href={enlace(p)} className="group grid gap-4 sm:grid-cols-[1fr_1.1fr] sm:items-start">
+                    {hayFoto(p.imageUrl) && (
+                      <span className="block overflow-hidden rounded-md bg-[#8a3d2a]/10">
+                        <img
+                          src={p.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="aspect-3/2 w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
+                        />
+                      </span>
+                    )}
+                    <span className="block">
+                      <span className="block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                        {fechaCorta(p.publishedAt)}
+                      </span>
+                      <h3 className="mt-1 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#8a3d2a] dark:group-hover:text-orange-300">
+                        {sinPrefijoMancomunidad(p.title)}
+                      </h3>
+                      {entradilla && (
+                        <p className="mt-1.5 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
+                          {entradilla}
+                        </p>
+                      )}
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {/*
+          El archivo. A dos columnas y sin entradilla: son ochenta y cuatro
+          titulares y lo que hace falta aquí es recorrerlos con la vista, no
+          leerlos. La miniatura va pequeña y cuadrada, sólo para reconocer.
+        */}
+        {archivo.length > 0 && (
+          <section className="pt-8">
+            <h2 className="mb-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#8a3d2a]/70 dark:text-orange-300/70">
+              El archivo
+            </h2>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-9">
+              {archivo.map((p) => (
+                <li key={p.id} className="border-t border-[#8a3d2a]/15 dark:border-orange-200/10">
+                  <a href={enlace(p)} className="group flex items-start gap-3.5 py-3.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                        {fechaCorta(p.publishedAt)}
+                      </span>
+                      <h3 className="mt-1 font-serif-title text-[15px] font-bold leading-snug transition-colors group-hover:text-[#8a3d2a] dark:group-hover:text-orange-300">
+                        {sinPrefijoMancomunidad(p.title)}
+                      </h3>
+                    </span>
+                    {hayFoto(p.imageUrl) && (
+                      <span className="block shrink-0 overflow-hidden rounded bg-[#8a3d2a]/10">
+                        <img
+                          src={p.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="h-14 w-14 object-cover transition-transform duration-700 group-hover:scale-[1.06]"
+                        />
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+};
