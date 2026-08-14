@@ -131,7 +131,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
   let anioAnterior = 0;
 
   return (
-    <div className="bg-[#eaf0dc] text-zinc-900 ring-1 ring-inset ring-[#3d5a22]/10 dark:bg-[#151b0f] dark:text-zinc-100 dark:ring-lime-200/10">
+    <div className="text-zinc-900 dark:text-zinc-100">
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
         {/* Cabecera: el mismo orden que en Opinión y la Mancomunidad */}
         <header className="border-b border-[#3d5a22]/25 pb-5 dark:border-lime-200/20">

@@ -119,7 +119,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
   const nombrePueblo = pueblos.find(([s]) => s === pueblo)?.[1].nombre;
 
   return (
-    <div className="bg-[#003c86] text-white dark:bg-[#00224d]">
+    <div className="text-white">
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
         {/* Cabecera institucional */}
         <header className="border-b border-white/25 pb-5">

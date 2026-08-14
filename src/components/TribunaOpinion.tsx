@@ -177,7 +177,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
   const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
   return (
-    <div className="bg-[#f4ecdd] text-zinc-900 ring-1 ring-inset ring-amber-900/10 dark:bg-[#1b1813] dark:text-zinc-100 dark:ring-amber-100/10">
+    <div className="text-zinc-900 dark:text-zinc-100">
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
         {/* Cabecera con el mismo aire que la del bloque: antetítulo, título, filete */}
         <header className="border-b border-amber-900/25 pb-5 dark:border-amber-100/20">

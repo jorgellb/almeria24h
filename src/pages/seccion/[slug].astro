@@ -15,6 +15,7 @@ import { SeccionMancomunidad } from '../../components/SeccionMancomunidad';
 import { SeccionAgricultura } from '../../components/SeccionAgricultura';
 import { SeccionTurismo } from '../../components/SeccionTurismo';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
+import { paletaDe } from '../../lib/paletaSeccion';
 
 /** Secciones cuyo archivo se ordena por municipio y necesita el árbol entero. */
 const SLUG_AGRICULTURA = 'agricultura';
@@ -177,6 +178,14 @@ const municipiosPorEntrada: Record<string, { slug: string; nombre: string }[]> =
       )
     : {};
 
+/*
+  El color de la sección, si tiene maqueta propia. Lo pinta la página a todo
+  lo ancho —raíles incluidos— en vez del bloque central: pintándolo dentro, la
+  sección salía como una columna de color con dos franjas del color del papel
+  a los lados.
+*/
+const paleta = paletaDe(slugSeccion);
+
 const descripcion =
   categoria?.metaDescripcion ??
   categoria?.descripcion ??
@@ -209,6 +218,22 @@ Astro.response.headers.set(
     Los raíles se piden en tiempo de ejecución, igual que en la ficha de
     noticia: así un cambio en el panel se ve sin reconstruir la web.
   */}
+  {/*
+    El fondo de la sección: de la barra negra del menú hasta el pie y de lado
+    a lado, raíles de publicidad incluidos.
+
+    El PIE VA DENTRO. Trae `mt-16` de separación, y ese margen se pinta con el
+    fondo de quien lo contiene: dejándolo fuera quedaban sesenta y cuatro
+    píxeles del color del papel entre el final de la sección y el pie, o sea
+    la misma costura que se quería quitar, sólo que abajo. Metiéndolo dentro,
+    el margen es del color de la sección y el pie tapa lo suyo con su negro.
+
+    Y en columna con el contenido creciendo, para que en una sección corta el
+    pie se vaya al fondo de la pantalla y el color llene todo lo de arriba en
+    vez de cortarse a media página.
+  */}
+  <div class:list={['grow flex flex-col', paleta?.fondo]}>
+  <div class="grow">
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
     <AdRail side="left" client:idle />
 
@@ -216,10 +241,15 @@ Astro.response.headers.set(
         con ese ancho para repartir la apertura y el apoyo a mitades. */}
     <div class="min-w-0 flex-1 max-w-7xl">
       <div class="max-w-7xl mx-auto px-4 pt-6">
-        <nav class="text-xs font-sans text-zinc-500 mb-5 flex items-center gap-2">
-          <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
-          <span>›</span>
-          <span class="text-brand-600 dark:text-brand-500 font-bold">{nombreSeccion.toUpperCase()}</span>
+        <nav class="text-xs font-sans mb-5 flex items-center gap-2">
+          <a
+            href="/"
+            class:list={['font-semibold', paleta?.miga ?? 'text-zinc-500 hover:text-brand-600']}
+          >PORTADA</a>
+          <span class:list={[paleta?.separador ?? 'text-zinc-500']}>›</span>
+          <span
+            class:list={['font-bold', paleta?.migaActiva ?? 'text-brand-600 dark:text-brand-500']}
+          >{nombreSeccion.toUpperCase()}</span>
         </nav>
 
         {/*
@@ -342,6 +372,8 @@ Astro.response.headers.set(
 
     <AdRail side="right" client:idle />
   </div>
+  </div>
 
   <Footer />
+  </div>
 </Layout>
