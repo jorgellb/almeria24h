@@ -90,12 +90,13 @@ export const MapaTiempo: React.FC = () => {
           setFilas(d.municipios ?? []);
           vueltas += 1;
           /*
-            Hasta tres minutos. Una barrida completa son veintiocho peticiones
-            y AEMET reparte dieciséis por minuto, así que no cabe en menos de
-            dos. Sólo pasa la primera vez tras un despliegue: después la caché
-            ya está caliente y la primera respuesta viene entera.
+            Hasta cuatro minutos. Una barrida completa son veintiocho
+            peticiones y AEMET reparte dieciséis por minuto, así que no cabe en
+            menos de dos; el margen es para que un tropiezo suelto no deje el
+            mapa a medias. Sólo pasa la primera vez tras un despliegue: después
+            la caché ya está caliente y la primera respuesta viene entera.
           */
-          if (d.completo || vueltas >= 60) {
+          if (d.completo || vueltas >= 80) {
             setLlenando(false);
             return;
           }

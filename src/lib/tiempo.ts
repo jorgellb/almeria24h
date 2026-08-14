@@ -36,10 +36,19 @@ const TIMEOUT_MS = 12_000;
   gastar el último y comerse el 429. Sale una barrida completa por minuto
   largo, que para una predicción que dura el día entero sobra.
 */
-const HUECO_MS = 1_500;
+const MINUTO_MS = 60_000;
+/*
+  Dieciséis por minuto son una cada 3,75 s. Se va justo por debajo.
+
+  Con hueco de segundo y medio se gastaba la hucha en veinticuatro segundos y
+  el resto del minuto se pasaba castigado: la barrida entera tardaba dos
+  minutos y medio a base de arrancones y esperas. Yendo al paso que AEMET
+  reparte no hay ni un 429 y las veintiocho peticiones salen en menos de dos
+  minutos. Más despacio es antes.
+*/
+const HUECO_MS = 3_900;
 /** Con menos de esto en la hucha, se espera al minuto siguiente. */
 const CUPO_MINIMO = 2;
-const MINUTO_MS = 60_000;
 
 let carril: Promise<unknown> = Promise.resolve();
 let ultimaSalida = 0;
