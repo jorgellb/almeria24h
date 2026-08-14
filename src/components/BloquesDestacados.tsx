@@ -48,7 +48,12 @@ const sinTildes = (texto: string) =>
  * Se corta por longitud sólo si el trozo coincide una vez normalizado; si las
  * tildes hacen que no cuadre, se deja como está antes que cortar de más.
  */
-function sinFirmaDuplicada(entradilla?: string | null, autor?: string | null): string | null {
+/*
+  Se exporta porque la sección de Opinión la reutiliza: comparte la maqueta de
+  este bloque y arrastraría el mismo defecto —la firma repetida al principio de
+  la entradilla— si tuviera su propia copia.
+*/
+export function sinFirmaDuplicada(entradilla?: string | null, autor?: string | null): string | null {
   if (!entradilla || !autor) return entradilla ?? null;
 
   const texto = entradilla.trimStart();

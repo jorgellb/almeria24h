@@ -1,27 +1,30 @@
 import React, { useMemo } from 'react';
 import type { ArticuloEnPortada } from '../data/newsData';
+import { sinFirmaDuplicada } from './BloquesDestacados';
 
 /**
- * La tribuna: el archivo de Opinión con maqueta propia.
+ * La sección de Opinión: el archivo completo con la maqueta del bloque de
+ * portada, no una maqueta nueva.
  *
- * El objetivo es que parezca la página de opinión de un periódico, no una
- * parrilla de tarjetas. La diferencia está en el vocabulario:
+ * Esto se rehízo tres veces persiguiendo un diseño «propio» —tarjetas grandes,
+ * fotos a 4:3, medallones con iniciales— y las tres quedaron peor que el bloque
+ * que ya existía en la home. La elegancia de aquel bloque está en cinco
+ * decisiones concretas, y ninguna de las tres versiones tenía ninguna:
  *
- *   · Nada de esquinas redondeadas, sombras ni acercamientos al pasar. Eso es
- *     lenguaje de aplicación web y es lo que delataba a la versión anterior.
- *     Un diario ordena con FILETES, no con tarjetas flotantes.
- *   · La firma va ENCIMA del titular, en versalitas espaciadas y con su propio
- *     filete corto debajo. Es la convención de la tribuna desde siempre, y pone
- *     el nombre donde el lector lo busca.
- *   · Reglas verticales entre columnas, como las corondeles de una página
- *     impresa.
- *   · Una entradilla destacada en cursiva bajo la columna que abre, que es lo
- *     que invita a entrar.
- *   · Medida de lectura contenida y mucho aire. El lujo en una página de
- *     opinión es el blanco, no el color.
+ *   · La fotografía es PEQUEÑA y redonda, 56 px, al lado de la firma. No es la
+ *     protagonista: es el retrato de quien escribe.
+ *   · El titular va en CURSIVA. Es la convención tipográfica del artículo de
+ *     opinión desde que existen los periódicos, y es lo que hace que una página
+ *     se lea como opinión antes de leer una palabra.
+ *   · La fecha en monoespaciada y versalitas. Un detalle mínimo que da el aire
+ *     de teletipo.
+ *   · Un filete bajo la firma, separando a quien escribe de lo que escribe.
+ *   · La entradilla en Merriweather, la de cuerpo de texto, no en la de
+ *     titulares.
  *
- * El crema y los ámbares son los del bloque de Opinión de la portada, para que
- * pulsar allí y llegar aquí no cambie de mundo.
+ * Así que esta página extiende ese bloque en vez de competir con él: quien
+ * pulsa «Opinión» en la portada llega a más de lo mismo, que es exactamente lo
+ * que debe pasar.
  */
 
 interface Props {
@@ -31,48 +34,75 @@ interface Props {
 }
 
 /**
- * La casa firma de varias formas —«Actualidad Almanzora», «Editor Actualidad
+ * La casa firma de dos formas —«Actualidad Almanzora» y «Editor Actualidad
  * Almanzora»— y eso no es una firma: es el periódico. Se agrupa para que las
  * firmas de verdad no queden enterradas bajo la cabecera.
  */
 const ES_LA_CASA = /^(editor\s+)?actualidad\s+almanzora$/i;
-const nombreDeFirma = (autor?: string) =>
+const firmaDe = (autor?: string) =>
   !autor || ES_LA_CASA.test(autor.trim()) ? 'Redacción' : autor.trim();
 
-/** Las que no traen foto llevan tratamiento tipográfico, no un dibujo de relleno. */
+/** Iniciales para cuando la columna no trae fotografía. */
+const iniciales = (nombre: string) =>
+  nombre
+    .replace(/\b(de|del|la|las|los|y)\b/gi, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
+
 const RESPALDO = '/img/placeholder-almeria.svg';
-const sinFoto = (url?: string) => !url || url === RESPALDO;
+const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
 
-const fecha = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 
-/** Firma en versalitas con su filete: el gesto que marca una tribuna. */
-const Firma: React.FC<{ nombre: string; grande?: boolean }> = ({ nombre, grande }) => (
-  <span className="block">
+/** El retrato redondo del bloque de portada, en dos tamaños. */
+const Retrato: React.FC<{ pieza: ArticuloEnPortada; grande?: boolean }> = ({ pieza, grande }) => {
+  const nombre = firmaDe(pieza.author);
+  return (
     <span
-      className={`block font-bold uppercase tracking-[0.2em] text-amber-900 dark:text-amber-500 ${
-        grande ? 'text-sm' : 'text-[11px]'
+      className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-amber-900/10 ring-1 ring-amber-900/20 dark:bg-amber-100/10 dark:ring-amber-100/15 ${
+        grande ? 'h-20 w-20' : 'h-14 w-14'
       }`}
     >
-      {nombre}
+      {hayFoto(pieza.imageUrl) ? (
+        <img src={pieza.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <span
+          className={`font-serif-title font-black text-amber-900/70 dark:text-amber-500/80 ${
+            grande ? 'text-2xl' : 'text-base'
+          }`}
+        >
+          {iniciales(nombre)}
+        </span>
+      )}
     </span>
-    <span
-      className={`mt-1.5 block bg-amber-900/40 dark:bg-amber-500/40 ${
-        grande ? 'h-[2px] w-10' : 'h-px w-6'
-      }`}
-    />
-  </span>
-);
+  );
+};
 
-/** Cuando no hay fotografía, la inicial de la firma hace de mancha. */
-const SinImagen: React.FC<{ nombre: string; alto: string }> = ({ nombre, alto }) => (
-  <span
-    className={`grid w-full place-items-center border border-amber-900/15 bg-amber-900/[0.05] dark:border-amber-100/10 dark:bg-amber-100/[0.04] ${alto}`}
-  >
-    <span className="font-serif-title text-6xl font-black text-amber-900/20 dark:text-amber-500/20">
-      {nombre.trim()[0]?.toUpperCase() ?? '·'}
+/** Firma y fecha, con el filete debajo. El gesto que ordena la columna. */
+const Credito: React.FC<{ pieza: ArticuloEnPortada; grande?: boolean }> = ({ pieza, grande }) => (
+  <>
+    <span className="flex items-center gap-3.5">
+      <Retrato pieza={pieza} grande={grande} />
+      <span className="min-w-0">
+        {/* Sin recorte: una firma cortada a la mitad se lee como un fallo. */}
+        <span
+          className={`block font-bold uppercase leading-tight tracking-[0.15em] text-amber-900 dark:text-amber-500 ${
+            grande ? 'text-sm' : 'text-[11px]'
+          }`}
+        >
+          {firmaDe(pieza.author)}
+        </span>
+        <span className="mt-0.5 block font-mono text-[10px] uppercase text-zinc-500">
+          {fechaCorta(pieza.publishedAt)}
+        </span>
+      </span>
     </span>
-  </span>
+    <span className="mt-4 mb-3 block h-px bg-amber-900/20 dark:bg-amber-100/15" />
+  </>
 );
 
 export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descripcion }) => {
@@ -83,7 +113,10 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
 
   const firmas = useMemo(() => {
     const cuenta = new Map<string, number>();
-    for (const p of ordenadas) cuenta.set(nombreDeFirma(p.author), (cuenta.get(nombreDeFirma(p.author)) ?? 0) + 1);
+    for (const p of ordenadas) {
+      const f = firmaDe(p.author);
+      cuenta.set(f, (cuenta.get(f) ?? 0) + 1);
+    }
     return [...cuenta.entries()]
       .filter(([n]) => n !== 'Redacción')
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
@@ -91,7 +124,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
 
   if (ordenadas.length === 0) {
     return (
-      <p className="py-16 text-center font-serif-title text-2xl">
+      <p className="py-16 text-center font-serif-title text-2xl italic">
         Todavía no hay columnas publicadas.
       </p>
     );
@@ -101,69 +134,49 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
   const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
   return (
-    <div className="bg-[#f4ecdd] text-zinc-900 dark:bg-[#1b1813] dark:text-zinc-100">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
-        {/* Rótulo de la sección: filete doble, como una cabecera impresa */}
-        <header className="mb-12">
-          <div className="border-b-[3px] border-amber-900/70 pb-2 dark:border-amber-500/60">
-            <h1 className="font-serif-title text-[2.75rem] font-black uppercase leading-none tracking-tight sm:text-6xl">
-              {nombreSeccion}
-            </h1>
-          </div>
-          <div className="mt-[3px] border-b border-amber-900/40 dark:border-amber-500/30" />
+    <div className="bg-[#f4ecdd] text-zinc-900 ring-1 ring-inset ring-amber-900/10 dark:bg-[#1b1813] dark:text-zinc-100 dark:ring-amber-100/10">
+      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        {/* Cabecera con el mismo aire que la del bloque: antetítulo, título, filete */}
+        <header className="border-b border-amber-900/25 pb-5 dark:border-amber-100/20">
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-amber-800 dark:text-amber-500">
+            Tribuna
+          </p>
+          <h1 className="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+            {nombreSeccion}
+          </h1>
           {descripcion && (
-            <p className="mt-4 max-w-2xl font-serif-title text-lg italic leading-snug text-zinc-700 dark:text-zinc-300">
+            <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
               {descripcion}
             </p>
           )}
         </header>
 
-        {/* La columna que abre */}
-        <article className="mb-14 grid gap-8 lg:grid-cols-12 lg:gap-12">
-          <a href={enlace(abre)} className="group contents">
-            <span className="lg:col-span-7">
-              {sinFoto(abre.imageUrl) ? (
-                <SinImagen nombre={nombreDeFirma(abre.author)} alto="aspect-[16/10]" />
-              ) : (
-                <img
-                  src={abre.imageUrl}
-                  alt=""
-                  className="aspect-[16/10] w-full border border-amber-900/10 object-cover dark:border-amber-100/10"
-                />
-              )}
-            </span>
-
-            <span className="flex flex-col justify-center lg:col-span-5">
-              <Firma nombre={nombreDeFirma(abre.author)} grande />
-              <h2 className="mt-4 font-serif-title text-[2rem] font-black leading-[1.06] transition-colors group-hover:text-amber-900 dark:group-hover:text-amber-400 sm:text-[2.5rem]">
-                {abre.title}
-              </h2>
-              {abre.subtitle && (
-                <p className="mt-4 border-l-2 border-amber-900/30 pl-4 font-serif-title text-lg italic leading-relaxed text-zinc-700 dark:border-amber-500/30 dark:text-zinc-300 line-clamp-4">
-                  {abre.subtitle}
-                </p>
-              )}
-              <time
-                dateTime={abre.publishedAt}
-                className="mt-5 block text-[11px] uppercase tracking-[0.18em] text-zinc-500"
-              >
-                {fecha(abre.publishedAt)}
-              </time>
-            </span>
+        {/* La columna que abre: la misma pieza, a mayor tamaño */}
+        <article className="border-b border-amber-900/15 py-9 dark:border-amber-100/10">
+          <a href={enlace(abre)} className="group block sm:max-w-3xl">
+            <Credito pieza={abre} grande />
+            <h2 className="font-serif-title text-3xl font-bold italic leading-snug transition-colors group-hover:text-amber-800 dark:group-hover:text-amber-500 sm:text-[2.5rem]">
+              {abre.title}
+            </h2>
+            {sinFirmaDuplicada(abre.subtitle, abre.author) && (
+              <p className="mt-3.5 font-news-body text-base leading-relaxed text-zinc-600 dark:text-zinc-400 line-clamp-4">
+                {sinFirmaDuplicada(abre.subtitle, abre.author)}
+              </p>
+            )}
           </a>
         </article>
 
-        {/* Índice de firmas: una línea de nombres, como el sumario de un diario */}
+        {/* Índice de firmas: nombres y número, sin adornos */}
         {firmas.length > 1 && (
-          <nav className="mb-14 border-y border-amber-900/25 py-4 dark:border-amber-100/15">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-amber-900/60 dark:text-amber-500/60">
+          <nav className="border-b border-amber-900/15 py-5 dark:border-amber-100/10">
+            <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-amber-800/70 dark:text-amber-500/70">
               Firmas
             </p>
-            <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
               {firmas.map(([nombre, n]) => (
                 <li key={nombre} className="flex items-baseline gap-1.5">
-                  <span className="font-serif-title text-[15px] font-bold">{nombre}</span>
-                  <span className="text-[11px] tabular-nums text-zinc-500">{n}</span>
+                  <span className="font-serif-title text-[15px] font-bold italic">{nombre}</span>
+                  <span className="font-mono text-[10px] tabular-nums text-zinc-500">{n}</span>
                 </li>
               ))}
             </ul>
@@ -171,46 +184,35 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
         )}
 
         {/*
-          El resto, en columnas separadas por corondeles. `divide-x` sólo a
-          partir de sm: en el móvil no hay columnas que separar y la línea
-          quedaría suelta.
+          El archivo, en columnas con filete vertical. Es la rejilla del bloque
+          de portada repetida hacia abajo: en móvil el filete se vuelve
+          horizontal, como allí.
         */}
-        <ol className="grid gap-y-10 sm:grid-cols-2 sm:gap-x-8 sm:divide-x sm:divide-amber-900/15 lg:grid-cols-3 dark:sm:divide-amber-100/10">
-          {resto.map((p, i) => (
-            <li
-              key={p.id}
-              className={`sm:px-8 ${i % 2 === 0 ? 'sm:pl-0' : 'sm:pr-0'} lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0`}
-            >
-              <a href={enlace(p)} className="group block">
-                {sinFoto(p.imageUrl) ? (
-                  <SinImagen nombre={nombreDeFirma(p.author)} alto="aspect-[3/2]" />
-                ) : (
-                  <img
-                    src={p.imageUrl}
-                    alt=""
-                    loading="lazy"
-                    className="aspect-[3/2] w-full border border-amber-900/10 object-cover dark:border-amber-100/10"
-                  />
-                )}
-
-                <span className="mt-4 block">
-                  <Firma nombre={nombreDeFirma(p.author)} />
-                </span>
-
-                <h3 className="mt-3 font-serif-title text-[1.375rem] font-bold leading-[1.15] transition-colors group-hover:text-amber-900 dark:group-hover:text-amber-400">
-                  {p.title}
-                </h3>
-
-                <time
-                  dateTime={p.publishedAt}
-                  className="mt-2.5 block text-[10px] uppercase tracking-[0.18em] text-zinc-500"
-                >
-                  {fecha(p.publishedAt)}
-                </time>
-              </a>
-            </li>
-          ))}
-        </ol>
+        <ul className="grid grid-cols-1 divide-y divide-amber-900/15 sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-3 dark:divide-amber-100/10">
+          {resto.map((p, i) => {
+            const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+            return (
+              <li
+                key={p.id}
+                className={`py-7 sm:px-7 ${
+                  i % 2 === 0 ? 'sm:pl-0' : 'sm:pr-0'
+                } lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0`}
+              >
+                <a href={enlace(p)} className="group block">
+                  <Credito pieza={p} />
+                  <h3 className="font-serif-title text-xl font-bold italic leading-snug transition-colors group-hover:text-amber-800 dark:group-hover:text-amber-500">
+                    {p.title}
+                  </h3>
+                  {entradilla && (
+                    <p className="mt-2.5 font-news-body text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 line-clamp-4">
+                      {entradilla}
+                    </p>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );
