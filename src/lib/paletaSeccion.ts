@@ -27,6 +27,14 @@ export interface PaletaSeccion {
   migaActiva: string;
   /** El «›» que las separa. */
   separador: string;
+  /**
+   * La tinta de la sección SOBRE FONDO CLARO NEUTRO.
+   *
+   * No sirve `migaActiva` para esto: la de la Mancomunidad es `sky-300`,
+   * pensada para leerse encima de su azul oscuro, y sobre el papel claro del
+   * archivo de Noticias desaparecería.
+   */
+  tinta: string;
 }
 
 export const PALETA_SECCION: Record<string, PaletaSeccion> = {
@@ -35,6 +43,7 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     miga: 'text-amber-900/70 hover:text-amber-900 dark:text-amber-100/60 dark:hover:text-amber-400',
     migaActiva: 'text-amber-800 dark:text-amber-500',
     separador: 'text-amber-900/35 dark:text-amber-100/25',
+    tinta: 'text-amber-800 dark:text-amber-500',
   },
   mancomunidad: {
     /* El único fondo oscuro de los cuatro: aquí las migas van en claro o no
@@ -43,12 +52,14 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     miga: 'text-sky-100/70 hover:text-white',
     migaActiva: 'text-sky-300',
     separador: 'text-sky-200/40',
+    tinta: 'text-[#003c86] dark:text-sky-400',
   },
   agricultura: {
     fondo: 'bg-[#eaf0dc] dark:bg-[#151b0f]',
     miga: 'text-[#3d5a22]/75 hover:text-[#3d5a22] dark:text-lime-200/60 dark:hover:text-lime-400',
     migaActiva: 'text-[#3d5a22] dark:text-lime-400',
     separador: 'text-[#3d5a22]/35 dark:text-lime-200/25',
+    tinta: 'text-[#3d5a22] dark:text-lime-400',
   },
   cultura: {
     /* Barro argárico: más rosado que el crema de Opinión, para que las dos
@@ -57,6 +68,20 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     miga: 'text-[#8a3d2a]/75 hover:text-[#8a3d2a] dark:text-orange-200/60 dark:hover:text-orange-300',
     migaActiva: 'text-[#8a3d2a] dark:text-orange-300',
     separador: 'text-[#8a3d2a]/35 dark:text-orange-200/25',
+    tinta: 'text-[#8a3d2a] dark:text-orange-300',
+  },
+  noticias: {
+    /*
+      Papel neutro a propósito. Es el cajón general —1.252 de las 1.507
+      entradas del diario— y trae de todo, así que darle un color propio sería
+      apropiarse del de alguna otra sección. Aquí el color lo ponen los
+      distintivos de cada pieza, y el fondo tiene que dejarlos hablar.
+    */
+    fondo: 'bg-[#f1efea] dark:bg-[#16161a]',
+    miga: 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
+    migaActiva: 'text-zinc-900 dark:text-zinc-100',
+    separador: 'text-zinc-400 dark:text-zinc-600',
+    tinta: 'text-zinc-700 dark:text-zinc-300',
   },
   sucesos: {
     /* Gris frío y deliberadamente sobrio: en esta sección murieron catorce
@@ -65,14 +90,31 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     miga: 'text-[#3a4452]/80 hover:text-[#3a4452] dark:text-slate-300/60 dark:hover:text-slate-200',
     migaActiva: 'text-[#3a4452] dark:text-slate-300',
     separador: 'text-[#3a4452]/35 dark:text-slate-300/25',
+    tinta: 'text-[#3a4452] dark:text-slate-300',
   },
   turismo: {
     fondo: 'bg-[#e3eeec] dark:bg-[#0d1a18]',
     miga: 'text-[#0f5a54]/75 hover:text-[#0f5a54] dark:text-teal-200/60 dark:hover:text-teal-300',
     migaActiva: 'text-[#0f5a54] dark:text-teal-300',
     separador: 'text-[#0f5a54]/35 dark:text-teal-200/25',
+    tinta: 'text-[#0f5a54] dark:text-teal-300',
   },
 };
 
 /** La paleta de una sección, o nada si usa la maqueta común. */
 export const paletaDe = (slug: string): PaletaSeccion | null => PALETA_SECCION[slug] ?? null;
+
+/**
+ * La tinta de una sección, para marcar a qué parte del diario pertenece una
+ * pieza cuando salen mezcladas.
+ *
+ * Sólo lo necesita el archivo de «Noticias», que es el cajón general y trae de
+ * todo: allí la sección de cada pieza sí es información, mientras que en
+ * Agricultura o en Turismo sería repetir la cabecera en cada fila.
+ *
+ * Las que aún no tienen maqueta propia van en gris: no se les inventa un color
+ * que luego no se corresponda con nada.
+ */
+const TINTA_NEUTRA = 'text-zinc-500 dark:text-zinc-400';
+
+export const tintaDe = (slug: string): string => PALETA_SECCION[slug]?.tinta ?? TINTA_NEUTRA;

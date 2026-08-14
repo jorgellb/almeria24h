@@ -16,6 +16,7 @@ import { SeccionAgricultura } from '../../components/SeccionAgricultura';
 import { SeccionTurismo } from '../../components/SeccionTurismo';
 import { SeccionCultura } from '../../components/SeccionCultura';
 import { SeccionSucesos } from '../../components/SeccionSucesos';
+import { SeccionNoticias } from '../../components/SeccionNoticias';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { paletaDe } from '../../lib/paletaSeccion';
 
@@ -24,6 +25,7 @@ const SLUG_AGRICULTURA = 'agricultura';
 const SLUG_TURISMO = 'turismo';
 const SLUG_CULTURA = 'cultura';
 const SLUG_SUCESOS = 'sucesos';
+const SLUG_NOTICIAS = 'noticias';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -111,10 +113,18 @@ const conArchivoPropio =
   slug === SLUG_AGRICULTURA ||
   slug === SLUG_TURISMO ||
   slug === SLUG_CULTURA ||
-  slug === SLUG_SUCESOS;
+  slug === SLUG_SUCESOS ||
+  slug === SLUG_NOTICIAS;
 /* 400 y no 200: Sucesos ya trae 227 y su archivo va fechado, así que el corte
    se veía —los meses viejos se acababan de golpe—. Deja holgura para crecer. */
-const TOPE_ENTRADAS = conArchivoPropio ? 400 : 50;
+/*
+  Noticias se queda en 150 y no en 400. Es el cajón general, así que su
+  consulta no devuelve «las suyas» sino casi el diario entero: con 400 la
+  página salía a 1,19 MB. Y aquí no hace falta el archivo completo, porque el
+  archivo completo está detrás de cada entrada del índice. Lo que se enseña es
+  lo último del diario.
+*/
+const TOPE_ENTRADAS = slug === SLUG_NOTICIAS ? 150 : conArchivoPropio ? 400 : 50;
 
 const [entradas, noticias] = await Promise.all([
   categoria
@@ -144,7 +154,8 @@ const slugSeccion = categoria?.slug ?? String(slug);
 const porMunicipios =
   slugSeccion === SLUG_MANCOMUNIDAD ||
   slugSeccion === SLUG_AGRICULTURA ||
-  slugSeccion === SLUG_TURISMO;
+  slugSeccion === SLUG_TURISMO ||
+  slugSeccion === SLUG_NOTICIAS;
 const todasLasCategorias = porMunicipios ? await listarCategorias().catch(() => []) : [];
 
 /*
@@ -199,6 +210,66 @@ const municipiosPorEntrada: Record<string, { slug: string; nombre: string }[]> =
   a los lados.
 */
 const paleta = paletaDe(slugSeccion);
+
+/*
+  El índice y los distintivos del cajón general.
+
+  Los recuentos salen de `listarCategorias`, que cuenta sobre TODA la base:
+  1.252 piezas llevan «noticias» y aquí sólo se cargan unos cientos, así que
+  un número sacado de lo cargado mentiría. Por eso el índice lleva a cada
+  sección en vez de filtrar aquí.
+
+  Y el tema de cada pieza se resuelve a mano porque la primera categoría que
+  trae no vale: `array_agg` las devuelve en el orden en que se guardaron, y en
+  la mayoría eso es «noticias», que en la sección de Noticias no dice nada. Se
+  busca la primera que sea informativa, saltándose los cajones y dejando el
+  municipio como último recurso.
+*/
+const CAJONES = new Set(['noticias', 'actualidad', 'comarca', 'pueblos']);
+
+const temaPorEntrada: Record<string, { slug: string; nombre: string }> =
+  slugSeccion === SLUG_NOTICIAS
+    ? Object.fromEntries(
+        entradas.flatMap((e) => {
+          const suyas = (e.categorias ?? [])
+            .map((id) => todasLasCategorias.find((c) => c.id === id))
+            .filter((c): c is NonNullable<typeof c> => Boolean(c) && !CAJONES.has(c!.slug));
+          const tema =
+            suyas.find((c) => !SLUGS_MUNICIPIO.has(c.slug)) ?? suyas[0];
+          return tema ? [[e.slug, { slug: tema.slug, nombre: tema.nombre }] as const] : [];
+        })
+      )
+    : {};
+
+/**
+ * Las entradas del índice, con su recuento de toda la base.
+ *
+ * Se piden VISIBLES, que es la marca con la que el panel decide qué sale en el
+ * menú: hay categorías apagadas a propósito —Política, Sociedad, Salud,
+ * Economía— y sacarlas aquí sería colarlas por la puerta de atrás.
+ *
+ * Los PUEBLOS son la excepción, y no por capricho: están apagados igual, pero
+ * el sitio ya los usa como eje de navegación en tres secciones —la
+ * Mancomunidad y Agricultura filtran por ellos, Turismo agrupa por ellos— y
+ * sus archivos funcionan. Garrucha tiene 174 piezas; dejarla fuera del índice
+ * del diario sería esconder lo que el resto de la web ya enseña.
+ */
+const paraElIndice = (esMunicipio: boolean) =>
+  slugSeccion === SLUG_NOTICIAS
+    ? todasLasCategorias
+        .filter(
+          (c) =>
+            (c.numEntradas ?? 0) > 0 &&
+            (c.visible || SLUGS_MUNICIPIO.has(c.slug)) &&
+            !CAJONES.has(c.slug) &&
+            SLUGS_MUNICIPIO.has(c.slug) === esMunicipio
+        )
+        .map((c) => ({ slug: c.slug, nombre: c.nombre, total: c.numEntradas ?? 0 }))
+        .sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre))
+    : [];
+
+const seccionesDelIndice = paraElIndice(false);
+const pueblosDelIndice = paraElIndice(true);
 
 const descripcion =
   categoria?.metaDescripcion ??
@@ -276,7 +347,8 @@ Astro.response.headers.set(
           slugSeccion !== SLUG_AGRICULTURA &&
           slugSeccion !== SLUG_TURISMO &&
           slugSeccion !== SLUG_CULTURA &&
-          slugSeccion !== SLUG_SUCESOS && (
+          slugSeccion !== SLUG_SUCESOS &&
+          slugSeccion !== SLUG_NOTICIAS && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -313,6 +385,25 @@ Astro.response.headers.set(
         <SeccionMancomunidad
           piezas={piezas.map(paraLaPortada)}
           municipios={municipiosPorEntrada}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
+      ) : slugSeccion === SLUG_NOTICIAS ? (
+        /*
+          Noticias tiene maqueta propia: la hemeroteca y el índice del diario.
+
+          No es un tema, es el cajón —1.252 de las 1.507 entradas lo llevan— y
+          además es general, así que enseña toda la actualidad. Por eso va en
+          papel neutro, con el distintivo de color de su sección en cada pieza,
+          y con un índice cuyos números son los del archivo entero y que lleva
+          a cada sección en vez de filtrar aquí.
+        */
+        <SeccionNoticias
+          piezas={piezas.map(paraLaPortada)}
+          temas={temaPorEntrada}
+          secciones={seccionesDelIndice}
+          pueblos={pueblosDelIndice}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load
