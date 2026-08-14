@@ -47,6 +47,25 @@ function aEntrada(fila: Fila): Entrada {
   };
 }
 
+/** Las columnas de la entrada, sin el cuerpo. Se listan a mano a propósito:
+    con `e.*` el cuerpo volvería a colarse la próxima vez que se añada. */
+const COLUMNAS_SIN_CUERPO = `
+  e.id, e.slug, e.titulo, e.entradilla, '' as cuerpo_html, e.imagen_url,
+  e.imagen_pie, e.autor, e.estado, e.publicada_en, e.meta_titulo,
+  e.meta_descripcion, e.meta_imagen, e.canonical, e.noindex, e.creada_en,
+  e.editada_en, e.relacionadas`;
+
+const CATEGORIAS_AGREGADAS = `
+  coalesce(
+    (select array_agg(ec.categoria_id) from entrada_categoria ec where ec.entrada_id = e.id),
+    '{}'
+  ) as categorias`;
+
+const SELECT_SIN_CUERPO = `
+  select ${COLUMNAS_SIN_CUERPO}, ${CATEGORIAS_AGREGADAS}
+    from entradas e
+`;
+
 /** Las categorías se agregan en la consulta para no hacer una por entrada. */
 const SELECT_BASE = `
   select e.*,
@@ -61,6 +80,16 @@ export async function listarEntradas(opciones: {
   soloPublicadas?: boolean;
   categoriaId?: number;
   limite?: number;
+  /**
+   * No traer el cuerpo del artículo.
+   *
+   * Para pintar un archivo de sección sólo hacen falta titular, entradilla,
+   * imagen y fecha; el cuerpo se usaba nada más que para estimar el tiempo de
+   * lectura, y ese dato ni siquiera llega a la portada —`paraLaPortada` lo
+   * descarta—. En Sucesos, que son 227 piezas, eso significaba traerse 529 kB
+   * de artículos de la base en cada visita para tirarlos.
+   */
+  sinCuerpo?: boolean;
 } = {}): Promise<Entrada[]> {
   const condiciones: string[] = [];
   const valores: unknown[] = [];
@@ -79,10 +108,15 @@ export async function listarEntradas(opciones: {
   }
 
   const where = condiciones.length ? `where ${condiciones.join(' and ')}` : '';
-  const limite = opciones.limite ? `limit ${Math.min(200, Math.max(1, opciones.limite))}` : '';
+  /*
+    Tope duro, para que nadie pida la tabla entera por descuido. Estaba en 200
+    y recortaba en silencio: la sección de Sucesos pedía 400, recibía 200 y su
+    registro por meses se acababa de golpe sin decir por qué.
+  */
+  const limite = opciones.limite ? `limit ${Math.min(500, Math.max(1, opciones.limite))}` : '';
 
   const { rows } = await getPool().query<Fila>(
-    `${SELECT_BASE} ${where}
+    `${opciones.sinCuerpo ? SELECT_SIN_CUERPO : SELECT_BASE} ${where}
      order by coalesce(e.publicada_en, e.creada_en) desc
      ${limite}`,
     valores

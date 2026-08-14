@@ -15,6 +15,7 @@ import { SeccionMancomunidad } from '../../components/SeccionMancomunidad';
 import { SeccionAgricultura } from '../../components/SeccionAgricultura';
 import { SeccionTurismo } from '../../components/SeccionTurismo';
 import { SeccionCultura } from '../../components/SeccionCultura';
+import { SeccionSucesos } from '../../components/SeccionSucesos';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { paletaDe } from '../../lib/paletaSeccion';
 
@@ -22,6 +23,7 @@ import { paletaDe } from '../../lib/paletaSeccion';
 const SLUG_AGRICULTURA = 'agricultura';
 const SLUG_TURISMO = 'turismo';
 const SLUG_CULTURA = 'cultura';
+const SLUG_SUCESOS = 'sucesos';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -108,12 +110,21 @@ const conArchivoPropio =
   slug === SLUG_MANCOMUNIDAD ||
   slug === SLUG_AGRICULTURA ||
   slug === SLUG_TURISMO ||
-  slug === SLUG_CULTURA;
-const TOPE_ENTRADAS = conArchivoPropio ? 200 : 50;
+  slug === SLUG_CULTURA ||
+  slug === SLUG_SUCESOS;
+/* 400 y no 200: Sucesos ya trae 227 y su archivo va fechado, así que el corte
+   se veía —los meses viejos se acababan de golpe—. Deja holgura para crecer. */
+const TOPE_ENTRADAS = conArchivoPropio ? 400 : 50;
 
 const [entradas, noticias] = await Promise.all([
   categoria
-    ? listarEntradas({ soloPublicadas: true, categoriaId: categoria.id, limite: TOPE_ENTRADAS }).catch(() => [])
+    ? listarEntradas({
+        soloPublicadas: true,
+        categoriaId: categoria.id,
+        limite: TOPE_ENTRADAS,
+        /* Un archivo de sección pinta titulares, no artículos. */
+        sinCuerpo: true,
+      }).catch(() => [])
     : Promise.resolve([]),
   getNews()
     .then(({ articles }) =>
@@ -264,7 +275,8 @@ Astro.response.headers.set(
           slugSeccion !== SLUG_MANCOMUNIDAD &&
           slugSeccion !== SLUG_AGRICULTURA &&
           slugSeccion !== SLUG_TURISMO &&
-          slugSeccion !== SLUG_CULTURA && (
+          slugSeccion !== SLUG_CULTURA &&
+          slugSeccion !== SLUG_SUCESOS && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -301,6 +313,22 @@ Astro.response.headers.set(
         <SeccionMancomunidad
           piezas={piezas.map(paraLaPortada)}
           municipios={municipiosPorEntrada}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
+      ) : slugSeccion === SLUG_SUCESOS ? (
+        /*
+          Sucesos tiene maqueta propia: el parte.
+
+          Es la sección más grande con diferencia —227 piezas repartidas en 156
+          días— y la que llega a diario, así que no es un escaparate sino un
+          libro de registro: manda la fecha, en columna, y las filas van
+          apretadas. Tampoco lleva índice: clasificar por tipo se midió y sólo
+          cubría el 65%, colocando lo demás según el orden de las reglas.
+        */
+        <SeccionSucesos
+          piezas={piezas.map(paraLaPortada)}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load

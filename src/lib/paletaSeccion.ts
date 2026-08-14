@@ -58,6 +58,14 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     migaActiva: 'text-[#8a3d2a] dark:text-orange-300',
     separador: 'text-[#8a3d2a]/35 dark:text-orange-200/25',
   },
+  sucesos: {
+    /* Gris frío y deliberadamente sobrio: en esta sección murieron catorce
+       personas en un incendio y hay un niño asesinado. Ni rojos de alarma. */
+    fondo: 'bg-[#e8eaee] dark:bg-[#14171c]',
+    miga: 'text-[#3a4452]/80 hover:text-[#3a4452] dark:text-slate-300/60 dark:hover:text-slate-200',
+    migaActiva: 'text-[#3a4452] dark:text-slate-300',
+    separador: 'text-[#3a4452]/35 dark:text-slate-300/25',
+  },
   turismo: {
     fondo: 'bg-[#e3eeec] dark:bg-[#0d1a18]',
     miga: 'text-[#0f5a54]/75 hover:text-[#0f5a54] dark:text-teal-200/60 dark:hover:text-teal-300',
