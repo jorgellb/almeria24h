@@ -10,6 +10,7 @@ import { SLUGS_GENERALES } from '../../data/categorias';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { NewsPortal } from '../../components/NewsPortal';
+import { TribunaOpinion } from '../../components/TribunaOpinion';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -186,6 +187,23 @@ Astro.response.headers.set(
         <div class="max-w-7xl mx-auto px-4 py-8">
           <AdCentralUnidad indice={0} client:idle />
         </div>
+      ) : slugSeccion === 'opinion' ? (
+        /*
+          Opinión tiene maqueta propia.
+
+          Una sección de opinión no se lee como una de noticias: manda quién
+          firma, no el hecho ni la foto. Pintarla con la parrilla de titulares
+          la convierte en «lo último de opinión», que es justo lo que no es.
+
+          Es la primera sección con diseño propio; las demás siguen con la
+          maqueta común, que para noticias es la correcta.
+        */
+        <TribunaOpinion
+          piezas={piezas.map(paraLaPortada)}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
       ) : (
         /*
           El mismo componente que la portada, en modo sección. No es una copia
