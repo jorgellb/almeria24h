@@ -3,14 +3,16 @@ import Layout from '../../layouts/Layout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { ensureCmsSchema } from '../../lib/cms/schema';
-import { obtenerCategoriaPorSlug, slugsConDescendientes } from '../../lib/cms/categorias';
+import { obtenerCategoriaPorSlug, slugsConDescendientes, listarCategorias } from '../../lib/cms/categorias';
 import { listarEntradas } from '../../lib/cms/entradas';
 import { getNews } from '../../lib/news';
-import { SLUGS_GENERALES } from '../../data/categorias';
+import { SLUGS_GENERALES, SLUGS_MUNICIPIO } from '../../data/categorias';
 import { AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { NewsPortal } from '../../components/NewsPortal';
 import { TribunaOpinion } from '../../components/TribunaOpinion';
+import { SeccionMancomunidad } from '../../components/SeccionMancomunidad';
+import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -92,6 +94,10 @@ const [entradas, noticias] = await Promise.all([
 const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
 const slugSeccion = categoria?.slug ?? String(slug);
 
+/* Sólo la Mancomunidad necesita el árbol entero, para cruzar municipios. */
+const todasLasCategorias =
+  slugSeccion === SLUG_MANCOMUNIDAD ? await listarCategorias().catch(() => []) : [];
+
 /*
   Las dos listas se unen con la forma de `Article`, que es la que entiende el
   portal.
@@ -115,6 +121,27 @@ const piezas: Article[] = deduplicar([
   ),
   ...noticias,
 ]).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+
+/*
+  Municipios de cada entrada, para la sección de la Mancomunidad.
+
+  Una mancomunidad es una asociación de municipios, así que su archivo se
+  ordena por pueblo. La categoría que lleva `Article` es una sola —la de la
+  sección— y aquí hacen falta todas las suyas, así que se cruzan las categorías
+  de cada entrada con las que cuelgan de «Pueblos».
+*/
+const municipiosPorEntrada: Record<string, { slug: string; nombre: string }[]> =
+  slugSeccion === SLUG_MANCOMUNIDAD
+    ? Object.fromEntries(
+        entradas.map((e) => [
+          e.slug,
+          (e.categorias ?? [])
+            .map((id) => todasLasCategorias.find((c) => c.id === id))
+            .filter((c): c is NonNullable<typeof c> => Boolean(c) && SLUGS_MUNICIPIO.has(c!.slug))
+            .map((c) => ({ slug: c.slug, nombre: c.nombre })),
+        ])
+      )
+    : {};
 
 const descripcion =
   categoria?.metaDescripcion ??
@@ -166,7 +193,7 @@ Astro.response.headers.set(
           sobra: se veía el nombre dos veces, y debajo un recuento de
           «noticias» que en una tribuna no son noticias, son columnas.
         */}
-        {slugSeccion !== 'opinion' && (
+        {slugSeccion !== 'opinion' && slugSeccion !== SLUG_MANCOMUNIDAD && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -194,6 +221,19 @@ Astro.response.headers.set(
         <div class="max-w-7xl mx-auto px-4 py-8">
           <AdCentralUnidad indice={0} client:idle />
         </div>
+      ) : slugSeccion === SLUG_MANCOMUNIDAD ? (
+        /*
+          La Mancomunidad también tiene maqueta propia: azul institucional,
+          apertura panorámica y el municipio como antetítulo. Es la identidad
+          que ya le dio su banda de portada, extendida a todo el archivo.
+        */
+        <SeccionMancomunidad
+          piezas={piezas.map(paraLaPortada)}
+          municipios={municipiosPorEntrada}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
       ) : slugSeccion === 'opinion' ? (
         /*
           Opinión tiene maqueta propia.

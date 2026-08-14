@@ -1,0 +1,263 @@
+import React, { useMemo, useState } from 'react';
+import { Landmark } from 'lucide-react';
+import type { ArticuloEnPortada } from '../data/newsData';
+import { sinFirmaDuplicada } from './BloquesDestacados';
+
+/**
+ * La Mancomunidad: el archivo de la sección con maqueta propia.
+ *
+ * Hereda la identidad que la banda de portada ya le dio —azul institucional,
+ * emblema, apertura panorámica con el titular sobre la foto— y la extiende con
+ * lo que el contenido pide.
+ *
+ * Porque leyendo las 27 piezas se ve que esto no es actualidad institucional
+ * seca: es patrimonio y territorio. La Edad de Bronce en Antas, Celia Viñas en
+ * el Levante, el naufragio del Trenton frente al Pozo del Esparto, los primeros
+ * pobladores de Vera. Son crónicas de los pueblos de la comarca.
+ *
+ * De ahí las dos decisiones propias:
+ *
+ *   · El MUNICIPIO es el antetítulo de cada pieza. Una mancomunidad es una
+ *     asociación de municipios; ordenar su archivo por pueblo no es un adorno,
+ *     es su propia lógica. Y se puede pulsar para ver sólo los de ese pueblo,
+ *     igual que en Opinión se pulsa una firma.
+ *   · Los titulares pierden el «Mancomunidad » con el que empiezan todos. Es un
+ *     resto de cómo se etiquetaban en WordPress, y repetir el nombre de la
+ *     sección en cada titular DENTRO de la sección es ruido: se lee catorce
+ *     veces la misma palabra antes que cualquier información.
+ *
+ * Las 27 llevan fotografía, así que aquí la imagen sí puede mandar —al revés
+ * que en Opinión, donde nueve no la tenían y la maqueta se apoya en la firma.
+ */
+
+export interface Municipio {
+  slug: string;
+  nombre: string;
+}
+
+interface Props {
+  piezas: ArticuloEnPortada[];
+  /** Municipios de cada pieza, por slug. Los calcula la página de sección. */
+  municipios: Record<string, Municipio[]>;
+  nombreSeccion: string;
+  descripcion?: string | null;
+}
+
+/**
+ * Fuera el «Mancomunidad » del principio del titular.
+ *
+ * Se quita sólo si está al principio y seguido de algo: un titular que fuera
+ * exactamente «Mancomunidad» se quedaría vacío, y vale más un titular redundante
+ * que ninguno.
+ */
+function sinPrefijo(titulo: string): string {
+  const limpio = titulo.replace(/^\s*mancomunidad\s*[:\-–—]?\s*/i, '');
+  return limpio.length > 0 ? limpio : titulo;
+}
+
+const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+
+/** Antetítulo: emblema y municipio, o el nombre de la sección si no lo tiene. */
+const Antetitulo: React.FC<{ municipios: Municipio[]; claro?: boolean }> = ({
+  municipios,
+  claro,
+}) => (
+  <span
+    className={`flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] ${
+      claro ? 'text-sky-200/90' : 'text-[#003c86] dark:text-sky-300'
+    }`}
+  >
+    <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+    {municipios.length > 0 ? municipios.map((m) => m.nombre).join(' · ') : 'Mancomunidad'}
+  </span>
+);
+
+export const SeccionMancomunidad: React.FC<Props> = ({
+  piezas,
+  municipios,
+  nombreSeccion,
+  descripcion,
+}) => {
+  const [pueblo, setPueblo] = useState<string | null>(null);
+
+  const todas = useMemo(
+    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    [piezas]
+  );
+
+  const de = (p: ArticuloEnPortada) => municipios[p.slug] ?? [];
+
+  /* El índice se calcula sobre TODAS: si saliera de lo filtrado, al elegir un
+     pueblo se quedaría con ése solo y no habría manera de volver. */
+  const pueblos = useMemo(() => {
+    const cuenta = new Map<string, { nombre: string; n: number }>();
+    for (const p of todas) {
+      for (const m of de(p)) {
+        const previo = cuenta.get(m.slug);
+        cuenta.set(m.slug, { nombre: m.nombre, n: (previo?.n ?? 0) + 1 });
+      }
+    }
+    return [...cuenta.entries()].sort((a, b) => b[1].n - a[1].n || a[1].nombre.localeCompare(b[1].nombre));
+  }, [todas, municipios]);
+
+  const visibles = useMemo(
+    () => (pueblo ? todas.filter((p) => de(p).some((m) => m.slug === pueblo)) : todas),
+    [todas, pueblo, municipios]
+  );
+
+  if (visibles.length === 0) {
+    return (
+      <p className="py-16 text-center font-serif-title text-2xl">
+        Todavía no hay piezas en esta sección.
+      </p>
+    );
+  }
+
+  const [abre, ...resto] = visibles;
+  const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
+  const nombrePueblo = pueblos.find(([s]) => s === pueblo)?.[1].nombre;
+
+  return (
+    <div className="bg-[#003c86] text-white dark:bg-[#00224d]">
+      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        {/* Cabecera institucional */}
+        <header className="border-b border-white/25 pb-5">
+          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-300">
+            <Landmark className="h-4 w-4" aria-hidden="true" />
+            Municipios del Levante
+          </p>
+          <h1 className="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+            {nombreSeccion}
+          </h1>
+          {pueblo ? (
+            <p className="mt-3 font-news-body text-sm text-sky-100/80">
+              Piezas de <span className="font-bold">{nombrePueblo}</span>
+            </p>
+          ) : (
+            descripcion && (
+              <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-sky-100/80">
+                {descripcion}
+              </p>
+            )
+          )}
+        </header>
+
+        {/* Apertura panorámica, con el titular sobre la foto */}
+        <article className="py-8">
+          <a
+            href={enlace(abre)}
+            className="group relative block aspect-16/9 overflow-hidden rounded-xl bg-white/10 sm:aspect-21/9"
+          >
+            {abre.imageUrl && (
+              <img
+                src={abre.imageUrl}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+              />
+            )}
+            {/* Velo desde abajo: el titular blanco necesita fondo propio. */}
+            <span className="absolute inset-0 bg-linear-to-t from-[#001b3d] via-[#001b3d]/75 to-transparent" />
+
+            <span className="absolute inset-x-0 bottom-0 max-w-3xl p-5 sm:p-7">
+              <Antetitulo municipios={de(abre)} claro />
+              <h2 className="mt-2 font-serif-title text-xl font-bold leading-[1.15] drop-shadow-sm transition-colors group-hover:text-sky-200 sm:text-3xl">
+                {sinPrefijo(abre.title)}
+              </h2>
+              <span className="mt-2.5 block font-mono text-[11px] uppercase tracking-wide text-sky-200/80">
+                {fechaCorta(abre.publishedAt)}
+              </span>
+            </span>
+          </a>
+        </article>
+
+        {/* Índice de municipios */}
+        {pueblos.length > 1 && (
+          <nav className="border-y border-white/20 py-5">
+            <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-sky-300/70">
+              Pueblos
+            </p>
+            <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+              {pueblos.map(([slug, { nombre, n }]) => {
+                const activo = pueblo === slug;
+                return (
+                  <li key={slug}>
+                    <button
+                      type="button"
+                      onClick={() => setPueblo(activo ? null : slug)}
+                      aria-pressed={activo}
+                      className={`flex items-baseline gap-1.5 border-b transition-colors ${
+                        activo
+                          ? 'border-sky-300 text-sky-200'
+                          : 'border-transparent text-white hover:border-white/50'
+                      }`}
+                    >
+                      <span className="font-serif-title text-[15px] font-bold">{nombre}</span>
+                      <span className="font-mono text-[10px] tabular-nums text-sky-200/70">{n}</span>
+                    </button>
+                  </li>
+                );
+              })}
+              {pueblo && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setPueblo(null)}
+                    className="font-mono text-[10px] uppercase tracking-[0.18em] text-sky-200/70 underline underline-offset-4 hover:text-sky-200"
+                  >
+                    Ver todas
+                  </button>
+                </li>
+              )}
+            </ul>
+          </nav>
+        )}
+
+        {/*
+          El archivo. Relleno uniforme y margen negativo en la lista: nada de
+          excepciones por índice, que fue lo que descuadró la rejilla de Opinión.
+        */}
+        <ul className="grid grid-cols-1 sm:-mx-7 sm:grid-cols-2 lg:grid-cols-3">
+          {resto.map((p) => {
+            const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+            return (
+              <li
+                key={p.id}
+                className="border-white/15 px-0 py-7 [&:not(:first-child)]:border-t sm:px-7 sm:[&:nth-child(-n+2)]:border-t-0 sm:[&:nth-child(2n)]:border-l lg:[&:nth-child(-n+3)]:border-t-0 lg:[&:nth-child(3n)]:border-l lg:[&:nth-child(3n+1)]:border-l-0 lg:[&:nth-child(3n+2)]:border-l"
+              >
+                <a href={enlace(p)} className="group block">
+                  <span className="block overflow-hidden rounded-lg bg-white/10">
+                    <img
+                      src={p.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-3/2 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                    />
+                  </span>
+
+                  <span className="mt-3.5 block">
+                    <Antetitulo municipios={de(p)} claro />
+                  </span>
+
+                  <h3 className="mt-2 font-serif-title text-xl font-bold leading-snug transition-colors group-hover:text-sky-200">
+                    {sinPrefijo(p.title)}
+                  </h3>
+
+                  {entradilla && (
+                    <p className="mt-2.5 font-news-body text-sm leading-relaxed text-sky-50/70 line-clamp-3">
+                      {entradilla}
+                    </p>
+                  )}
+
+                  <span className="mt-2.5 block font-mono text-[10px] uppercase tracking-wide text-sky-200/70">
+                    {fechaCorta(p.publishedAt)}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+};
