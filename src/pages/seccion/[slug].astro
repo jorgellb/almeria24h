@@ -13,10 +13,12 @@ import { NewsPortal } from '../../components/NewsPortal';
 import { TribunaOpinion } from '../../components/TribunaOpinion';
 import { SeccionMancomunidad } from '../../components/SeccionMancomunidad';
 import { SeccionAgricultura } from '../../components/SeccionAgricultura';
+import { SeccionTurismo } from '../../components/SeccionTurismo';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 
 /** Secciones cuyo archivo se ordena por municipio y necesita el árbol entero. */
 const SLUG_AGRICULTURA = 'agricultura';
+const SLUG_TURISMO = 'turismo';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -99,7 +101,10 @@ const esGeneral = SLUGS_GENERALES.has(categoria?.slug ?? String(slug));
   cada visita.
 */
 const conArchivoPropio =
-  slug === 'opinion' || slug === SLUG_MANCOMUNIDAD || slug === SLUG_AGRICULTURA;
+  slug === 'opinion' ||
+  slug === SLUG_MANCOMUNIDAD ||
+  slug === SLUG_AGRICULTURA ||
+  slug === SLUG_TURISMO;
 const TOPE_ENTRADAS = conArchivoPropio ? 200 : 50;
 
 const [entradas, noticias] = await Promise.all([
@@ -121,7 +126,10 @@ const slugSeccion = categoria?.slug ?? String(slug);
   dos necesitan el árbol entero para cruzarlo. Las demás no lo piden: es una
   consulta de más en cada visita a cualquier otra sección.
 */
-const porMunicipios = slugSeccion === SLUG_MANCOMUNIDAD || slugSeccion === SLUG_AGRICULTURA;
+const porMunicipios =
+  slugSeccion === SLUG_MANCOMUNIDAD ||
+  slugSeccion === SLUG_AGRICULTURA ||
+  slugSeccion === SLUG_TURISMO;
 const todasLasCategorias = porMunicipios ? await listarCategorias().catch(() => []) : [];
 
 /*
@@ -221,7 +229,8 @@ Astro.response.headers.set(
         */}
         {slugSeccion !== 'opinion' &&
           slugSeccion !== SLUG_MANCOMUNIDAD &&
-          slugSeccion !== SLUG_AGRICULTURA && (
+          slugSeccion !== SLUG_AGRICULTURA &&
+          slugSeccion !== SLUG_TURISMO && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -256,6 +265,23 @@ Astro.response.headers.set(
           que ya le dio su banda de portada, extendida a todo el archivo.
         */
         <SeccionMancomunidad
+          piezas={piezas.map(paraLaPortada)}
+          municipios={municipiosPorEntrada}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
+      ) : slugSeccion === SLUG_TURISMO ? (
+        /*
+          Turismo tiene maqueta propia: guía de destinos.
+
+          Cincuenta y nueve de sus sesenta piezas llevan pueblo y las sesenta
+          traen fotografía, así que aquí no manda cuándo pasó sino DÓNDE, y se
+          mira antes de leerse. El archivo va agrupado por destino, con índice
+          arriba que lleva a cada uno, en vez de la lista cronológica con
+          filtro que usan la Mancomunidad y Agricultura.
+        */
+        <SeccionTurismo
           piezas={piezas.map(paraLaPortada)}
           municipios={municipiosPorEntrada}
           nombreSeccion={nombreSeccion}

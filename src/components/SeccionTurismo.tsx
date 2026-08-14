@@ -1,0 +1,268 @@
+import React, { useMemo } from 'react';
+import { MapPin } from 'lucide-react';
+import type { ArticuloEnPortada } from '../data/newsData';
+import { sinFirmaDuplicada } from './BloquesDestacados';
+
+/**
+ * Turismo: el archivo montado como una guía de destinos.
+ *
+ * De las sesenta piezas, CINCUENTA Y NUEVE llevan pueblo —Vera veintiuna,
+ * Mojácar catorce, Cuevas once, Antas nueve, Garrucha seis, Pulpí seis,
+ * Carboneras cinco— y las sesenta traen fotografía. Ninguna otra sección tiene
+ * los dos datos tan redondos, y los dos dicen lo mismo: aquí no manda cuándo
+ * pasó, manda DÓNDE, y se mira antes de leerse.
+ *
+ * Por eso esta sección no repite el recurso de las otras dos. En la
+ * Mancomunidad y en Agricultura el municipio es un filtro que se pone encima
+ * de una lista cronológica; aquí el municipio ES la estructura: el archivo va
+ * agrupado por destino, con su índice arriba para saltar al que interese. Es
+ * como está montada cualquier guía de viaje, y es lo que busca quien entra en
+ * la sección de turismo de un periódico comarcal: no «lo último», sino «qué
+ * hay en Mojácar».
+ *
+ * Y como todas traen foto, la fotografía manda en la ficha —rejilla de
+ * tarjetas con imagen a 4:3— en vez de ir de miniatura al lado del titular
+ * como en Agricultura.
+ *
+ * La tipografía no se toca: serif en titulares, la de cuerpo en entradillas,
+ * monoespaciada en fechas y rótulos.
+ */
+
+export interface DestinoDeEntrada {
+  slug: string;
+  nombre: string;
+}
+
+interface Props {
+  piezas: ArticuloEnPortada[];
+  /** Municipios de cada pieza, por slug. Los calcula la página de sección. */
+  municipios: Record<string, DestinoDeEntrada[]>;
+  nombreSeccion: string;
+  descripcion?: string | null;
+}
+
+/**
+ * A partir de aquí una pieza deja de ser de un pueblo y es de la comarca.
+ *
+ * Diez de las sesenta nombran más de un municipio, y una de ellas nombra
+ * siete: «Deportes náuticos, senderismo y catamarán: el Levante acoge un fin
+ * de semana de actividades». Repitiéndola bajo cada destino saldría siete
+ * veces en la misma página y parecería un fallo. Con dos —los espigones de
+ * Vera y Garrucha, la carretera de Antas y Vera— sí sale en los dos, que es lo
+ * que espera quien lee la guía por el pueblo que le toca.
+ */
+const DEMASIADOS_PUEBLOS = 3;
+
+const COMARCA = { slug: 'levante', nombre: 'Todo el Levante' };
+
+const RESPALDO = '/img/placeholder-almeria.svg';
+const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
+
+const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+
+const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
+
+/** El rótulo de la sección: chincheta y nombre del sitio. */
+const Rotulo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#0f5a54] dark:text-teal-300">
+    <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    {children}
+  </span>
+);
+
+/** Una pieza dentro de un destino. La fotografía manda. */
+const Ficha: React.FC<{ pieza: ArticuloEnPortada }> = ({ pieza }) => {
+  const entradilla = sinFirmaDuplicada(pieza.subtitle, pieza.author);
+  return (
+    <li>
+      <a href={enlace(pieza)} className="group block">
+        {hayFoto(pieza.imageUrl) && (
+          <span className="block overflow-hidden rounded-lg bg-[#0f5a54]/10">
+            <img
+              src={pieza.imageUrl}
+              alt=""
+              loading="lazy"
+              className="aspect-4/3 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+            />
+          </span>
+        )}
+        <span className="mt-3 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+          {fechaCorta(pieza.publishedAt)}
+        </span>
+        <h3 className="mt-1.5 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#0f5a54] dark:group-hover:text-teal-300">
+          {pieza.title}
+        </h3>
+        {entradilla && (
+          <p className="mt-2 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
+            {entradilla}
+          </p>
+        )}
+      </a>
+    </li>
+  );
+};
+
+export const SeccionTurismo: React.FC<Props> = ({
+  piezas,
+  municipios,
+  nombreSeccion,
+  descripcion,
+}) => {
+  const todas = useMemo(
+    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    [piezas]
+  );
+
+  /*
+    Los destinos, con sus piezas dentro. Se ordenan por número, que es donde
+    está la actualidad: Vera y Mojácar primero, y «Todo el Levante» al final
+    porque no es un sitio al que se vaya, es el cajón de lo comarcal.
+  */
+  const destinos = useMemo(() => {
+    const grupos = new Map<string, { nombre: string; piezas: ArticuloEnPortada[] }>();
+
+    const meter = (destino: DestinoDeEntrada, pieza: ArticuloEnPortada) => {
+      const grupo = grupos.get(destino.slug) ?? { nombre: destino.nombre, piezas: [] };
+      grupo.piezas.push(pieza);
+      grupos.set(destino.slug, grupo);
+    };
+
+    for (const p of todas) {
+      const suyos = municipios[p.slug] ?? [];
+      if (suyos.length === 0 || suyos.length >= DEMASIADOS_PUEBLOS) meter(COMARCA, p);
+      else for (const m of suyos) meter(m, p);
+    }
+
+    return [...grupos.entries()]
+      .map(([slug, g]) => ({ slug, ...g }))
+      .sort((a, b) => {
+        if (a.slug === COMARCA.slug) return 1;
+        if (b.slug === COMARCA.slug) return -1;
+        return b.piezas.length - a.piezas.length || a.nombre.localeCompare(b.nombre);
+      });
+  }, [todas, municipios]);
+
+  if (todas.length === 0) {
+    return (
+      <p className="py-16 text-center font-serif-title text-2xl">
+        Todavía no hay piezas en esta sección.
+      </p>
+    );
+  }
+
+  const abre = todas[0];
+
+  return (
+    <div className="bg-[#e3eeec] text-zinc-900 ring-1 ring-inset ring-[#0f5a54]/10 dark:bg-[#0d1a18] dark:text-zinc-100 dark:ring-teal-200/10">
+      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+        {/* Cabecera: el mismo orden que en las otras secciones con maqueta propia */}
+        <header className="border-b border-[#0f5a54]/25 pb-5 dark:border-teal-200/20">
+          <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#0f5a54] dark:text-teal-300">
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            Guía de destinos
+          </p>
+          <h1 className="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+            {nombreSeccion}
+          </h1>
+          {descripcion && (
+            <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-700 dark:text-zinc-400">
+              {descripcion}
+            </p>
+          )}
+        </header>
+
+        {/* Lo último de la sección, a lo ancho */}
+        <article className="border-b border-[#0f5a54]/15 py-8 dark:border-teal-200/10">
+          <a href={enlace(abre)} className="group grid gap-5 sm:grid-cols-[1.1fr_1fr] sm:items-center">
+            {hayFoto(abre.imageUrl) && (
+              <span className="block overflow-hidden rounded-lg bg-[#0f5a54]/10">
+                <img
+                  src={abre.imageUrl}
+                  alt=""
+                  className="aspect-16/9 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                />
+              </span>
+            )}
+            <span className="block">
+              <Rotulo>
+                {(municipios[abre.slug] ?? []).length > 0
+                  ? (municipios[abre.slug] ?? []).map((m) => m.nombre).join(' · ')
+                  : COMARCA.nombre}
+              </Rotulo>
+              <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.15] transition-colors group-hover:text-[#0f5a54] dark:group-hover:text-teal-300 sm:text-[2rem]">
+                {abre.title}
+              </h2>
+              {sinFirmaDuplicada(abre.subtitle, abre.author) && (
+                <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                  {sinFirmaDuplicada(abre.subtitle, abre.author)}
+                </p>
+              )}
+              <span className="mt-3 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                {fechaCorta(abre.publishedAt)}
+              </span>
+            </span>
+          </a>
+        </article>
+
+        {/*
+          El índice de destinos. Aquí no filtra: LLEVA. En Opinión y en la
+          Mancomunidad el índice esconde lo que no has elegido, porque allí lo
+          que se busca es una firma o un pueblo concretos dentro de una lista.
+          Una guía no funciona así: están todos los sitios, siempre, y el
+          índice sólo te ahorra el desplazamiento hasta el que te interesa.
+        */}
+        <nav className="border-b border-[#0f5a54]/15 py-5 dark:border-teal-200/10">
+          <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#0f5a54]/70 dark:text-teal-300/70">
+            Destinos
+          </p>
+          <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+            {destinos.map((d) => (
+              <li key={d.slug}>
+                <a
+                  href={`#destino-${d.slug}`}
+                  className="flex items-baseline gap-1.5 border-b border-transparent transition-colors hover:border-[#0f5a54]/40 dark:hover:border-teal-300/40"
+                >
+                  <span className="font-serif-title text-[15px] font-bold">{d.nombre}</span>
+                  <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                    {d.piezas.length}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {/* Cada destino, con lo suyo */}
+        {destinos.map((d) => (
+          <section
+            key={d.slug}
+            id={`destino-${d.slug}`}
+            /* Hueco arriba para que la cabecera fija no tape el título al
+               llegar desde el índice. */
+            className="scroll-mt-24 border-b border-[#0f5a54]/15 py-9 last:border-b-0 dark:border-teal-200/10"
+          >
+            <header className="mb-6 flex items-baseline gap-3">
+              <h2 className="flex items-center gap-2 font-serif-title text-2xl font-black sm:text-3xl">
+                <MapPin
+                  className="h-5 w-5 shrink-0 text-[#0f5a54] dark:text-teal-300"
+                  aria-hidden="true"
+                />
+                {d.nombre}
+              </h2>
+              <span className="font-mono text-[11px] tabular-nums text-zinc-500">
+                {d.piezas.length}
+              </span>
+            </header>
+
+            <ul className="grid grid-cols-1 gap-x-7 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              {d.piezas.map((p) => (
+                <Ficha key={`${d.slug}-${p.id}`} pieza={p} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+};
