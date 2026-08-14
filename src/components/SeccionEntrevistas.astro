@@ -1,0 +1,160 @@
+---
+import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { sinFirmaDuplicada } from './BloquesDestacados';
+import type { ArticuloEnPortada } from '../data/newsData';
+
+/*
+  Entrevistas: la cita manda.
+
+  El dato que decide la maqueta es rotundo: LOS VEINTIOCHO TITULARES SON UNA
+  CITA ENTRECOMILLADA. Los veintiocho, sin excepción. «El alma existe y está en
+  el cerebro», «Cuando me pongo el casco soy un depredador», «Hoy los zagales
+  aprenden flamenco en YouTube». En ninguna otra sección del diario pasa eso.
+
+  Así que aquí el titular no se trata como un titular, sino como lo que es: una
+  frase dicha por alguien. Va grande, en redonda, con una comilla de apertura
+  detrás a modo de marca de agua. Es la página de entrevista de toda la vida.
+
+  LO QUE NO SE HACE, Y POR QUÉ. La tentación era encabezar cada pieza con el
+  nombre del entrevistado, como Opinión hace con la firma. No se puede: sólo
+  CINCO de los veintiocho titulares lo llevan delante —Diego Núñez, Pedro
+  Insua, José A. Aznar, Bienvenido Fernández, Diego Ramírez— y las entradillas
+  no lo dan de forma fiable; la mayoría arranca directamente con el
+  pregunta-respuesta («– ¿Cómo se trabaja por Carboneras con cuatro gobiernos
+  en año y medio?»). Sacar el nombre de ahí a fuerza de reglas acabaría
+  atribuyendo frases a quien no las dijo, y en una entrevista eso no es un
+  fallo de maqueta: es poner en boca de alguien algo que no ha dicho.
+
+  El RETRATO va vertical, a 3:4, que es como se fotografía a una persona y
+  además lo distingue de Opinión, que usa el medallón redondo pequeño y el
+  titular en cursiva. Aquí es al revés: retrato grande y titular en redonda,
+  porque una entrevista no es una columna.
+
+  Va en Astro, como Actividades: no tiene un solo botón que pulsar.
+*/
+
+interface Props {
+  piezas: ArticuloEnPortada[];
+  nombreSeccion: string;
+  descripcion?: string | null;
+}
+
+const { piezas, nombreSeccion, descripcion } = Astro.props;
+
+const RESPALDO = '/img/placeholder-almeria.svg';
+const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
+
+const ordenadas = [...piezas].sort(
+  (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
+);
+
+const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+
+const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
+
+const [abre, ...resto] = ordenadas;
+---
+
+<div class="text-zinc-900 dark:text-zinc-100">
+  <div class="mx-auto max-w-7xl px-4 pb-5 md:pb-6">
+    <header class="border-b border-[#5d2a4a]/25 pb-5 dark:border-pink-200/20">
+      <p class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#5d2a4a] dark:text-pink-300">
+        {/* Comillas de apertura, que es el signo de esta sección. */}
+        <span class="font-serif-title text-lg leading-none" aria-hidden="true">&#8220;</span>
+        Conversaciones
+      </p>
+      <h1 class="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+        {nombreSeccion}
+      </h1>
+      {descripcion && (
+        <p class="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-700 dark:text-zinc-400">
+          {descripcion}
+        </p>
+      )}
+    </header>
+
+    {abre && (
+      <article class="border-b border-[#5d2a4a]/15 py-8 dark:border-pink-200/10">
+        <a href={enlace(abre)} class="group grid gap-6 sm:grid-cols-[minmax(0,17rem)_1fr] sm:items-center">
+          {hayFoto(abre.imageUrl) ? (
+            <span class="block overflow-hidden rounded-lg bg-[#5d2a4a]/10">
+              <img
+                src={abre.imageUrl}
+                alt=""
+                class="aspect-3/4 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+              />
+            </span>
+          ) : (
+            <span
+              class="grid aspect-3/4 place-items-center rounded-lg bg-[#5d2a4a]/10 font-serif-title text-7xl text-[#5d2a4a]/35 dark:text-pink-200/25"
+              aria-hidden="true">&#8220;</span>
+          )}
+
+          <span class="relative block">
+            {/* La comilla, en grande y por detrás: marca la sección sin estorbar. */}
+            <span
+              class="pointer-events-none absolute -top-8 -left-3 select-none font-serif-title text-[7rem] leading-none text-[#5d2a4a]/12 dark:text-pink-200/10"
+              aria-hidden="true">&#8220;</span>
+
+            <span class="relative block">
+              <h2 class="font-serif-title text-2xl font-bold leading-[1.16] transition-colors group-hover:text-[#5d2a4a] dark:group-hover:text-pink-300 sm:text-[2.1rem]">
+                {sinPrefijoMancomunidad(abre.title)}
+              </h2>
+              {sinFirmaDuplicada(abre.subtitle, abre.author) && (
+                <p class="mt-3.5 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                  {sinFirmaDuplicada(abre.subtitle, abre.author)}
+                </p>
+              )}
+              <span class="mt-3.5 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                {fechaCorta(abre.publishedAt)}
+              </span>
+            </span>
+          </span>
+        </a>
+      </article>
+    )}
+
+    {resto.length > 0 && (
+      <ul class="grid grid-cols-1 gap-x-8 gap-y-10 pt-8 sm:grid-cols-2 lg:grid-cols-3">
+        {resto.map((p) => {
+          const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+          return (
+            <li>
+              <a href={enlace(p)} class="group block">
+                {hayFoto(p.imageUrl) ? (
+                  <span class="block overflow-hidden rounded-lg bg-[#5d2a4a]/10">
+                    <img
+                      src={p.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      class="aspect-3/4 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                    />
+                  </span>
+                ) : (
+                  <span
+                    class="grid aspect-3/4 place-items-center rounded-lg bg-[#5d2a4a]/10 font-serif-title text-6xl text-[#5d2a4a]/35 dark:text-pink-200/25"
+                    aria-hidden="true">&#8220;</span>
+                )}
+
+                <span class="mt-3.5 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                  {fechaCorta(p.publishedAt)}
+                </span>
+
+                <h3 class="mt-1.5 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#5d2a4a] dark:group-hover:text-pink-300">
+                  {sinPrefijoMancomunidad(p.title)}
+                </h3>
+
+                {entradilla && (
+                  <p class="mt-2 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
+                    {entradilla}
+                  </p>
+                )}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </div>
+</div>

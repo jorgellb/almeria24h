@@ -80,6 +80,16 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     separador: 'text-[#02224d]/35 dark:text-sky-200/25',
     tinta: 'text-[#02224d] dark:text-sky-300',
   },
+  entrevistas: {
+    /* Ciruela apagada. Es el único matiz cálido que quedaba libre —el crema es
+       de Opinión y el barro de Cultura—, y va contenido a propósito para que
+       lo que mande en la página sea la comilla grande y el retrato. */
+    fondo: 'bg-[#efe6ec] dark:bg-[#1a1017]',
+    miga: 'text-[#5d2a4a]/75 hover:text-[#5d2a4a] dark:text-pink-200/60 dark:hover:text-pink-300',
+    migaActiva: 'text-[#5d2a4a] dark:text-pink-300',
+    separador: 'text-[#5d2a4a]/35 dark:text-pink-200/25',
+    tinta: 'text-[#5d2a4a] dark:text-pink-300',
+  },
   noticias: {
     /*
       Papel neutro a propósito. Es el cajón general —1.252 de las 1.507

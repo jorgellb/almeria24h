@@ -18,6 +18,7 @@ import { SeccionCultura } from '../../components/SeccionCultura';
 import { SeccionSucesos } from '../../components/SeccionSucesos';
 import { SeccionNoticias } from '../../components/SeccionNoticias';
 import SeccionActividades from '../../components/SeccionActividades.astro';
+import SeccionEntrevistas from '../../components/SeccionEntrevistas.astro';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { paletaDe } from '../../lib/paletaSeccion';
 
@@ -28,6 +29,7 @@ const SLUG_CULTURA = 'cultura';
 const SLUG_SUCESOS = 'sucesos';
 const SLUG_NOTICIAS = 'noticias';
 const SLUG_ACTIVIDADES = 'actividades';
+const SLUG_ENTREVISTAS = 'entrevistas';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -116,7 +118,8 @@ const conArchivoPropio =
   slug === SLUG_TURISMO ||
   slug === SLUG_CULTURA ||
   slug === SLUG_SUCESOS ||
-  slug === SLUG_NOTICIAS;
+  slug === SLUG_NOTICIAS ||
+  slug === SLUG_ENTREVISTAS;
 /* 400 y no 200: Sucesos ya trae 227 y su archivo va fechado, así que el corte
    se veía —los meses viejos se acababan de golpe—. Deja holgura para crecer. */
 /*
@@ -351,7 +354,8 @@ Astro.response.headers.set(
           slugSeccion !== SLUG_CULTURA &&
           slugSeccion !== SLUG_SUCESOS &&
           slugSeccion !== SLUG_NOTICIAS &&
-          slugSeccion !== SLUG_ACTIVIDADES && (
+          slugSeccion !== SLUG_ACTIVIDADES &&
+          slugSeccion !== SLUG_ENTREVISTAS && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -391,6 +395,21 @@ Astro.response.headers.set(
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load
+        />
+      ) : slugSeccion === SLUG_ENTREVISTAS ? (
+        /*
+          Entrevistas tiene maqueta propia: la cita manda.
+
+          Los veintiocho titulares de la sección son una cita entrecomillada,
+          sin una sola excepción, así que el titular va tratado como lo que es
+          —una frase dicha por alguien— con la comilla de apertura de fondo y
+          el retrato en vertical. No lleva el nombre del entrevistado porque
+          sólo cinco titulares lo traen y las entradillas no lo dan fiable.
+        */
+        <SeccionEntrevistas
+          piezas={piezas.map(paraLaPortada)}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
         />
       ) : slugSeccion === SLUG_ACTIVIDADES ? (
         /*
