@@ -132,7 +132,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
 
   return (
     <div className="text-zinc-900 dark:text-zinc-100">
-      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <div className="mx-auto max-w-7xl px-4 pb-5 md:pb-6">
         {/* Cabecera: el mismo orden que en Opinión y la Mancomunidad */}
         <header className="border-b border-[#3d5a22]/25 pb-5 dark:border-lime-200/20">
           <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#3d5a22] dark:text-lime-400">

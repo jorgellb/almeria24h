@@ -178,7 +178,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
 
   return (
     <div className="text-zinc-900 dark:text-zinc-100">
-      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <div className="mx-auto max-w-7xl px-4 pb-5 md:pb-6">
         {/* Cabecera con el mismo aire que la del bloque: antetítulo, título, filete */}
         <header className="border-b border-amber-900/25 pb-5 dark:border-amber-100/20">
           <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-amber-800 dark:text-amber-500">
@@ -282,7 +282,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           `-mx-7`, los bordes cuadran con el contenedor sin una sola excepción,
           y deja de depender de cuántas columnas haya.
         */}
-        <ul className="grid grid-cols-1 sm:-mx-7 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 sm:-mx-4 sm:grid-cols-2 lg:grid-cols-3">
           {resto.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
             return (
@@ -294,7 +294,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
                   3n+2, 3n) y Tailwind las emite después de las `sm:`, así que
                   en tres columnas mandan ellas sin ambigüedad.
                 */
-                className="border-amber-900/15 px-0 py-7 [&:not(:first-child)]:border-t sm:px-7 sm:[&:nth-child(-n+2)]:border-t-0 sm:[&:nth-child(2n)]:border-l lg:[&:nth-child(-n+3)]:border-t-0 lg:[&:nth-child(3n)]:border-l lg:[&:nth-child(3n+1)]:border-l-0 lg:[&:nth-child(3n+2)]:border-l dark:border-amber-100/10"
+                className="border-amber-900/15 px-0 py-7 [&:not(:first-child)]:border-t sm:px-4 sm:[&:nth-child(-n+2)]:border-t-0 sm:[&:nth-child(2n)]:border-l lg:[&:nth-child(-n+3)]:border-t-0 lg:[&:nth-child(3n)]:border-l lg:[&:nth-child(3n+1)]:border-l-0 lg:[&:nth-child(3n+2)]:border-l dark:border-amber-100/10"
               >
                 <a href={enlace(p)} className="group block">
                   <Credito pieza={p} />

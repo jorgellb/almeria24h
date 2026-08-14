@@ -120,7 +120,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
 
   return (
     <div className="text-white">
-      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <div className="mx-auto max-w-7xl px-4 pb-5 md:pb-6">
         {/* Cabecera institucional */}
         <header className="border-b border-white/25 pb-5">
           <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-300">
@@ -217,13 +217,13 @@ export const SeccionMancomunidad: React.FC<Props> = ({
           El archivo. Relleno uniforme y margen negativo en la lista: nada de
           excepciones por índice, que fue lo que descuadró la rejilla de Opinión.
         */}
-        <ul className="grid grid-cols-1 sm:-mx-7 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 sm:-mx-4 sm:grid-cols-2 lg:grid-cols-3">
           {resto.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
             return (
               <li
                 key={p.id}
-                className="border-white/15 px-0 py-7 [&:not(:first-child)]:border-t sm:px-7 sm:[&:nth-child(-n+2)]:border-t-0 sm:[&:nth-child(2n)]:border-l lg:[&:nth-child(-n+3)]:border-t-0 lg:[&:nth-child(3n)]:border-l lg:[&:nth-child(3n+1)]:border-l-0 lg:[&:nth-child(3n+2)]:border-l"
+                className="border-white/15 px-0 py-7 [&:not(:first-child)]:border-t sm:px-4 sm:[&:nth-child(-n+2)]:border-t-0 sm:[&:nth-child(2n)]:border-l lg:[&:nth-child(-n+3)]:border-t-0 lg:[&:nth-child(3n)]:border-l lg:[&:nth-child(3n+1)]:border-l-0 lg:[&:nth-child(3n+2)]:border-l"
               >
                 <a href={enlace(p)} className="group block">
                   <span className="block overflow-hidden rounded-lg bg-white/10">

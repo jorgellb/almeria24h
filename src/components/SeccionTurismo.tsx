@@ -155,7 +155,7 @@ export const SeccionTurismo: React.FC<Props> = ({
 
   return (
     <div className="text-zinc-900 dark:text-zinc-100">
-      <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <div className="mx-auto max-w-7xl px-4 pb-5 md:pb-6">
         {/* Cabecera: el mismo orden que en las otras secciones con maqueta propia */}
         <header className="border-b border-[#0f5a54]/25 pb-5 dark:border-teal-200/20">
           <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#0f5a54] dark:text-teal-300">
