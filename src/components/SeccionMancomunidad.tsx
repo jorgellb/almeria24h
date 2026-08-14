@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Landmark } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 
 /**
@@ -94,6 +95,24 @@ export const SeccionMancomunidad: React.FC<Props> = ({
     () => (pueblo ? todas.filter((p) => de(p).some((m) => m.slug === pueblo)) : todas),
     [todas, pueblo, municipios]
   );
+
+  /*
+    El botón aquí sólo DESTAPA: la lista ya está entera en el navegador porque
+    el índice de arriba cuenta sobre ella, y si sólo tuviera media tanda diría
+    «Antas 15» y al pulsar saldrían cuatro.
+
+    Va ANTES del return de lista vacía a propósito: un enganche de React no
+    puede quedar detrás de un `return`, o al quedarse la sección sin piezas
+    cambiaría el número de enganches entre un pintado y otro y React se rompe.
+    Por eso recibe `visibles.slice(1)` en vez de `resto`, que se calcula más
+    abajo: es la misma lista, la de después de la pieza que abre.
+  */
+  const { visibles: aLaVista, restantes, mas, reiniciar } = usarReveladas(
+    visibles.slice(1),
+    POR_TANDA
+  );
+  /* Al cambiar de filtro se vuelve a la primera tanda. */
+  React.useEffect(reiniciar, [pueblo, reiniciar]);
 
   if (visibles.length === 0) {
     return (
@@ -207,7 +226,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
           excepciones por índice, que fue lo que descuadró la rejilla de Opinión.
         */}
         <ul className="grid grid-cols-1 sm:-mx-4 sm:grid-cols-2 lg:grid-cols-3">
-          {resto.map((p) => {
+          {aLaVista.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
             return (
               <li
@@ -246,6 +265,13 @@ export const SeccionMancomunidad: React.FC<Props> = ({
             );
           })}
         </ul>
+
+        <MostrarMas
+          restantes={restantes}
+          conCifra
+          onMas={mas}
+          className="border-white/45 text-white hover:bg-white hover:text-[#003c86]"
+        />
       </div>
     </div>
   );

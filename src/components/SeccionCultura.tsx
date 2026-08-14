@@ -3,6 +3,7 @@ import { Amphora } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
 
 /**
  * Cultura: el suplemento. Jerarquía escalonada y ningún índice.
@@ -44,6 +45,8 @@ interface Props {
   piezas: ArticuloEnPortada[];
   nombreSeccion: string;
   descripcion?: string | null;
+  /** Si el servidor guardó más piezas para las siguientes tandas. */
+  hayMas?: boolean;
 }
 
 const RESPALDO = '/img/placeholder-almeria.svg';
@@ -68,10 +71,22 @@ const Rotulo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </span>
 );
 
-export const SeccionCultura: React.FC<Props> = ({ piezas, nombreSeccion, descripcion }) => {
+export const SeccionCultura: React.FC<Props> = ({
+  piezas,
+  nombreSeccion,
+  descripcion,
+  hayMas: hayMasAlPrincipio,
+}) => {
+  const {
+    piezas: cargadas,
+    hayMas,
+    cargando,
+    mas,
+  } = usarTandas('cultura', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+
   const todas = useMemo(
-    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
-    [piezas]
+    () => [...cargadas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    [cargadas]
   );
 
   if (todas.length === 0) {
@@ -210,6 +225,14 @@ export const SeccionCultura: React.FC<Props> = ({ piezas, nombreSeccion, descrip
             </ul>
           </section>
         )}
+
+        <MostrarMas
+          restantes={0}
+          hay={hayMas}
+          cargando={cargando}
+          onMas={mas}
+          className="border-[#8a3d2a]/45 text-[#8a3d2a] hover:bg-[#8a3d2a] hover:text-white dark:border-orange-300/40 dark:text-orange-300 dark:hover:bg-orange-300 dark:hover:text-zinc-900"
+        />
       </div>
     </div>
   );

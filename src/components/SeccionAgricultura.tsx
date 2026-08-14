@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Sprout } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 
 /**
@@ -107,6 +108,24 @@ export const SeccionAgricultura: React.FC<Props> = ({
     () => (pueblo ? todas.filter((p) => de(p).some((m) => m.slug === pueblo)) : todas),
     [todas, pueblo, municipios]
   );
+
+  /*
+    El botón aquí sólo DESTAPA: la lista ya está entera en el navegador porque
+    el índice de arriba cuenta sobre ella, y si sólo tuviera media tanda diría
+    «Antas 15» y al pulsar saldrían cuatro.
+
+    Va ANTES del return de lista vacía a propósito: un enganche de React no
+    puede quedar detrás de un `return`, o al quedarse la sección sin piezas
+    cambiaría el número de enganches entre un pintado y otro y React se rompe.
+    Por eso recibe `visibles.slice(1)` en vez de `resto`, que se calcula más
+    abajo: es la misma lista, la de después de la pieza que abre.
+  */
+  const { visibles: aLaVista, restantes, mas, reiniciar } = usarReveladas(
+    visibles.slice(1),
+    POR_TANDA
+  );
+  /* Al cambiar de filtro se vuelve a la primera tanda. */
+  React.useEffect(reiniciar, [pueblo, reiniciar]);
 
   if (visibles.length === 0) {
     return (
@@ -238,7 +257,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
           cuelga de ella por su nudo; el año va marcado en el cauce.
         */}
         <ol className="ml-1 border-l-2 border-[#3d5a22]/25 pt-2 pl-5 sm:pl-8 dark:border-lime-200/20">
-          {resto.map((p) => {
+          {aLaVista.map((p) => {
             const anio = anioDe(p.publishedAt);
             const cambiaAnio = anio !== anioAnterior;
             anioAnterior = anio;
@@ -306,6 +325,13 @@ export const SeccionAgricultura: React.FC<Props> = ({
             );
           })}
         </ol>
+
+        <MostrarMas
+          restantes={restantes}
+          conCifra
+          onMas={mas}
+          className="border-[#3d5a22]/45 text-[#3d5a22] hover:bg-[#3d5a22] hover:text-[#eaf0dc] dark:border-lime-400/40 dark:text-lime-400 dark:hover:bg-lime-400 dark:hover:text-zinc-900"
+        />
       </div>
     </div>
   );

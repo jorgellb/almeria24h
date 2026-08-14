@@ -3,6 +3,7 @@ import { ClipboardList } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
 
 /**
  * Sucesos: el parte. Un registro fechado, no un escaparate.
@@ -39,6 +40,8 @@ interface Props {
   piezas: ArticuloEnPortada[];
   nombreSeccion: string;
   descripcion?: string | null;
+  /** Si el servidor guardó más piezas para las siguientes tandas. */
+  hayMas?: boolean;
 }
 
 const RESPALDO = '/img/placeholder-almeria.svg';
@@ -66,10 +69,22 @@ const mesEnLetra = (iso: string) => {
 const fechaLarga = (iso: string) =>
   new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
 
-export const SeccionSucesos: React.FC<Props> = ({ piezas, nombreSeccion, descripcion }) => {
+export const SeccionSucesos: React.FC<Props> = ({
+  piezas,
+  nombreSeccion,
+  descripcion,
+  hayMas: hayMasAlPrincipio,
+}) => {
+  const {
+    piezas: cargadas,
+    hayMas,
+    cargando,
+    mas,
+  } = usarTandas('sucesos', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+
   const todas = useMemo(
-    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
-    [piezas]
+    () => [...cargadas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    [cargadas]
   );
 
   /*
@@ -192,6 +207,14 @@ export const SeccionSucesos: React.FC<Props> = ({ piezas, nombreSeccion, descrip
             </ul>
           </section>
         ))}
+
+        <MostrarMas
+          restantes={0}
+          hay={hayMas}
+          cargando={cargando}
+          onMas={mas}
+          className="border-[#3a4452]/45 text-[#3a4452] hover:bg-[#3a4452] hover:text-white dark:border-slate-300/40 dark:text-slate-300 dark:hover:bg-slate-300 dark:hover:text-zinc-900"
+        />
       </div>
     </div>
   );

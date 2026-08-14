@@ -3,6 +3,7 @@ import { Newspaper } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
 import { tintaDe } from '../lib/paletaSeccion';
 
 /**
@@ -59,6 +60,8 @@ interface Props {
   pueblos: EntradaDeIndice[];
   nombreSeccion: string;
   descripcion?: string | null;
+  /** Si el servidor guardó más piezas para las siguientes tandas. */
+  hayMas?: boolean;
 }
 
 const RESPALDO = '/img/placeholder-almeria.svg';
@@ -104,10 +107,18 @@ export const SeccionNoticias: React.FC<Props> = ({
   pueblos,
   nombreSeccion,
   descripcion,
+  hayMas: hayMasAlPrincipio,
 }) => {
+  const {
+    piezas: cargadas,
+    hayMas,
+    cargando,
+    mas,
+  } = usarTandas('noticias', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+
   const todas = useMemo(
-    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
-    [piezas]
+    () => [...cargadas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    [cargadas]
   );
 
   if (todas.length === 0) {
@@ -236,6 +247,14 @@ export const SeccionNoticias: React.FC<Props> = ({
             );
           })}
         </ul>
+
+        <MostrarMas
+          restantes={0}
+          hay={hayMas}
+          cargando={cargando}
+          onMas={mas}
+          className="border-zinc-400/60 text-zinc-700 hover:border-zinc-700 hover:text-zinc-900 dark:border-zinc-600 dark:text-zinc-300 dark:hover:border-zinc-400 dark:hover:text-zinc-100"
+        />
       </div>
     </div>
   );

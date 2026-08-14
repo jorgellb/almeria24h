@@ -31,7 +31,7 @@ const SLUG_NOTICIAS = 'noticias';
 const SLUG_ACTIVIDADES = 'actividades';
 const SLUG_ENTREVISTAS = 'entrevistas';
 import { paraLaPortada, type Article } from '../../data/newsData';
-import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
+import { armarPiezas, POR_TANDA } from '../../lib/cms/piezasDeSeccion';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -90,63 +90,32 @@ const slugsDeLaSeccion = new Set(
 );
 
 /*
-  «Noticias» es el cajón general y muestra toda la actualidad. En WordPress
-  casi todo lleva esa categoría además de su tema, y como en el desempate gana
-  el tema, aquí no llegaría nunca nada: la primera entrada del menú era una
-  página vacía.
+  Cuántas piezas se mandan de entrada.
+
+  Las que FILTRAN o AGRUPAN en el navegador —Opinión por firma, la Mancomunidad
+  y Agricultura por pueblo, Turismo por destino— necesitan su archivo entero,
+  porque sus índices cuentan sobre él: con media lista, el índice diría «Antas
+  4» en vez de «Antas 15» y al pulsar saldrían cuatro. Ésas van completas y su
+  botón sólo destapa lo que ya está.
+
+  Las demás mandan una tanda y piden las siguientes a /api/seccion cuando el
+  lector las pide. Sucesos son 227 piezas y la página pesaba medio mega.
 */
-const esGeneral = SLUGS_GENERALES.has(categoria?.slug ?? String(slug));
-
-/*
-  Cuántas entradas se bajan.
-
-  Las secciones con maqueta propia enseñan el ARCHIVO COMPLETO y además lo
-  filtran en el navegador —por firma en Opinión, por pueblo aquí y en la
-  Mancomunidad—, así que lo que no se baje no existe para ese filtro. Con el
-  tope en cincuenta, Agricultura —que tiene sesenta y tres— perdía trece, y
-  como su archivo va ordenado por años el hilo se cortaba en 2025 sin decirlo:
-  las piezas de 2021 y 2022 no aparecían por ningún lado.
-
-  Las demás secciones se quedan en cincuenta: pintan una parrilla paginada y
-  no filtran nada en el navegador, así que bajar más sería trabajo tirado en
-  cada visita.
-*/
-const conArchivoPropio =
+const FILTRA_EN_EL_NAVEGADOR =
   slug === 'opinion' ||
   slug === SLUG_MANCOMUNIDAD ||
   slug === SLUG_AGRICULTURA ||
-  slug === SLUG_TURISMO ||
-  slug === SLUG_CULTURA ||
-  slug === SLUG_SUCESOS ||
-  slug === SLUG_NOTICIAS ||
-  slug === SLUG_ENTREVISTAS;
-/* 400 y no 200: Sucesos ya trae 227 y su archivo va fechado, así que el corte
-   se veía —los meses viejos se acababan de golpe—. Deja holgura para crecer. */
-/*
-  Noticias se queda en 150 y no en 400. Es el cajón general, así que su
-  consulta no devuelve «las suyas» sino casi el diario entero: con 400 la
-  página salía a 1,19 MB. Y aquí no hace falta el archivo completo, porque el
-  archivo completo está detrás de cada entrada del índice. Lo que se enseña es
-  lo último del diario.
-*/
-const TOPE_ENTRADAS = slug === SLUG_NOTICIAS ? 150 : conArchivoPropio ? 400 : 50;
+  slug === SLUG_TURISMO;
 
-const [entradas, noticias] = await Promise.all([
-  categoria
-    ? listarEntradas({
-        soloPublicadas: true,
-        categoriaId: categoria.id,
-        limite: TOPE_ENTRADAS,
-        /* Un archivo de sección pinta titulares, no artículos. */
-        sinCuerpo: true,
-      }).catch(() => [])
-    : Promise.resolve([]),
-  getNews()
-    .then(({ articles }) =>
-      esGeneral ? articles : articles.filter((a) => slugsDeLaSeccion.has(a.category))
-    )
-    .catch(() => []),
-]);
+const ARCHIVO_COMPLETO = 400;
+
+/* Se pide una de más: si viene, es que hay siguiente tanda. */
+const pedidas = FILTRA_EN_EL_NAVEGADOR ? ARCHIVO_COMPLETO : POR_TANDA + 1;
+
+const { piezas: todasLasPiezas, entradas } = await armarPiezas(slug!, pedidas, categoria);
+
+const hayMasTandas = !FILTRA_EN_EL_NAVEGADOR && todasLasPiezas.length > POR_TANDA;
+const piezas: Article[] = hayMasTandas ? todasLasPiezas.slice(0, POR_TANDA) : todasLasPiezas;
 
 const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
 const slugSeccion = categoria?.slug ?? String(slug);
@@ -162,30 +131,6 @@ const porMunicipios =
   slugSeccion === SLUG_TURISMO ||
   slugSeccion === SLUG_NOTICIAS;
 const todasLasCategorias = porMunicipios ? await listarCategorias().catch(() => []) : [];
-
-/*
-  Las dos listas se unen con la forma de `Article`, que es la que entiende el
-  portal.
-
-  Y se deduplican, que antes no hacía falta: eran conjuntos ajenos —una traía lo
-  del gestor y otra lo de la ingesta— y no podían solaparse. Desde que el diario
-  publica sólo lo suyo, `getNews()` devuelve también entradas del gestor, así que
-  la mayoría de las de esta sección aparecían DOS veces en la misma página.
-  Medido en producción: nueve repetidas en Sucesos y ocho en Noticias.
-
-  Las dos siguen haciendo falta pese al solape: `listarEntradas` baja hasta 50 de
-  esta sección aunque sean viejas, y `getNews()` trae las 120 más recientes de
-  todo el diario. Una sección tranquila se quedaría corta sólo con la segunda. Así el archivo de sección pinta exactamente la misma
-  maqueta que la portada al pulsar esa sección —apertura, columna de apoyo y
-  rejilla—, en vez de la parrilla suelta que tenía antes: pulsar SUCESOS desde
-  la portada y desde una noticia daba dos páginas distintas.
-*/
-const piezas: Article[] = deduplicar([
-  ...entradas.map((e) =>
-    entradaAArticulo(e, { slug: slugSeccion, nombre: nombreSeccion })
-  ),
-  ...noticias,
-]).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 
 /*
   Municipios de cada entrada, para la sección de la Mancomunidad.
@@ -439,6 +384,7 @@ Astro.response.headers.set(
         */
         <SeccionNoticias
           piezas={piezas.map(paraLaPortada)}
+          hayMas={hayMasTandas}
           temas={temaPorEntrada}
           secciones={seccionesDelIndice}
           pueblos={pueblosDelIndice}
@@ -458,6 +404,7 @@ Astro.response.headers.set(
         */
         <SeccionSucesos
           piezas={piezas.map(paraLaPortada)}
+          hayMas={hayMasTandas}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load
@@ -474,6 +421,7 @@ Astro.response.headers.set(
         */
         <SeccionCultura
           piezas={piezas.map(paraLaPortada)}
+          hayMas={hayMasTandas}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load

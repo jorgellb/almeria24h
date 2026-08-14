@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 
 /**
  * La sección de Opinión: el archivo completo con la maqueta del bloque de
@@ -165,6 +166,24 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
     [todas, firmaActiva]
   );
 
+  /*
+    El botón aquí sólo DESTAPA: la lista ya está entera en el navegador porque
+    el índice de arriba cuenta sobre ella, y si sólo tuviera media tanda diría
+    «Antas 15» y al pulsar saldrían cuatro.
+
+    Va ANTES del return de lista vacía a propósito: un enganche de React no
+    puede quedar detrás de un `return`, o al quedarse la sección sin piezas
+    cambiaría el número de enganches entre un pintado y otro y React se rompe.
+    Por eso recibe `ordenadas.slice(1)` en vez de `resto`, que se calcula más
+    abajo: es la misma lista, la de después de la pieza que abre.
+  */
+  const { visibles: aLaVista, restantes, mas, reiniciar } = usarReveladas(
+    ordenadas.slice(1),
+    POR_TANDA
+  );
+  /* Al cambiar de filtro se vuelve a la primera tanda. */
+  React.useEffect(reiniciar, [firmaActiva, reiniciar]);
+
   if (ordenadas.length === 0) {
     return (
       <p className="py-16 text-center font-serif-title text-2xl italic">
@@ -283,7 +302,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           y deja de depender de cuántas columnas haya.
         */}
         <ul className="grid grid-cols-1 sm:-mx-4 sm:grid-cols-2 lg:grid-cols-3">
-          {resto.map((p) => {
+          {aLaVista.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
             return (
               <li
@@ -311,6 +330,13 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
             );
           })}
         </ul>
+
+        <MostrarMas
+          restantes={restantes}
+          conCifra
+          onMas={mas}
+          className="border-amber-900/40 text-amber-900 hover:bg-amber-900 hover:text-[#f4ecdd] dark:border-amber-500/40 dark:text-amber-500 dark:hover:bg-amber-500 dark:hover:text-zinc-900"
+        />
       </div>
     </div>
   );

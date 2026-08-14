@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 
 /**
@@ -144,6 +145,23 @@ export const SeccionTurismo: React.FC<Props> = ({
       });
   }, [todas, municipios]);
 
+  /*
+    Aquí el botón no puede cortar por el final, como en las demás: el índice de
+    arriba salta con anclas a cada destino, y si Pulpí no estuviera pintado
+    todavía, su enlace no llevaría a ninguna parte.
+
+    Así que el tope va DENTRO de cada destino —se enseñan las primeras de cada
+    uno— y el botón lo sube para todos a la vez. Siguen estando los nueve
+    destinos y todas las anclas funcionan; lo que crece es cuánto se ve de cada
+    sitio, que es como se hojea una guía.
+  */
+  const POR_DESTINO = 9;
+  const [porDestino, setPorDestino] = useState(POR_DESTINO);
+  const restantes = useMemo(
+    () => destinos.reduce((n, d) => n + Math.max(0, d.piezas.length - porDestino), 0),
+    [destinos, porDestino]
+  );
+
   if (todas.length === 0) {
     return (
       <p className="py-16 text-center font-serif-title text-2xl">
@@ -257,12 +275,19 @@ export const SeccionTurismo: React.FC<Props> = ({
             </header>
 
             <ul className="grid grid-cols-1 gap-x-7 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-              {d.piezas.map((p) => (
+              {d.piezas.slice(0, porDestino).map((p) => (
                 <Ficha key={`${d.slug}-${p.id}`} pieza={p} />
               ))}
             </ul>
           </section>
         ))}
+
+        <MostrarMas
+          restantes={restantes}
+          conCifra
+          onMas={() => setPorDestino((n) => n + POR_TANDA)}
+          className="border-[#0f5a54]/45 text-[#0f5a54] hover:bg-[#0f5a54] hover:text-white dark:border-teal-300/40 dark:text-teal-300 dark:hover:bg-teal-300 dark:hover:text-zinc-900"
+        />
       </div>
     </div>
   );
