@@ -70,6 +70,16 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     separador: 'text-[#8a3d2a]/35 dark:text-orange-200/25',
     tinta: 'text-[#8a3d2a] dark:text-orange-300',
   },
+  actividades: {
+    /* Azul claro, del mismo aire que la Agenda, con la que es hermana. Es
+       pálido y no el azul institucional de la Mancomunidad, que es un fondo
+       oscuro: puestos uno al lado del otro no se confunden. */
+    fondo: 'bg-[#e6edf8] dark:bg-[#0c1220]',
+    miga: 'text-[#02224d]/75 hover:text-[#02224d] dark:text-sky-200/60 dark:hover:text-sky-300',
+    migaActiva: 'text-[#02224d] dark:text-sky-300',
+    separador: 'text-[#02224d]/35 dark:text-sky-200/25',
+    tinta: 'text-[#02224d] dark:text-sky-300',
+  },
   noticias: {
     /*
       Papel neutro a propósito. Es el cajón general —1.252 de las 1.507

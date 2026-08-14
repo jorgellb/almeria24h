@@ -1,0 +1,200 @@
+---
+import FileteSol from './agenda/FileteSol.astro';
+import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { sinFirmaDuplicada } from './BloquesDestacados';
+import { hoyEnEspana, obtenerAgenda } from '../lib/eventos';
+import type { ArticuloEnPortada } from '../data/newsData';
+
+/*
+  Actividades: la hermana de la Agenda.
+
+  Es la sección más pequeña del menú —CINCO piezas— y las cinco son lo mismo:
+  el festival Estival 26 en Antas, la reedición de Siret en el castillo de
+  Cuevas, un fin de semana de deportes náuticos, la Feria de la Matanza y el
+  especial de las fiestas de Vera. No son noticias sobre un tema, son avisos de
+  cosas que se celebran.
+
+  Y eso ya tiene una casa mucho mejor en esta web: la AGENDA, que trae los
+  eventos de verdad, con su día y su municipio, y que se actualiza sola. Así
+  que esta página no finge ser un archivo —con cinco piezas no hay archivo que
+  valga—: enseña las cinco con holgura y manda a la Agenda, diciendo cuántas
+  cosas hay apuntadas de aquí en adelante.
+
+  Por eso hereda el lenguaje de la Agenda en vez de estrenar uno: el azul de su
+  cabecera y el filete del sol, que es su motivo. Son hermanas y deben
+  parecerlo, igual que Opinión heredó el bloque de portada.
+
+  VA EN ASTRO Y NO EN REACT, al revés que las otras seis. Aquellas necesitan
+  estado —filtros por firma, por pueblo, índices que llevan—; ésta no tiene un
+  solo botón. Escrita en React mandaría al navegador el componente entero para
+  pintar cinco tarjetas quietas.
+*/
+
+interface Props {
+  piezas: ArticuloEnPortada[];
+  nombreSeccion: string;
+  descripcion?: string | null;
+}
+
+const { piezas, nombreSeccion, descripcion } = Astro.props;
+
+const RESPALDO = '/img/placeholder-almeria.svg';
+const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
+
+const ordenadas = [...piezas].sort(
+  (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
+);
+
+const fechaCorta = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+
+/*
+  Cuántos eventos vienen. Es el dato que convierte el enlace a la Agenda en una
+  razón para pulsarlo: «14 citas por delante» dice mucho más que «ver agenda».
+
+  Si la fuente falla, el puente sigue estando y sólo se queda sin número: una
+  agenda caída no es motivo para esconder la Agenda.
+*/
+let porVenir = 0;
+let municipiosConCita = 0;
+try {
+  const agenda = await obtenerAgenda();
+  const hoy = hoyEnEspana();
+  const proximos = agenda.eventos.filter((e) => (e.diaFin ?? e.dia) >= hoy);
+  porVenir = proximos.length;
+  municipiosConCita = new Set(proximos.map((e) => e.municipio).filter(Boolean)).size;
+} catch {
+  porVenir = 0;
+}
+
+const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
+---
+
+<div class="text-zinc-900 dark:text-zinc-100">
+  <div class="mx-auto max-w-7xl px-4 pb-5 md:pb-6">
+    {/* Cabecera, con el mismo orden que las demás secciones con maqueta propia */}
+    <header class="border-b border-[#02224d]/25 pb-5 dark:border-sky-200/20">
+      <p class="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#02224d] dark:text-sky-300">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          {/* El sol de la Agenda, en pequeño: el motivo de la casa. */}
+          <circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.6" />
+          {Array.from({ length: 12 }, (_, i) => {
+            const a = (i / 12) * Math.PI * 2;
+            return (
+              <line
+                x1={12 + Math.cos(a) * 6.6}
+                y1={12 + Math.sin(a) * 6.6}
+                x2={12 + Math.cos(a) * (i % 2 === 0 ? 10 : 8.6)}
+                y2={12 + Math.sin(a) * (i % 2 === 0 ? 10 : 8.6)}
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            );
+          })}
+        </svg>
+        Lo que se celebra
+      </p>
+      <h1 class="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+        {nombreSeccion}
+      </h1>
+      {descripcion && (
+        <p class="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-700 dark:text-zinc-400">
+          {descripcion}
+        </p>
+      )}
+    </header>
+
+    {/*
+      El puente a la Agenda. Va ARRIBA y no al pie a propósito: quien entra en
+      «Actividades» casi siempre busca qué hay esta semana, y eso está allí, no
+      en estas cinco piezas.
+    */}
+    <a
+      href="/agenda"
+      class="group relative mt-7 block overflow-hidden rounded-xl bg-[#01142e] px-6 py-7 text-white sm:px-8"
+    >
+      <span
+        class="absolute inset-0"
+        style="background: radial-gradient(115% 135% at 82% 6%, #0a4da3 0%, #02224d 46%, #01142e 100%);"
+        aria-hidden="true"></span>
+
+      <span class="relative flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <span class="block">
+          <span class="block font-mono text-[10px] uppercase tracking-[0.22em] text-sky-300">
+            La agenda de la comarca
+          </span>
+          <span class="mt-1.5 block font-serif-title text-2xl font-bold leading-tight sm:text-3xl">
+            {porVenir > 0
+              ? `${porVenir} ${porVenir === 1 ? 'cita' : 'citas'} por delante`
+              : 'Todo lo que viene en el Levante'}
+          </span>
+          <span class="mt-1.5 block font-news-body text-sm text-sky-100/75">
+            {porVenir > 0 && municipiosConCita > 0
+              ? `En ${municipiosConCita} ${municipiosConCita === 1 ? 'municipio' : 'municipios'}, con día, hora y lugar.`
+              : 'Conciertos, ferias, teatro y fiestas, con día, hora y lugar.'}
+          </span>
+        </span>
+
+        <span class="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-sky-200 transition-colors group-hover:text-white">
+          Ver la agenda
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M5 12h13m0 0-5-5m5 5-5 5"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+          </svg>
+        </span>
+      </span>
+    </a>
+
+    {ordenadas.length > 0 && (
+      <>
+        <FileteSol class="my-9 text-[#02224d]/40 dark:text-sky-200/30" />
+
+        <h2 class="mb-5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#02224d]/70 dark:text-sky-300/70">
+          Lo que hemos contado
+        </h2>
+
+        {/*
+          Cinco piezas no son un archivo, así que no van en lista apretada: se
+          les da aire y fotografía, que es lo que pide un cartel de fiestas.
+        */}
+        <ul class="grid grid-cols-1 gap-x-8 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+          {ordenadas.map((p) => {
+            const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+            return (
+              <li>
+                <a href={enlace(p)} class="group block">
+                  {hayFoto(p.imageUrl) && (
+                    <span class="block overflow-hidden rounded-lg bg-[#02224d]/10">
+                      <img
+                        src={p.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        class="aspect-4/3 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                      />
+                    </span>
+                  )}
+                  <span class="mt-3 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+                    {fechaCorta(p.publishedAt)}
+                  </span>
+                  <h3 class="mt-1.5 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#02224d] dark:group-hover:text-sky-300">
+                    {sinPrefijoMancomunidad(p.title)}
+                  </h3>
+                  {entradilla && (
+                    <p class="mt-2 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                      {entradilla}
+                    </p>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    )}
+  </div>
+</div>

@@ -17,6 +17,7 @@ import { SeccionTurismo } from '../../components/SeccionTurismo';
 import { SeccionCultura } from '../../components/SeccionCultura';
 import { SeccionSucesos } from '../../components/SeccionSucesos';
 import { SeccionNoticias } from '../../components/SeccionNoticias';
+import SeccionActividades from '../../components/SeccionActividades.astro';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { paletaDe } from '../../lib/paletaSeccion';
 
@@ -26,6 +27,7 @@ const SLUG_TURISMO = 'turismo';
 const SLUG_CULTURA = 'cultura';
 const SLUG_SUCESOS = 'sucesos';
 const SLUG_NOTICIAS = 'noticias';
+const SLUG_ACTIVIDADES = 'actividades';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { entradaAArticulo, deduplicar } from '../../lib/cms/aArticulo';
 
@@ -348,7 +350,8 @@ Astro.response.headers.set(
           slugSeccion !== SLUG_TURISMO &&
           slugSeccion !== SLUG_CULTURA &&
           slugSeccion !== SLUG_SUCESOS &&
-          slugSeccion !== SLUG_NOTICIAS && (
+          slugSeccion !== SLUG_NOTICIAS &&
+          slugSeccion !== SLUG_ACTIVIDADES && (
           <header class="border-b-2 border-zinc-950 dark:border-zinc-100 pb-5">
             <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
               {nombreSeccion}
@@ -388,6 +391,22 @@ Astro.response.headers.set(
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load
+        />
+      ) : slugSeccion === SLUG_ACTIVIDADES ? (
+        /*
+          Actividades tiene maqueta propia: la hermana de la Agenda.
+
+          Son cinco piezas y las cinco son avisos de cosas que se celebran, y
+          eso ya tiene una casa mejor en /agenda. Así que no finge ser un
+          archivo: enseña las cinco con holgura y manda a la Agenda con el
+          número de citas que vienen. Hereda su azul y su filete del sol.
+
+          Y va en Astro, sin JavaScript al cliente: no tiene un solo botón.
+        */
+        <SeccionActividades
+          piezas={piezas.map(paraLaPortada)}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
         />
       ) : slugSeccion === SLUG_NOTICIAS ? (
         /*
