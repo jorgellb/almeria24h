@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Radio, Search, Moon, Sun, X, Menu, ChevronRight } from 'lucide-react';
+import { Buscador } from './Buscador';
 import { CATEGORIES } from '../data/newsData';
 import { Logo } from './Logo';
 import { Tiempo } from './Tiempo';
@@ -32,8 +33,10 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
   const [currentDateStr, setCurrentDateStr] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchValue, setSearchValue] = useState('');
+  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
+  /* Para devolver el foco a la lupa al cerrar: quien navega con el teclado
+     tiene que volver a donde estaba, no al principio de la página. */
+  const lupa = useRef<HTMLButtonElement>(null);
   const [isDark, setIsDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -71,9 +74,9 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    filtro?.onSearchChange(searchValue);
+  const cerrarBuscador = () => {
+    setBuscadorAbierto(false);
+    lupa.current?.focus();
   };
 
   const toggleTheme = () => {
@@ -225,55 +228,23 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
           </div>
 
           <div className="ml-auto md:ml-0 shrink-0">
-            {!filtro ? (
-              /*
-                El buscador filtra sobre las noticias cargadas en la portada.
-                Fuera de ella no hay nada que filtrar, así que la lupa lleva
-                allí en vez de desaparecer y dejar el menú a medias.
-              */
-              <a
-                href="/"
-                className="block p-2.5 text-zinc-400 hover:text-white transition-colors"
-                title="Buscar en portada"
-                aria-label="Buscar en portada"
-              >
-                <Search className="w-5 h-5" />
-              </a>
-            ) : !searchOpen ? (
-              <button
-                onClick={() => setSearchOpen(true)}
-                className="p-2.5 text-zinc-400 hover:text-white transition-colors"
-                aria-label="Buscar noticias"
-              >
-                <Search className="w-5 h-5" />
-              </button>
-            ) : (
-              <form onSubmit={handleSearchSubmit} className="flex items-center gap-1 bg-zinc-800 px-2 py-1.5 rounded-md my-1.5">
-                <input
-                  type="search"
-                  placeholder="Buscar…"
-                  value={searchValue}
-                  onChange={(e) => setSearchValue(e.target.value)}
-                  className="bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none w-32 sm:w-48"
-                  autoFocus
-                />
-                <button type="submit" className="p-1 text-zinc-300 hover:text-white" aria-label="Buscar">
-                  <Search className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchOpen(false);
-                    setSearchValue('');
-                    filtro.onSearchChange('');
-                  }}
-                  className="p-1 text-zinc-400 hover:text-white"
-                  aria-label="Cerrar búsqueda"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </form>
-            )}
+            {/*
+              La lupa abre la ventana de búsqueda, y lo hace en TODAS las
+              páginas. Antes el buscador filtraba las noticias que la portada
+              tenía cargadas, así que fuera de ella no había nada que filtrar y
+              la lupa se limitaba a llevar a la portada: quien quería buscar
+              desde una noticia o desde una sección tenía que volver atrás y
+              empezar de nuevo.
+            */}
+            <button
+              ref={lupa}
+              onClick={() => setBuscadorAbierto(true)}
+              className="p-2.5 text-zinc-400 hover:text-white transition-colors"
+              aria-label="Buscar en el diario"
+              title="Buscar en el diario"
+            >
+              <Search className="w-5 h-5" />
+            </button>
           </div>
         </div>
       </nav>
@@ -333,6 +304,10 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
           </div>
         </div>
       )}
+
+      {/* La ventana de búsqueda. Vive en la cabecera, así que está en todas
+          las páginas del diario. */}
+      <Buscador abierto={buscadorAbierto} onCerrar={cerrarBuscador} />
     </header>
   );
 };
