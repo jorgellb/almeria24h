@@ -122,6 +122,7 @@ export const CATEGORIES: CategoryDefinition[] = [
   ...CATEGORIAS_MENU.map((c) => ({ id: c.slug, label: c.nombre.toUpperCase() })),
   // Después de Opinión, que es la última sección de noticias.
   { id: 'agenda' as CategoryId, label: 'AGENDA', href: '/agenda' },
+  { id: 'tiempo' as CategoryId, label: 'TIEMPO', href: '/tiempo' },
 ];
 
 /**
