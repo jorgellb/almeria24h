@@ -188,15 +188,32 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           de portada repetida hacia abajo: en móvil el filete se vuelve
           horizontal, como allí.
         */}
-        <ul className="grid grid-cols-1 divide-y divide-amber-900/15 sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-3 dark:divide-amber-100/10">
-          {resto.map((p, i) => {
+        {/*
+          Relleno UNIFORME en todas las piezas y margen negativo en la lista.
+
+          Antes se le quitaba el relleno a unas y a otras no, según la paridad
+          del índice. Eso vale para dos columnas, pero las clases `sm:` siguen
+          aplicando en tres, así que la segunda pieza perdía el relleno derecho
+          —siendo la del medio— y la tercera el izquierdo. De ahí que unos
+          bloques tuvieran aire y otros no.
+
+          Dando el mismo relleno a todas y tirando de la lista hacia fuera con
+          `-mx-7`, los bordes cuadran con el contenedor sin una sola excepción,
+          y deja de depender de cuántas columnas haya.
+        */}
+        <ul className="grid grid-cols-1 sm:-mx-7 sm:grid-cols-2 lg:grid-cols-3">
+          {resto.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
             return (
               <li
                 key={p.id}
-                className={`py-7 sm:px-7 ${
-                  i % 2 === 0 ? 'sm:pl-0' : 'sm:pr-0'
-                } lg:[&:nth-child(3n+1)]:pl-0 lg:[&:nth-child(3n)]:pr-0`}
+                /*
+                  Los filetes se deciden por posición en la fila, no por
+                  índice. Las reglas `lg:` cubren las tres posiciones (3n+1,
+                  3n+2, 3n) y Tailwind las emite después de las `sm:`, así que
+                  en tres columnas mandan ellas sin ambigüedad.
+                */
+                className="border-amber-900/15 px-0 py-7 [&:not(:first-child)]:border-t sm:px-7 sm:[&:nth-child(-n+2)]:border-t-0 sm:[&:nth-child(2n)]:border-l lg:[&:nth-child(-n+3)]:border-t-0 lg:[&:nth-child(3n)]:border-l lg:[&:nth-child(3n+1)]:border-l-0 lg:[&:nth-child(3n+2)]:border-l dark:border-amber-100/10"
               >
                 <a href={enlace(p)} className="group block">
                   <Credito pieza={p} />
