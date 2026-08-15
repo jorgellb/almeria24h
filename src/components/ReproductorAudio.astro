@@ -10,120 +10,185 @@
  *    fuente, el navegador la rechaza —«Media load rejected by URL safety
  *    check», networkState 3— y cuando el elemento se trasplanta al documento de
  *    verdad se trae el error puesto y NO lo reintenta por su cuenta. El lector
- *    veía el reproductor, pulsaba y no sonaba nada; pulsaba F5 y entonces sí,
- *    porque al recargar no hay documento intermedio. Basta con pedirle al
- *    elemento que vuelva a buscar su fuente una vez ya está en la página.
+ *    veía el reproductor, pulsaba y no sonaba; pulsaba F5 y entonces sí, porque
+ *    al recargar no hay documento intermedio. Basta con pedirle al elemento que
+ *    vuelva a buscar su fuente una vez ya está en la página.
  *
  * 2) VESTIRLO. El control que trae el navegador es gris y distinto en cada uno.
  *
- * Va en JavaScript suelto y no en un componente de React porque el cuerpo de la
- * noticia es HTML en bruto —viene de la base y se inserta tal cual—, así que
- * aquí no hay nada que hidratar: hay que ir a buscar los `<audio>` que hayan
- * quedado dentro.
+ * SOBRE EL ESPECTRO. Las barras que se mueven son el sonido DE VERDAD, medido
+ * con un `AnalyserNode` del propio navegador. Se descartó dibujar una forma de
+ * onda decorativa: un gráfico que parece un dato y no lo es, en un periódico,
+ * es exactamente lo que no se debe hacer. Cuando no hay Web Audio disponible no
+ * se inventa nada: las barras se quedan en reposo y lo demás funciona igual.
  *
- * Sólo toca los del cuerpo de la noticia. La radio de la barra de abajo tiene
- * su propio reproductor y suena entre página y página; recargarle la fuente la
- * cortaría a media emisión.
+ * Va en JavaScript suelto y no en React porque el cuerpo de la noticia es HTML
+ * en bruto —viene de la base y se inserta tal cual—, así que no hay nada que
+ * hidratar: hay que ir a buscar los `<audio>` que hayan quedado dentro.
+ *
+ * Sólo toca los del cuerpo. La radio de la barra de abajo tiene su propio
+ * reproductor y suena entre página y página; recargarle la fuente la cortaría.
  */
 ---
 
 <style is:global>
   /*
-    El reproductor es una pieza oscura a propósito, también sobre papel claro:
-    es un aparato, no un párrafo, y conviene que se lea como tal. El azul es el
-    de la casa —brand-500 y brand-600—, no uno nuevo.
+    Es un aparato, no un párrafo, y se lee como tal: panel oscuro también sobre
+    papel claro. El azul es el de la casa —brand-500 y brand-600—; el cian se
+    usa sólo en la punta del avance y en el espectro, que es donde tiene que
+    haber un acento y no dos.
   */
   .repro {
-    --repro-tinta: #e8f1ff;
-    --repro-suave: #93b7e2;
-    --repro-azul: #4d94f0;
-    --repro-brillo: #8cc0ff;
+    --r-tinta: #eaf2ff;
+    --r-suave: #8ba9cc;
+    --r-azul: #4d94f0;
+    --r-hondo: #005ac0;
+    --r-brillo: #8cc0ff;
+    --r-cian: #63e6ff;
+    --r-linea: rgba(140, 192, 255, 0.16);
 
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    margin: 1.75rem 0;
-    padding: 0.85rem 1.1rem;
-    border-radius: 1rem;
+    position: relative;
+    margin: 2rem 0;
+    padding: 1.15rem 1.35rem 1.05rem;
+    border-radius: 1.15rem;
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--r-tinta);
+    border: 1px solid rgba(140, 192, 255, 0.2);
     background:
-      radial-gradient(120% 140% at 0% 0%, rgba(77, 148, 240, 0.22) 0%, transparent 55%),
-      linear-gradient(135deg, #071426 0%, #0d2547 55%, #0a1c33 100%);
-    border: 1px solid rgba(140, 192, 255, 0.22);
+      radial-gradient(90% 130% at 8% -10%, rgba(77, 148, 240, 0.28) 0%, transparent 58%),
+      radial-gradient(70% 120% at 100% 110%, rgba(99, 230, 255, 0.12) 0%, transparent 60%),
+      linear-gradient(150deg, #04101f 0%, #0a1f3d 52%, #061529 100%);
     box-shadow:
-      0 18px 40px -28px rgba(0, 40, 90, 0.9),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    color: var(--repro-tinta);
+      0 26px 55px -34px rgba(0, 30, 70, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
 
-  /* El botón: un disco con su halo. El halo sólo se enciende al sonar. */
+  /* Retícula muy tenue: da fondo sin llamar la atención. */
+  .repro::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(var(--r-linea) 1px, transparent 1px),
+      linear-gradient(90deg, var(--r-linea) 1px, transparent 1px);
+    background-size: 34px 34px;
+    mask-image: radial-gradient(75% 90% at 30% 0%, #000 0%, transparent 75%);
+    opacity: 0.5;
+  }
+
+  /* Las cuatro escuadras de las esquinas. */
+  .repro-esquinas {
+    position: absolute;
+    inset: 0.55rem;
+    z-index: 0;
+    pointer-events: none;
+    color: rgba(140, 192, 255, 0.32);
+  }
+
+  /* ---------- cabecera ---------- */
+
+  .repro-cabecera {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.9rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--r-suave);
+  }
+
+  .repro-cabecera svg { width: 0.95rem; height: 0.95rem; color: var(--r-azul); }
+  .repro-cabecera .repro-duracion { margin-left: auto; letter-spacing: 0.1em; font-variant-numeric: tabular-nums; }
+
+  /* ---------- fila principal ---------- */
+
+  .repro-fila { position: relative; display: flex; align-items: center; gap: 1.05rem; }
+
+  /* El disco, con su anillo de avance dibujado en SVG. */
+  .repro-disco { position: relative; width: 3.5rem; height: 3.5rem; flex-shrink: 0; }
+
+  .repro-anillo { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .repro-anillo .via { stroke: rgba(140, 192, 255, 0.22); }
+  .repro-anillo .hecho {
+    stroke: url(#reproDegradado);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.2s linear;
+  }
+
   .repro-play {
-    flex-shrink: 0;
-    width: 3rem;
-    height: 3rem;
+    position: absolute;
+    inset: 0.3rem;
     display: grid;
     place-items: center;
     border-radius: 50%;
-    border: 1px solid rgba(140, 192, 255, 0.45);
-    background: linear-gradient(150deg, var(--repro-azul) 0%, #005ac0 100%);
+    border: 1px solid rgba(140, 192, 255, 0.4);
+    background: linear-gradient(150deg, var(--r-azul) 0%, var(--r-hondo) 100%);
     color: #fff;
     cursor: pointer;
-    transition: transform 0.18s ease, box-shadow 0.25s ease;
-    box-shadow: 0 0 0 0 rgba(77, 148, 240, 0.5);
+    transition: transform 0.18s ease, box-shadow 0.3s ease;
   }
 
-  .repro-play:hover { transform: scale(1.05); }
-  .repro-play:focus-visible { outline: 2px solid var(--repro-brillo); outline-offset: 3px; }
-  .repro[data-estado='sonando'] .repro-play {
-    box-shadow: 0 0 22px -2px rgba(77, 148, 240, 0.75);
-  }
-
-  .repro-play svg { width: 1.15rem; height: 1.15rem; }
+  .repro-play svg { width: 1.05rem; height: 1.05rem; }
+  .repro-play:hover { transform: scale(1.06); }
+  .repro-play:focus-visible { outline: 2px solid var(--r-brillo); outline-offset: 4px; }
+  .repro[data-estado='sonando'] .repro-play { box-shadow: 0 0 26px -3px rgba(99, 230, 255, 0.8); }
 
   .repro-centro { flex: 1; min-width: 0; }
 
   /*
-    La pista.
-
-    Debajo va un `<input type="range">` transparente y estirado por encima de
-    todo: así el arrastre, el teclado y el dedo funcionan sin escribir nada, y
-    lo que se ve son las dos barras pintadas detrás.
+    El espectro. Son datos del audio, así que en reposo NO se inventa
+    movimiento: las barras se quedan quietas y bajas.
   */
-  .repro-pista {
-    position: relative;
-    height: 0.85rem;
-    display: flex;
-    align-items: center;
+  .repro-espectro {
+    display: block;
+    width: 100%;
+    height: 3rem;
+    margin-bottom: 0.75rem;
+    opacity: 0.32;
+    transition: opacity 0.35s ease;
   }
+
+  /* Encendido sólo cuando hay sonido que medir. En reposo el instrumento se
+     apaga; no se le inventa una señal. */
+  .repro[data-estado='sonando'] .repro-espectro { opacity: 1; }
+  .repro-espectro rect { fill: url(#reproBarra); }
+
+  /* ---------- pista ---------- */
+
+  .repro-pista { position: relative; height: 0.9rem; display: flex; align-items: center; }
 
   .repro-pista::before {
     content: '';
     position: absolute;
     inset-inline: 0;
-    height: 4px;
+    height: 3px;
     border-radius: 999px;
-    background: rgba(140, 192, 255, 0.18);
+    background: rgba(140, 192, 255, 0.16);
   }
 
-  /* Lo que el navegador ya tiene descargado. */
   .repro-buffer {
     position: absolute;
     left: 0;
-    height: 4px;
+    height: 3px;
     width: 0%;
     border-radius: 999px;
-    background: rgba(140, 192, 255, 0.3);
+    background: rgba(140, 192, 255, 0.28);
     transition: width 0.3s linear;
   }
 
-  /* Lo reproducido, con su punta encendida. */
   .repro-avance {
     position: absolute;
     left: 0;
-    height: 4px;
+    height: 3px;
     width: 0%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #005ac0 0%, var(--repro-azul) 60%, var(--repro-brillo) 100%);
-    box-shadow: 0 0 12px -1px rgba(140, 192, 255, 0.8);
+    background: linear-gradient(90deg, var(--r-hondo) 0%, var(--r-azul) 55%, var(--r-cian) 100%);
+    box-shadow: 0 0 14px -1px rgba(99, 230, 255, 0.75);
   }
 
   .repro-avance::after {
@@ -131,104 +196,79 @@
     position: absolute;
     right: -5px;
     top: 50%;
-    width: 10px;
-    height: 10px;
+    width: 11px;
+    height: 11px;
     transform: translateY(-50%);
     border-radius: 50%;
     background: #fff;
-    box-shadow: 0 0 10px 1px rgba(140, 192, 255, 0.9);
+    box-shadow: 0 0 12px 2px rgba(99, 230, 255, 0.9);
   }
 
   .repro-pista input {
     position: absolute;
     inset-inline: 0;
     width: 100%;
+    height: 0.9rem;
     margin: 0;
-    height: 0.85rem;
     background: transparent;
     cursor: pointer;
     -webkit-appearance: none;
     appearance: none;
   }
 
-  .repro-pista input::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: transparent;
-  }
-
-  .repro-pista input::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-  }
-
-  .repro-pista input:focus-visible { outline: 2px solid var(--repro-brillo); outline-offset: 4px; }
+  .repro-pista input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: transparent; }
+  .repro-pista input::-moz-range-thumb { width: 18px; height: 18px; border: 0; background: transparent; }
+  .repro-pista input:focus-visible { outline: 2px solid var(--r-brillo); outline-offset: 5px; }
 
   .repro-tiempos {
     display: flex;
     justify-content: space-between;
     margin-top: 0.4rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.04em;
-    color: var(--repro-suave);
+    letter-spacing: 0.05em;
+    color: var(--r-suave);
   }
 
-  /*
-    Las tres barritas.
+  /* ---------- botonera ---------- */
 
-    Son un adorno: dicen «esto está sonando», no miden el sonido. Por eso no
-    llevan número ni escala; inventar una forma de onda que no sale del audio
-    sería pintar un dato falso.
-  */
-  .repro-eq {
+  .repro-mandos {
+    position: relative;
     display: flex;
-    align-items: flex-end;
-    gap: 3px;
-    height: 1.15rem;
-    flex-shrink: 0;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.9rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid rgba(140, 192, 255, 0.14);
   }
 
-  /* En reposo se quedan escalonadas y a media altura: a un 30% parecían tres
-     puntos sueltos y no se entendía qué eran. */
-  .repro-eq i {
-    width: 3px;
-    border-radius: 999px;
-    background: var(--repro-azul);
-    opacity: 0.4;
+  .repro-mando {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 0.65rem;
+    border: 1px solid rgba(140, 192, 255, 0.22);
+    background: rgba(140, 192, 255, 0.07);
+    color: var(--r-tinta);
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
   }
 
-  .repro-eq i:nth-child(1) { height: 45%; }
-  .repro-eq i:nth-child(2) { height: 70%; }
-  .repro-eq i:nth-child(3) { height: 55%; }
-
-  .repro[data-estado='sonando'] .repro-eq i {
-    opacity: 1;
-    animation: repro-late 900ms ease-in-out infinite;
-  }
-
-  .repro[data-estado='sonando'] .repro-eq i:nth-child(2) { animation-delay: 150ms; }
-  .repro[data-estado='sonando'] .repro-eq i:nth-child(3) { animation-delay: 300ms; }
-
-  @keyframes repro-late {
-    0%, 100% { height: 25%; }
-    50% { height: 100%; }
-  }
+  .repro-mando svg { width: 1.15rem; height: 1.15rem; }
+  .repro-mando:hover { background: rgba(99, 230, 255, 0.16); border-color: rgba(99, 230, 255, 0.45); }
+  .repro-mando:focus-visible { outline: 2px solid var(--r-brillo); outline-offset: 3px; }
 
   .repro-vel {
-    flex-shrink: 0;
-    min-width: 2.9rem;
-    padding: 0.3rem 0.5rem;
-    border-radius: 0.6rem;
-    border: 1px solid rgba(140, 192, 255, 0.3);
-    background: rgba(140, 192, 255, 0.1);
-    color: var(--repro-tinta);
+    min-width: 3rem;
+    height: 2.15rem;
+    margin-left: auto;
+    padding-inline: 0.55rem;
+    border-radius: 0.65rem;
+    border: 1px solid rgba(140, 192, 255, 0.22);
+    background: rgba(140, 192, 255, 0.07);
+    color: var(--r-tinta);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.7rem;
     font-variant-numeric: tabular-nums;
@@ -236,18 +276,48 @@
     transition: background 0.2s ease;
   }
 
-  .repro-vel:hover { background: rgba(140, 192, 255, 0.2); }
-  .repro-vel:focus-visible { outline: 2px solid var(--repro-brillo); outline-offset: 3px; }
+  .repro-vel:hover { background: rgba(99, 230, 255, 0.16); }
+  .repro-vel:focus-visible { outline: 2px solid var(--r-brillo); outline-offset: 3px; }
 
-  /* En pantalla estrecha sobra el adorno antes que un control. */
-  @media (max-width: 480px) {
-    .repro { gap: 0.7rem; padding: 0.75rem 0.85rem; }
-    .repro-eq { display: none; }
+  .repro-volumen { display: flex; align-items: center; gap: 0.4rem; }
+
+  .repro-volumen input {
+    width: 4.5rem;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--r-azul) var(--nivel, 100%), rgba(140, 192, 255, 0.2) var(--nivel, 100%));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .repro-volumen input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px 1px rgba(99, 230, 255, 0.8);
+  }
+
+  .repro-volumen input::-moz-range-thumb {
+    width: 11px; height: 11px; border: 0; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 8px 1px rgba(99, 230, 255, 0.8);
+  }
+
+  .repro-volumen input:focus-visible { outline: 2px solid var(--r-brillo); outline-offset: 4px; }
+
+  /* En pantalla estrecha caen el volumen y la retícula, no un control. */
+  @media (max-width: 560px) {
+    .repro { padding: 0.95rem 1rem 0.9rem; }
+    .repro-volumen { display: none; }
+    .repro-espectro { height: 2rem; }
+    .repro-cabecera { font-size: 0.56rem; letter-spacing: 0.16em; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .repro-play { transition: none; }
-    .repro[data-estado='sonando'] .repro-eq i { animation: none; height: 65%; }
+    .repro-anillo .hecho { transition: none; }
   }
 
   /* El audio original se queda de motor, sin sus mandos grises. */
@@ -257,16 +327,60 @@
 <script is:inline>
   (() => {
     const RELOJ = (s) => {
-      if (!Number.isFinite(s)) return '--:--';
+      if (!Number.isFinite(s) || s < 0) return '--:--';
       const m = Math.floor(s / 60);
-      const r = Math.floor(s % 60);
-      return `${m}:${String(r).padStart(2, '0')}`;
+      return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
     };
 
     const VELOCIDADES = [1, 1.25, 1.5, 2];
+    const SALTO = 15;
+    const BARRAS = 32;
+    /* Con fftSize 128 cada bin son unos 375 Hz. Del 1 al 34 se cubre hasta unos
+       13 kHz, que es de sobra para voz grabada con un móvil. */
+    const BIN_MIN = 1;
+    const BIN_MAX = 34;
 
-    const ICONO_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.28-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14Z"/></svg>';
-    const ICONO_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg>';
+    /* Un solo contexto de audio para toda la página: crear uno por reproductor
+       gasta memoria y algunos navegadores limitan cuántos se pueden abrir. */
+    let contexto;
+    let contextoImposible = false;
+
+    const svg = (d, extra = '') =>
+      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra}${d}</svg>`;
+
+    const ICONO = {
+      play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.28-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14Z"/></svg>',
+      pausa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg>',
+      atras: svg('<path d="M4 12a8 8 0 1 0 2.34-5.66"/><path d="M6.34 2.5v4h4"/>',
+        '<text x="12" y="15.5" font-size="8" font-family="ui-monospace,monospace" fill="currentColor" stroke="none" text-anchor="middle">15</text>'),
+      alante: svg('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M17.66 2.5v4h-4"/>',
+        '<text x="12" y="15.5" font-size="8" font-family="ui-monospace,monospace" fill="currentColor" stroke="none" text-anchor="middle">15</text>'),
+      onda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2M8 7v10M13 4v16M18 9v6M22 11v2"/></svg>',
+      alto: svg('<path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
+      medio: svg('<path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>'),
+      mudo: svg('<path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>'),
+    };
+
+    /* Las escuadras de las esquinas, en un solo SVG. */
+    const ESQUINAS = `<svg class="repro-esquinas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 8V0h8" stroke="currentColor" stroke-width="1.4" fill="none" vector-effect="non-scaling-stroke"/>
+      <path d="M92 0h8v8" stroke="currentColor" stroke-width="1.4" fill="none" vector-effect="non-scaling-stroke"/>
+      <path d="M100 92v8h-8" stroke="currentColor" stroke-width="1.4" fill="none" vector-effect="non-scaling-stroke"/>
+      <path d="M8 100H0v-8" stroke="currentColor" stroke-width="1.4" fill="none" vector-effect="non-scaling-stroke"/>
+    </svg>`;
+
+    const RADIO = 25;
+    const VUELTA = 2 * Math.PI * RADIO;
+
+    function barrasIniciales() {
+      let s = '';
+      for (let i = 0; i < BARRAS; i++) {
+        const x = (i * 100) / BARRAS;
+        s += `<rect x="${x + 0.55}" y="46" width="${100 / BARRAS - 1.1}" height="2" rx="0.9"/>`;
+      }
+      return s;
+    }
 
     function vestir(audio) {
       if (audio.dataset.vestido === '1') return;
@@ -276,55 +390,219 @@
       caja.className = 'repro';
       caja.dataset.estado = 'parado';
       caja.innerHTML = `
-        <button class="repro-play" type="button" aria-label="Reproducir">${ICONO_PLAY}</button>
-        <div class="repro-centro">
-          <div class="repro-pista">
-            <div class="repro-buffer"></div>
-            <div class="repro-avance"></div>
-            <input type="range" min="0" max="1000" value="0" step="1" aria-label="Avanzar o retroceder en el audio">
-          </div>
-          <div class="repro-tiempos"><span class="repro-ahora">0:00</span><span class="repro-total">--:--</span></div>
+        ${ESQUINAS}
+        <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+          <defs>
+            <linearGradient id="reproDegradado" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#005ac0"/><stop offset="60%" stop-color="#4d94f0"/><stop offset="100%" stop-color="#63e6ff"/>
+            </linearGradient>
+            <linearGradient id="reproBarra" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stop-color="#005ac0"/><stop offset="55%" stop-color="#4d94f0"/><stop offset="100%" stop-color="#63e6ff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+
+        <div class="repro-cabecera">
+          ${ICONO.onda}
+          <span>Archivo de audio</span>
+          <span class="repro-duracion">--:--</span>
         </div>
-        <div class="repro-eq" aria-hidden="true"><i></i><i></i><i></i></div>
-        <button class="repro-vel" type="button" aria-label="Velocidad de reproducción">1×</button>
+
+        <div class="repro-fila">
+          <div class="repro-disco">
+            <svg class="repro-anillo" viewBox="0 0 56 56" aria-hidden="true">
+              <circle class="via" cx="28" cy="28" r="${RADIO}" fill="none" stroke-width="2"/>
+              <circle class="hecho" cx="28" cy="28" r="${RADIO}" fill="none" stroke-width="2"
+                stroke-dasharray="${VUELTA}" stroke-dashoffset="${VUELTA}"/>
+            </svg>
+            <button class="repro-play" type="button" aria-label="Reproducir">${ICONO.play}</button>
+          </div>
+
+          <div class="repro-centro">
+            <svg class="repro-espectro" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+              ${barrasIniciales()}
+            </svg>
+            <div class="repro-pista">
+              <div class="repro-buffer"></div>
+              <div class="repro-avance"></div>
+              <input type="range" min="0" max="1000" value="0" step="1" aria-label="Avanzar o retroceder en el audio">
+            </div>
+            <div class="repro-tiempos"><span class="repro-ahora">0:00</span><span class="repro-queda">--:--</span></div>
+          </div>
+        </div>
+
+        <div class="repro-mandos">
+          <button class="repro-mando repro-atras" type="button" aria-label="Retroceder quince segundos">${ICONO.atras}</button>
+          <button class="repro-mando repro-alante" type="button" aria-label="Adelantar quince segundos">${ICONO.alante}</button>
+          <div class="repro-volumen">
+            <button class="repro-mando repro-silencio" type="button" aria-label="Silenciar">${ICONO.alto}</button>
+            <input type="range" min="0" max="100" value="100" aria-label="Volumen">
+          </div>
+          <button class="repro-vel" type="button" aria-label="Velocidad de reproducción">1×</button>
+        </div>
       `;
 
       audio.classList.add('repro-fuente');
       audio.removeAttribute('controls');
       audio.parentNode.insertBefore(caja, audio.nextSibling);
 
-      const botón = caja.querySelector('.repro-play');
-      const barra = caja.querySelector('.repro-avance');
-      const buffer = caja.querySelector('.repro-buffer');
-      const mando = caja.querySelector('input');
-      const ahora = caja.querySelector('.repro-ahora');
-      const total = caja.querySelector('.repro-total');
-      const velocidad = caja.querySelector('.repro-vel');
+      const $ = (s) => caja.querySelector(s);
+      const botón = $('.repro-play');
+      const anillo = $('.repro-anillo .hecho');
+      const barra = $('.repro-avance');
+      const buffer = $('.repro-buffer');
+      const mando = $('.repro-pista input');
+      const ahora = $('.repro-ahora');
+      const queda = $('.repro-queda');
+      const duración = $('.repro-duracion');
+      const velocidad = $('.repro-vel');
+      const volumen = $('.repro-volumen input');
+      const silencio = $('.repro-silencio');
+      const rects = caja.querySelectorAll('.repro-espectro rect');
 
       let arrastrando = false;
       let iVel = 0;
+      let analizador = null;
+      let datos = null;
+      let animando = 0;
 
-      const pintarDuración = () => { total.textContent = RELOJ(audio.duration); };
+      /* ---------- espectro, con el sonido de verdad ---------- */
+
+      /*
+        Un `MediaElementSource` desvía la salida del elemento al grafo de Web
+        Audio: a partir de ahí, si el grafo no llega al altavoz NO SE OYE NADA.
+        Por eso todo va en un try y, si algo se tuerce a medias, lo primero es
+        conectar la fuente directamente a la salida. Antes el espectro que la
+        noticia.
+      */
+      function engancharAnalizador() {
+        if (analizador || contextoImposible || audio.dataset.enganchado === '1') return;
+        let fuente = null;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) { contextoImposible = true; return; }
+          contexto = contexto || new AC();
+          fuente = contexto.createMediaElementSource(audio);
+          audio.dataset.enganchado = '1';
+          const an = contexto.createAnalyser();
+          an.fftSize = 128;
+          an.smoothingTimeConstant = 0.78;
+          fuente.connect(an);
+          an.connect(contexto.destination);
+          analizador = an;
+          datos = new Uint8Array(an.frequencyBinCount);
+        } catch {
+          contextoImposible = true;
+          analizador = null;
+          try { if (fuente && contexto) fuente.connect(contexto.destination); } catch { /* ya está */ }
+        }
+      }
+
+      const quietas = () => rects.forEach((r) => { r.setAttribute('height', '2'); r.setAttribute('y', '46'); });
+
+      function pintarEspectro() {
+        if (!analizador || audio.paused) { animando = 0; quietas(); return; }
+        analizador.getByteFrequencyData(datos);
+        /*
+          Reparto LOGARÍTMICO, como un analizador de verdad.
+
+          Con reparto lineal sólo se movía el primer tercio: la voz vive por
+          debajo de los 4 kHz y, con bins de 375 Hz, todo lo demás son barras
+          muertas. En escala logarítmica los graves reciben más barras y el
+          gráfico se llena sin exagerar ningún nivel: lo que cambia es qué
+          frecuencia mira cada barra, no cuánto mide.
+        */
+        for (let i = 0; i < BARRAS; i++) {
+          const desde = Math.floor(BIN_MIN * Math.pow(BIN_MAX / BIN_MIN, i / BARRAS));
+          const hasta = Math.max(
+            desde + 1,
+            Math.floor(BIN_MIN * Math.pow(BIN_MAX / BIN_MIN, (i + 1) / BARRAS))
+          );
+          let suma = 0;
+          for (let j = desde; j < hasta; j++) suma += datos[j];
+          /*
+            Curva de presentación, como la escala en decibelios de cualquier
+            analizador. Una nota de voz de móvil viene muy comprimida y los
+            graves se pegaban al techo todos a la misma altura; el exponente
+            recupera el relieve sin alterar qué mide cada barra.
+          */
+          const nivel = Math.pow(suma / (hasta - desde) / 255, 1.35);
+          const alto = Math.max(2, nivel * 46);
+          rects[i].setAttribute('height', alto.toFixed(1));
+          rects[i].setAttribute('y', (48 - alto).toFixed(1));
+        }
+        animando = requestAnimationFrame(pintarEspectro);
+      }
+
+      const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      /* ---------- mandos ---------- */
 
       botón.addEventListener('click', () => {
-        if (audio.paused) audio.play().catch(() => undefined);
-        else audio.pause();
+        if (audio.paused) {
+          engancharAnalizador();
+          if (contexto && contexto.state === 'suspended') contexto.resume().catch(() => undefined);
+          audio.play().catch(() => undefined);
+        } else audio.pause();
       });
+
+      $('.repro-atras').addEventListener('click', () => {
+        audio.currentTime = Math.max(0, audio.currentTime - SALTO);
+      });
+      $('.repro-alante').addEventListener('click', () => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, audio.currentTime + SALTO);
+        }
+      });
+
+      const pintarVolumen = () => {
+        const v = audio.muted ? 0 : audio.volume;
+        volumen.value = String(Math.round(v * 100));
+        volumen.style.setProperty('--nivel', `${v * 100}%`);
+        silencio.innerHTML = v === 0 ? ICONO.mudo : v < 0.5 ? ICONO.medio : ICONO.alto;
+        silencio.setAttribute('aria-label', v === 0 ? 'Quitar el silencio' : 'Silenciar');
+      };
+
+      volumen.addEventListener('input', () => {
+        audio.muted = false;
+        audio.volume = Number(volumen.value) / 100;
+        pintarVolumen();
+      });
+      silencio.addEventListener('click', () => { audio.muted = !audio.muted; pintarVolumen(); });
+      pintarVolumen();
+
+      velocidad.addEventListener('click', () => {
+        iVel = (iVel + 1) % VELOCIDADES.length;
+        audio.playbackRate = VELOCIDADES[iVel];
+        velocidad.textContent = `${VELOCIDADES[iVel]}×`.replace('.', ',');
+      });
+
+      /* ---------- lo que dice el audio ---------- */
 
       audio.addEventListener('play', () => {
         caja.dataset.estado = 'sonando';
-        botón.innerHTML = ICONO_PAUSA;
+        botón.innerHTML = ICONO.pausa;
         botón.setAttribute('aria-label', 'Pausar');
+        if (!sinMovimiento.matches && !animando) animando = requestAnimationFrame(pintarEspectro);
       });
 
       const parar = () => {
         caja.dataset.estado = 'parado';
-        botón.innerHTML = ICONO_PLAY;
+        botón.innerHTML = ICONO.play;
         botón.setAttribute('aria-label', 'Reproducir');
+        if (animando) cancelAnimationFrame(animando);
+        animando = 0;
+        quietas();
       };
       audio.addEventListener('pause', parar);
       audio.addEventListener('ended', parar);
 
+      const pintarDuración = () => {
+        duración.textContent = RELOJ(audio.duration);
+        if (Number.isFinite(audio.duration) && audio.currentTime === 0) {
+          queda.textContent = `−${RELOJ(audio.duration)}`;
+        }
+      };
       audio.addEventListener('loadedmetadata', pintarDuración);
       audio.addEventListener('durationchange', pintarDuración);
       pintarDuración();
@@ -333,8 +611,10 @@
         if (arrastrando || !Number.isFinite(audio.duration)) return;
         const parte = audio.currentTime / audio.duration;
         barra.style.width = `${parte * 100}%`;
+        anillo.setAttribute('stroke-dashoffset', String(VUELTA * (1 - parte)));
         mando.value = String(Math.round(parte * 1000));
         ahora.textContent = RELOJ(audio.currentTime);
+        queda.textContent = `−${RELOJ(audio.duration - audio.currentTime)}`;
       });
 
       audio.addEventListener('progress', () => {
@@ -349,6 +629,7 @@
         arrastrando = true;
         const parte = Number(mando.value) / 1000;
         barra.style.width = `${parte * 100}%`;
+        anillo.setAttribute('stroke-dashoffset', String(VUELTA * (1 - parte)));
         if (Number.isFinite(audio.duration)) ahora.textContent = RELOJ(parte * audio.duration);
       });
 
@@ -361,12 +642,6 @@
       };
       mando.addEventListener('change', soltar);
       mando.addEventListener('pointerup', soltar);
-
-      velocidad.addEventListener('click', () => {
-        iVel = (iVel + 1) % VELOCIDADES.length;
-        audio.playbackRate = VELOCIDADES[iVel];
-        velocidad.textContent = `${VELOCIDADES[iVel]}×`.replace('.', ',');
-      });
     }
 
     /*
@@ -378,7 +653,7 @@
     */
     function revivir(medio) {
       if (medio.networkState === 3 || medio.error) {
-        try { medio.load(); } catch { /* nada que hacer: se queda como estaba */ }
+        try { medio.load(); } catch { /* se queda como estaba */ }
       }
     }
 
@@ -389,8 +664,8 @@
       cuerpo.querySelectorAll('audio').forEach(vestir);
     }
 
-    /* `astro:page-load` salta tanto en la primera carga como después de cada
-       navegación sin recarga, que es exactamente cuando hay que repasar. */
+    /* `astro:page-load` salta en la primera carga y después de cada navegación
+       sin recarga, que es exactamente cuando hay que repasar. */
     document.addEventListener('astro:page-load', repasar);
     if (document.readyState !== 'loading') repasar();
   })();
