@@ -156,11 +156,20 @@ Astro.response.headers.set(
             {entrada.titulo}
           </h1>
 
-          {entrada.entradilla && (
-            <p class="font-news-body text-lg md:text-xl text-zinc-700 dark:text-zinc-300 leading-relaxed">
-              {entrada.entradilla}
-            </p>
-          )}
+          {/*
+            LA ENTRADILLA NO SE PINTA AQUÍ.
+
+            Es el resumen que se lee FUERA: en las secciones, en la portada, en
+            los resultados de búsqueda y en la descripción que se manda a
+            Google. Dentro de la noticia sobra, porque es el primer párrafo del
+            cuerpo repetido: medido sobre las 1.507 publicadas, en 1.502 la
+            entradilla es literalmente el arranque del artículo. El lector abría
+            la noticia y leía el mismo párrafo dos veces seguidas.
+
+            De las cinco que no coincidían, dos eran restos del gestor viejo
+            —«Esto es el extracto, se puede utilizar como subtítulo»— y una un
+            pie de foto metido en el campo equivocado.
+          */}
 
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
             {entrada.autor && <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>}
