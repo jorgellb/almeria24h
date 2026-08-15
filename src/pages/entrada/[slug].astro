@@ -156,9 +156,11 @@ Astro.response.headers.set(
       al pasar de una a otra el diario cambiaba de anchura y la noticia parecía
       encogerse. Ahora las dos usan el mismo carril y la página no se mueve.
 
-      Lo que NO se ensancha es el texto corrido, y va explicado donde ocurre:
-      el titular, la fotografía y el pie de la ficha ocupan todo el ancho, pero
-      los párrafos se quedan en una medida de lectura.
+      Todo lo de dentro usa ese ancho: titular, fotografía, texto, publicidad
+      intercalada y relacionadas. Se probó a dejar los párrafos más estrechos
+      por la medida de lectura y quedaba peor —dos anchuras distintas en la
+      misma página y los anuncios encajonados—, así que manda el carril y lo
+      que se ajusta es el interlineado, en `.cuerpo-entrada`.
     */}
     <div class="min-w-0 flex-1 max-w-7xl px-4 py-8">
       <nav class="text-xs font-sans text-zinc-500 mb-6 flex flex-wrap items-center gap-2">
@@ -227,21 +229,25 @@ Astro.response.headers.set(
           llega ya limpio, así que set:html es seguro.
         */}
         {/*
-          LOS PÁRRAFOS NO SE ENSANCHAN CON LA PÁGINA.
+          TODO A LO ANCHO DEL CARRIL: texto, publicidad intercalada y pies.
 
-          El carril es ahora el de las secciones, pero el texto corrido se
-          queda en 896 px. La cuenta: el cuerpo va a 19 px, así que a 768 px ya
-          entraban unos ochenta caracteres por línea y a lo ancho del carril
-          —1.044 px en un portátil— pasarían de CIENTO DIEZ. A esa longitud el
-          ojo pierde el renglón al volver a la izquierda y se relee la misma
-          línea; es el motivo por el que ningún periódico compone a toda página.
+          Se probó primero a dejar el texto en 896 px por la medida de lectura
+          —a lo ancho del carril salen unos ciento diez caracteres por línea,
+          por encima de lo cómodo—, pero así la noticia quedaba con la foto
+          ancha y el resto estrecho, que es peor: se veían dos anchuras en la
+          misma página y los anuncios del cuerpo se quedaban encajonados. La
+          decisión es del diario y es toda la anchura.
 
-          896 px son unos noventa y cinco caracteres: más de lo que había, que
-          es lo que se pedía, sin llegar a donde la lectura se rompe. Y el
-          lector puede subir la letra a 22 o 27 px, lo que acorta la línea aún
-          más.
+          Lo que sí se hace para que la línea larga no canse: SUBIR EL
+          INTERLINEADO. La regla tipográfica es ésa —a más larga la línea, más
+          aire entre renglones—, porque lo que cuesta en una línea larga es el
+          salto de vuelta a la izquierda, y separar los renglones lo facilita.
+          Va en `.cuerpo-entrada`, con su motivo escrito al lado.
+
+          Y el lector sigue teniendo el botón de tamaño de letra: a 22 o 27 px
+          la línea se acorta sola.
         */}
-        <div id="cuerpo-lectura" class="cuerpo-entrada cuerpo-lectura font-news-body max-w-4xl">
+        <div id="cuerpo-lectura" class="cuerpo-entrada cuerpo-lectura font-news-body">
           {bloques.map((bloque, indice) => (
             <>
               <Fragment set:html={bloque} />

@@ -122,11 +122,29 @@
     mix-blend-mode: screen;
   }
 
+  /*
+    El interlineado sube a 1,85 en pantalla ancha.
+  
+    La ficha pasó a usar el carril de las secciones y el texto va a toda su
+    anchura, así que la línea es larga. Lo que cuesta en una línea larga no es
+    leerla: es el salto de vuelta a la izquierda, encontrar el renglón
+    siguiente sin releer el mismo. Separar los renglones es justo lo que lo
+    arregla, y es la regla de siempre: a más larga la línea, más aire.
+  
+    En móvil se queda en 1,75: ahí la columna es estrecha y más aire sólo
+    alargaría el desplazamiento.
+  */
   .cuerpo-entrada,
   .prose-editor {
     font-size: 17px;
     line-height: 1.75;
     color: var(--color-zinc-800);
+  }
+
+  @media (min-width: 1024px) {
+    .cuerpo-entrada {
+      line-height: 1.85;
+    }
   }
 
 
