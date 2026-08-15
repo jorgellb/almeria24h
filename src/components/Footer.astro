@@ -9,6 +9,27 @@ import { DIRECT_STREAM_URL } from '../lib/radioStream';
 import { Logo } from './Logo';
 import RedesSociales from './RedesSociales.astro';
 import { PAGINAS_LEGALES, DIRECTOR } from '../data/legal';
+import { leerAjustes } from '../lib/cms/ajustes';
+import { AJUSTES_POR_DEFECTO } from '../lib/cms/ajustesTipos';
+
+/*
+  Los datos de la casa salen de los ajustes del panel: el director, la
+  descripción del diario y la frecuencia de la emisora. Estaban escritos aquí,
+  de modo que cambiar el nombre de quien dirige obligaba a un despliegue.
+
+  Si la base no responde se usan los valores por defecto: un pie con el nombre
+  de ayer es mejor que una página sin pie.
+*/
+let ajustes = AJUSTES_POR_DEFECTO;
+try {
+  ajustes = await leerAjustes();
+} catch (error) {
+  console.error('[pie] No se pudieron leer los ajustes:', (error as Error).message);
+}
+
+/* DIRECTOR sigue en `data/legal.ts` porque las páginas legales lo citan como
+   dato registral; aquí manda el del panel si lo hay. */
+const director = ajustes.director || DIRECTOR;
 ---
 
 <footer class="bg-zinc-950 text-zinc-300 border-t-4 border-brand-600 font-sans mt-16 pt-12 pb-28">
@@ -33,46 +54,42 @@ import { PAGINAS_LEGALES, DIRECTOR } from '../data/legal';
             Dirección
           </span>
           <span class="font-serif-title text-base font-bold text-zinc-100">
-            {DIRECTOR}
+            {director}
           </span>
         </p>
         <p class="text-sm text-zinc-400 leading-relaxed font-news-body">
-          Periódico digital y radio online de Almería. Reunimos en un solo sitio
-          la actualidad de la capital, el Valle del Almanzora y la costa.
+          {ajustes.descripcionDiario}
         </p>
         <p class="inline-flex items-center gap-2 text-sm font-mono text-zinc-300 bg-zinc-900 border border-zinc-800 px-3 py-2 rounded-lg">
           <span class="w-2 h-2 rounded-full bg-brand-600"></span>
-          {RADIO_STATION_INFO.frequency}
+          {ajustes.radioFrecuencia}
         </p>
       </div>
 
       <div class="space-y-3">
+        {/*
+          Esto decía «esta portada se nutre automáticamente de nuestras dos
+          cabeceras» y enlazaba a almeriahoy.com. Dejó de ser cierto cuando el
+          diario pasó a publicar sólo lo suyo —lo dice el propio `news.ts`:
+          «Almería Hoy quedó fuera»—, así que llevaba meses afirmando en todas
+          las páginas algo que no pasa.
+        */}
         <h2 class="text-sm font-extrabold uppercase tracking-widest text-white border-b border-zinc-800 pb-2">
-          De dónde salen las noticias
+          El diario
         </h2>
         <p class="text-sm text-zinc-400 leading-relaxed">
-          Esta portada se nutre automáticamente de nuestras dos cabeceras. Cada
-          noticia enlaza a su publicación original:
+          Todo lo que se publica aquí es propio, escrito por la redacción de
+          Actualidad Almanzora.
         </p>
         <ul class="space-y-2 text-sm">
           <li>
-            <a
-              href="https://www.actualidadalmanzora.es"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-zinc-300 hover:text-brand-500 transition-colors font-semibold"
-            >
-              actualidadalmanzora.es
+            <a href="/seccion/noticias" class="text-zinc-300 hover:text-brand-500 transition-colors font-semibold">
+              Todas las noticias
             </a>
           </li>
           <li>
-            <a
-              href="https://www.almeriahoy.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-zinc-300 hover:text-brand-500 transition-colors font-semibold"
-            >
-              almeriahoy.com
+            <a href="/agenda" class="text-zinc-300 hover:text-brand-500 transition-colors font-semibold">
+              Agenda de la comarca
             </a>
           </li>
           <li>

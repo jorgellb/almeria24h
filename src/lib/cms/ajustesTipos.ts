@@ -25,10 +25,26 @@ export interface AjustesSitio {
    * Vacío significa automática: manda la más reciente.
    */
   portadaSlug: string;
+
+  /* Los datos de la casa, que salen en el pie de todas las páginas. Estaban
+     escritos en el código, así que cambiar el nombre del director o la
+     frecuencia obligaba a un despliegue. */
+
+  /** Quien dirige el diario. Sale bajo el logo del pie. */
+  director: string;
+  /** Las dos o tres líneas que explican qué es este periódico. */
+  descripcionDiario: string;
+  /** La frecuencia de la emisora, tal cual se escribe. */
+  radioFrecuencia: string;
 }
 
 export type AjusteNumerico = 'logoAltoEscritorio' | 'logoAltoMovil' | 'logoAltoPie';
-export type AjusteTexto = 'aemetMunicipio' | 'portadaSlug';
+export type AjusteTexto =
+  | 'aemetMunicipio'
+  | 'portadaSlug'
+  | 'director'
+  | 'descripcionDiario'
+  | 'radioFrecuencia';
 
 export interface DefinicionAjuste {
   clave: string;
@@ -74,6 +90,38 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
       const limpio = valor.trim();
       if (limpio === '') return '';
       return /^[a-z0-9-]{3,160}$/.test(limpio) ? limpio : null;
+    },
+  },
+
+  /*
+    Los tres de abajo son texto libre de la casa. La validación es sólo de
+    longitud y de que no vengan vacíos donde no toca: no hay forma de acertar
+    con una expresión regular el nombre de una persona, y una demasiado
+    estricta acabaría rechazando un apellido con guion o una tilde.
+  */
+  director: {
+    clave: 'director',
+    porDefecto: 'Miguel Ángel Sánchez',
+    validar: (valor) => {
+      const limpio = valor.trim().replace(/\s+/g, ' ');
+      return limpio.length >= 2 && limpio.length <= 80 ? limpio : null;
+    },
+  },
+  descripcionDiario: {
+    clave: 'descripcion_diario',
+    porDefecto:
+      'Periódico digital y radio online del Levante almeriense. Reunimos en un solo sitio la actualidad de la comarca: el Valle del Almanzora y la costa.',
+    validar: (valor) => {
+      const limpio = valor.trim().replace(/\s+/g, ' ');
+      return limpio.length >= 10 && limpio.length <= 400 ? limpio : null;
+    },
+  },
+  radioFrecuencia: {
+    clave: 'radio_frecuencia',
+    porDefecto: '105.6 FM',
+    validar: (valor) => {
+      const limpio = valor.trim().replace(/\s+/g, ' ');
+      return limpio.length >= 2 && limpio.length <= 30 ? limpio : null;
     },
   },
 };

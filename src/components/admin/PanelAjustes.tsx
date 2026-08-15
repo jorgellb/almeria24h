@@ -118,6 +118,45 @@ export const PanelAjustes: React.FC = () => {
 
       </section>
 
+      {/*
+        Los datos de la casa. Estaban escritos en el código del pie, así que
+        cambiar el nombre de quien dirige el diario o la frecuencia de la
+        emisora obligaba a un despliegue.
+      */}
+      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+        <div>
+          <h2 className="font-serif-title text-xl font-black">Datos del diario</h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Salen en el pie de todas las páginas.
+          </p>
+        </div>
+
+        <CampoTexto
+          etiqueta="Dirección"
+          ayuda="Quien dirige el diario. Aparece bajo el logo del pie."
+          valor={ajustes.director}
+          maximo={80}
+          onChange={(v) => cambiar({ director: v })}
+        />
+
+        <CampoTexto
+          etiqueta="Frecuencia de la radio"
+          ayuda="Tal cual quieras que se lea. Por ejemplo: 105.6 FM."
+          valor={ajustes.radioFrecuencia}
+          maximo={30}
+          onChange={(v) => cambiar({ radioFrecuencia: v })}
+        />
+
+        <CampoTexto
+          etiqueta="Qué es este periódico"
+          ayuda="Dos o tres líneas. Es lo que se lee bajo el logo del pie."
+          valor={ajustes.descripcionDiario}
+          maximo={400}
+          lineas={3}
+          onChange={(v) => cambiar({ descripcionDiario: v })}
+        />
+      </section>
+
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
         <div>
           <h2 className="font-serif-title text-xl font-black">El tiempo</h2>
@@ -304,6 +343,51 @@ const EstadoTiempo: React.FC = () => {
         )}
       </div>
     </div>
+  );
+};
+
+/**
+ * Un campo de texto con su cuenta de caracteres.
+ *
+ * Enseña cuánto queda porque los tres ajustes que lo usan tienen tope y el
+ * servidor rechaza lo que se pase: sin el contador, el editor escribiría un
+ * párrafo entero y sólo se enteraría al guardar.
+ */
+const CampoTexto: React.FC<{
+  etiqueta: string;
+  ayuda: string;
+  valor: string;
+  maximo: number;
+  lineas?: number;
+  onChange: (v: string) => void;
+}> = ({ etiqueta, ayuda, valor, maximo, lineas, onChange }) => {
+  const pasado = valor.length > maximo;
+  const comun =
+    'w-full rounded-lg border px-3 py-2 text-sm bg-white dark:bg-zinc-900 ' +
+    (pasado
+      ? 'border-red-500 text-red-700 dark:text-red-400'
+      : 'border-zinc-300 dark:border-zinc-700');
+
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between gap-3 text-xs font-bold uppercase tracking-wide text-zinc-500 mb-1.5">
+        {etiqueta}
+        <span className={`font-mono tabular-nums ${pasado ? 'text-red-600' : 'text-zinc-400'}`}>
+          {valor.length}/{maximo}
+        </span>
+      </span>
+      {lineas ? (
+        <textarea
+          rows={lineas}
+          value={valor}
+          onChange={(e) => onChange(e.target.value)}
+          className={comun + ' leading-relaxed resize-y'}
+        />
+      ) : (
+        <input type="text" value={valor} onChange={(e) => onChange(e.target.value)} className={comun} />
+      )}
+      <span className="mt-1 block text-xs text-zinc-500">{ayuda}</span>
+    </label>
   );
 };
 
