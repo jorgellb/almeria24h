@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images,
-} from 'lucide-react';
+  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
 import { PanelCategorias } from './admin/PanelCategorias';
 import { PanelAjustes } from './admin/PanelAjustes';
+import { PanelUsuarios } from './admin/PanelUsuarios';
 import { PanelPortada } from './admin/PanelPortada';
 import { PanelEstadisticas } from './admin/PanelEstadisticas';
 import { ArchivoMedios } from './admin/ArchivoMedios';
@@ -21,7 +21,7 @@ import type { Categoria } from '../lib/cms/types';
  */
 
 type Pestana =
-  | 'estadisticas' | 'portada' | 'entradas' | 'medios' | 'categorias' | 'publicidad' | 'ajustes';
+  | 'estadisticas' | 'portada' | 'entradas' | 'medios' | 'categorias' | 'publicidad' | 'usuarios' | 'ajustes';
 
 const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
   { id: 'estadisticas', label: 'Estadísticas', icono: <BarChart3 className="w-4 h-4" /> },
@@ -30,6 +30,7 @@ const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
   { id: 'medios', label: 'Medios', icono: <Images className="w-4 h-4" /> },
   { id: 'categorias', label: 'Categorías', icono: <FolderTree className="w-4 h-4" /> },
   { id: 'publicidad', label: 'Publicidad', icono: <Megaphone className="w-4 h-4" /> },
+  { id: 'usuarios', label: 'Usuarios', icono: <Users className="w-4 h-4" /> },
   { id: 'ajustes', label: 'Ajustes', icono: <Settings className="w-4 h-4" /> },
 ];
 
@@ -142,6 +143,7 @@ export const AdminPanel: React.FC = () => {
       {pestana === 'publicidad' && (
         <PanelPublicidad onNoAutorizado={() => setAutenticado(false)} />
       )}
+      {pestana === 'usuarios' && <PanelUsuarios />}
       {pestana === 'ajustes' && <PanelAjustes />}
     </div>
   );
@@ -149,6 +151,7 @@ export const AdminPanel: React.FC = () => {
 
 const Login: React.FC<{ onEntrar: () => void }> = ({ onEntrar }) => {
   const [password, setPassword] = useState('');
+  const [usuario, setUsuario] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -160,7 +163,9 @@ const Login: React.FC<{ onEntrar: () => void }> = ({ onEntrar }) => {
     const r = await fetch('/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
+      /* El usuario va sólo si se ha escrito: vacío significa clave maestra,
+         que es la de las variables del servidor. */
+      body: JSON.stringify(usuario ? { usuario, password } : { password }),
     });
     const d = await r.json();
     setEnviando(false);
@@ -170,6 +175,7 @@ const Login: React.FC<{ onEntrar: () => void }> = ({ onEntrar }) => {
       return;
     }
     setPassword('');
+    setUsuario('');
     onEntrar();
   };
 
@@ -177,11 +183,19 @@ const Login: React.FC<{ onEntrar: () => void }> = ({ onEntrar }) => {
     <form onSubmit={entrar} className="max-w-sm mx-auto py-16 space-y-4">
       <h2 className="font-serif-title text-2xl font-black">Acceso al panel</h2>
       <input
+        type="text"
+        value={usuario}
+        onChange={(e) => setUsuario(e.target.value)}
+        placeholder="Usuario"
+        autoFocus
+        autoComplete="username"
+        className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2.5"
+      />
+      <input
         type="password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         placeholder="Contraseña"
-        autoFocus
         autoComplete="current-password"
         className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2.5"
       />
@@ -198,6 +212,11 @@ const Login: React.FC<{ onEntrar: () => void }> = ({ onEntrar }) => {
       >
         {enviando ? 'Entrando…' : 'Entrar'}
       </button>
+      {/* La clave maestra del servidor entra sin usuario: es la salida de
+          emergencia si la base no responde o no queda ningún administrador. */}
+      <p className="text-xs text-zinc-500">
+        Deja el usuario en blanco para entrar con la clave del servidor.
+      </p>
     </form>
   );
 };

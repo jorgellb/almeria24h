@@ -5,10 +5,15 @@ import { envSecreto } from './env';
 /**
  * Sesión del panel de administración.
  *
- * Es un panel de una sola persona, así que no hay tabla de usuarios: una
- * contraseña en variable de entorno y una cookie firmada. La cookie no guarda
- * secretos, sólo una fecha de caducidad firmada con HMAC, de modo que nadie
- * puede fabricarse una sin conocer la clave del servidor.
+ * La cookie no guarda secretos: una fecha de caducidad, un número al azar y
+ * QUIÉN ES, todo firmado con HMAC, de modo que nadie puede fabricarse una sin
+ * conocer la clave del servidor.
+ *
+ * Empezó siendo de una sola persona, con la contraseña en una variable de
+ * entorno. Ahora hay tabla de usuarios, pero ESA CONTRASEÑA SIGUE VALIENDO y
+ * entra como «maestra»: es la única llave que no depende de que la base
+ * responda ni de que nadie recuerde su usuario. Si la tabla se queda sin
+ * administradores, esa clave sigue abriendo.
  */
 
 export const SESSION_COOKIE = 'a24h_admin';
@@ -76,22 +81,47 @@ export function checkPassword(candidate: string): boolean {
   return coincide;
 }
 
-export function createSessionValue(): string {
+/**
+ * Quién abrió la sesión. `0` es la contraseña maestra, que no es nadie de la
+ * tabla; cualquier otro número es el identificador de un usuario.
+ */
+export const USUARIO_MAESTRO = 0;
+
+export function createSessionValue(usuarioId: number = USUARIO_MAESTRO): string {
   const expiresAt = Date.now() + SESSION_MAX_AGE_S * 1000;
-  const payload = `${expiresAt}.${randomBytes(8).toString('hex')}`;
+  const payload = `${expiresAt}.${randomBytes(8).toString('hex')}.u${usuarioId}`;
   return `${payload}.${sign(payload)}`;
+}
+
+/**
+ * El identificador de quien tiene la sesión, o `null` si no vale.
+ *
+ * Las cookies emitidas antes de que existieran los usuarios no llevan el
+ * trozo `uN`. Se aceptan como maestras en vez de echar a quien estuviera
+ * dentro: al desplegar esto no debe saltar la sesión de nadie.
+ */
+export function usuarioDeSesion(value: string | undefined): number | null {
+  if (!isValidSession(value)) return null;
+  const partes = (value as string).split('.');
+  const marca = partes.length === 4 ? partes[2] : '';
+  if (!marca.startsWith('u')) return USUARIO_MAESTRO;
+  const id = Number(marca.slice(1));
+  return Number.isInteger(id) ? id : USUARIO_MAESTRO;
 }
 
 export function isValidSession(value: string | undefined): boolean {
   if (!value) return false;
 
   const parts = value.split('.');
-  if (parts.length !== 3) return false;
+  /* Tres trozos son las cookies de antes de los usuarios; cuatro, las de
+     ahora. Se admiten las dos para no echar a nadie al desplegar. */
+  if (parts.length !== 3 && parts.length !== 4) return false;
 
-  const [expiresAt, nonce, signature] = parts;
-  if (!safeEqual(signature, sign(`${expiresAt}.${nonce}`))) return false;
+  const firma = parts[parts.length - 1];
+  const carga = parts.slice(0, -1).join('.');
+  if (!safeEqual(firma, sign(carga))) return false;
 
-  const expiry = Number(expiresAt);
+  const expiry = Number(parts[0]);
   return Number.isFinite(expiry) && expiry > Date.now();
 }
 
