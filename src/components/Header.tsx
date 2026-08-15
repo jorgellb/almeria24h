@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Radio, Search, Moon, Sun, X, Menu, ChevronRight } from 'lucide-react';
 import { Buscador } from './Buscador';
-import { CATEGORIES } from '../data/newsData';
+import { CATEGORIES, type EntradaDeMenu } from '../data/newsData';
 import { Logo } from './Logo';
 import { Tiempo } from './Tiempo';
 import { toggleRadio, useRadio } from '../lib/radioStore';
@@ -24,6 +24,16 @@ interface HeaderProps {
    * Sólo la portada lo pasa. Con él, las secciones y el buscador filtran en el
    * sitio; sin él, las secciones son enlaces y la lupa lleva a la portada.
    */
+  /** El menú, leído de la base por la cabecera. */
+  secciones?: EntradaDeMenu[];
+  /**
+   * Comprobar el menú contra el servidor al cargar.
+   *
+   * Sólo lo pide la portada, que es estática y lleva incrustado el menú del
+   * último despliegue. Las páginas de sección se pintan en el servidor y ya
+   * reciben el bueno, así que no tienen nada que comprobar.
+   */
+  revisarMenu?: boolean;
   filtro?: {
     onSearchChange: (query: string) => void;
   };
@@ -31,7 +41,38 @@ interface HeaderProps {
   rutaActual?: string;
 }
 
-export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
+export const Header: React.FC<HeaderProps> = ({
+  filtro,
+  rutaActual = '',
+  secciones: seccionesDelServidor,
+  revisarMenu,
+}) => {
+  /*
+    El menú del despliegue, y su corrección si alguien lo ha tocado desde el
+    panel. Empieza con el que vino incrustado para que no haya parpadeo: en la
+    inmensa mayoría de las visitas ya es el correcto y no se mueve nada.
+  */
+  const [menuVivo, setMenuVivo] = useState<EntradaDeMenu[] | null>(null);
+
+  useEffect(() => {
+    if (!revisarMenu) return;
+    let vivo = true;
+    fetch('/api/menu.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!vivo || !d?.menu) return;
+        /* Sólo se toca si de verdad ha cambiado, para no repintar por gusto. */
+        const igual = JSON.stringify(d.menu) === JSON.stringify(seccionesDelServidor);
+        if (!igual) setMenuVivo(d.menu);
+      })
+      .catch(() => {
+        /* Si falla, se queda el del despliegue, que es perfectamente válido. */
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [revisarMenu, seccionesDelServidor]);
+
   const [currentDateStr, setCurrentDateStr] = useState('');
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   /* Para devolver el foco a la lupa al cerrar: quien navega con el teclado
@@ -90,10 +131,21 @@ export const Header: React.FC<HeaderProps> = ({ filtro, rutaActual = '' }) => {
     }
   };
 
-  const secciones = CATEGORIES.map((cat) => ({
+  /* El menú llega armado desde el servidor, leído de la tabla de categorías.
+     Si no llega —la consulta falló— se tira de la lista de respaldo. */
+  const delMenu: EntradaDeMenu[] =
+    menuVivo ??
+    seccionesDelServidor ??
+    CATEGORIES.map((cat) => ({
+      id: cat.id,
+      label: cat.label,
+      href: cat.href ?? (cat.id === 'todas' ? '/' : `/seccion/${cat.id}`),
+    }));
+
+  const secciones = delMenu.map((cat) => ({
     id: cat.id,
     label: cat.label,
-    href: cat.href ?? (cat.id === 'todas' ? '/' : `/seccion/${cat.id}`),
+    href: cat.href,
     /*
       Todas navegan, también desde la portada.
 

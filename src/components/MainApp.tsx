@@ -6,6 +6,7 @@ import { AdRail } from './AdRail';
 import type { ArticuloEnPortada } from '../data/newsData';
 import type { SeccionPortada } from '../lib/cms/types';
 import { SLUGS_DESTACADOS, type ContenidoDestacados } from '../lib/destacados';
+import type { EntradaDeMenu } from '../data/newsData';
 
 interface MainAppProps {
   /** Ingestadas en el build desde Actualidad Almanzora y Almería Hoy. */
@@ -16,6 +17,8 @@ interface MainAppProps {
   destacados: ContenidoDestacados;
   /** Apertura fijada desde el panel. Vacío = la más reciente. */
   portadaSlug?: string;
+  /** El menú principal, leído de la base. Sin él, la cabecera usa su respaldo. */
+  menu?: EntradaDeMenu[];
 }
 
 export const MainApp: React.FC<MainAppProps> = ({
@@ -23,6 +26,7 @@ export const MainApp: React.FC<MainAppProps> = ({
   secciones,
   destacados,
   portadaSlug,
+  menu,
 }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -39,6 +43,9 @@ export const MainApp: React.FC<MainAppProps> = ({
   return (
     <div className="flex-1 flex flex-col">
       <Header
+        secciones={menu}
+        /* La portada es estática: lleva el menú del despliegue y lo comprueba. */
+        revisarMenu
         filtro={{ onSearchChange: (q) => setSearchQuery(q) }}
       />
 

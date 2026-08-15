@@ -7,6 +7,7 @@ import { paraLaPortada } from '../data/newsData';
 import { seccionesDePortada } from '../lib/cms/portada';
 import { contenidoDestacados } from '../lib/cms/destacadosServidor';
 import { leerAjustes } from '../lib/cms/ajustes';
+import { armarMenu } from '../lib/cms/menu';
 
 // Se resuelve en el build: cada despliegue congela las noticias del momento.
 const { articles, generatedAt, failedSources } = await getNews();
@@ -14,10 +15,13 @@ const { articles, generatedAt, failedSources } = await getNews();
 // Las secciones salen del panel: orden y visibilidad se configuran allí.
 // Las cuatro destacadas se cargan aparte porque llevan entradas propias.
 // Los ajustes traen la apertura fijada a mano, si la hay.
-const [secciones, destacados, ajustes] = await Promise.all([
+/* El menú sale de la tabla de categorías, igual que en el resto de páginas:
+   así el orden y las ocultas del panel valen para algo. */
+const [secciones, destacados, ajustes, menu] = await Promise.all([
   seccionesDePortada(),
   contenidoDestacados(),
   leerAjustes(),
+  armarMenu(),
 ]);
 
 if (failedSources.length > 0) {
@@ -52,6 +56,7 @@ const description = lead
     parseo en las líneas siguientes, que no tenían nada que ver.
   */}
   <MainApp
+    menu={menu ?? undefined}
     articles={articles.map(paraLaPortada)}
     secciones={secciones}
     destacados={destacados}

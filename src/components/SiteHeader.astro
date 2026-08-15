@@ -1,20 +1,31 @@
 ---
 /*
-  Cabecera de las páginas interiores: fichas de noticia, entradas, secciones,
-  contacto y legales.
+  Cabecera de todas las páginas.
 
   Ya no dibuja nada por su cuenta: monta la MISMA cabecera de la portada. Antes
   era una copia con sus propias medidas, y las dos se fueron separando —logo más
   pequeño y a un lado, sin fecha, sin el tiempo, sin botón de radio, sin cambio
-  de tema—, de modo que al abrir una noticia parecía otro periódico. Este
-  fichero se queda sólo para pasarle la ruta, que es lo único que la cabecera
-  necesita saber para marcar la sección en la que estamos.
+  de tema—, de modo que al abrir una noticia parecía otro periódico.
+
+  Y AQUÍ SE ARMA EL MENÚ, leyéndolo de la base.
+
+  Antes salía de una lista escrita en `data/categorias.ts`, lo cual dejaba la
+  pantalla de categorías del panel diciendo una mentira: promete que «el orden
+  define la posición en el menú» y que «las ocultas siguen existiendo», y el
+  menú ni miraba esa tabla. Un editor podía reordenar y ocultar categorías todo
+  el día sin que la web cambiara una coma.
+
+  Si la consulta falla se usa la lista de código como respaldo: es preferible
+  un menú de ayer que una cabecera sin secciones.
 
   client:load y no client:idle: el cambio de tema, el botón de la radio y el
   menú de móvil tienen que responder desde el primer toque, y aquí arriba es
   donde la gente toca primero.
 */
 import { Header } from './Header';
+import { armarMenu } from '../lib/cms/menu';
+
+const secciones = (await armarMenu()) ?? undefined;
 ---
 
-<Header rutaActual={Astro.url.pathname} client:load />
+<Header rutaActual={Astro.url.pathname} secciones={secciones} client:load />

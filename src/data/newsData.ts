@@ -117,12 +117,36 @@ export interface CategoryDefinition {
  * nueve y sólo ocho van al menú, así que mantener dos listas a mano acababa
  * con una apuntando a secciones que la otra ya había renombrado.
  */
+export interface EntradaDeMenu {
+  id: string;
+  label: string;
+  href: string;
+}
+
+/**
+ * Páginas del sitio que van en el menú y NO son categorías.
+ *
+ * La Agenda y el Tiempo no viven en el archivo: son páginas propias. Por eso
+ * no salen de la tabla de categorías y se añaden al final, que es donde han
+ * estado siempre.
+ */
+export const ENLACES_FIJOS: EntradaDeMenu[] = [
+  { id: 'agenda', label: 'AGENDA', href: '/agenda' },
+  { id: 'tiempo', label: 'TIEMPO', href: '/tiempo' },
+];
+
+/**
+ * El menú DE RESPALDO.
+ *
+ * El de verdad lo arma `SiteHeader.astro` leyendo la tabla de categorías, para
+ * que el orden y las ocultas del panel signifiquen algo. Esta lista sólo se
+ * usa si esa consulta falla: más vale un menú de ayer que una cabecera sin
+ * secciones.
+ */
 export const CATEGORIES: CategoryDefinition[] = [
   { id: 'todas', label: 'PORTADA' },
   ...CATEGORIAS_MENU.map((c) => ({ id: c.slug, label: c.nombre.toUpperCase() })),
-  // Después de Opinión, que es la última sección de noticias.
-  { id: 'agenda' as CategoryId, label: 'AGENDA', href: '/agenda' },
-  { id: 'tiempo' as CategoryId, label: 'TIEMPO', href: '/tiempo' },
+  ...ENLACES_FIJOS.map((e) => ({ id: e.id as CategoryId, label: e.label, href: e.href })),
 ];
 
 /**
