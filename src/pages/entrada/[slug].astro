@@ -12,6 +12,7 @@ import { listarCategorias } from '../../lib/cms/categorias';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
+import ReproductorAudio from '../../components/ReproductorAudio.astro';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 
 /*
@@ -143,6 +144,7 @@ Astro.response.headers.set(
   </Fragment>
 
   <SiteHeader />
+  <ReproductorAudio />
 
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
     <AdRail side="left" client:idle />

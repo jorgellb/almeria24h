@@ -1,0 +1,397 @@
+---
+/**
+ * El reproductor de los audios que van dentro de una noticia.
+ *
+ * Hace dos cosas, y la primera es un arreglo:
+ *
+ * 1) QUE EL AUDIO SUENE AL LLEGAR DESDE UNA SECCIÓN. El `ClientRouter` de Astro
+ *    no recarga la página: se trae el HTML nuevo y lo monta con `DOMParser`, o
+ *    sea en un documento INERTE. Ahí dentro el `<audio>` intenta resolver su
+ *    fuente, el navegador la rechaza —«Media load rejected by URL safety
+ *    check», networkState 3— y cuando el elemento se trasplanta al documento de
+ *    verdad se trae el error puesto y NO lo reintenta por su cuenta. El lector
+ *    veía el reproductor, pulsaba y no sonaba nada; pulsaba F5 y entonces sí,
+ *    porque al recargar no hay documento intermedio. Basta con pedirle al
+ *    elemento que vuelva a buscar su fuente una vez ya está en la página.
+ *
+ * 2) VESTIRLO. El control que trae el navegador es gris y distinto en cada uno.
+ *
+ * Va en JavaScript suelto y no en un componente de React porque el cuerpo de la
+ * noticia es HTML en bruto —viene de la base y se inserta tal cual—, así que
+ * aquí no hay nada que hidratar: hay que ir a buscar los `<audio>` que hayan
+ * quedado dentro.
+ *
+ * Sólo toca los del cuerpo de la noticia. La radio de la barra de abajo tiene
+ * su propio reproductor y suena entre página y página; recargarle la fuente la
+ * cortaría a media emisión.
+ */
+---
+
+<style is:global>
+  /*
+    El reproductor es una pieza oscura a propósito, también sobre papel claro:
+    es un aparato, no un párrafo, y conviene que se lea como tal. El azul es el
+    de la casa —brand-500 y brand-600—, no uno nuevo.
+  */
+  .repro {
+    --repro-tinta: #e8f1ff;
+    --repro-suave: #93b7e2;
+    --repro-azul: #4d94f0;
+    --repro-brillo: #8cc0ff;
+
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin: 1.75rem 0;
+    padding: 0.85rem 1.1rem;
+    border-radius: 1rem;
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgba(77, 148, 240, 0.22) 0%, transparent 55%),
+      linear-gradient(135deg, #071426 0%, #0d2547 55%, #0a1c33 100%);
+    border: 1px solid rgba(140, 192, 255, 0.22);
+    box-shadow:
+      0 18px 40px -28px rgba(0, 40, 90, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: var(--repro-tinta);
+  }
+
+  /* El botón: un disco con su halo. El halo sólo se enciende al sonar. */
+  .repro-play {
+    flex-shrink: 0;
+    width: 3rem;
+    height: 3rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(140, 192, 255, 0.45);
+    background: linear-gradient(150deg, var(--repro-azul) 0%, #005ac0 100%);
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.18s ease, box-shadow 0.25s ease;
+    box-shadow: 0 0 0 0 rgba(77, 148, 240, 0.5);
+  }
+
+  .repro-play:hover { transform: scale(1.05); }
+  .repro-play:focus-visible { outline: 2px solid var(--repro-brillo); outline-offset: 3px; }
+  .repro[data-estado='sonando'] .repro-play {
+    box-shadow: 0 0 22px -2px rgba(77, 148, 240, 0.75);
+  }
+
+  .repro-play svg { width: 1.15rem; height: 1.15rem; }
+
+  .repro-centro { flex: 1; min-width: 0; }
+
+  /*
+    La pista.
+
+    Debajo va un `<input type="range">` transparente y estirado por encima de
+    todo: así el arrastre, el teclado y el dedo funcionan sin escribir nada, y
+    lo que se ve son las dos barras pintadas detrás.
+  */
+  .repro-pista {
+    position: relative;
+    height: 0.85rem;
+    display: flex;
+    align-items: center;
+  }
+
+  .repro-pista::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(140, 192, 255, 0.18);
+  }
+
+  /* Lo que el navegador ya tiene descargado. */
+  .repro-buffer {
+    position: absolute;
+    left: 0;
+    height: 4px;
+    width: 0%;
+    border-radius: 999px;
+    background: rgba(140, 192, 255, 0.3);
+    transition: width 0.3s linear;
+  }
+
+  /* Lo reproducido, con su punta encendida. */
+  .repro-avance {
+    position: absolute;
+    left: 0;
+    height: 4px;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #005ac0 0%, var(--repro-azul) 60%, var(--repro-brillo) 100%);
+    box-shadow: 0 0 12px -1px rgba(140, 192, 255, 0.8);
+  }
+
+  .repro-avance::after {
+    content: '';
+    position: absolute;
+    right: -5px;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 10px 1px rgba(140, 192, 255, 0.9);
+  }
+
+  .repro-pista input {
+    position: absolute;
+    inset-inline: 0;
+    width: 100%;
+    margin: 0;
+    height: 0.85rem;
+    background: transparent;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .repro-pista input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .repro-pista input::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .repro-pista input:focus-visible { outline: 2px solid var(--repro-brillo); outline-offset: 4px; }
+
+  .repro-tiempos {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.4rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--repro-suave);
+  }
+
+  /*
+    Las tres barritas.
+
+    Son un adorno: dicen «esto está sonando», no miden el sonido. Por eso no
+    llevan número ni escala; inventar una forma de onda que no sale del audio
+    sería pintar un dato falso.
+  */
+  .repro-eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 1.15rem;
+    flex-shrink: 0;
+  }
+
+  /* En reposo se quedan escalonadas y a media altura: a un 30% parecían tres
+     puntos sueltos y no se entendía qué eran. */
+  .repro-eq i {
+    width: 3px;
+    border-radius: 999px;
+    background: var(--repro-azul);
+    opacity: 0.4;
+  }
+
+  .repro-eq i:nth-child(1) { height: 45%; }
+  .repro-eq i:nth-child(2) { height: 70%; }
+  .repro-eq i:nth-child(3) { height: 55%; }
+
+  .repro[data-estado='sonando'] .repro-eq i {
+    opacity: 1;
+    animation: repro-late 900ms ease-in-out infinite;
+  }
+
+  .repro[data-estado='sonando'] .repro-eq i:nth-child(2) { animation-delay: 150ms; }
+  .repro[data-estado='sonando'] .repro-eq i:nth-child(3) { animation-delay: 300ms; }
+
+  @keyframes repro-late {
+    0%, 100% { height: 25%; }
+    50% { height: 100%; }
+  }
+
+  .repro-vel {
+    flex-shrink: 0;
+    min-width: 2.9rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.6rem;
+    border: 1px solid rgba(140, 192, 255, 0.3);
+    background: rgba(140, 192, 255, 0.1);
+    color: var(--repro-tinta);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .repro-vel:hover { background: rgba(140, 192, 255, 0.2); }
+  .repro-vel:focus-visible { outline: 2px solid var(--repro-brillo); outline-offset: 3px; }
+
+  /* En pantalla estrecha sobra el adorno antes que un control. */
+  @media (max-width: 480px) {
+    .repro { gap: 0.7rem; padding: 0.75rem 0.85rem; }
+    .repro-eq { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .repro-play { transition: none; }
+    .repro[data-estado='sonando'] .repro-eq i { animation: none; height: 65%; }
+  }
+
+  /* El audio original se queda de motor, sin sus mandos grises. */
+  .repro-fuente { display: none !important; }
+</style>
+
+<script is:inline>
+  (() => {
+    const RELOJ = (s) => {
+      if (!Number.isFinite(s)) return '--:--';
+      const m = Math.floor(s / 60);
+      const r = Math.floor(s % 60);
+      return `${m}:${String(r).padStart(2, '0')}`;
+    };
+
+    const VELOCIDADES = [1, 1.25, 1.5, 2];
+
+    const ICONO_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.28-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14Z"/></svg>';
+    const ICONO_PAUSA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg>';
+
+    function vestir(audio) {
+      if (audio.dataset.vestido === '1') return;
+      audio.dataset.vestido = '1';
+
+      const caja = document.createElement('div');
+      caja.className = 'repro';
+      caja.dataset.estado = 'parado';
+      caja.innerHTML = `
+        <button class="repro-play" type="button" aria-label="Reproducir">${ICONO_PLAY}</button>
+        <div class="repro-centro">
+          <div class="repro-pista">
+            <div class="repro-buffer"></div>
+            <div class="repro-avance"></div>
+            <input type="range" min="0" max="1000" value="0" step="1" aria-label="Avanzar o retroceder en el audio">
+          </div>
+          <div class="repro-tiempos"><span class="repro-ahora">0:00</span><span class="repro-total">--:--</span></div>
+        </div>
+        <div class="repro-eq" aria-hidden="true"><i></i><i></i><i></i></div>
+        <button class="repro-vel" type="button" aria-label="Velocidad de reproducción">1×</button>
+      `;
+
+      audio.classList.add('repro-fuente');
+      audio.removeAttribute('controls');
+      audio.parentNode.insertBefore(caja, audio.nextSibling);
+
+      const botón = caja.querySelector('.repro-play');
+      const barra = caja.querySelector('.repro-avance');
+      const buffer = caja.querySelector('.repro-buffer');
+      const mando = caja.querySelector('input');
+      const ahora = caja.querySelector('.repro-ahora');
+      const total = caja.querySelector('.repro-total');
+      const velocidad = caja.querySelector('.repro-vel');
+
+      let arrastrando = false;
+      let iVel = 0;
+
+      const pintarDuración = () => { total.textContent = RELOJ(audio.duration); };
+
+      botón.addEventListener('click', () => {
+        if (audio.paused) audio.play().catch(() => undefined);
+        else audio.pause();
+      });
+
+      audio.addEventListener('play', () => {
+        caja.dataset.estado = 'sonando';
+        botón.innerHTML = ICONO_PAUSA;
+        botón.setAttribute('aria-label', 'Pausar');
+      });
+
+      const parar = () => {
+        caja.dataset.estado = 'parado';
+        botón.innerHTML = ICONO_PLAY;
+        botón.setAttribute('aria-label', 'Reproducir');
+      };
+      audio.addEventListener('pause', parar);
+      audio.addEventListener('ended', parar);
+
+      audio.addEventListener('loadedmetadata', pintarDuración);
+      audio.addEventListener('durationchange', pintarDuración);
+      pintarDuración();
+
+      audio.addEventListener('timeupdate', () => {
+        if (arrastrando || !Number.isFinite(audio.duration)) return;
+        const parte = audio.currentTime / audio.duration;
+        barra.style.width = `${parte * 100}%`;
+        mando.value = String(Math.round(parte * 1000));
+        ahora.textContent = RELOJ(audio.currentTime);
+      });
+
+      audio.addEventListener('progress', () => {
+        if (!audio.buffered.length || !Number.isFinite(audio.duration)) return;
+        const hasta = audio.buffered.end(audio.buffered.length - 1);
+        buffer.style.width = `${(hasta / audio.duration) * 100}%`;
+      });
+
+      /* Mientras se arrastra se pinta, pero no se salta hasta soltar: saltar en
+         cada movimiento obliga al navegador a recargar el trozo una y otra vez. */
+      mando.addEventListener('input', () => {
+        arrastrando = true;
+        const parte = Number(mando.value) / 1000;
+        barra.style.width = `${parte * 100}%`;
+        if (Number.isFinite(audio.duration)) ahora.textContent = RELOJ(parte * audio.duration);
+      });
+
+      const soltar = () => {
+        if (!arrastrando) return;
+        arrastrando = false;
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = (Number(mando.value) / 1000) * audio.duration;
+        }
+      };
+      mando.addEventListener('change', soltar);
+      mando.addEventListener('pointerup', soltar);
+
+      velocidad.addEventListener('click', () => {
+        iVel = (iVel + 1) % VELOCIDADES.length;
+        audio.playbackRate = VELOCIDADES[iVel];
+        velocidad.textContent = `${VELOCIDADES[iVel]}×`.replace('.', ',');
+      });
+    }
+
+    /*
+      El arreglo del documento inerte.
+
+      `networkState === 3` es NETWORK_NO_SOURCE: el elemento se rindió sin
+      fuente. Es justo lo que deja el `DOMParser` del ClientRouter. `load()` lo
+      obliga a empezar de cero, y esta vez ya está en la página de verdad.
+    */
+    function revivir(medio) {
+      if (medio.networkState === 3 || medio.error) {
+        try { medio.load(); } catch { /* nada que hacer: se queda como estaba */ }
+      }
+    }
+
+    function repasar() {
+      const cuerpo = document.getElementById('cuerpo-lectura');
+      if (!cuerpo) return;
+      cuerpo.querySelectorAll('audio, video').forEach(revivir);
+      cuerpo.querySelectorAll('audio').forEach(vestir);
+    }
+
+    /* `astro:page-load` salta tanto en la primera carga como después de cada
+       navegación sin recarga, que es exactamente cuando hay que repasar. */
+    document.addEventListener('astro:page-load', repasar);
+    if (document.readyState !== 'loading') repasar();
+  })();
+</script>
