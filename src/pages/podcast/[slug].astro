@@ -1,0 +1,156 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import Footer from '../../components/Footer.astro';
+import ReproductorAudio from '../../components/ReproductorAudio.astro';
+import { AdRail } from '../../components/AdRail';
+import { episodioPorSlug, episodiosPublicos } from '../../lib/cms/episodios';
+import { descripcionDe, duracionItunes } from '../../lib/podcastFeed';
+
+/*
+  La ficha de un episodio. En servidor, como la de una noticia: un informativo
+  recién publicado tiene que verse al momento.
+*/
+export const prerender = false;
+
+const { slug } = Astro.params;
+const episodio = await episodioPorSlug(String(slug));
+
+/* Un borrador no se ve por URL aunque se sepa el slug, igual que una entrada. */
+if (!episodio || episodio.estado !== 'publicado' || !episodio.ruta) {
+  return new Response(null, { status: 404, statusText: 'Episodio no encontrado' });
+}
+
+const yaTocaba =
+  !episodio.publicadoEn || new Date(episodio.publicadoEn).getTime() <= Date.now();
+if (!yaTocaba) {
+  return new Response(null, { status: 404, statusText: 'Episodio no encontrado' });
+}
+
+const descripcion = descripcionDe(episodio);
+const duracion = duracionItunes(episodio.duracionS);
+const audio = `/podcast-download/${episodio.id}/${episodio.slug}.mp3`;
+
+const fecha = episodio.publicadoEn ? new Date(episodio.publicadoEn) : null;
+const fechaLarga = fecha
+  ? fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  : '';
+
+const PROGRAMA: Record<string, string> = {
+  informativo: 'Informativo',
+  agenda: 'Agenda cultural',
+  otro: 'Emisión',
+};
+
+/* Los de alrededor, para poder seguir escuchando sin volver al índice. */
+const todos = await episodiosPublicos();
+const donde = todos.findIndex((e) => e.id === episodio.id);
+const masNuevo = donde > 0 ? todos[donde - 1] : null;
+const masViejo = donde >= 0 && donde < todos.length - 1 ? todos[donde + 1] : null;
+
+/*
+  Ficha de audio para los buscadores. Es un episodio de podcast de verdad, con su
+  duración y su fichero, así que se declara como tal y no como una página suelta.
+*/
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'PodcastEpisode',
+  name: episodio.titulo,
+  datePublished: episodio.publicadoEn,
+  description: descripcion,
+  duration: episodio.duracionS ? `PT${episodio.duracionS}S` : undefined,
+  associatedMedia: {
+    '@type': 'MediaObject',
+    contentUrl: new URL(audio, Astro.site ?? Astro.url.origin).href,
+    encodingFormat: 'audio/mpeg',
+    contentSize: episodio.bytes ?? undefined,
+  },
+  partOfSeries: { '@type': 'PodcastSeries', name: 'Actualidad Almanzora' },
+};
+
+Astro.response.headers.set(
+  'Cache-Control',
+  'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
+);
+---
+
+<Layout title={`${episodio.titulo} | Radio Actualidad`} description={descripcion}>
+  <Fragment slot="head">
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </Fragment>
+
+  <SiteHeader />
+  <ReproductorAudio />
+
+  <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
+    <AdRail side="left" client:idle />
+
+    <div class="min-w-0 flex-1 max-w-7xl px-4 py-8">
+      <nav class="mb-6 flex flex-wrap items-center gap-2 font-sans text-xs text-zinc-500">
+        <a href="/" class="font-semibold hover:text-brand-600">PORTADA</a>
+        <span>›</span>
+        <a href="/podcast" class="font-bold text-brand-600 hover:underline dark:text-brand-500">PODCAST</a>
+      </nav>
+
+      <article>
+        <header class="border-b-2 border-zinc-950 pb-6 dark:border-zinc-100">
+          <p class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-brand-600 dark:text-brand-500">
+            <span>{PROGRAMA[episodio.tipo] ?? 'Emisión'}</span>
+            {duracion && <><span class="text-zinc-400">·</span><span>{duracion}</span></>}
+            <span class="text-zinc-400">·</span>
+            <span>105.6 FM</span>
+          </p>
+          <h1 class="mt-2 font-serif-title text-[2rem] font-black leading-[1.08] md:text-[3rem]">
+            {episodio.titulo}
+          </h1>
+          {fechaLarga && (
+            <p class="mt-3 font-sans text-sm text-zinc-600 first-letter:uppercase dark:text-zinc-400">
+              {fechaLarga}
+            </p>
+          )}
+        </header>
+
+        {/*
+          El id `cuerpo-lectura` no es decorativo: es el que busca el
+          reproductor para vestir los audios y para revivir los que el
+          ClientRouter deja sin fuente al navegar sin recargar.
+        */}
+        <div id="cuerpo-lectura" class="cuerpo-entrada font-news-body mt-6 max-w-4xl">
+          <audio controls preload="none" src={audio}
+            data-duracion={episodio.duracionS ?? undefined}></audio>
+          <p>{descripcion}</p>
+        </div>
+
+        <p class="mt-6 flex flex-wrap items-center gap-4 font-mono text-xs text-zinc-500">
+          <a href={audio} download class="underline hover:text-brand-600">Descargar el audio</a>
+          {episodio.bytes && <span>{Math.round(episodio.bytes / 1048576)} MB</span>}
+        </p>
+      </article>
+
+      {(masNuevo || masViejo) && (
+        <nav class="mt-12 grid gap-4 border-t border-zinc-300 pt-6 sm:grid-cols-2 dark:border-zinc-800">
+          {masViejo ? (
+            <a href={`/podcast/${masViejo.slug}`} class="group">
+              <span class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Anterior</span>
+              <span class="mt-1 block font-serif-title text-base font-bold group-hover:text-brand-600">
+                {masViejo.titulo}
+              </span>
+            </a>
+          ) : <span />}
+          {masNuevo && (
+            <a href={`/podcast/${masNuevo.slug}`} class="group sm:text-right">
+              <span class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Siguiente</span>
+              <span class="mt-1 block font-serif-title text-base font-bold group-hover:text-brand-600">
+                {masNuevo.titulo}
+              </span>
+            </a>
+          )}
+        </nav>
+      )}
+    </div>
+
+    <AdRail side="right" client:idle />
+  </div>
+
+  <Footer />
+</Layout>

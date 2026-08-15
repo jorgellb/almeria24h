@@ -597,7 +597,23 @@
       audio.addEventListener('pause', parar);
       audio.addEventListener('ended', parar);
 
+      /*
+        La duración de partida, si la página ya la sabe.
+
+        Con `preload="none"` el navegador no baja ni la cabecera hasta que se
+        pulsa el play, así que el hueco decía «--:--» hasta entonces. Cuando la
+        página conoce la duración —las fichas del podcast la tienen medida— la
+        pasa en `data-duracion` y se enseña desde el primer momento. En cuanto el
+        propio fichero dice la suya, manda esa.
+      */
+      const declarada = Number(audio.dataset.duracion);
+      if (Number.isFinite(declarada) && declarada > 0) {
+        duración.textContent = RELOJ(declarada);
+        queda.textContent = `−${RELOJ(declarada)}`;
+      }
+
       const pintarDuración = () => {
+        if (!Number.isFinite(audio.duration)) return;
         duración.textContent = RELOJ(audio.duration);
         if (Number.isFinite(audio.duration) && audio.currentTime === 0) {
           queda.textContent = `−${RELOJ(audio.duration)}`;

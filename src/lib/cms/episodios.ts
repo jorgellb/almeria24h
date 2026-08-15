@@ -255,6 +255,12 @@ export async function obtenerEpisodio(id: number): Promise<EpisodioCompleto | nu
   return rows[0] ? aEpisodio(rows[0]) : null;
 }
 
+export async function episodioPorSlug(slug: string): Promise<EpisodioCompleto | null> {
+  await ensureEpisodiosSchema();
+  const { rows } = await getPool().query<Fila>('select * from episodios where slug = $1', [slug]);
+  return rows[0] ? aEpisodio(rows[0]) : null;
+}
+
 /** Para el feed y el archivo público: sólo lo publicado y con audio. */
 export async function episodiosPublicos(): Promise<EpisodioCompleto[]> {
   await ensureEpisodiosSchema();
