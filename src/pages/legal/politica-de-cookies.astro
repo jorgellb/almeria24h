@@ -1,5 +1,8 @@
 ---
 import Legal from '../../layouts/Legal.astro';
+
+/* En servidor como sus hermanas: la fecha de revisión sale del panel. */
+export const prerender = false;
 import { TITULAR, DOMINIO } from '../../data/legal';
 
 /*

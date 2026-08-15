@@ -2,15 +2,28 @@
 import Layout from '../layouts/Layout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
+import { leerAjustes } from '../lib/cms/ajustes';
+import { AJUSTES_POR_DEFECTO } from '../lib/cms/ajustesTipos';
 
 /*
-  Página de contacto. Sustituye al teléfono y al WhatsApp que había repartidos
-  por la web, retirados hasta tener números definitivos.
+  Página de contacto.
 
-  Los datos reales aún no están: en cuanto haya email o formulario, se rellena
-  CONTACT_EMAIL y la página muestra la vía de contacto en vez del aviso.
+  El correo estaba escrito en el código y ESTABA VACÍO, así que la única página
+  de contacto del periódico no ofrecía ninguna forma de contactar: enseñaba un
+  «estamos preparando la vía» y remitía a las dos cabeceras viejas. Ahora sale
+  del panel, y mientras esté vacío la página lo dice en vez de fingir.
 */
-const CONTACT_EMAIL = '';
+export const prerender = false;
+
+let ajustes = AJUSTES_POR_DEFECTO;
+try {
+  ajustes = await leerAjustes();
+} catch (error) {
+  console.error('[contacto] No se pudieron leer los ajustes:', (error as Error).message);
+}
+
+const correo = ajustes.contactoEmail;
+const telefono = ajustes.contactoTelefono;
 ---
 
 <Layout
@@ -30,46 +43,39 @@ const CONTACT_EMAIL = '';
     </p>
 
     <div class="mt-8 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6">
-      {CONTACT_EMAIL ? (
+      {correo ? (
         <a
-          href={`mailto:${CONTACT_EMAIL}`}
+          href={`mailto:${correo}`}
           class="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-brand-600 text-white font-extrabold uppercase tracking-wide text-sm hover:bg-brand-700 transition-colors"
         >
           Escribir a la redacción
         </a>
       ) : (
         <p class="text-base text-zinc-600 dark:text-zinc-400">
-          Estamos preparando la vía de contacto. Mientras tanto, puedes escribir
-          a cualquiera de nuestras dos cabeceras:
+          Todavía no hay un correo publicado. Se pone desde el panel, en
+          Ajustes, y aparece aquí al momento.
         </p>
       )}
 
-      <ul class="mt-4 space-y-2 text-base">
-        <li>
+      {correo && (
+        <p class="mt-4 font-mono text-sm text-zinc-500">{correo}</p>
+      )}
+
+      {telefono && (
+        <p class="mt-4 text-base">
+          <span class="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">Teléfono</span>
           <a
-            href="https://www.actualidadalmanzora.es"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="font-semibold text-brand-600 dark:text-brand-500 hover:underline"
+            href={`tel:${telefono.replace(/[^+0-9]/g, '')}`}
+            class="ml-3 font-semibold text-brand-600 dark:text-brand-500 hover:underline"
           >
-            actualidadalmanzora.es
+            {telefono}
           </a>
-        </li>
-        <li>
-          <a
-            href="https://www.almeriahoy.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="font-semibold text-brand-600 dark:text-brand-500 hover:underline"
-          >
-            almeriahoy.com
-          </a>
-        </li>
-      </ul>
+        </p>
+      )}
     </div>
 
     <p class="mt-8 text-sm text-zinc-500">
-      Radio Actualidad emite en el 105.6 FM y en directo desde esta web.
+      Radio Actualidad emite en el {ajustes.radioFrecuencia} y en directo desde esta web.
     </p>
   </div>
 

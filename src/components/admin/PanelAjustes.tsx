@@ -157,6 +157,85 @@ export const PanelAjustes: React.FC = () => {
         />
       </section>
 
+      {/*
+        Contacto. El correo estaba escrito en el código y estaba VACÍO, así que
+        la única página de contacto del periódico no ofrecía ninguna forma de
+        contactar: enseñaba un «estamos preparando la vía».
+      */}
+      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+        <div>
+          <h2 className="font-serif-title text-xl font-black">Contacto</h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Lo que sale en la página de contacto. Si dejas el correo vacío, la
+            página lo dice en vez de enseñar un enlace a ninguna parte.
+          </p>
+        </div>
+
+        <CampoTexto
+          etiqueta="Correo de la redacción"
+          ayuda="Por ejemplo: redaccion@actualidadalmanzora.es"
+          valor={ajustes.contactoEmail}
+          maximo={120}
+          onChange={(v) => cambiar({ contactoEmail: v })}
+        />
+
+        <CampoTexto
+          etiqueta="Teléfono"
+          ayuda="Opcional. Si lo dejas vacío no se enseña."
+          valor={ajustes.contactoTelefono}
+          maximo={24}
+          onChange={(v) => cambiar({ contactoTelefono: v })}
+        />
+      </section>
+
+      {/*
+        Datos registrales. Los citan las tres páginas legales y la LSSI obliga a
+        tenerlos al día; estaban en el código, así que un cambio de domicilio
+        social necesitaba desplegar.
+      */}
+      <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+        <div>
+          <h2 className="font-serif-title text-xl font-black">Datos registrales</h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Salen en el aviso legal y en la política de privacidad. Cámbialos
+            sólo si han cambiado de verdad en el registro.
+          </p>
+        </div>
+
+        <CampoTexto
+          etiqueta="Razón social"
+          ayuda="El nombre de la sociedad, tal cual figura en el registro."
+          valor={ajustes.titularRazonSocial}
+          maximo={120}
+          onChange={(v) => cambiar({ titularRazonSocial: v })}
+        />
+
+        <CampoTexto
+          etiqueta="NIF"
+          ayuda="Sin espacios ni guiones."
+          valor={ajustes.titularNif}
+          maximo={10}
+          onChange={(v) => cambiar({ titularNif: v })}
+        />
+
+        <CampoTexto
+          etiqueta="Domicilio social"
+          ayuda="En una línea, con código postal y provincia."
+          valor={ajustes.titularDomicilio}
+          maximo={200}
+          lineas={2}
+          onChange={(v) => cambiar({ titularDomicilio: v })}
+        />
+
+        <CampoTexto
+          etiqueta="Última revisión de las legales"
+          ayuda="En formato AAAA-MM-DD. Cámbiala cada vez que se revise el texto."
+          valor={ajustes.legalRevision}
+          maximo={10}
+          onChange={(v) => cambiar({ legalRevision: v })}
+        />
+      </section>
+
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
         <div>
           <h2 className="font-serif-title text-xl font-black">El tiempo</h2>

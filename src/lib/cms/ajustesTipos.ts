@@ -36,6 +36,26 @@ export interface AjustesSitio {
   descripcionDiario: string;
   /** La frecuencia de la emisora, tal cual se escribe. */
   radioFrecuencia: string;
+
+  /* Contacto. Estaba vacío en el código, así que la página de contacto no
+     ofrecía ninguna forma de contactar: sólo un «estamos preparando la vía». */
+
+  /** Correo de la redacción. Vacío = la página lo dice en vez de inventarlo. */
+  contactoEmail: string;
+  /** Teléfono de la redacción. Vacío = no se enseña. */
+  contactoTelefono: string;
+
+  /* Datos registrales, los que exige la LSSI y que citan las tres páginas
+     legales. Cambian poco, pero cuando cambian hay que poder cambiarlos. */
+
+  /** Razón social del titular del sitio. */
+  titularRazonSocial: string;
+  /** NIF o CIF del titular. */
+  titularNif: string;
+  /** Domicilio social, en una línea. */
+  titularDomicilio: string;
+  /** Fecha de la última revisión de las páginas legales, «AAAA-MM-DD». */
+  legalRevision: string;
 }
 
 export type AjusteNumerico = 'logoAltoEscritorio' | 'logoAltoMovil' | 'logoAltoPie';
@@ -44,7 +64,13 @@ export type AjusteTexto =
   | 'portadaSlug'
   | 'director'
   | 'descripcionDiario'
-  | 'radioFrecuencia';
+  | 'radioFrecuencia'
+  | 'contactoEmail'
+  | 'contactoTelefono'
+  | 'titularRazonSocial'
+  | 'titularNif'
+  | 'titularDomicilio'
+  | 'legalRevision';
 
 export interface DefinicionAjuste {
   clave: string;
@@ -122,6 +148,79 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
     validar: (valor) => {
       const limpio = valor.trim().replace(/\s+/g, ' ');
       return limpio.length >= 2 && limpio.length <= 30 ? limpio : null;
+    },
+  },
+
+  contactoEmail: {
+    clave: 'contacto_email',
+    porDefecto: '',
+    /*
+      Vacío vale: significa «todavía no hay». La página lo dice en vez de
+      enseñar un enlace a ninguna parte. Si lleva algo, se exige forma de
+      correo para que un dedazo no deje un `mailto:` roto en la única vía de
+      contacto del periódico.
+    */
+    validar: (valor) => {
+      const limpio = valor.trim();
+      if (limpio === '') return '';
+      return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(limpio) && limpio.length <= 120
+        ? limpio
+        : null;
+    },
+  },
+  contactoTelefono: {
+    clave: 'contacto_telefono',
+    porDefecto: '',
+    /* Se admiten espacios, guiones y el prefijo internacional; no se fuerza un
+       formato porque el de aquí y el de fuera no se escriben igual. */
+    validar: (valor) => {
+      const limpio = valor.trim().replace(/\s+/g, ' ');
+      if (limpio === '') return '';
+      return /^[+0-9 ()-]{6,24}$/.test(limpio) ? limpio : null;
+    },
+  },
+
+  titularRazonSocial: {
+    clave: 'titular_razon_social',
+    porDefecto: 'Comunicación Vera Levante S.L.',
+    validar: (valor) => {
+      const limpio = valor.trim().replace(/\s+/g, ' ');
+      return limpio.length >= 3 && limpio.length <= 120 ? limpio : null;
+    },
+  },
+  titularNif: {
+    clave: 'titular_nif',
+    porDefecto: 'B04242731',
+    /* Letra o número, ocho caracteres y cierre: no se valida el dígito de
+       control porque hay formatos que no lo llevan y rechazarlos sería peor. */
+    validar: (valor) => {
+      const limpio = valor.trim().toUpperCase().replace(/[\s-]/g, '');
+      return /^[A-Z0-9]{8,10}$/.test(limpio) ? limpio : null;
+    },
+  },
+  titularDomicilio: {
+    clave: 'titular_domicilio',
+    porDefecto: 'Plaza Mayor, Edif. Servicios Sociales, 2ª planta, 04620 Vera (Almería)',
+    validar: (valor) => {
+      const limpio = valor.trim().replace(/\s+/g, ' ');
+      return limpio.length >= 6 && limpio.length <= 200 ? limpio : null;
+    },
+  },
+  legalRevision: {
+    clave: 'legal_revision',
+    porDefecto: '2026-08-15',
+    /*
+      Se exige la fecha completa y que exista de verdad: un documento legal con
+      fecha inventada es peor que uno sin fecha, y «2026-02-31» pasaría un
+      simple examen de forma.
+    */
+    validar: (valor) => {
+      const limpio = valor.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(limpio)) return null;
+      const d = new Date(limpio + 'T00:00:00Z');
+      return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== limpio
+        ? null
+        : limpio;
     },
   },
 };

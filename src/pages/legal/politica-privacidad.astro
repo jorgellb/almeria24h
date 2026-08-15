@@ -1,6 +1,12 @@
 ---
 import Legal from '../../layouts/Legal.astro';
-import { TITULAR, DOMINIO, DOMICILIO_COMPLETO } from '../../data/legal';
+import { datosLegales } from '../../lib/cms/datosLegales';
+
+/* Los datos registrales salen del panel; ver `datosLegales`. Va en
+   servidor para que un cambio se vea sin desplegar. */
+export const prerender = false;
+
+const { TITULAR, DOMINIO, DOMICILIO_COMPLETO } = await datosLegales();
 
 /*
   Política de privacidad conforme al RGPD.

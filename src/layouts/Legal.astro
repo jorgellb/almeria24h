@@ -2,9 +2,9 @@
 import Layout from './Layout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
+import { datosLegales } from '../lib/cms/datosLegales';
 import {
   PAGINAS_LEGALES,
-  ULTIMA_REVISION,
   fechaLarga,
 } from '../data/legal';
 
@@ -32,6 +32,10 @@ interface Props {
 
 const { titulo, descripcion, entradilla, secciones } = Astro.props;
 const otras = PAGINAS_LEGALES.filter((p) => !Astro.url.pathname.startsWith(p.ruta.replace(/\/$/, '')));
+
+/* La fecha de revisión sale del panel: un documento legal sin fecha al día
+   no deja saber a qué versión se sometió alguien al usar la web. */
+const { ULTIMA_REVISION: revision } = await datosLegales();
 ---
 
 <Layout title={`${titulo} | Almería 24h`} description={descripcion}>
@@ -50,7 +54,7 @@ const otras = PAGINAS_LEGALES.filter((p) => !Astro.url.pathname.startsWith(p.rut
       </p>
       <p class="mt-5 inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wide text-zinc-500 border border-zinc-200 dark:border-zinc-800 rounded-full px-3 py-1.5">
         <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
-        Última revisión: {fechaLarga(ULTIMA_REVISION)}
+        Última revisión: {fechaLarga(revision)}
       </p>
     </header>
 
