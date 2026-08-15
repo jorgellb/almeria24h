@@ -1,0 +1,89 @@
+import type { APIRoute } from 'astro';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { episodioPorId, ficheroDe } from '../../../lib/podcast';
+
+export const prerender = false;
+
+/**
+ * Los informativos, en la MISMA dirección en la que llevan años.
+ *
+ * `/podcast-download/<id>/<slug>.mp3` es la forma que publica el feed y la que
+ * tienen guardada Spotify, Apple y quien se haya suscrito. Cuando el WordPress
+ * se apague y el portal ocupe el dominio, esta ruta es la que evita que se
+ * caiga el archivo entero de golpe.
+ *
+ * SE ADMITE CUALQUIER NOMBRE de fichero mientras el identificador sea el bueno.
+ * WordPress hace lo mismo: el nombre es cosmético, manda el número. Exigir que
+ * coincida rompería los enlaces de quien guardó una versión vieja del slug.
+ *
+ * Sirve por rangos porque un informativo de hora y media son cuarenta megas: sin
+ * `Range` no se puede saltar al minuto veinte sin descargarlo entero, y los
+ * reproductores de podcast lo piden siempre.
+ */
+
+export const GET: APIRoute = async ({ params, request }) => {
+  const id = Number(params.id);
+  if (!Number.isInteger(id)) return new Response('No encontrado', { status: 404 });
+
+  const episodio = episodioPorId(id);
+  if (!episodio) return new Response('No encontrado', { status: 404 });
+
+  const fichero = ficheroDe(episodio);
+  if (!fichero) return new Response('No encontrado', { status: 404 });
+
+  let tam: number;
+  try {
+    const info = await stat(fichero);
+    if (!info.isFile()) throw new Error('no es un fichero');
+    tam = info.size;
+  } catch {
+    /*
+      Todavía no está traído. Se contesta 404 y no 500 a propósito: es lo mismo
+      que diría el servidor viejo ante un episodio que no existe, y ningún
+      agregador va a reintentar eternamente contra un error del servidor.
+    */
+    return new Response('No encontrado', { status: 404 });
+  }
+
+  const comunes: Record<string, string> = {
+    'Content-Type': 'audio/mpeg',
+    'Accept-Ranges': 'bytes',
+    /* Un informativo publicado no cambia nunca: se cachea a lo grande. */
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Content-Disposition': `inline; filename="${episodio.slug}.mp3"`,
+  };
+
+  const rango = request.headers.get('range');
+  if (rango) {
+    const casa = /^bytes=(\d*)-(\d*)$/.exec(rango.trim());
+    if (casa) {
+      const desde = casa[1] ? Number(casa[1]) : 0;
+      const hasta = casa[2] ? Math.min(Number(casa[2]), tam - 1) : tam - 1;
+
+      if (Number.isFinite(desde) && desde <= hasta && desde < tam) {
+        const trozo = createReadStream(fichero, { start: desde, end: hasta });
+        return new Response(Readable.toWeb(trozo) as ReadableStream, {
+          status: 206,
+          headers: {
+            ...comunes,
+            'Content-Range': `bytes ${desde}-${hasta}/${tam}`,
+            'Content-Length': String(hasta - desde + 1),
+          },
+        });
+      }
+
+      /* Rango imposible: se responde 416 con el tamaño, que es lo que el
+         reproductor necesita para volver a pedir bien. */
+      return new Response(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${tam}` },
+      });
+    }
+  }
+
+  return new Response(Readable.toWeb(createReadStream(fichero)) as ReadableStream, {
+    headers: { ...comunes, 'Content-Length': String(tam) },
+  });
+};
