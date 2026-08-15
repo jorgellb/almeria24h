@@ -52,7 +52,7 @@ export const episodioPorId = (id: number): Episodio | undefined => POR_ID.get(id
  * de la carpeta en vez de sanearlo. Un `..` bien colocado en una ruta que se
  * "limpia" acaba sirviendo ficheros del servidor.
  */
-export function ficheroDe(ep: Episodio): string | null {
+export function ficheroDe(ep: { ruta: string | null }): string | null {
   const relativa = ep.ruta;
   if (!relativa || relativa.includes('\0')) return null;
   if (relativa.startsWith('/') || relativa.includes('\\')) return null;

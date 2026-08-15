@@ -7,7 +7,7 @@ import {
   borrarMedio,
   guardarAlt,
   contarUsos,
-  MAXIMO_BYTES,
+  topeDe,
 } from '../../../lib/cms/medios';
 
 export const prerender = false;
@@ -79,8 +79,9 @@ export const POST: APIRoute = async (context) => {
 
     for (const fichero of ficheros) {
       try {
-        if (fichero.size > MAXIMO_BYTES) {
-          throw new Error(`pasa de ${Math.round(MAXIMO_BYTES / 1048576)} MB`);
+        const tope = topeDe(fichero.name);
+        if (fichero.size > tope) {
+          throw new Error(`pasa de ${Math.round(tope / 1048576)} MB`);
         }
         const datos = Buffer.from(await fichero.arrayBuffer());
         subidos.push(await subirMedio({ nombre: fichero.name, datos }));

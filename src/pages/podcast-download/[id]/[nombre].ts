@@ -2,7 +2,8 @@ import type { APIRoute } from 'astro';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
-import { episodioPorId, ficheroDe } from '../../../lib/podcast';
+import { ficheroDe } from '../../../lib/podcast';
+import { obtenerEpisodio } from '../../../lib/cms/episodios';
 
 export const prerender = false;
 
@@ -27,7 +28,14 @@ export const GET: APIRoute = async ({ params, request }) => {
   const id = Number(params.id);
   if (!Number.isInteger(id)) return new Response('No encontrado', { status: 404 });
 
-  const episodio = episodioPorId(id);
+  /*
+    El episodio sale de la BASE, no del JSON de la importación.
+
+    Si siguiera leyendo del fichero estático, todo lo que subiera la redacción a
+    partir de ahora no se podría descargar: el panel daría el alta y la URL
+    devolvería 404. La base tiene los 563 importados y los nuevos.
+  */
+  const episodio = await obtenerEpisodio(id);
   if (!episodio) return new Response('No encontrado', { status: 404 });
 
   const fichero = ficheroDe(episodio);

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users } from 'lucide-react';
+  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users, Radio } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
 import { PanelCategorias } from './admin/PanelCategorias';
@@ -8,6 +8,7 @@ import { PanelAjustes } from './admin/PanelAjustes';
 import { PanelUsuarios } from './admin/PanelUsuarios';
 import { PanelPortada } from './admin/PanelPortada';
 import { PanelEstadisticas } from './admin/PanelEstadisticas';
+import { PanelEpisodios } from './admin/PanelEpisodios';
 import { ArchivoMedios } from './admin/ArchivoMedios';
 import type { Categoria } from '../lib/cms/types';
 
@@ -21,13 +22,15 @@ import type { Categoria } from '../lib/cms/types';
  */
 
 type Pestana =
-  | 'estadisticas' | 'portada' | 'entradas' | 'medios' | 'categorias' | 'publicidad' | 'usuarios' | 'ajustes';
+  | 'estadisticas' | 'portada' | 'entradas' | 'medios' | 'podcast' | 'categorias'
+  | 'publicidad' | 'usuarios' | 'ajustes';
 
 const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
   { id: 'estadisticas', label: 'Estadísticas', icono: <BarChart3 className="w-4 h-4" /> },
   { id: 'portada', label: 'Portada', icono: <Star className="w-4 h-4" /> },
   { id: 'entradas', label: 'Entradas', icono: <FileText className="w-4 h-4" /> },
   { id: 'medios', label: 'Medios', icono: <Images className="w-4 h-4" /> },
+  { id: 'podcast', label: 'Podcast', icono: <Radio className="w-4 h-4" /> },
   { id: 'categorias', label: 'Categorías', icono: <FolderTree className="w-4 h-4" /> },
   { id: 'publicidad', label: 'Publicidad', icono: <Megaphone className="w-4 h-4" /> },
   { id: 'usuarios', label: 'Usuarios', icono: <Users className="w-4 h-4" /> },
@@ -143,6 +146,7 @@ export const AdminPanel: React.FC = () => {
       {pestana === 'publicidad' && (
         <PanelPublicidad onNoAutorizado={() => setAutenticado(false)} />
       )}
+      {pestana === 'podcast' && <PanelEpisodios />}
       {pestana === 'usuarios' && <PanelUsuarios />}
       {pestana === 'ajustes' && <PanelAjustes />}
     </div>

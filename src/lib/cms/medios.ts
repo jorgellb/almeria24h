@@ -46,8 +46,25 @@ export const TIPOS: Record<string, string> = {
   '.pdf': 'application/pdf',
 };
 
-/** 40 MB por fichero. Una foto de prensa no llega; un audio largo, sí. */
+/**
+ * El tope depende de lo que se suba.
+ *
+ * 40 MB sobran para una fotografía de prensa y son el freno correcto: una foto
+ * más pesada que eso es una foto sin optimizar, y conviene que salte.
+ *
+ * Los audios necesitan mucho más. Un informativo de hora y media, ya
+ * recomprimido a 96 kbps, ronda los 50 MB, y los hay de más: con el tope de las
+ * fotos la redacción no podría subir el informativo del día, que es justo para
+ * lo que se hace esto.
+ */
 export const MAXIMO_BYTES = 40 * 1024 * 1024;
+export const MAXIMO_BYTES_AUDIO = 200 * 1024 * 1024;
+
+const AUDIOS = new Set(['.mp3', '.ogg', '.m4a', '.wav']);
+
+/** El tope que le toca a un fichero por su extensión. */
+export const topeDe = (nombre: string): number =>
+  AUDIOS.has(extname(nombre).toLowerCase()) ? MAXIMO_BYTES_AUDIO : MAXIMO_BYTES;
 
 export interface Medio {
   /** Relativa al volumen: `2026/07/foto.jpg`. */
@@ -244,8 +261,9 @@ export async function subirMedio({ nombre, datos }: Subida): Promise<Medio> {
     throw new Error(`No se admiten ficheros ${ext || 'sin extensión'}`);
   }
   if (datos.length === 0) throw new Error('El fichero está vacío');
-  if (datos.length > MAXIMO_BYTES) {
-    throw new Error(`Pasa de ${Math.round(MAXIMO_BYTES / 1048576)} MB`);
+  const tope = topeDe(nombre);
+  if (datos.length > tope) {
+    throw new Error(`Pasa de ${Math.round(tope / 1048576)} MB`);
   }
 
   const ahora = new Date();
