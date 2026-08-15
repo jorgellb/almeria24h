@@ -120,25 +120,27 @@ export const SeccionCultura: React.FC<Props> = ({
           )}
         </header>
 
-        {/* La apertura del suplemento: fotografía a lo ancho y titular grande */}
+        {/* La apertura del suplemento: fotografía a toda página y titular
+            grande debajo, que es como abre un cuadernillo de cultura. */}
         <article className="border-b border-[#8a3d2a]/15 py-8 dark:border-orange-200/10">
-          <a href={enlace(abre)} className="group grid gap-6 md:grid-cols-[1.25fr_1fr] md:items-center">
+          <a href={enlace(abre)} className="group block">
             {hayFoto(abre.imageUrl) && (
-              <span className="block overflow-hidden rounded-lg bg-[#8a3d2a]/10">
+              <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-xl bg-[#8a3d2a]/10 shadow-[0_18px_44px_-28px_rgba(138,61,42,0.6)] ring-1 ring-[#8a3d2a]/10 dark:ring-orange-200/10">
                 <img
                   src={abre.imageUrl}
                   alt=""
-                  className="aspect-16/9 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                  fetchPriority="high"
+                  className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.2/1] lg:aspect-[2.5/1]"
                 />
               </span>
             )}
-            <span className="block">
+            <span className="block max-w-4xl">
               <Rotulo>Lo último</Rotulo>
-              <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.12] transition-colors group-hover:text-[#8a3d2a] dark:group-hover:text-orange-300 sm:text-[2.1rem]">
+              <h2 className="mt-2 font-serif-title text-[1.75rem] font-bold leading-[1.11] transition-colors group-hover:text-[#8a3d2a] dark:group-hover:text-orange-300 sm:text-[2.25rem] lg:text-[2.6rem]">
                 {sinPrefijoMancomunidad(abre.title)}
               </h2>
               {sinFirmaDuplicada(abre.subtitle, abre.author) && (
-                <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                <p className="mt-3 font-news-body text-base leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
                   {sinFirmaDuplicada(abre.subtitle, abre.author)}
                 </p>
               )}

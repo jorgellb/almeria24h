@@ -133,33 +133,39 @@ export const SeccionSucesos: React.FC<Props> = ({
         </header>
 
         {/*
-          Lo último. Con fotografía, pero contenida: en esta sección la
-          apertura a toda página convierte una desgracia en cartel.
+          Lo último, con la fotografía a toda página.
+
+          Aquí el recorte es más apaisado que en el resto de secciones —2,4:1
+          en vez de 2:1—. Sigue siendo una apertura grande, pero en sucesos la
+          fotografía suele ser el lugar de una desgracia, y una banda
+          panorámica la enseña sin convertirla en cartel. Es la única
+          diferencia; el tamaño es el mismo que en las demás.
         */}
-        <article className="border-b border-[#3a4452]/15 py-7 dark:border-slate-300/10">
-          <a href={enlace(abre)} className="group grid gap-5 sm:grid-cols-[minmax(0,20rem)_1fr] sm:items-center">
+        <article className="border-b border-[#3a4452]/15 py-8 dark:border-slate-300/10">
+          <a href={enlace(abre)} className="group block">
             {hayFoto(abre.imageUrl) && (
-              <span className="block overflow-hidden rounded-md bg-[#3a4452]/10">
+              <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-lg bg-[#3a4452]/10 shadow-[0_18px_44px_-28px_rgba(58,68,82,0.6)] ring-1 ring-[#3a4452]/10 dark:ring-slate-300/10">
                 <img
                   src={abre.imageUrl}
                   alt=""
-                  className="aspect-3/2 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                  fetchPriority="high"
+                  className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.4/1] lg:aspect-[2.8/1]"
                 />
               </span>
             )}
-            <span className="block">
+            <span className="block max-w-4xl">
               <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#3a4452] dark:text-slate-300">
                 Lo último
               </span>
-              <h2 className="mt-1.5 font-serif-title text-xl font-bold leading-[1.18] transition-colors group-hover:text-[#3a4452] dark:group-hover:text-slate-300 sm:text-[1.7rem]">
+              <h2 className="mt-1.5 font-serif-title text-[1.6rem] font-bold leading-[1.16] transition-colors group-hover:text-[#3a4452] dark:group-hover:text-slate-300 sm:text-[2rem] lg:text-[2.25rem]">
                 {sinPrefijoMancomunidad(abre.title)}
               </h2>
               {sinFirmaDuplicada(abre.subtitle, abre.author) && (
-                <p className="mt-2.5 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
+                <p className="mt-3 font-news-body text-base leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
                   {sinFirmaDuplicada(abre.subtitle, abre.author)}
                 </p>
               )}
-              <span className="mt-2.5 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
+              <span className="mt-3 block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
                 {fechaLarga(abre.publishedAt)}
               </span>
             </span>

@@ -191,29 +191,32 @@ export const SeccionTurismo: React.FC<Props> = ({
           )}
         </header>
 
-        {/* Lo último de la sección, a lo ancho */}
+        {/* Lo último de la sección, con la fotografía a toda página. En
+            turismo la imagen ES la noticia: un paisaje de 320 píxeles no
+            convence a nadie de ir. */}
         <article className="border-b border-[#0f5a54]/15 py-8 dark:border-teal-200/10">
-          <a href={enlace(abre)} className="group grid gap-5 sm:grid-cols-[1.1fr_1fr] sm:items-center">
+          <a href={enlace(abre)} className="group block">
             {hayFoto(abre.imageUrl) && (
-              <span className="block overflow-hidden rounded-lg bg-[#0f5a54]/10">
+              <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-xl bg-[#0f5a54]/10 shadow-[0_18px_44px_-28px_rgba(15,90,84,0.6)] ring-1 ring-[#0f5a54]/10 dark:ring-teal-200/10">
                 <img
                   src={abre.imageUrl}
                   alt=""
-                  className="aspect-16/9 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                  fetchPriority="high"
+                  className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.2/1] lg:aspect-[2.5/1]"
                 />
               </span>
             )}
-            <span className="block">
+            <span className="block max-w-4xl">
               <Rotulo>
                 {(municipios[abre.slug] ?? []).length > 0
                   ? (municipios[abre.slug] ?? []).map((m) => m.nombre).join(' · ')
                   : COMARCA.nombre}
               </Rotulo>
-              <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.15] transition-colors group-hover:text-[#0f5a54] dark:group-hover:text-teal-300 sm:text-[2rem]">
+              <h2 className="mt-2 font-serif-title text-[1.75rem] font-bold leading-[1.13] transition-colors group-hover:text-[#0f5a54] dark:group-hover:text-teal-300 sm:text-[2.2rem] lg:text-[2.5rem]">
                 {sinPrefijoMancomunidad(abre.title)}
               </h2>
               {sinFirmaDuplicada(abre.subtitle, abre.author) && (
-                <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                <p className="mt-3 font-news-body text-base leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
                   {sinFirmaDuplicada(abre.subtitle, abre.author)}
                 </p>
               )}

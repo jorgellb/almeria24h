@@ -170,25 +170,54 @@ export const SeccionNoticias: React.FC<Props> = ({
           )}
         </header>
 
-        {/* Lo último, a lo ancho */}
-        <article className="border-b border-zinc-400/25 py-7 dark:border-zinc-600/30">
-          <a href={enlace(abre)} className="group grid gap-5 sm:grid-cols-[1.15fr_1fr] sm:items-center">
+        {/*
+          La apertura, a toda página.
+
+          La fotografía ocupa el ancho entero y el titular va DEBAJO, no al
+          lado: es lo que hace un diario en su portada y lo que permite que la
+          imagen se vea de verdad. Encima del texto se leería peor y obligaría
+          a oscurecer la foto justo donde suele estar lo que se quiere ver.
+
+          El recorte se ensancha con la pantalla: 16:9 en el móvil, donde la
+          columna es estrecha y la foto cabe de sobra, y hasta 2,5:1 en
+          sobremesa. No es capricho. La columna mide unos mil píxeles porque a
+          la derecha va el faldón, y un 16:9 ahí son quinientos ochenta de
+          alto: sumados a la cabecera dejaban el titular POR DEBAJO del primer
+          pantallazo. Se probó a 2:1 y seguía cayéndose. A 2,5:1 la fotografía
+          manda y el titular se lee sin bajar.
+
+          El ancho se topa en 1.024 px, que es la anchura MEDIANA del archivo
+          de fotografías: la mitad de las mil trescientas no llega ahí, y
+          estirarlas más sólo las emborrona.
+
+          Y el encuadre se sube al 38% en vez de centrarse. Un recorte de
+          2,5:1 sobre una foto casi cuadrada —el 7% del archivo lo es, y las
+          apaisadas de 4:3 no andan lejos— tira con más de la mitad del alto,
+          y centrado corta las cabezas: se vio en una entrevista de Lubrín,
+          donde el retratado aparecía sin coronilla. Subiendo el encuadre
+          entran las caras, y en los paisajes sólo se gana un poco de cielo.
+        */}
+        <article className="border-b border-zinc-400/25 py-8 dark:border-zinc-600/30">
+          <a href={enlace(abre)} className="group block">
             {hayFoto(abre.imageUrl) && (
-              <span className="block overflow-hidden rounded-lg bg-zinc-900/10 dark:bg-zinc-100/10">
+              <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-xl bg-zinc-900/10 shadow-[0_18px_44px_-28px_rgba(0,0,0,0.55)] ring-1 ring-black/5 dark:bg-zinc-100/10 dark:ring-white/10">
                 <img
                   src={abre.imageUrl}
                   alt=""
-                  className="aspect-16/9 w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                  fetchPriority="high"
+                  className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.2/1] lg:aspect-[2.5/1]"
                 />
               </span>
             )}
-            <span className="block">
+            {/* El texto se queda en medida de lectura: un titular de 1.200
+                píxeles de ancho no se lee, se recorre. */}
+            <span className="block max-w-4xl">
               <Distintivo pieza={abre} />
-              <h2 className="mt-2 font-serif-title text-2xl font-bold leading-[1.14] transition-colors group-hover:text-brand-600 sm:text-[2rem]">
+              <h2 className="mt-2 font-serif-title text-[1.75rem] font-bold leading-[1.12] transition-colors group-hover:text-brand-600 sm:text-[2.2rem] lg:text-[2.5rem]">
                 {sinPrefijoMancomunidad(abre.title)}
               </h2>
               {sinFirmaDuplicada(abre.subtitle, abre.author) && (
-                <p className="mt-3 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+                <p className="mt-3 font-news-body text-base leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
                   {sinFirmaDuplicada(abre.subtitle, abre.author)}
                 </p>
               )}
