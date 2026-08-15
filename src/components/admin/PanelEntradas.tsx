@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Plus, Save, Trash2, ArrowLeft, Loader2, Check, AlertCircle,
-  Eye, FileText, Search, ChevronRight, Images,
+  Eye, FileText, Search, ChevronRight, Images, Clock,
 } from 'lucide-react';
 import { EditorVisual } from './EditorVisual';
 import { ModalMedios } from './ArchivoMedios';
@@ -13,6 +13,46 @@ import { slugify } from '../../lib/slug';
 interface Props {
   categorias: Categoria[];
   onCambio: () => void;
+}
+
+/**
+ * La fecha, entre la base y la casilla del navegador.
+ *
+ * La base la guarda en UTC —`timestamptz`— y el campo `datetime-local` habla en
+ * la hora del que mira. Convertir a mano restando el desfase es lo que hace que
+ * una noticia programada a las nueve de la mañana aparezca a las siete en
+ * verano, así que se deja que el propio navegador haga la cuenta.
+ */
+function aCampoLocal(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}T${dos(d.getHours())}:${dos(d.getMinutes())}`;
+}
+
+/**
+ * En qué estado está de verdad una entrada.
+ *
+ * La base sólo guarda «borrador» o «publicada», pero una publicada con la
+ * fecha por delante no se ve en la web: las páginas piden `publicada_en <=
+ * now()`. Para el editor eso es un tercer estado, y no distinguirlo sería
+ * decirle que su noticia ya está fuera cuando todavía no.
+ */
+export function estadoDe(e: { estado?: string; publicadaEn?: string | null }):
+  | 'borrador'
+  | 'programada'
+  | 'publicada' {
+  if (e.estado !== 'publicada') return 'borrador';
+  if (e.publicadaEn && new Date(e.publicadaEn).getTime() > Date.now()) return 'programada';
+  return 'publicada';
+}
+
+/** Vacío devuelve null: significa «sella la fecha al publicar». */
+function deCampoLocal(valor: string): string | null {
+  if (!valor) return null;
+  const d = new Date(valor);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 const VACIA: Partial<Entrada> = {
@@ -191,14 +231,26 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
                 disabled={abriendo !== null}
                 className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
               >
+                {/*
+                  Tres estados y no dos. Una entrada «publicada» con la fecha
+                  por delante NO se ve en la web —las páginas piden
+                  `publicada_en <= now()`—, así que llamarla publicada sería
+                  decirle al editor que ya está fuera cuando no lo está.
+                */}
                 <span
                   className={`shrink-0 text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded ${
-                    entrada.estado === 'publicada'
+                    estadoDe(entrada) === 'publicada'
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                      : estadoDe(entrada) === 'programada'
+                        ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                   }`}
                 >
-                  {entrada.estado === 'publicada' ? 'Publicada' : 'Borrador'}
+                  {estadoDe(entrada) === 'publicada'
+                    ? 'Publicada'
+                    : estadoDe(entrada) === 'programada'
+                      ? 'Programada'
+                      : 'Borrador'}
                 </span>
 
                 <span className="flex-1 min-w-0">
@@ -233,6 +285,12 @@ const Editor: React.FC<{
   const [estado, setEstado] = useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [slugTocado, setSlugTocado] = useState(Boolean(inicial.slug));
+
+  /* Publicada pero con la fecha por delante: la web todavía no la enseña. */
+  const programada =
+    datos.estado === 'publicada' &&
+    Boolean(datos.publicadaEn) &&
+    new Date(datos.publicadaEn as string).getTime() > Date.now();
 
   const esNueva = !inicial.id;
   const cambiar = (patch: Partial<Entrada>) => {
@@ -417,6 +475,32 @@ const Editor: React.FC<{
                   </label>
                 ))}
               </div>
+            )}
+          </Bloque>
+
+          {/*
+            La fecha de publicación. El motor ya la admitía —`resolverFecha` la
+            acepta y la web sólo enseña lo que tiene `publicada_en <= now()`—
+            pero no había casilla, así que no se podía ni programar una noticia
+            para mañana ni corregir una mal fechada.
+          */}
+          <Bloque titulo="Fecha de publicación">
+            <input
+              type="datetime-local"
+              value={aCampoLocal(datos.publicadaEn)}
+              onChange={(e) => cambiar({ publicadaEn: deCampoLocal(e.target.value) })}
+              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
+            />
+            {programada && (
+              <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-500">
+                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Programada: no se verá en la web hasta esa fecha.
+              </p>
+            )}
+            {!datos.publicadaEn && (
+              <p className="mt-2 text-xs text-zinc-500">
+                Vacío: al publicar se sella la fecha de ese momento.
+              </p>
             )}
           </Bloque>
 

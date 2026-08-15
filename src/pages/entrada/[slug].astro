@@ -27,7 +27,18 @@ await ensureCmsSchema();
 const entrada = await obtenerEntradaPorSlug(String(slug));
 
 // Un borrador no debe ser accesible por URL aunque se conozca el slug.
-if (!entrada || entrada.estado !== 'publicada') {
+/*
+  Publicada Y con la fecha cumplida.
+
+  Comprobaba sólo el estado, y eso dejaba una noticia PROGRAMADA legible por su
+  URL antes de tiempo: no salía en los listados —esos sí piden `publicada_en <=
+  now()`— pero quien tuviera el enlace la leía. Programar algo que cualquiera
+  puede abrir no es programar.
+*/
+const yaTocaba =
+  !entrada?.publicadaEn || new Date(entrada.publicadaEn).getTime() <= Date.now();
+
+if (!entrada || entrada.estado !== 'publicada' || !yaTocaba) {
   return new Response(null, { status: 404, statusText: 'Entrada no encontrada' });
 }
 
