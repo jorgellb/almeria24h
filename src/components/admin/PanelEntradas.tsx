@@ -504,6 +504,8 @@ const Editor: React.FC<{
             )}
           </Bloque>
 
+          {!esNueva && <Historial entradaId={inicial.id as number} onRecuperar={cambiar} />}
+
           <Bloque titulo="Ficha">
             <Campo etiqueta="Autor" value={datos.autor ?? ''} onChange={(v) => cambiar({ autor: v })} placeholder="Redacción" />
             <ImagenDestacada
@@ -691,5 +693,100 @@ const ImagenDestacada: React.FC<{
         />
       )}
     </div>
+  );
+};
+
+/**
+ * El historial de una entrada.
+ *
+ * Recuperar NO guarda: devuelve el texto viejo al editor y deja que quien está
+ * delante lo vea y decida. Un botón que escribiera directo en la entrada sería
+ * otro cambio a ciegas encima del que se quería deshacer.
+ */
+const Historial: React.FC<{
+  entradaId: number;
+  onRecuperar: (cambios: Record<string, unknown>) => void;
+}> = ({ entradaId, onRecuperar }) => {
+  const [versiones, setVersiones] = useState<
+    Array<{ id: number; guardadoPor: string; creadaEn: string; titulo: string }> | null
+  >(null);
+  const [trayendo, setTrayendo] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/admin/versiones?entrada=${entradaId}`)
+      .then((r) => (r.ok ? r.json() : { versiones: [] }))
+      .then((d) => vivo && setVersiones(d.versiones ?? []))
+      .catch(() => vivo && setVersiones([]));
+    return () => {
+      vivo = false;
+    };
+  }, [entradaId]);
+
+  const recuperar = async (id: number) => {
+    setTrayendo(true);
+    try {
+      const r = await fetch(`/api/admin/versiones?version=${id}`);
+      const d = await r.json();
+      if (!r.ok || !d.version) throw new Error('no');
+      const v = d.version;
+      onRecuperar({
+        titulo: v.titulo,
+        entradilla: v.entradilla,
+        cuerpoHtml: v.cuerpoHtml,
+        imagenUrl: v.imagenUrl,
+        imagenPie: v.imagenPie,
+        imagenAlt: v.imagenAlt,
+        autor: v.autor,
+      });
+    } catch {
+      /* Si falla, no se toca nada de lo que hay en pantalla. */
+    } finally {
+      setTrayendo(false);
+    }
+  };
+
+  const cuando = (iso: string) =>
+    new Date(iso).toLocaleString('es-ES', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  if (versiones === null) return null;
+
+  return (
+    <Bloque titulo="Historial">
+      {versiones.length === 0 ? (
+        <p className="text-xs text-zinc-500">
+          Todavía no hay cambios guardados. A partir del próximo, aquí queda una
+          copia de cómo estaba antes.
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {versiones.map((v) => (
+            <li key={v.id} className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="min-w-0">
+                <span className="block font-mono text-zinc-500">{cuando(v.creadaEn)}</span>
+                <span className="block truncate text-zinc-500">{v.guardadoPor}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => recuperar(v.id)}
+                disabled={trayendo}
+                className="shrink-0 rounded border border-zinc-300 px-2 py-1 font-bold uppercase tracking-wide hover:border-brand-600 hover:text-brand-600 disabled:opacity-40 dark:border-zinc-700"
+              >
+                Recuperar
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
+        Recuperar trae ese texto al editor. No se guarda hasta que pulses
+        publicar o guardar borrador.
+      </p>
+    </Bloque>
   );
 };

@@ -1,4 +1,6 @@
 import type { APIRoute } from 'astro';
+import { guardarVersion } from '../../../lib/cms/versiones';
+import { quienEdita } from '../../../lib/quienEdita';
 import { requireAdmin } from '../../../lib/adminAuth';
 import { ensureCmsSchema } from '../../../lib/cms/schema';
 import {
@@ -91,6 +93,11 @@ export const PUT: APIRoute = async (context) => {
 
   return manejar(async () => {
     const previa = await obtenerEntrada(id);
+
+    /* La copia se guarda ANTES de escribir encima: lo que hace falta para
+       volver es lo que está a punto de perderse. */
+    if (previa) await guardarVersion(previa, await quienEdita(context));
+
     const entrada = await actualizarEntrada(id, validarEntrada(cuerpo.datos ?? {}));
 
     /*
