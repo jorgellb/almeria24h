@@ -29,6 +29,39 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
   const [entradas, setEntradas] = useState<Entrada[] | null>(null);
   const [editando, setEditando] = useState<Partial<Entrada> | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  /*
+    Qué se está mirando. Empieza en «borradores» si hay alguno, y si no en
+    todas: quien deja una noticia a medias vuelve al panel a terminarla, y lo
+    primero que tiene que ver es lo que dejó a medias, no las mil quinientas
+    que ya publicó.
+  */
+  const [vista, setVista] = useState<'todas' | 'borrador' | 'publicada'>('todas');
+  const [vistaFijada, setVistaFijada] = useState(false);
+  /* Qué entrada se está trayendo de la base para abrirla. */
+  const [abriendo, setAbriendo] = useState<number | null>(null);
+
+  /*
+    ABRIR UNA ENTRADA PIDE LA ENTRADA ENTERA.
+
+    La lista viene SIN CUERPO —son 4,3 MB de artículos que no se pintan—, así
+    que la fila que trae no sirve para editar: al guardar habría escrito un
+    cuerpo vacío encima del artículo. Se pide por identificador, que es lo que
+    la API ya sabía hacer.
+  */
+  const abrir = useCallback(async (id: number) => {
+    setAbriendo(id);
+    setError(null);
+    try {
+      const r = await fetch(`/api/admin/entradas?id=${id}`);
+      const d = await r.json();
+      if (!r.ok || !d.entrada) throw new Error(d.error ?? 'No se pudo abrir la entrada');
+      setEditando(d.entrada);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAbriendo(null);
+    }
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
@@ -42,14 +75,28 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
     cargar();
   }, [cargar]);
 
+  const cuantos = useMemo(() => {
+    const b = entradas?.filter((e) => e.estado === 'borrador').length ?? 0;
+    return { todas: entradas?.length ?? 0, borrador: b, publicada: (entradas?.length ?? 0) - b };
+  }, [entradas]);
+
+  /* Al cargar, si hay borradores se abre por ellos. Sólo una vez: si luego el
+     editor elige otra pestaña, no se la cambiamos por debajo. */
+  useEffect(() => {
+    if (!entradas || vistaFijada) return;
+    setVistaFijada(true);
+    if (cuantos.borrador > 0) setVista('borrador');
+  }, [entradas, vistaFijada, cuantos.borrador]);
+
   const filtradas = useMemo(() => {
     if (!entradas) return [];
     const q = busqueda.trim().toLowerCase();
-    if (!q) return entradas;
-    return entradas.filter(
-      (e) => e.titulo.toLowerCase().includes(q) || e.slug.includes(q)
-    );
-  }, [entradas, busqueda]);
+    return entradas.filter((e) => {
+      if (vista !== 'todas' && e.estado !== vista) return false;
+      if (!q) return true;
+      return e.titulo.toLowerCase().includes(q) || e.slug.includes(q);
+    });
+  }, [entradas, busqueda, vista]);
 
   if (editando) {
     return (
@@ -68,6 +115,38 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
   return (
     <div className="space-y-5">
       {error && <Aviso>{error}</Aviso>}
+
+      {/*
+        Las tres pestañas. Sin ellas los borradores existían pero no servían
+        para nada: el único que había quedaba perdido entre mil quinientas
+        publicadas y no había manera de volver a él salvo recordar el título.
+      */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-zinc-200 dark:border-zinc-800">
+        {([
+          ['borrador', 'Borradores'],
+          ['publicada', 'Publicadas'],
+          ['todas', 'Todas'],
+        ] as const).map(([clave, etiqueta]) => {
+          const activa = vista === clave;
+          return (
+            <button
+              key={clave}
+              onClick={() => setVista(clave)}
+              aria-pressed={activa}
+              className={`px-3 py-2 -mb-px border-b-2 text-sm font-bold transition-colors ${
+                activa
+                  ? 'border-brand-600 text-brand-600'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              {etiqueta}
+              <span className="ml-1.5 font-mono text-xs tabular-nums opacity-70">
+                {cuantos[clave]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <label className="relative flex-1 min-w-[220px] max-w-md">
@@ -95,14 +174,21 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
       ) : filtradas.length === 0 ? (
         <div className="text-center py-16 text-zinc-500">
           <FileText className="w-8 h-8 mx-auto mb-3 opacity-40" />
-          <p>{busqueda ? 'Ninguna entrada coincide.' : 'Todavía no hay entradas.'}</p>
+          <p>
+            {busqueda
+              ? 'Ninguna entrada coincide.'
+              : vista === 'borrador'
+                ? 'No hay borradores. Los que dejes a medias aparecerán aquí.'
+                : 'Todavía no hay entradas.'}
+          </p>
         </div>
       ) : (
         <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800">
           {filtradas.map((entrada) => (
             <li key={entrada.id}>
               <button
-                onClick={() => setEditando(entrada)}
+                onClick={() => abrir(entrada.id)}
+                disabled={abriendo !== null}
                 className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
               >
                 <span

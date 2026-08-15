@@ -44,7 +44,13 @@ export const GET: APIRoute = async (context) => {
       if (!entrada) throw new ErrorValidacion('La entrada no existe');
       return { entrada };
     }
-    return { entradas: await listarEntradas() };
+    /*
+      SIN CUERPO. La lista sólo pinta titular, estado y categorías, y traerse
+      las 1.507 entradas enteras eran 4,3 MB de texto de artículos y más de
+      tres segundos cada vez que alguien abría el panel. El editor sí lo
+      necesita, pero lo pide de una en una por identificador, justo arriba.
+    */
+    return { entradas: await listarEntradas({ sinCuerpo: true }) };
   });
 };
 
