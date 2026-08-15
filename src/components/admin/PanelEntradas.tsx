@@ -69,6 +69,8 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
   const [entradas, setEntradas] = useState<Entrada[] | null>(null);
   const [editando, setEditando] = useState<Partial<Entrada> | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const [seccion, setSeccion] = useState('');
+  const [autor, setAutor] = useState('');
   /*
     Qué se está mirando. Empieza en «borradores» si hay alguno, y si no en
     todas: quien deja una noticia a medias vuelve al panel a terminarla, y lo
@@ -168,16 +170,27 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
     if (cuantos.borrador > 0) setVista('borrador');
   }, [entradas, vistaFijada, cuantos.borrador]);
 
+  /* Los autores que hay de verdad, sacados de lo cargado. Escribirlos a mano
+     en una lista se quedaría viejo en cuanto firmara alguien nuevo. */
+  const autores = useMemo(() => {
+    const vistos = new Set<string>();
+    for (const e of entradas ?? []) if (e.autor) vistos.add(e.autor);
+    return [...vistos].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [entradas]);
+
   const filtradas = useMemo(() => {
     const fuente = vista === 'papelera' ? papelera : entradas;
     if (!fuente) return [];
     const q = busqueda.trim().toLowerCase();
+    const idSeccion = seccion ? Number(seccion) : null;
     return fuente.filter((e) => {
       if (vista !== 'todas' && vista !== 'papelera' && e.estado !== vista) return false;
+      if (idSeccion !== null && !(e.categorias ?? []).includes(idSeccion)) return false;
+      if (autor && e.autor !== autor) return false;
       if (!q) return true;
       return e.titulo.toLowerCase().includes(q) || e.slug.includes(q);
     });
-  }, [entradas, papelera, busqueda, vista]);
+  }, [entradas, papelera, busqueda, vista, seccion, autor]);
 
   if (editando) {
     return (
@@ -230,8 +243,8 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 justify-between">
-        <label className="relative flex-1 min-w-[220px] max-w-md">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
           <input
             value={busqueda}
@@ -240,6 +253,47 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
             className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent"
           />
         </label>
+
+        {/* Sección y autor. Filtran sobre lo que ya está cargado, que son
+            todas: la lista del panel no está paginada. */}
+        <select
+          value={seccion}
+          onChange={(e) => setSeccion(e.target.value)}
+          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-2 text-sm"
+        >
+          <option value="">Todas las secciones</option>
+          {categorias.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nombre}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={autor}
+          onChange={(e) => setAutor(e.target.value)}
+          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-2 text-sm"
+        >
+          <option value="">Cualquier firma</option>
+          {autores.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </select>
+
+        {(seccion || autor || busqueda) && (
+          <button
+            onClick={() => {
+              setSeccion('');
+              setAutor('');
+              setBusqueda('');
+            }}
+            className="text-xs font-bold uppercase tracking-wide text-zinc-500 hover:text-brand-600"
+          >
+            Quitar filtros
+          </button>
+        )}
 
         <button
           onClick={() => setEditando({ ...VACIA })}
@@ -257,8 +311,8 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
         <div className="text-center py-16 text-zinc-500">
           <FileText className="w-8 h-8 mx-auto mb-3 opacity-40" />
           <p>
-            {busqueda
-              ? 'Ninguna entrada coincide.'
+            {busqueda || seccion || autor
+              ? 'Ninguna entrada coincide con los filtros.'
               : vista === 'borrador'
                 ? 'No hay borradores. Los que dejes a medias aparecerán aquí.'
                 : vista === 'papelera'
