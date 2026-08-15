@@ -171,6 +171,7 @@ const Editor: React.FC<{
       cuerpoHtml: datos.cuerpoHtml ?? '',
       imagenUrl: datos.imagenUrl ?? null,
       imagenPie: datos.imagenPie ?? null,
+      imagenAlt: datos.imagenAlt ?? null,
       autor: datos.autor ?? null,
       estado: estadoDestino ?? datos.estado ?? 'borrador',
       metaTitulo: datos.metaTitulo ?? null,
@@ -338,6 +339,7 @@ const Editor: React.FC<{
             <ImagenDestacada
               url={datos.imagenUrl ?? ''}
               pie={datos.imagenPie ?? ''}
+              alt={datos.imagenAlt ?? ''}
               onChange={(cambios) => cambiar(cambios)}
             />
           </Bloque>
@@ -429,8 +431,13 @@ const Aviso: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const ImagenDestacada: React.FC<{
   url: string;
   pie: string;
-  onChange: (cambios: { imagenUrl?: string | null; imagenPie?: string | null }) => void;
-}> = ({ url, pie, onChange }) => {
+  alt: string;
+  onChange: (cambios: {
+    imagenUrl?: string | null;
+    imagenPie?: string | null;
+    imagenAlt?: string | null;
+  }) => void;
+}> = ({ url, pie, alt, onChange }) => {
   const [eligiendo, setEligiendo] = useState(false);
 
   return (
@@ -477,6 +484,23 @@ const ImagenDestacada: React.FC<{
       )}
 
       <Campo etiqueta="Pie de foto" value={pie} onChange={(v) => onChange({ imagenPie: v })} />
+
+      {/*
+        La descripción es para quien no ve la foto, y no es lo mismo que el pie.
+        El pie da contexto —quién sale, cuándo—; la descripción cuenta qué se
+        ve. Sin ella, un lector de pantalla oía dos veces el mismo titular: el
+        de la página y el de la foto.
+      */}
+      <Campo
+        etiqueta="Qué se ve en la foto"
+        value={alt}
+        onChange={(v) => onChange({ imagenAlt: v })}
+      />
+      <p className="-mt-2 text-xs text-zinc-500">
+        Para quien no puede verla. Descríbela en una frase: «Bomberos remojando
+        una ladera quemada». Si lo dejas vacío se usa el pie de foto y, si
+        tampoco hay, el titular.
+      </p>
 
       {eligiendo && (
         <ModalMedios

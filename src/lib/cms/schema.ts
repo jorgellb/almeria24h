@@ -116,6 +116,17 @@ async function construirEsquema(): Promise<void> {
   );
 
   /*
+    Descripción de la imagen principal, para quien no la ve.
+
+    El `alt` de la foto de apertura salía del pie de foto y, si no había —y sólo
+    34 de 1.507 entradas lo tienen—, del propio titular. No es que faltara el
+    atributo: es que a un lector de pantalla se le leía dos veces el mismo
+    titular, el de la página y el de la foto, en vez de que le contaran qué se
+    ve en la fotografía.
+  */
+  await pool.query(`alter table entradas add column if not exists imagen_alt text`);
+
+  /*
     Jerarquía de categorías. `on delete set null` y no `cascade`: borrar
     «Pueblos» no puede llevarse por delante los catorce municipios con todo lo
     que tengan dentro; se quedan sueltos y se recolocan a mano.

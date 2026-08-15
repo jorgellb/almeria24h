@@ -80,6 +80,8 @@ export interface Entrada extends SeoMeta {
   cuerpoHtml: string;
   imagenUrl?: string | null;
   imagenPie?: string | null;
+  /** Qué se ve en la imagen, para quien no la ve. Ver `schema.ts`. */
+  imagenAlt?: string | null;
   autor?: string | null;
   estado: EstadoEntrada;
   publicadaEn?: string | null;

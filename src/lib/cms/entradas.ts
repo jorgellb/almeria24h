@@ -11,6 +11,7 @@ interface Fila {
   cuerpo_html: string;
   imagen_url: string | null;
   imagen_pie: string | null;
+  imagen_alt: string | null;
   autor: string | null;
   estado: EstadoEntrada;
   publicada_en: Date | null;
@@ -33,6 +34,7 @@ function aEntrada(fila: Fila): Entrada {
     cuerpoHtml: fila.cuerpo_html,
     imagenUrl: fila.imagen_url,
     imagenPie: fila.imagen_pie,
+    imagenAlt: fila.imagen_alt,
     autor: fila.autor,
     estado: fila.estado,
     publicadaEn: fila.publicada_en ? fila.publicada_en.toISOString() : null,
@@ -51,7 +53,7 @@ function aEntrada(fila: Fila): Entrada {
     con `e.*` el cuerpo volvería a colarse la próxima vez que se añada. */
 const COLUMNAS_SIN_CUERPO = `
   e.id, e.slug, e.titulo, e.entradilla, '' as cuerpo_html, e.imagen_url,
-  e.imagen_pie, e.autor, e.estado, e.publicada_en, e.meta_titulo,
+  e.imagen_pie, e.imagen_alt, e.autor, e.estado, e.publicada_en, e.meta_titulo,
   e.meta_descripcion, e.meta_imagen, e.canonical, e.noindex, e.creada_en,
   e.editada_en, e.relacionadas`;
 
@@ -159,10 +161,10 @@ export async function crearEntrada(datos: EntradaInput): Promise<Entrada> {
 
     const { rows } = await cliente.query<Fila>(
       `insert into entradas
-         (slug, titulo, entradilla, cuerpo_html, imagen_url, imagen_pie, autor,
+         (slug, titulo, entradilla, cuerpo_html, imagen_url, imagen_pie, imagen_alt, autor,
           estado, publicada_en, meta_titulo, meta_descripcion, meta_imagen, canonical, noindex,
           relacionadas)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
        returning *`,
       [
         slug,
@@ -171,6 +173,7 @@ export async function crearEntrada(datos: EntradaInput): Promise<Entrada> {
         cuerpo,
         datos.imagenUrl ?? null,
         datos.imagenPie ?? null,
+        datos.imagenAlt ?? null,
         datos.autor ?? null,
         estado,
         resolverFecha({ ...datos, estado }),
@@ -202,6 +205,7 @@ const CAMPOS_ENTRADA: Record<string, string> = {
   cuerpoHtml: 'cuerpo_html',
   imagenUrl: 'imagen_url',
   imagenPie: 'imagen_pie',
+  imagenAlt: 'imagen_alt',
   autor: 'autor',
   estado: 'estado',
   publicadaEn: 'publicada_en',

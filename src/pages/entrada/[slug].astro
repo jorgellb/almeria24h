@@ -170,9 +170,15 @@ Astro.response.headers.set(
 
         {entrada.imagenUrl && (
           <figure class="my-6 space-y-2">
+            {/*
+              El `alt` de la foto de apertura: manda la descripción escrita por
+              la redacción; si no hay, el pie de foto; y si tampoco, el titular.
+              Lo último es un respaldo y no lo deseable, porque repite al lector
+              de pantalla lo que acaba de oír.
+            */}
             <img
               src={entrada.imagenUrl}
-              alt={entrada.imagenPie ?? entrada.titulo}
+              alt={entrada.imagenAlt || entrada.imagenPie || entrada.titulo}
               loading="eager"
               class="w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
             />
