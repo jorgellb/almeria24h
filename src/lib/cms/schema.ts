@@ -127,6 +127,14 @@ async function construirEsquema(): Promise<void> {
   await pool.query(`alter table entradas add column if not exists imagen_alt text`);
 
   /*
+    Papelera. Borrar era definitivo y además se llevaba por delante el
+    historial de la entrada, así que un clic de más no tenía arreglo ninguno.
+    Con esta columna, borrar sólo aparta: la entrada deja de verse en la web y
+    en los listados, y se puede devolver.
+  */
+  await pool.query(`alter table entradas add column if not exists borrada_en timestamptz`);
+
+  /*
     Jerarquía de categorías. `on delete set null` y no `cascade`: borrar
     «Pueblos» no puede llevarse por delante los catorce municipios con todo lo
     que tengan dentro; se quedan sueltos y se recolocan a mano.

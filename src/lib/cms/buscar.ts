@@ -128,6 +128,7 @@ export async function buscarEnElArchivo(
               ${plegado('e.entradilla')} as d
          from entradas e
         where e.estado = 'publicada' and e.publicada_en <= now()
+          and e.borrada_en is null
      )
      select b.slug, b.titulo, b.entradilla, b.imagen_url, b.publicada_en,
             ${seccionDe} as seccion
@@ -159,6 +160,7 @@ export async function buscarEnElArchivo(
               ${plegado('e.cuerpo_html')} as c
          from entradas e
         where e.estado = 'publicada' and e.publicada_en <= now()
+          and e.borrada_en is null
           and e.slug <> all($2)
      )
      select b.slug, b.titulo, b.entradilla, b.imagen_url, b.publicada_en,

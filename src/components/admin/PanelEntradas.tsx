@@ -75,7 +75,7 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
     primero que tiene que ver es lo que dejó a medias, no las mil quinientas
     que ya publicó.
   */
-  const [vista, setVista] = useState<'todas' | 'borrador' | 'publicada'>('todas');
+  const [vista, setVista] = useState<'todas' | 'borrador' | 'publicada' | 'papelera'>('todas');
   const [vistaFijada, setVistaFijada] = useState(false);
   /* Qué entrada se está trayendo de la base para abrirla. */
   const [abriendo, setAbriendo] = useState<number | null>(null);
@@ -104,6 +104,16 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
   }, []);
   const [error, setError] = useState<string | null>(null);
 
+  /* La papelera se pide aparte al servidor: lo apartado no viaja con la lista
+     normal, así no puede colarse en ella por descuido. */
+  const [papelera, setPapelera] = useState<Entrada[] | null>(null);
+
+  const cargarPapelera = useCallback(async () => {
+    const r = await fetch('/api/admin/entradas?papelera=si');
+    const d = await r.json();
+    if (r.ok) setPapelera(d.entradas ?? []);
+  }, []);
+
   const cargar = useCallback(async () => {
     const r = await fetch('/api/admin/entradas');
     const d = await r.json();
@@ -113,12 +123,42 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
 
   useEffect(() => {
     cargar();
-  }, [cargar]);
+    cargarPapelera();
+  }, [cargar, cargarPapelera]);
+
+  const devolver = useCallback(
+    async (id: number) => {
+      await fetch(`/api/admin/entradas?id=${id}`, { method: 'PATCH' });
+      await Promise.all([cargar(), cargarPapelera()]);
+      onCambio?.();
+    },
+    [cargar, cargarPapelera, onCambio]
+  );
+
+  const borrarDelTodo = useCallback(
+    async (e: Entrada) => {
+      /* La única operación del panel sin vuelta atrás: se avisa de que también
+         se lleva el historial, que es lo que la gente no espera. */
+      const seguro = window.confirm(
+        `¿Borrar «${e.titulo}» definitivamente?\n\nSe irá también su historial de cambios. Esto no se puede deshacer.`
+      );
+      if (!seguro) return;
+      await fetch(`/api/admin/entradas?id=${e.id}&definitivo=si`, { method: 'DELETE' });
+      await cargarPapelera();
+    },
+    [cargarPapelera]
+  );
+
 
   const cuantos = useMemo(() => {
     const b = entradas?.filter((e) => e.estado === 'borrador').length ?? 0;
-    return { todas: entradas?.length ?? 0, borrador: b, publicada: (entradas?.length ?? 0) - b };
-  }, [entradas]);
+    return {
+      todas: entradas?.length ?? 0,
+      borrador: b,
+      publicada: (entradas?.length ?? 0) - b,
+      papelera: papelera?.length ?? 0,
+    };
+  }, [entradas, papelera]);
 
   /* Al cargar, si hay borradores se abre por ellos. Sólo una vez: si luego el
      editor elige otra pestaña, no se la cambiamos por debajo. */
@@ -129,14 +169,15 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
   }, [entradas, vistaFijada, cuantos.borrador]);
 
   const filtradas = useMemo(() => {
-    if (!entradas) return [];
+    const fuente = vista === 'papelera' ? papelera : entradas;
+    if (!fuente) return [];
     const q = busqueda.trim().toLowerCase();
-    return entradas.filter((e) => {
-      if (vista !== 'todas' && e.estado !== vista) return false;
+    return fuente.filter((e) => {
+      if (vista !== 'todas' && vista !== 'papelera' && e.estado !== vista) return false;
       if (!q) return true;
       return e.titulo.toLowerCase().includes(q) || e.slug.includes(q);
     });
-  }, [entradas, busqueda, vista]);
+  }, [entradas, papelera, busqueda, vista]);
 
   if (editando) {
     return (
@@ -166,6 +207,7 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
           ['borrador', 'Borradores'],
           ['publicada', 'Publicadas'],
           ['todas', 'Todas'],
+          ['papelera', 'Papelera'],
         ] as const).map(([clave, etiqueta]) => {
           const activa = vista === clave;
           return (
@@ -219,12 +261,42 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
               ? 'Ninguna entrada coincide.'
               : vista === 'borrador'
                 ? 'No hay borradores. Los que dejes a medias aparecerán aquí.'
-                : 'Todavía no hay entradas.'}
+                : vista === 'papelera'
+                  ? 'La papelera está vacía.'
+                  : 'Todavía no hay entradas.'}
           </p>
         </div>
       ) : (
         <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800">
-          {filtradas.map((entrada) => (
+          {filtradas.map((entrada) =>
+            vista === 'papelera' ? (
+              <li key={entrada.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-serif-title text-base font-bold text-zinc-500">
+                    {entrada.titulo}
+                  </span>
+                  <span className="block font-mono text-xs text-zinc-400">
+                    apartada el {new Date(entrada.borradaEn ?? '').toLocaleDateString('es-ES', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </span>
+                <button
+                  onClick={() => devolver(entrada.id)}
+                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-bold uppercase hover:border-brand-600 hover:text-brand-600 dark:border-zinc-700"
+                >
+                  Devolver
+                </button>
+                <button
+                  onClick={() => borrarDelTodo(entrada)}
+                  className="rounded-lg px-3 py-1.5 text-xs font-bold uppercase text-zinc-400 hover:text-red-600"
+                >
+                  Borrar del todo
+                </button>
+              </li>
+            ) : (
             <li key={entrada.id}>
               <button
                 onClick={() => abrir(entrada.id)}
@@ -268,7 +340,8 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
                 <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
               </button>
             </li>
-          ))}
+            )
+          )}
         </ul>
       )}
     </div>
@@ -780,7 +853,8 @@ const Historial: React.FC<{
                 Recuperar
               </button>
             </li>
-          ))}
+            )
+          )}
         </ul>
       )}
       <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">

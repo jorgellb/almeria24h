@@ -6,6 +6,8 @@ import { ensureCmsSchema } from '../../../lib/cms/schema';
 import {
   actualizarEntrada,
   borrarEntrada,
+  borrarDeVerdad,
+  restaurarEntrada,
   crearEntrada,
   listarEntradas,
   obtenerEntrada,
@@ -52,7 +54,10 @@ export const GET: APIRoute = async (context) => {
       tres segundos cada vez que alguien abría el panel. El editor sí lo
       necesita, pero lo pide de una en una por identificador, justo arriba.
     */
-    return { entradas: await listarEntradas({ sinCuerpo: true }) };
+    /* La papelera se pide aparte: lo apartado no debe asomar en la lista
+       normal ni por descuido. */
+    const enPapelera = new URL(context.request.url).searchParams.get('papelera') === 'si';
+    return { entradas: await listarEntradas({ sinCuerpo: true, enPapelera }) };
   });
 };
 
@@ -111,6 +116,25 @@ export const PUT: APIRoute = async (context) => {
   });
 };
 
+/** Devolver una entrada de la papelera. */
+export const PATCH: APIRoute = async (context) => {
+  const denegado = requireAdmin(context);
+  if (denegado) return denegado;
+
+  const id = Number(new URL(context.request.url).searchParams.get('id'));
+  if (!Number.isInteger(id)) return json({ error: 'Falta el identificador' }, 400);
+
+  return manejar(async () => {
+    await restaurarEntrada(id);
+    const entrada = await obtenerEntrada(id);
+    /* Si vuelve publicada, la portada tiene que enterarse. */
+    if (entrada?.estado === 'publicada') {
+      await pedirReconstruccion(`recuperada «${entrada.titulo}»`);
+    }
+    return { entrada };
+  });
+};
+
 export const DELETE: APIRoute = async (context) => {
   const denegado = requireAdmin(context);
   if (denegado) return denegado;
@@ -120,7 +144,14 @@ export const DELETE: APIRoute = async (context) => {
 
   return manejar(async () => {
     const previa = await obtenerEntrada(id);
-    await borrarEntrada(id);
+
+    /*
+      Definitivo sólo si se pide. Por defecto aparta a la papelera: borrar era
+      irreversible y además se llevaba el historial de la entrada por delante.
+    */
+    const definitivo = new URL(context.request.url).searchParams.get('definitivo') === 'si';
+    if (definitivo) await borrarDeVerdad(id);
+    else await borrarEntrada(id);
     if (previa?.estado === 'publicada') {
       await pedirReconstruccion(`entrada borrada «${previa.titulo}»`);
     }

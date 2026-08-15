@@ -82,6 +82,8 @@ export interface Entrada extends SeoMeta {
   imagenPie?: string | null;
   /** Qué se ve en la imagen, para quien no la ve. Ver `schema.ts`. */
   imagenAlt?: string | null;
+  /** Cuándo se apartó a la papelera. `null` si está en uso. */
+  borradaEn?: string | null;
   autor?: string | null;
   estado: EstadoEntrada;
   publicadaEn?: string | null;

@@ -12,6 +12,7 @@ interface Fila {
   imagen_url: string | null;
   imagen_pie: string | null;
   imagen_alt: string | null;
+  borrada_en: Date | null;
   autor: string | null;
   estado: EstadoEntrada;
   publicada_en: Date | null;
@@ -35,6 +36,7 @@ function aEntrada(fila: Fila): Entrada {
     imagenUrl: fila.imagen_url,
     imagenPie: fila.imagen_pie,
     imagenAlt: fila.imagen_alt,
+    borradaEn: fila.borrada_en ? fila.borrada_en.toISOString() : null,
     autor: fila.autor,
     estado: fila.estado,
     publicadaEn: fila.publicada_en ? fila.publicada_en.toISOString() : null,
@@ -53,7 +55,7 @@ function aEntrada(fila: Fila): Entrada {
     con `e.*` el cuerpo volvería a colarse la próxima vez que se añada. */
 const COLUMNAS_SIN_CUERPO = `
   e.id, e.slug, e.titulo, e.entradilla, '' as cuerpo_html, e.imagen_url,
-  e.imagen_pie, e.imagen_alt, e.autor, e.estado, e.publicada_en, e.meta_titulo,
+  e.imagen_pie, e.imagen_alt, e.borrada_en, e.autor, e.estado, e.publicada_en, e.meta_titulo,
   e.meta_descripcion, e.meta_imagen, e.canonical, e.noindex, e.creada_en,
   e.editada_en, e.relacionadas`;
 
@@ -83,6 +85,13 @@ export async function listarEntradas(opciones: {
   categoriaId?: number;
   limite?: number;
   /**
+   * Enseñar SÓLO lo que está en la papelera.
+   *
+   * Por defecto no sale nada apartado: lo borrado no debe asomar ni en la web
+   * ni en la lista del panel. La papelera es la única pantalla que lo pide.
+   */
+  enPapelera?: boolean;
+  /**
    * No traer el cuerpo del artículo.
    *
    * Para pintar un archivo de sección sólo hacen falta titular, entradilla,
@@ -95,6 +104,9 @@ export async function listarEntradas(opciones: {
 } = {}): Promise<Entrada[]> {
   const condiciones: string[] = [];
   const valores: unknown[] = [];
+
+  /* Lo apartado no sale por defecto en ningún sitio. */
+  condiciones.push(opciones.enPapelera ? 'e.borrada_en is not null' : 'e.borrada_en is null');
 
   if (opciones.soloPublicadas) {
     // Una entrada programada a futuro no debe aparecer todavía.
@@ -127,7 +139,10 @@ export async function listarEntradas(opciones: {
 }
 
 export async function obtenerEntradaPorSlug(slug: string): Promise<Entrada | null> {
-  const { rows } = await getPool().query<Fila>(`${SELECT_BASE} where e.slug = $1`, [slug]);
+  const { rows } = await getPool().query<Fila>(
+    `${SELECT_BASE} where e.slug = $1 and e.borrada_en is null`,
+    [slug]
+  );
   return rows[0] ? aEntrada(rows[0]) : null;
 }
 
@@ -276,7 +291,30 @@ export async function actualizarEntrada(id: number, datos: EntradaInput): Promis
   }
 }
 
+/**
+ * Aparta una entrada. NO la borra.
+ *
+ * Borrar era definitivo y además se llevaba su historial por delante —las
+ * versiones cuelgan con `on delete cascade`—, así que un clic de más dejaba el
+ * artículo y todas sus copias sin recuperación posible. Ahora deja de verse en
+ * la web y en los listados, y espera en la papelera.
+ */
 export async function borrarEntrada(id: number): Promise<void> {
+  await getPool().query('update entradas set borrada_en = now() where id = $1', [id]);
+}
+
+/** La devuelve de la papelera, tal como estaba. */
+export async function restaurarEntrada(id: number): Promise<void> {
+  await getPool().query('update entradas set borrada_en = null where id = $1', [id]);
+}
+
+/**
+ * Esto sí borra de verdad, y se lleva el historial.
+ *
+ * Sólo se llama desde la papelera y con una confirmación delante: es la única
+ * operación del panel que no tiene vuelta atrás.
+ */
+export async function borrarDeVerdad(id: number): Promise<void> {
   await getPool().query('delete from entradas where id = $1', [id]);
 }
 
