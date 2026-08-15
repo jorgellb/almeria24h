@@ -1,6 +1,6 @@
 import React from 'react';
 import { AD_HEIGHT, AD_WIDTH, isFilled, type AdSlot } from '../data/ads';
-import { railSlots, useAdSlots } from '../lib/adsClient';
+import { mobileOrder, railSlots, useAdSlots } from '../lib/adsClient';
 import { AdCreative } from './AdCreative';
 
 /*
@@ -32,7 +32,23 @@ const VISIBILITY: Record<AdRailProps['side'], string> = {
 export const AdRail: React.FC<AdRailProps> = ({ side }) => {
   const { slots: all, ready } = useAdSlots();
   const slots = railSlots(all, side);
-  const visible = slots.filter(isFilled);
+
+  /*
+    ENTRE 1.400 Y 1.799 EL RAÍL DERECHO ACOGE A LOS DE LA IZQUIERDA.
+
+    En esa franja —la de un portátil corriente— el raíl izquierdo no cabe, y
+    sus huecos se quedaban sin sitio donde aparecer: en la portada los recogía
+    el intercalado, pero las secciones con maqueta propia no lo llevan y ese
+    anunciante perdía todas sus impresiones ahí.
+
+    Acogerlos en el raíl que sí cabe los deja en una posición de verdad, no al
+    final de la página. Se esconden solos en cuanto su raíl aparece a los
+    1.800, así que ningún anuncio sale dos veces. Y como es CSS y no una medida
+    tomada en JavaScript, no hay parpadeo al hidratar.
+  */
+  const acogidos = side === 'right' ? railSlots(all, 'left') : [];
+
+  const visible = [...slots, ...acogidos].filter(isFilled);
 
   /*
     Mientras llega la respuesta no se reserva sitio: si al final no hay
@@ -56,33 +72,33 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
         {slots.map((slot) => (
           <AdUnit key={slot.id} slot={slot} />
         ))}
+        {acogidos.map((slot) => (
+          <div key={slot.id} className="min-[1800px]:hidden">
+            <AdUnit slot={slot} />
+          </div>
+        ))}
       </div>
     </aside>
   );
 };
 
 /**
- * El mismo anuncio, intercalado entre noticias cuando su raíl no cabe.
+ * El mismo anuncio, intercalado entre noticias cuando no cabe ningún raíl.
  *
- * El punto de corte va por hueco, no global: el raíl derecho aparece a 1400px
- * y el izquierdo a 1800px, así que entre esos dos anchos los huecos "izq-*"
- * deben seguir saliendo intercalados. Con un único corte a 1400px se quedaban
- * sin verse en ningún sitio y ese anunciante perdía todas las impresiones
- * entre 1400 y 1799px.
+ * El corte es uno solo, a 1.400, y vale para los dos lados. Antes los huecos
+ * «izq-*» se intercalaban hasta los 1.800 porque su raíl no aparecía hasta
+ * entonces; ahora, en esa franja, los acoge el raíl derecho —que sí cabe— y
+ * salen en una posición de verdad. Mantener además el intercalado los pintaría
+ * DOS VECES en la misma página.
  */
-const INLINE_VISIBILITY: Record<string, string> = {
-  izq: 'min-[1800px]:hidden',
-  der: 'min-[1400px]:hidden',
-};
+const INLINE_VISIBILITY = 'min-[1400px]:hidden';
 
 export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
   if (!slot || !isFilled(slot)) return null;
 
-  const side = slot.id.startsWith('izq') ? 'izq' : 'der';
-
   return (
     <div
-      className={`${INLINE_VISIBILITY[side]} my-8 flex flex-col items-center`}
+      className={`${INLINE_VISIBILITY} my-8 flex flex-col items-center`}
       aria-hidden="true"
     >
       <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600">
@@ -90,6 +106,42 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
       </p>
       <AdUnit slot={slot} />
     </div>
+  );
+};
+
+/**
+ * Todos los huecos intercalados, para las páginas que no montan la portada.
+ *
+ * POR QUÉ HACE FALTA. El intercalado vivía sólo dentro de `NewsPortal`, y las
+ * secciones lo usaban. Al darle maqueta propia a las nueve —Opinión,
+ * Mancomunidad, Agricultura, Turismo, Cultura, Sucesos, Noticias, Actividades
+ * y Entrevistas— esos componentes sustituyeron a `NewsPortal`, y con él se fue
+ * el intercalado sin que nadie lo notara: el raíl izquierdo no aparece hasta
+ * los 1.800 píxeles, así que entre 1.400 y 1.799 —un portátil normal— los
+ * huecos «izq-*» no se pintaban EN NINGÚN SITIO. Ese anunciante estaba pagando
+ * por unas impresiones que en las secciones no ocurrían.
+ *
+ * Sólo se ven POR DEBAJO DE 1.400, que es donde no cabe ningún raíl. De ahí
+ * hacia arriba los sirve el raíl derecho, que además acoge a los de la
+ * izquierda hasta que el suyo aparece a los 1.800. Así cada anuncio sale
+ * exactamente una vez a cualquier ancho. Al decidirlo con CSS y no midiendo la
+ * pantalla en JavaScript, no hay parpadeo ni discrepancia entre lo que pinta
+ * el servidor y lo que pinta el navegador.
+ *
+ * Van en el orden alterno de móvil —izq-1, der-1, izq-2…— para que los huecos
+ * que se ven antes en escritorio sean también los primeros aquí.
+ */
+export const AdInlineTodos: React.FC = () => {
+  const { slots } = useAdSlots();
+  const enOrden = mobileOrder(slots).filter(isFilled);
+  if (enOrden.length === 0) return null;
+
+  return (
+    <>
+      {enOrden.map((slot) => (
+        <AdInline key={slot.id} slot={slot} />
+      ))}
+    </>
   );
 };
 
