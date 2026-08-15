@@ -139,6 +139,44 @@ function leerDelNombre(nombre: string): { titulo: string; fecha: string; tipo: T
   return { titulo, fecha, tipo };
 }
 
+/**
+ * Cuánto dura el audio, preguntándoselo al navegador.
+ *
+ * El feed necesita la duración de cada episodio, y de los 563 importados sólo
+ * cincuenta la traían: el resto hubo que medirlos uno a uno sobre los ficheros
+ * del servidor. Para los que se suban de ahora en adelante no hace falta llegar
+ * a eso: el navegador ya lee la cabecera del mp3 al cargarlo, así que se le
+ * pregunta antes de enviarlo y el episodio nace con su duración puesta.
+ *
+ * Si no puede leerla —formato raro, fichero a medias— devuelve `null` y no se
+ * inventa un número: en el panel se ve un guion y se corrige a mano.
+ */
+function duracionDe(fichero: File): Promise<number | null> {
+  return new Promise((resolver) => {
+    const url = URL.createObjectURL(fichero);
+    const audio = new Audio();
+    let resuelto = false;
+
+    const acabar = (valor: number | null) => {
+      if (resuelto) return;
+      resuelto = true;
+      URL.revokeObjectURL(url);
+      resolver(valor);
+    };
+
+    audio.addEventListener('loadedmetadata', () =>
+      acabar(Number.isFinite(audio.duration) ? Math.round(audio.duration) : null)
+    );
+    audio.addEventListener('error', () => acabar(null));
+    /* Un mp3 de sesenta megas por una red lenta no puede dejar la subida
+       colgada: a los ocho segundos se sigue sin duración. */
+    setTimeout(() => acabar(null), 8000);
+
+    audio.preload = 'metadata';
+    audio.src = url;
+  });
+}
+
 const SELLO: Record<Tipo, { texto: string; clase: string }> = {
   informativo: { texto: 'Informativo', clase: 'bg-brand-600/15 text-brand-700 dark:text-brand-400' },
   agenda: { texto: 'Agenda', clase: 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400' },
@@ -211,6 +249,7 @@ export const PanelEpisodios: React.FC = () => {
         if (!subido) throw new Error(d.fallos?.[0]?.motivo ?? 'no se pudo subir');
 
         const leido = leerDelNombre(fichero.name);
+        const duracionS = await duracionDe(fichero);
         await fetch('/api/admin/episodios', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -220,6 +259,7 @@ export const PanelEpisodios: React.FC = () => {
             estado: 'borrador',
             ruta: subido.ruta,
             bytes: fichero.size,
+            duracionS,
             publicadoEn: new Date(leido.fecha).toISOString(),
           }),
         });
