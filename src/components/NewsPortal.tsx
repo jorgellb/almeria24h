@@ -9,6 +9,7 @@ import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
+import { BloqueInformativos } from './BloqueInformativos';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
 import {
@@ -558,6 +559,15 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           ))}
         </div>
       )}
+
+      {/*
+        La banda de la radio.
+
+        Va aquí y no arriba a propósito: el lector entra a la portada a ver qué
+        ha pasado, y sólo después de haberlo visto tiene sentido ofrecerle
+        oírlo. Sólo en la portada; en una sección filtrada sería ruido.
+      */}
+      {isFrontPage && <BloqueInformativos />}
 
       {/*
         Todo lo que quedaba, en orden de fecha. Se despliega de una vez: es la

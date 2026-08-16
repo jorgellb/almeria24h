@@ -26,6 +26,87 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   const [recogida, setRecogida] = useState<boolean>(false);
   const barra = useRef<HTMLDivElement | null>(null);
 
+  /*
+    DOS FUENTES EN LA MISMA BARRA: el directo y el último informativo.
+
+    La barra estaba pegada a la emisión en vivo, y quien la tiene delante es
+    justo quien quiere oír el informativo de ayer. Ahora se cambia de una a otra
+    sin salir de la página y sin perder lo que suena al navegar.
+
+    El episodio NO se pide al cargar la página. La barra sale en todas, y traer
+    ese dato en cada visita sería pagar una consulta por algo que casi nadie
+    pulsa. Se pide la primera vez que alguien toca el botón.
+  */
+  type Fuente = 'directo' | 'informativo';
+  const [fuente, setFuente] = useState<Fuente>('directo');
+  interface EmisionEnBarra {
+    id: number;
+    slug: string;
+    titulo: string;
+    tipo: string;
+    duracionS: number | null;
+    audio: string;
+  }
+  const [episodio, setEpisodio] = useState<EmisionEnBarra | null>(null);
+  const [buscandoEpisodio, setBuscandoEpisodio] = useState(false);
+  const [enSegundo, setEnSegundo] = useState(0);
+
+  const alDirecto = useCallback(() => {
+    setFuente('directo');
+    setEnSegundo(0);
+  }, []);
+
+  /*
+    Pulsar «Informativos» ENCIENDE el sonido, no sólo cambia la fuente.
+
+    Si la barra estaba parada, cambiar de fuente y quedarse en silencio deja al
+    lector delante de un botón que aparentemente no ha hecho nada. Se pide play
+    sólo cuando no había nada sonando: si ya sonaba la radio, el cambio de
+    fuente basta.
+  */
+  const arrancarSiHaceFalta = useCallback(() => {
+    if (!isPlaying) onTogglePlay();
+  }, [isPlaying, onTogglePlay]);
+
+  const alInformativo = useCallback(async () => {
+    if (episodio) {
+      setFuente('informativo');
+      arrancarSiHaceFalta();
+      return;
+    }
+    setBuscandoEpisodio(true);
+    try {
+      const r = await fetch('/api/podcast/recientes.json?n=8');
+      const d = await r.json();
+      /* El último INFORMATIVO, no la última emisión: las agendas salen el mismo
+         día y son otro programa. Si no hubiera ninguno, vale la más reciente. */
+      const lista = (d.episodios ?? []) as EmisionEnBarra[];
+      const elegido = lista.find((e) => e.tipo === 'informativo') ?? lista[0];
+      if (elegido) {
+        setEpisodio(elegido);
+        setFuente('informativo');
+        arrancarSiHaceFalta();
+      } else {
+        /* Sin episodio no se deja el botón dando vueltas: se lleva al archivo,
+           que es lo que la persona buscaba. */
+        window.location.href = '/podcast';
+      }
+    } catch {
+      window.location.href = '/podcast';
+    } finally {
+      setBuscandoEpisodio(false);
+    }
+  }, [episodio, arrancarSiHaceFalta]);
+
+  const reloj = (s: number) => {
+    if (!Number.isFinite(s) || s < 0) return '0:00';
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = Math.floor(s % 60);
+    const dd = (n: number) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${dd(m)}:${dd(r)}` : `${m}:${dd(r)}`;
+  };
+
   // El src depende del protocolo de la página, así que se fija ya en cliente.
   const [streamUrl, setStreamUrl] = useState<string>(PROXY_STREAM_PATH);
   useEffect(() => {
@@ -76,6 +157,11 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
     return () => observador.disconnect();
   }, [recogida, hasError]);
 
+  /*
+    Reproducir depende ahora de DOS cosas: de que se haya pulsado play y de qué
+    fuente está puesta. Sin `fuente` en las dependencias, cambiar de la radio al
+    informativo dejaba el elemento con la dirección nueva pero parado.
+  */
   useEffect(() => {
     if (!audioRef.current) return;
 
@@ -94,7 +180,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       audioRef.current.pause();
       setIsLoading(false);
     }
-  }, [isPlaying]);
+  }, [isPlaying, fuente, episodio]);
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
@@ -123,7 +209,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
     <>
       <audio
         ref={audioRef}
-        src={streamUrl}
+        src={fuente === 'informativo' && episodio ? episodio.audio : streamUrl}
         preload="none"
         onError={() => {
           setHasError(true);
@@ -133,6 +219,14 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
         onPlaying={() => {
           setIsLoading(false);
           setHasError(false);
+        }}
+        onTimeUpdate={(e) => {
+          if (fuente === 'informativo') setEnSegundo(e.currentTarget.currentTime);
+        }}
+        /* Terminado el informativo se vuelve al directo: es lo que espera quien
+           puso la radio, no quedarse en silencio con la barra parada. */
+        onEnded={() => {
+          if (fuente === 'informativo') alDirecto();
         }}
       />
 
@@ -219,22 +313,70 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
               )}
             </button>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 bg-brand-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded tracking-wider">
-                  <span className={`w-1.5 h-1.5 rounded-full bg-white ${isPlaying ? 'animate-pulse' : ''}`} />
-                  Directo
-                </span>
-                <span className="text-xs text-zinc-400 font-mono hidden sm:inline">
-                  {RADIO_STATION_INFO.frequency}
-                </span>
-              </div>
-              <h2 className="font-bold text-base sm:text-lg text-white truncate mt-0.5">
-                Radio Actualidad
-              </h2>
-              <p className="text-xs sm:text-sm text-zinc-400 truncate hidden sm:block">
-                {RADIO_STATION_INFO.currentShow}
-              </p>
+            <div className="min-w-0 flex-1">
+              {fuente === 'directo' ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 bg-brand-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded tracking-wider">
+                      <span className={`w-1.5 h-1.5 rounded-full bg-white ${isPlaying ? 'animate-pulse' : ''}`} />
+                      Directo
+                    </span>
+                    <span className="text-xs text-zinc-400 font-mono hidden sm:inline">
+                      {RADIO_STATION_INFO.frequency}
+                    </span>
+                  </div>
+                  <h2 className="font-bold text-base sm:text-lg text-white truncate mt-0.5">
+                    Radio Actualidad
+                  </h2>
+                  <p className="text-xs sm:text-sm text-zinc-400 truncate hidden sm:block">
+                    {RADIO_STATION_INFO.currentShow}
+                  </p>
+                </>
+              ) : (
+                episodio && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 bg-zinc-700 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded tracking-wider">
+                        Informativo
+                      </span>
+                      {/* El archivo a un toque: quien oye el último suele querer ver si hay más. */}
+                      <a
+                        href="/podcast"
+                        className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition-colors"
+                      >
+                        Ver archivo
+                      </a>
+                    </div>
+                    <h2 className="font-bold text-base sm:text-lg text-white truncate mt-0.5">
+                      <a href={`/podcast/${episodio.slug}`} className="hover:underline">
+                        {episodio.titulo}
+                      </a>
+                    </h2>
+                    {/*
+                      La barra de avance sólo tiene sentido con un episodio: el directo
+                      no tiene principio ni final que enseñar.
+                    */}
+                    <div className="mt-1 hidden sm:flex items-center gap-2">
+                      <span className="font-mono text-[11px] tabular-nums text-zinc-400">
+                        {reloj(enSegundo)}
+                      </span>
+                      <span className="relative h-1 flex-1 max-w-xs rounded-full bg-zinc-700">
+                        <span
+                          className="absolute inset-y-0 left-0 rounded-full bg-brand-500"
+                          style={{
+                            width: episodio.duracionS
+                              ? `${Math.min(100, (enSegundo / episodio.duracionS) * 100)}%`
+                              : '0%',
+                          }}
+                        />
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-zinc-500">
+                        {episodio.duracionS ? reloj(episodio.duracionS) : '--:--'}
+                      </span>
+                    </div>
+                  </>
+                )
+              )}
             </div>
           </div>
 
@@ -263,25 +405,33 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
               />
             </div>
 
-            {/*
-              EL ARCHIVO, AQUÍ.
-            
-              Es el mejor sitio de toda la web: quien tiene esta barra delante está
-              oyendo la emisora, y es exactamente quien busca el informativo de ayer.
-              La barra va además en todas las páginas, así que el archivo deja de
-              depender de que alguien se fije en una entrada de menú.
-            
-              Se llama «Informativos» y no «Podcast» porque es la palabra que usa el
-              oyente. En pantalla estrecha queda sólo el icono, que es lo que cabe.
-            */}
-            <a
-              href="/podcast"
-              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-bold px-3 py-2.5 rounded-lg transition-colors"
-              title="Archivo de informativos y agendas"
-            >
-              <Radio className="w-4 h-4" />
-              <span className="hidden md:inline">Informativos</span>
-            </a>
+              {/*
+                EL INTERRUPTOR DE FUENTE.
+
+                La barra tiene dos cosas que sonar: la emisora en directo y el último
+                informativo. Un solo botón las alterna, y el que está sonando se dice en el
+                propio botón —«Informativos» cuando suena el directo, «En directo» cuando
+                suena el informativo—, que es lo que hace falta saber para decidir si
+                pulsarlo.
+
+                El episodio se pide al servidor la PRIMERA vez que se pulsa, no al cargar
+                cada página: esta barra sale en todas y casi nadie usa esto.
+              */}
+              <button
+                onClick={fuente === 'directo' ? alInformativo : alDirecto}
+                disabled={buscandoEpisodio}
+                className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-60 text-white text-sm font-bold px-3 py-2.5 rounded-lg transition-colors"
+                title={fuente === 'directo' ? 'Oír el último informativo' : 'Volver a la emisión en directo'}
+              >
+                {buscandoEpisodio ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Radio className="w-4 h-4" />
+                )}
+                <span className="hidden md:inline">
+                  {fuente === 'directo' ? 'Informativos' : 'En directo'}
+                </span>
+              </button>
 
             <button
               onClick={onOpenStudio}
