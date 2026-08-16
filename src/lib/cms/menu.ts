@@ -34,7 +34,19 @@ export async function armarMenu(): Promise<EntradaDeMenu[] | null> {
 
     /* La portada delante y las páginas sueltas detrás: la Agenda y el Tiempo
        no son secciones del archivo, son páginas propias del sitio. */
-    return [{ id: 'todas', label: 'PORTADA', href: '/' }, ...delMenu, ...ENLACES_FIJOS];
+    /*
+      SIN «PORTADA» EN EL MENÚ.
+
+      El logotipo de la cabecera ya lleva a portada y eso lo entiende todo el
+      mundo, así que la entrada era un sitio gastado. Y gastaba el que hacía
+      falta: el menú se desborda por la derecha y «Tiempo» quedaba fuera de
+      pantalla en un portátil corriente. Quitando una entrada que no informa,
+      entra una que sí.
+
+      Las migas de pan de cada sección siguen empezando por «PORTADA», que es
+      donde esa palabra sí hace falta: ahí indica el camino de vuelta.
+    */
+    return [...delMenu, ...ENLACES_FIJOS];
   } catch (error) {
     console.error('[menú] No se pudo leer de la base:', (error as Error).message);
     return null;

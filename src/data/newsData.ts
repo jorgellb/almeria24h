@@ -151,7 +151,8 @@ export const ENLACES_FIJOS: EntradaDeMenu[] = [
  * secciones.
  */
 export const CATEGORIES: CategoryDefinition[] = [
-  { id: 'todas', label: 'PORTADA' },
+  /* Sin «Portada»: el logotipo ya lleva ahí y el menú necesita ese hueco para
+     que «Tiempo» quepa en pantalla. Igual que el menú de verdad. */
   ...CATEGORIAS_MENU.map((c) => ({ id: c.slug, label: c.nombre.toUpperCase() })),
   ...ENLACES_FIJOS.map((e) => ({ id: e.id as CategoryId, label: e.label, href: e.href })),
 ];

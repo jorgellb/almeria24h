@@ -296,7 +296,7 @@ export const PanelAjustes: React.FC = () => {
 
         <p className="text-xs text-zinc-500">
           Hace falta una clave de AEMET en la variable{' '}
-          <code className="font-mono">AEMET_API_KEY</code>. Sin ella la cabecera
+          la predicción de Open-Meteo, que no necesita clave. Sin conexión, la cabecera
           sale sólo con la fecha, sin dar error.
         </p>
       </section>
@@ -373,7 +373,7 @@ const EstadoTiempo: React.FC = () => {
 
   const EXPLICACIONES: Record<string, string> = {
     'sin-clave':
-      'La web no ve la clave. Revisa que AEMET_API_KEY esté entre las variables de entorno del servidor en Coolify.',
+      'No se pudo consultar la predicción. Open-Meteo no necesita clave, así que suele ser un corte de red puntual: vuelve a probar en un minuto.',
     'aemet-rechaza':
       'AEMET rechaza la clave. Suele ser que falta confirmar el correo con el que se activa.',
     'aemet-sin-datos':
