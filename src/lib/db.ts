@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { env } from './env';
-import { ALL_SLOTS, type AdMedia, type AdSlot, type FormatoCentral } from '../data/ads';
+import { ALL_SLOTS, type AdMedia, type AdSlot, type FormatoCentral , type DestinoEnlace } from '../data/ads';
 
 /**
  * Acceso a la base de datos.
@@ -116,6 +116,7 @@ interface AdSlotRow {
   html: string | null;
   active: boolean;
   formato: FormatoCentral | null;
+  destino: DestinoEnlace | null;
 }
 
 /**
@@ -145,6 +146,16 @@ export async function ensureSchema(): Promise<void> {
     */
     await client.query(`alter table ad_slots add column if not exists formato text`);
 
+    /*
+      Dónde se abre el enlace del banner. Se añade aparte por lo mismo que
+      `formato`: la tabla ya estaba en uso. Sin valor, vale `auto`, que es
+      decidir por la dirección —dentro del periódico aquí, fuera en pestaña
+      nueva—; así las campañas que ya estén cargadas no cambian de
+      comportamiento salvo las que apunten a una página propia, que es justo lo
+      que había que arreglar.
+    */
+    await client.query(`alter table ad_slots add column if not exists destino text`);
+
     // Sólo inserta los que falten: nunca pisa lo que ya haya configurado.
     await client.query(
       `insert into ad_slots (id, formato)
@@ -168,6 +179,7 @@ function toSlot(row: AdSlotRow, fallback: AdSlot): AdSlot {
     html: row.html ?? undefined,
     active: row.active,
     formato: row.formato ?? fallback.formato,
+    destino: row.destino ?? 'auto',
   };
 }
 
@@ -191,6 +203,7 @@ export interface SlotUpdate {
   html?: string | null;
   active?: boolean;
   formato?: FormatoCentral | null;
+  destino?: DestinoEnlace | null;
 }
 
 /** Columnas que el panel puede tocar, y cómo se serializa cada una. */
@@ -202,6 +215,7 @@ const EDITABLE: Record<keyof SlotUpdate, { column: string; cast?: string; encode
   html: { column: 'html' },
   active: { column: 'active' },
   formato: { column: 'formato' },
+  destino: { column: 'destino' },
 };
 
 /**

@@ -101,10 +101,30 @@ function sanitize(input: Record<string, unknown>): SlotUpdate {
 
   if ('href' in input) {
     const href = texto(input.href, 500);
-    if (href && !/^https?:\/\//i.test(href)) {
-      throw new Error('El enlace debe empezar por http:// o https://');
+    /*
+      SE ADMITEN TAMBIÉN LAS RUTAS DEL PROPIO SITIO.
+
+      Antes se exigía http(s) y eso dejaba fuera lo que más falta hacía: un
+      banner que lleve a una página de la casa —`/marau-9-aniversario`— no se
+      podía ni guardar. Se escribe en relativo a propósito, para que siga
+      valiendo el día que el portal cambie de dominio.
+
+      Lo que se sigue rechazando es cualquier otro esquema: `javascript:`,
+      `data:` y compañía no pintan nada en un banner y son la vía clásica para
+      colar código en una página ajena.
+    */
+    if (href && !/^https?:\/\//i.test(href) && !/^\/(?!\/)/.test(href)) {
+      throw new Error('El enlace debe empezar por http://, https:// o por «/» si es de este periódico');
     }
     patch.href = href;
+  }
+
+  if ('destino' in input) {
+    const d = String(input.destino ?? 'auto');
+    if (d !== 'auto' && d !== 'misma' && d !== 'nueva') {
+      throw new Error('Destino del enlace no reconocido');
+    }
+    patch.destino = d;
   }
 
   if ('html' in input) {

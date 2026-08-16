@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { DOMINIO } from '../../data/legal';
 import { Plus, Trash2, Save, Check, AlertCircle, Loader2, GripVertical } from 'lucide-react';
 import {
   DEFAULT_ROTATION_MS,
@@ -8,6 +9,7 @@ import {
   type AdMediaType,
   type AdSlot,
   type FormatoCentral,
+  esEnlaceInterno,
 } from '../../data/ads';
 
 const TIPOS: { value: AdMediaType; label: string; ayuda: string }[] = [
@@ -19,6 +21,12 @@ const TIPOS: { value: AdMediaType; label: string; ayuda: string }[] = [
 interface Props {
   onNoAutorizado: () => void;
 }
+
+/**
+ * ¿El enlace lleva a este periódico? Misma regla que usa la web al pintarlo, así
+ * que lo que dice el panel es exactamente lo que va a pasar.
+ */
+const esInterno = (href: string) => esEnlaceInterno(href, DOMINIO);
 
 export const PanelPublicidad: React.FC<Props> = ({ onNoAutorizado }) => {
   const [slots, setSlots] = useState<AdSlot[] | null>(null);
@@ -116,6 +124,7 @@ const SlotEditor: React.FC<{ slot: AdSlot; onSaved: () => void }> = ({ slot, onS
         patch: {
           advertiser: borrador.advertiser ?? null,
           href: borrador.href ?? null,
+          destino: borrador.destino ?? 'auto',
           media: borrador.media,
           rotationMs: borrador.rotationMs ?? null,
           html: borrador.html ?? null,
@@ -193,9 +202,57 @@ const SlotEditor: React.FC<{ slot: AdSlot; onSaved: () => void }> = ({ slot, onS
           etiqueta="Enlace al pulsar"
           value={borrador.href ?? ''}
           onChange={(v) => cambiar({ href: v || undefined })}
-          placeholder="https://cliente.es"
+          placeholder="https://cliente.es  ·  /marau-9-aniversario"
         />
       </div>
+
+      {/*
+        DÓNDE SE ABRE EL ENLACE.
+
+        Sólo aparece si hay enlace: sin él la pregunta no significa nada.
+
+        «Automático» es lo correcto casi siempre y por eso es lo de fábrica: si el
+        enlace lleva a este periódico se abre aquí, y si se va fuera, en pestaña
+        nueva. Los otros dos están para el caso raro en que haga falta forzarlo, no
+        para tener que elegir cada vez.
+      */}
+      {borrador.href && (
+        <div className="space-y-2">
+          <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+            Al pulsar, abrir
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {([
+              { id: 'auto', texto: 'Automático' },
+              { id: 'misma', texto: 'En esta ventana' },
+              { id: 'nueva', texto: 'En pestaña nueva' },
+            ] as const).map((d) => (
+              <button
+                key={d.id}
+                onClick={() => cambiar({ destino: d.id })}
+                className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                  (borrador.destino ?? 'auto') === d.id
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400'
+                }`}
+              >
+                {d.texto}
+              </button>
+            ))}
+          </div>
+          {/* Se dice lo que va a pasar con ESTE enlace, no la regla en abstracto:
+              es lo que despeja la duda sin tener que probarlo. */}
+          <p className="text-[11px] text-zinc-500">
+            {(borrador.destino ?? 'auto') === 'auto'
+              ? esEnlaceInterno(borrador.href, DOMINIO)
+                ? 'Es una dirección de este periódico: se abrirá en esta misma ventana.'
+                : 'Lleva fuera del periódico: se abrirá en una pestaña nueva.'
+              : borrador.destino === 'misma'
+                ? 'Se abrirá siempre en esta ventana, apunte a donde apunte.'
+                : 'Se abrirá siempre en una pestaña nueva, apunte a donde apunte.'}
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">

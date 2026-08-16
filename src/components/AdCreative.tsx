@@ -3,10 +3,12 @@ import {
   AD_HEIGHT,
   AD_WIDTH,
   rotationSpeed,
+  seAbreAqui,
   youtubeId,
   type AdMedia,
   type AdSlot,
 } from '../data/ads';
+import { DOMINIO } from '../data/legal';
 
 /**
  * Pinta las piezas de un hueco: una imagen, un vídeo, o varias rotando.
@@ -96,11 +98,30 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
 
   if (!slot.href) return body;
 
+  /*
+    DÓNDE SE ABRE, y por qué no es siempre en pestaña nueva.
+
+    Un banner que lleva fuera del periódico sí debe abrirse aparte: el lector
+    estaba leyendo algo y no hay que sacarlo de ahí. Pero varios banners llevan a
+    páginas de la propia casa —el aniversario de Maraú, sin ir más lejos—, y para
+    eso una pestaña nueva sobra: deja dos pestañas del mismo sitio abiertas y
+    rompe el botón de volver.
+
+    Por defecto lo decide la dirección. El panel puede forzarlo si hace falta.
+  */
+  const aqui = seAbreAqui(slot.destino, slot.href, DOMINIO);
+
   return (
     <a
       href={slot.href}
-      target={slot.sameTab ? undefined : '_blank'}
-      rel="noopener noreferrer sponsored"
+      target={aqui ? undefined : '_blank'}
+      /*
+        `sponsored` marca el enlace como publicidad, que es lo correcto de cara a
+        Google. `noopener noreferrer` sólo tiene sentido saliendo fuera: en una
+        página propia, `noreferrer` nos borraría a nosotros mismos del referente
+        y las estadísticas dirían que la visita llegó de la nada.
+      */
+      rel={aqui ? 'sponsored' : 'noopener noreferrer sponsored'}
       className="block w-full h-full"
       aria-label={slot.advertiser ? `Publicidad: ${slot.advertiser}` : 'Publicidad'}
     >

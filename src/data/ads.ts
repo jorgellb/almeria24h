@@ -85,6 +85,38 @@ export function youtubeId(input: string): string | null {
   return null;
 }
 
+export type DestinoEnlace = 'auto' | 'misma' | 'nueva';
+
+/**
+ * ¿Esta dirección lleva a nuestro propio sitio?
+ *
+ * Cuenta como interna la que empieza por `/` —que es como se escriben aquí— y
+ * la absoluta que apunte a este dominio. Lo que no se pueda interpretar se trata
+ * como externa, que es la opción prudente: abrir fuera de más nunca rompe nada,
+ * y abrir dentro algo ajeno sí.
+ */
+export function esEnlaceInterno(href: string, dominio: string): boolean {
+  const limpio = href.trim();
+  if (!limpio) return false;
+  if (limpio.startsWith('/') && !limpio.startsWith('//')) return true;
+  try {
+    return new URL(limpio).hostname.replace(/^www\./, '') === dominio.replace(/^www\./, '');
+  } catch {
+    return false;
+  }
+}
+
+/** Si al final se abre aquí o en otra pestaña, resuelto. */
+export function seAbreAqui(
+  destino: DestinoEnlace | undefined,
+  href: string,
+  dominio: string
+): boolean {
+  if (destino === 'misma') return true;
+  if (destino === 'nueva') return false;
+  return esEnlaceInterno(href, dominio);
+}
+
 export interface AdSlot {
   /** Identificador estable del hueco: se usa para vender y para medir. */
   id: string;
@@ -94,8 +126,20 @@ export interface AdSlot {
   advertiser?: string;
   /** Destino del anuncio. */
   href?: string;
-  /** Se abre en pestaña nueva salvo que se diga lo contrario. */
-  sameTab?: boolean;
+  /**
+   * Dónde se abre el enlace.
+   *
+   *   `auto`   — lo decide la propia dirección: si apunta a este periódico se
+   *              abre aquí; si se va fuera, en pestaña nueva. Es lo que hay que
+   *              hacer casi siempre y por eso es lo de fábrica.
+   *   `misma`  — siempre en esta ventana.
+   *   `nueva`  — siempre en pestaña nueva.
+   *
+   * La distinción importa: mandar a un lector a una pestaña nueva para llevarlo
+   * a otra página del propio periódico le deja dos pestañas abiertas del mismo
+   * sitio y le rompe el botón de volver.
+   */
+  destino?: DestinoEnlace;
   /**
    * Piezas del hueco. Con una se muestra fija; con varias van pasando.
    * Pueden mezclarse imágenes y vídeos en el mismo carrusel.
