@@ -9,10 +9,10 @@ import { duracionItunes } from '../../lib/podcastFeed';
 /*
   El archivo del podcast.
 
-  Aquí sí van los 563, no los cincuenta del feed: el feed se limita porque
-  publicar centenares de guid de golpe puede desatar avisos en las plataformas,
-  pero una página web no avisa a nadie. Este es el sitio donde el archivo
-  completo se puede consultar sin molestar.
+  Aquí van los 563, no los cincuenta del feed: el feed se limita porque publicar
+  centenares de guid de golpe puede desatar avisos en las plataformas, pero una
+  página web no avisa a nadie. Éste es el sitio donde el archivo completo se
+  puede consultar sin molestar.
 */
 export const prerender = false;
 
@@ -24,29 +24,45 @@ const MESES = [
 ];
 
 /* Agrupados por mes, que es como se archiva un informativo diario. */
-const porMes = new Map<string, { anio: number; mes: number; lista: typeof episodios }>();
+interface Mes {
+  clave: string;
+  anio: number;
+  mes: number;
+  lista: typeof episodios;
+}
+const porMes = new Map<string, Mes>();
 for (const e of episodios) {
   const f = e.publicadoEn ? new Date(e.publicadoEn) : null;
   const anio = f ? f.getFullYear() : 0;
   const mes = f ? f.getMonth() + 1 : 0;
-  const clave = `${anio}-${mes}`;
-  if (!porMes.has(clave)) porMes.set(clave, { anio, mes, lista: [] });
+  const clave = `${anio}-${String(mes).padStart(2, '0')}`;
+  if (!porMes.has(clave)) porMes.set(clave, { clave, anio, mes, lista: [] });
   porMes.get(clave)!.lista.push(e);
 }
 const meses = [...porMes.values()].sort((a, b) => b.anio - a.anio || b.mes - a.mes);
 
-const horas = Math.round(
-  episodios.reduce((t, e) => t + (e.duracionS ?? 0), 0) / 3600
-);
+/* Los años, para el índice de arriba. */
+const anios = [...new Set(meses.map((m) => m.anio))].filter((a) => a > 0);
+
+const segundos = episodios.reduce((t, e) => t + (e.duracionS ?? 0), 0);
+const horas = Math.round(segundos / 3600);
+const informativos = episodios.filter((e) => e.tipo === 'informativo').length;
+const agendas = episodios.filter((e) => e.tipo === 'agenda').length;
+
+const primera = episodios[episodios.length - 1]?.publicadoEn;
+const desde = primera
+  ? new Date(primera).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
+  : '';
+
+const abre = episodios[0];
 
 const dia = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit' }) : '--';
 
-const SELLO: Record<string, string> = {
-  informativo: 'text-brand-600 dark:text-brand-500',
-  agenda: 'text-emerald-700 dark:text-emerald-400',
-  otro: 'text-zinc-500',
-};
+const fechaLarga = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+    : '';
 
 const NOMBRE: Record<string, string> = {
   informativo: 'Informativo',
@@ -86,55 +102,166 @@ Astro.response.headers.set(
         <span class="font-bold text-brand-600 dark:text-brand-500">PODCAST</span>
       </nav>
 
-      <header class="border-b-2 border-zinc-950 pb-6 dark:border-zinc-100">
-        <p class="font-mono text-[11px] uppercase tracking-[0.22em] text-brand-600 dark:text-brand-500">
-          Radio Actualidad · 105.6 FM
-        </p>
-        <h1 class="mt-2 font-serif-title text-4xl font-black leading-none sm:text-5xl">
-          El archivo sonoro
-        </h1>
-        <p class="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-zinc-700 dark:text-zinc-400">
-          {episodios.length} emisiones, {horas} horas de informativos y agendas del Levante
-          almeriense. Se puede escuchar aquí o <a
-            href="/feed/podcast/"
-            class="underline hover:text-brand-600">suscribirse al podcast</a>.
-        </p>
+      {/*
+        LA CABECERA ES UNA PORTADA, no un título suelto.
+
+        Antes la página abría con un encabezado y caía directamente en quince
+        rejillas iguales de titulares: no había dónde posar la vista ni manera
+        de saber qué había dentro. Ahora abre con la última emisión —que es a lo
+        que viene la mayoría— y con las cifras del archivo, que son verdad y se
+        calculan aquí mismo.
+      */}
+      <header class="overflow-hidden rounded-2xl border border-white/10 bg-[#04101f] text-white">
+        <div class="grid gap-px bg-white/10 md:grid-cols-[1.2fr_1fr]">
+          <div class="bg-gradient-to-br from-[#0a1f3d] to-[#04101f] p-6 sm:p-8">
+            <p class="font-mono text-[11px] uppercase tracking-[0.22em] text-brand-400">
+              Radio Actualidad · 105.6 FM
+            </p>
+            <h1 class="mt-2 font-serif-title text-4xl font-black leading-none sm:text-5xl">
+              El archivo sonoro
+            </h1>
+            <p class="mt-4 max-w-md font-news-body text-sm leading-relaxed text-zinc-300">
+              Todos los informativos y agendas emitidos desde {desde}. Se pueden
+              escuchar aquí o <a href="/feed/podcast/" class="underline hover:text-white"
+              >seguir el podcast</a> en Spotify, Apple o cualquier aplicación.
+            </p>
+          </div>
+
+          {abre && (
+            <a
+              href={`/podcast/${abre.slug}`}
+              class="group flex flex-col justify-center bg-[#061529] p-6 transition-colors hover:bg-[#08203c] sm:p-8"
+            >
+              <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-brand-400">
+                Lo último
+              </span>
+              <span class="mt-2 block font-serif-title text-xl font-bold leading-tight transition-colors group-hover:text-brand-400 sm:text-2xl">
+                {abre.titulo}
+              </span>
+              <span class="mt-2 font-mono text-[11px] text-zinc-400 first-letter:uppercase">
+                {fechaLarga(abre.publicadoEn)}
+                {abre.duracionS && <span class="ml-2 text-zinc-500">{duracionItunes(abre.duracionS)}</span>}
+              </span>
+            </a>
+          )}
+        </div>
+
+        {/* Las cifras, contadas de verdad sobre lo que hay publicado. */}
+        <dl class="grid grid-cols-2 divide-x divide-white/10 border-t border-white/10 sm:grid-cols-4">
+          {[
+            { n: episodios.length, q: 'emisiones' },
+            { n: horas, q: 'horas' },
+            { n: informativos, q: 'informativos' },
+            { n: agendas, q: 'agendas' },
+          ].map((c) => (
+            <div class="px-4 py-3 text-center">
+              <dt class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">{c.q}</dt>
+              <dd class="font-serif-title text-2xl font-black tabular-nums">{c.n}</dd>
+            </div>
+          ))}
+        </dl>
       </header>
 
-      {meses.map((m) => (
-        <section class="border-b border-zinc-300/70 py-6 dark:border-zinc-800">
-          <h2 class="mb-3 flex items-baseline gap-2.5">
-            <span class="font-serif-title text-xl font-black capitalize">
-              {m.anio === 0 ? 'Sin fecha' : `${MESES[m.mes - 1]} ${m.anio}`}
-            </span>
-            <span class="font-mono text-[11px] tabular-nums text-zinc-500">{m.lista.length}</span>
-          </h2>
+      {/*
+        EL ÍNDICE Y EL FILTRO.
 
-          <ul class="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-            {m.lista.map((e) => (
-              <li>
-                <a
-                  href={`/podcast/${e.slug}`}
-                  class="group flex items-baseline gap-2.5 border-b border-transparent py-1.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
-                >
-                  <span class="w-6 shrink-0 font-mono text-xs tabular-nums text-zinc-400">
-                    {dia(e.publicadoEn)}
-                  </span>
-                  <span class={`shrink-0 font-mono text-[10px] uppercase tracking-wide ${SELLO[e.tipo]}`}>
-                    {NOMBRE[e.tipo]}
-                  </span>
-                  <span class="min-w-0 flex-1 truncate font-news-body text-sm group-hover:text-brand-600">
-                    {e.titulo}
-                  </span>
-                  <span class="shrink-0 font-mono text-[10px] tabular-nums text-zinc-400">
-                    {duracionItunes(e.duracionS) ?? ''}
-                  </span>
-                </a>
-              </li>
+        Quince meses de archivo son quince pantallas de desplazamiento. El
+        índice lleva al mes; el filtro separa los dos programas, que es la
+        pregunta que de verdad se hace quien busca —«el informativo del martes»,
+        no «lo que se emitió el martes»—.
+
+        Todo pasa en el navegador sobre la lista ya pintada: no se pide nada al
+        servidor y funciona igual con el sitio a medio cargar.
+      */}
+      <div id="mando" class="sticky top-0 z-20 -mx-4 mt-8 border-b border-zinc-300/70 bg-[var(--fondo-papel,#faf8f4)]/95 px-4 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div class="flex items-center gap-1.5" role="group" aria-label="Filtrar por programa">
+            {[
+              { id: 'todos', texto: 'Todos' },
+              { id: 'informativo', texto: 'Informativos' },
+              { id: 'agenda', texto: 'Agendas' },
+            ].map((f) => (
+              <button
+                type="button"
+                data-filtro={f.id}
+                class="rounded-full px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors data-[activo]:bg-zinc-900 data-[activo]:text-white dark:data-[activo]:bg-zinc-100 dark:data-[activo]:text-zinc-900 bg-zinc-200/70 text-zinc-600 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-400"
+              >
+                {f.texto}
+              </button>
             ))}
-          </ul>
-        </section>
-      ))}
+          </div>
+
+          <nav class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="Ir a un año">
+            {anios.map((a) => (
+              <a
+                href={`#anio-${a}`}
+                class="shrink-0 rounded-full px-2.5 py-1.5 font-mono text-[11px] font-bold tabular-nums text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              >
+                {a}
+              </a>
+            ))}
+          </nav>
+
+          <span id="cuenta" class="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
+            {episodios.length} emisiones
+          </span>
+        </div>
+      </div>
+
+      <div id="archivo">
+        {meses.map((m, i) => (
+          <section
+            id={`mes-${m.clave}`}
+            data-mes
+            class="border-b border-zinc-300/70 py-6 dark:border-zinc-800"
+          >
+            {/* El ancla del año va en el primer mes que lo estrena. */}
+            {(i === 0 || meses[i - 1].anio !== m.anio) && (
+              <span id={`anio-${m.anio}`} class="block scroll-mt-24"></span>
+            )}
+
+            <h2 class="mb-3 flex items-baseline gap-2.5">
+              <span class="font-serif-title text-xl font-black capitalize">
+                {m.anio === 0 ? 'Sin fecha' : MESES[m.mes - 1]}
+              </span>
+              <span class="font-mono text-sm tabular-nums text-zinc-400">{m.anio || ''}</span>
+              <span data-cuenta-mes class="ml-auto font-mono text-[11px] tabular-nums text-zinc-500">
+                {m.lista.length}
+              </span>
+            </h2>
+
+            <ul class="grid gap-x-8 gap-y-0.5 sm:grid-cols-2 lg:grid-cols-3">
+              {m.lista.map((e) => (
+                <li data-tipo={e.tipo}>
+                  <a
+                    href={`/podcast/${e.slug}`}
+                    class="group flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60"
+                  >
+                    <span class="w-6 shrink-0 font-mono text-xs tabular-nums text-zinc-400">
+                      {dia(e.publicadoEn)}
+                    </span>
+                    {/* Una pastilla de color en vez de una palabra: se distingue
+                        de un vistazo y no compite con el titular. */}
+                    <span
+                      class:list={[
+                        'h-4 w-1 shrink-0 rounded-full',
+                        e.tipo === 'agenda' ? 'bg-emerald-500' : e.tipo === 'informativo' ? 'bg-brand-600' : 'bg-zinc-400',
+                      ]}
+                      title={NOMBRE[e.tipo]}
+                    ></span>
+                    <span class="min-w-0 flex-1 truncate font-news-body text-sm group-hover:text-brand-600">
+                      {e.titulo}
+                    </span>
+                    <span class="shrink-0 font-mono text-[10px] tabular-nums text-zinc-400">
+                      {duracionItunes(e.duracionS) ?? ''}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
 
     <AdRail side="right" client:idle />
@@ -142,3 +269,56 @@ Astro.response.headers.set(
 
   <Footer />
 </Layout>
+
+<script is:inline>
+  (() => {
+    /*
+      El filtro por programa.
+
+      Se hace escondiendo elementos de la lista que ya está pintada, no pidiendo
+      otra al servidor: son 563 y ya están aquí. Además de las piezas se ocultan
+      los MESES que se quedan vacíos —si no, quedaban cabeceras de mes sin nada
+      debajo— y se recalculan los recuentos, porque un número que no cuadra con
+      lo que se ve delante es peor que no ponerlo.
+    */
+    const montar = () => {
+      const mando = document.getElementById('mando');
+      const archivo = document.getElementById('archivo');
+      if (!mando || !archivo) return;
+
+      const botones = mando.querySelectorAll('[data-filtro]');
+      const cuenta = document.getElementById('cuenta');
+
+      const aplicar = (filtro) => {
+        let visibles = 0;
+
+        archivo.querySelectorAll('[data-mes]').forEach((mes) => {
+          let enEsteMes = 0;
+          mes.querySelectorAll('li[data-tipo]').forEach((li) => {
+            const vale = filtro === 'todos' || li.dataset.tipo === filtro;
+            li.hidden = !vale;
+            if (vale) enEsteMes += 1;
+          });
+          mes.hidden = enEsteMes === 0;
+          const n = mes.querySelector('[data-cuenta-mes]');
+          if (n) n.textContent = String(enEsteMes);
+          visibles += enEsteMes;
+        });
+
+        if (cuenta) cuenta.textContent = `${visibles} ${visibles === 1 ? 'emisión' : 'emisiones'}`;
+
+        botones.forEach((b) => {
+          if (b.dataset.filtro === filtro) b.setAttribute('data-activo', '');
+          else b.removeAttribute('data-activo');
+        });
+      };
+
+      botones.forEach((b) => b.addEventListener('click', () => aplicar(b.dataset.filtro)));
+      aplicar('todos');
+    };
+
+    /* Vale igual al cargar y al llegar navegando sin recarga. */
+    document.addEventListener('astro:page-load', montar);
+    if (document.readyState !== 'loading') montar();
+  })();
+</script>
