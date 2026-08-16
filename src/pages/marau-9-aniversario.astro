@@ -91,6 +91,9 @@ function primeraFrase(texto: string, tope = 165): string {
   return punto > 60 ? corte.slice(0, punto + 1) : `${corte.trimEnd()}…`;
 }
 
+/** Los años que se celebran. Está en la dirección de la página y en el banner. */
+const ANIVERSARIO = 9;
+
 const RESPALDO = '/img/placeholder-almeria.svg';
 const hayFoto = (u?: string | null) => Boolean(u) && u !== RESPALDO;
 
@@ -168,6 +171,30 @@ Astro.response.headers.set(
       </div>
     </header>
 
+    {/*
+      La franja de datos.
+
+      El año de arranque NO está escrito a mano: sale del año del reportaje menos
+      los nueve años que cumple. Así, si esta página se reaprovecha para el
+      décimo aniversario, la cuenta sigue saliendo sola en vez de quedarse
+      diciendo una fecha vieja.
+    */}
+    <section class="border-t border-white/10 bg-[#031a24]">
+      <dl class="mx-auto grid max-w-5xl grid-cols-2 divide-x divide-white/10 px-4 sm:grid-cols-4">
+        {[
+          { q: 'Años', n: String(ANIVERSARIO) },
+          { q: 'Desde', n: reportaje ? String(new Date(reportaje.publishedAt).getFullYear() - ANIVERSARIO) : '—' },
+          { q: 'Dónde', n: 'Vera' },
+          { q: 'Voces', n: String(voces.length) },
+        ].map((c) => (
+          <div class="px-4 py-5 text-center">
+            <dt class="font-mono text-[10px] uppercase tracking-[0.22em] text-white/35">{c.q}</dt>
+            <dd class="mt-1 font-serif-title text-3xl font-black tabular-nums text-[#5fd4d8]">{c.n}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
     {/* ---------- el reportaje ---------- */}
     {reportaje && (
       <section class="border-t border-white/10">
@@ -205,48 +232,57 @@ Astro.response.headers.set(
             </span>
           </h2>
 
+          {/*
+            LA CARA VA ARRIBA, ANTES QUE LA CITA.
+
+            Antes la tarjeta abría con la comilla y dejaba el retrato pequeño al
+            pie, de firma. En una página de testimonios eso está del revés:
+            saber QUIÉN habla cambia cómo se lee lo que dice, así que el nombre y
+            la cara van primero y la cita después, con sitio para respirar.
+          */}
           <ul class="mt-8 grid gap-6 sm:grid-cols-2">
             {voces.map((v) => (
               <li>
                 <a
                   href={v.href}
-                  class="group flex h-full flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors hover:border-[#5fd4d8]/40 hover:bg-white/[0.06]"
+                  class="group flex h-full flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors hover:border-[#5fd4d8]/40 hover:bg-white/[0.06] sm:p-7"
                 >
-                  {/*
-                    La comilla como pieza de maqueta, no como carácter suelto:
-                    en una página de citas es lo que ordena la lectura.
-                  */}
-                  <span
-                    aria-hidden="true"
-                    class="font-serif-title text-5xl leading-none text-[#5fd4d8]/35"
-                  >“</span>
-
-                  <blockquote class="mt-2 flex-1 font-serif-title text-xl font-bold leading-snug transition-colors group-hover:text-[#5fd4d8]">
-                    {v.cita}
-                  </blockquote>
-
-                  <div class="mt-5 flex items-center gap-4 border-t border-white/10 pt-5">
+                  <div class="flex items-center gap-4">
                     {hayFoto(v.foto) && (
                       <img
                         src={v.foto}
                         alt=""
                         loading="lazy"
-                        width="64"
-                        height="64"
-                        class="h-16 w-16 shrink-0 rounded-full object-cover object-[center_25%] ring-2 ring-[#5fd4d8]/40"
+                        width="80"
+                        height="80"
+                        class="h-20 w-20 shrink-0 rounded-full object-cover object-[center_25%] ring-2 ring-[#5fd4d8]/50 transition-transform duration-500 group-hover:scale-105"
                       />
                     )}
                     <div class="min-w-0">
-                      <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-white">
+                      <p class="font-mono text-[12px] font-bold uppercase tracking-[0.14em] text-white">
                         {v.nombre}
                       </p>
                       {v.entradilla && (
-                        <p class="mt-0.5 line-clamp-2 font-news-body text-xs leading-snug text-white/45">
-                          {primeraFrase(v.entradilla, 120)}
+                        <p class="mt-1 line-clamp-2 font-news-body text-xs leading-snug text-white/45">
+                          {primeraFrase(v.entradilla, 110)}
                         </p>
                       )}
                     </div>
                   </div>
+
+                  <blockquote class="relative mt-6 flex-1 border-l-2 border-[#5fd4d8]/35 pl-5 font-serif-title text-xl font-bold leading-snug transition-colors group-hover:text-[#5fd4d8] sm:text-[1.35rem]">
+                    {/* La comilla, volada sobre el filete: marca dónde empieza la
+                        cita sin robarle una línea al texto. */}
+                    <span
+                      aria-hidden="true"
+                      class="absolute -left-1 -top-6 font-serif-title text-5xl leading-none text-[#5fd4d8]/30"
+                    >“</span>
+                    {v.cita}
+                  </blockquote>
+
+                  <span class="mt-5 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-white/40 transition-colors group-hover:text-[#5fd4d8]">
+                    Leer la entrevista →
+                  </span>
                 </a>
               </li>
             ))}
