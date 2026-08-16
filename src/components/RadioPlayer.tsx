@@ -263,6 +263,26 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
               />
             </div>
 
+            {/*
+              EL ARCHIVO, AQUÍ.
+            
+              Es el mejor sitio de toda la web: quien tiene esta barra delante está
+              oyendo la emisora, y es exactamente quien busca el informativo de ayer.
+              La barra va además en todas las páginas, así que el archivo deja de
+              depender de que alguien se fije en una entrada de menú.
+            
+              Se llama «Informativos» y no «Podcast» porque es la palabra que usa el
+              oyente. En pantalla estrecha queda sólo el icono, que es lo que cabe.
+            */}
+            <a
+              href="/podcast"
+              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-bold px-3 py-2.5 rounded-lg transition-colors"
+              title="Archivo de informativos y agendas"
+            >
+              <Radio className="w-4 h-4" />
+              <span className="hidden md:inline">Informativos</span>
+            </a>
+
             <button
               onClick={onOpenStudio}
               className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-bold px-3 py-2.5 rounded-lg transition-colors"

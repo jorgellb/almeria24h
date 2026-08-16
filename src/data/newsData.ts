@@ -133,6 +133,13 @@ export interface EntradaDeMenu {
 export const ENLACES_FIJOS: EntradaDeMenu[] = [
   { id: 'agenda', label: 'AGENDA', href: '/agenda' },
   { id: 'tiempo', label: 'TIEMPO', href: '/tiempo' },
+  /*
+    Se llama INFORMATIVOS y no «Podcast» a propósito. Un vecino de la comarca
+    busca el informativo de ayer, no un podcast; la palabra que usa la gente es
+    la que tiene que estar en el menú. La dirección sí es /podcast, que es la
+    que entienden las plataformas y los buscadores.
+  */
+  { id: 'informativos', label: 'INFORMATIVOS', href: '/podcast' },
 ];
 
 /**

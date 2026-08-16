@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getNews } from '../lib/news';
 import { listarCategorias } from '../lib/cms/categorias';
 import { listarEntradas } from '../lib/cms/entradas';
+import { episodiosPublicos } from '../lib/cms/episodios';
 import { ensureCmsSchema } from '../lib/cms/schema';
 import { PAGINAS_LEGALES } from '../data/legal';
 
@@ -36,11 +37,13 @@ export const GET: APIRoute = async ({ site }) => {
   */
   let secciones: { slug: string }[] = [];
   let entradas: { slug: string; publicadaEn?: string | null; editadaEn?: string }[] = [];
+  let episodios: { slug: string; publicadoEn: string | null }[] = [];
   try {
     await ensureCmsSchema();
-    [secciones, entradas] = await Promise.all([
+    [secciones, entradas, episodios] = await Promise.all([
       listarCategorias(true),
       listarEntradas({ soloPublicadas: true, limite: 200 }),
+      episodiosPublicos(),
     ]);
   } catch (error) {
     console.warn('[sitemap] Sin datos del gestor:', (error as Error).message);
@@ -69,6 +72,21 @@ export const GET: APIRoute = async ({ site }) => {
       lastmod: ahora,
       changefreq: 'daily',
       priority: '0.6',
+    })),
+
+    /*
+      El archivo sonoro. Son 563 fichas con transcripción cero pero con título,
+      fecha y audio propio, y hasta ahora no había manera de llegar a ellas
+      desde fuera: ni enlace ni sitemap. Van con prioridad media y cambio anual
+      porque un informativo emitido no se vuelve a tocar.
+    */
+    { loc: new URL('/podcast', base).href, changefreq: 'daily', priority: '0.7' },
+
+    ...episodios.map((e) => ({
+      loc: new URL(`/podcast/${e.slug}`, base).href,
+      lastmod: e.publicadoEn ?? ahora,
+      changefreq: 'yearly',
+      priority: '0.5',
     })),
 
     { loc: new URL('/contacto', base).href, changefreq: 'yearly', priority: '0.4' },

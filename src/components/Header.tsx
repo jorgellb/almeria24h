@@ -81,6 +81,27 @@ export const Header: React.FC<HeaderProps> = ({
   const [isDark, setIsDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  /* ¿Sobra menú por la derecha? Lo dice el propio carril, no una suposición. */
+  const carril = useRef<HTMLDivElement>(null);
+  const [desbordado, setDesbordado] = useState(false);
+
+  useEffect(() => {
+    const c = carril.current;
+    if (!c) return;
+    const mirar = () => setDesbordado(c.scrollWidth > c.clientWidth + 4);
+    mirar();
+    /* Un `ResizeObserver` en vez de depender de la lista de secciones: así
+       vale igual cuando cambia el ancho de la ventana que cuando el menú se
+       rellena más tarde, sin tener que acertar con las dependencias. */
+    const ojo = new ResizeObserver(mirar);
+    ojo.observe(c);
+    window.addEventListener('resize', mirar);
+    return () => {
+      ojo.disconnect();
+      window.removeEventListener('resize', mirar);
+    };
+  }, []);
+
   /*
     El estado de la radio se lee del almacén compartido y no llega por props:
     así la cabecera funciona igual colgada de la portada que suelta en una
@@ -265,7 +286,28 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="truncate max-w-[9rem]">{etiquetaActiva}</span>
           </button>
 
-          <div className="hidden md:flex items-center overflow-x-auto no-scrollbar min-w-0 flex-1 text-sm font-bold uppercase tracking-wider">
+          {/*
+            EL MENÚ SE DESBORDA Y NADIE LO SABÍA.
+
+            Lleva `overflow-x-auto no-scrollbar`, así que las últimas entradas siguen
+            ahí pero hay que arrastrar para verlas y no había NINGUNA señal de que
+            existieran: en un portátil de 1.440 px, «Tiempo» se perdía sin más.
+
+            El degradado del borde derecho es esa señal, y sólo sale cuando de verdad
+            sobra menú: si cupiera entero, un degradado fijo sería una mancha sin
+            motivo. Por eso se mide en el navegador, al montar y al redimensionar.
+          */}
+          <div className="relative hidden min-w-0 flex-1 md:block">
+            {desbordado && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-14 bg-gradient-to-l from-zinc-950 to-transparent"
+              />
+            )}
+            <div
+              ref={carril}
+              className="flex items-center overflow-x-auto no-scrollbar text-sm font-bold uppercase tracking-wider"
+            >
             {secciones.map((seccion) => (
                 <a
                   key={seccion.id}
@@ -277,6 +319,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </a>
               )
             )}
+          </div>
           </div>
 
           <div className="ml-auto md:ml-0 shrink-0">
