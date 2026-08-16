@@ -618,3 +618,46 @@
 @media (prefers-reduced-motion: reduce) {
   .aguja-viva { animation: none !important; }
 }
+
+/*
+  La radio antigua de la portada.
+
+  TODO LO QUE SE MUEVE ES ESTADO, NO MEDIDA. Un receptor de válvulas encendido
+  tiene la bombilla del dial caliente y el «ojo mágico» abierto; eso es lo que se
+  anima. Nada de esto sube o baja con el sonido, porque de un `stream` remoto no
+  se puede leer el volumen sin meter el audio en Web Audio y arriesgarse a
+  cortarlo. Apagada la radio, el aparato está quieto y oscuro.
+
+  Fuera de toda @layer, como el resto de animaciones propias: Tailwind mete sus
+  utilidades en una capa y una regla sin capa gana sin pelear por especificidad.
+*/
+
+/* La bombilla del dial: el filamento de una lámpara nunca está del todo fijo. */
+@keyframes radio-luz {
+  0%, 100% { opacity: 0.88; }
+  40%      { opacity: 1; }
+  70%      { opacity: 0.94; }
+}
+
+/* El ojo mágico, que se abre y se cierra despacio al sintonizar. */
+@keyframes radio-ojo {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.75; }
+  50%      { transform: scaleY(1);    opacity: 1; }
+}
+
+/* El resplandor de la aguja sobre el cristal del dial. */
+@keyframes radio-aguja {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+
+/* El temblor mínimo del cono del altavoz cuando el aparato está en marcha. No
+   dice CUÁNTO suena: dice que está sonando. */
+@keyframes radio-cono {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.012); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radio-antigua * { animation: none !important; }
+}

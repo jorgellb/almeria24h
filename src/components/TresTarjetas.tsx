@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Pause, ArrowRight, Train } from 'lucide-react';
+import { Play, ArrowRight, Train } from 'lucide-react';
 import { useRadio, toggleRadio } from '../lib/radioStore';
-import { RADIO_STATION_INFO } from '../data/newsData';
+import { RadioAntigua } from './RadioAntigua';
 
 /**
  * La fila de tres, entre la apertura de portada y los bloques de sección.
@@ -193,84 +193,6 @@ const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number }> = (
 /* 3. La radio en directo                                              */
 
 /**
- * EL DIAL ES LA TARJETA.
- *
- * La tarjeta de radio ya ha pasado por dos versiones que no funcionaban: la
- * primera era un rótulo con un botón pequeño y un hueco muerto en medio; la
- * segunda, un disco centrado con dos líneas de texto. En las dos, el dial era
- * un detalle al pie.
- *
- * Ahora manda él, y la tarjeta se lee como lo que representa: un receptor. La
- * escala ocupa el ancho entero, con sus números de banda y la aguja clavada en
- * el 105.6.
- *
- * Y ES VERDAD, que es lo que lo separa de un adorno: la banda va de 88 a 108
- * MHz, que es la de FM comercial, y la aguja cae donde caería en la radio del
- * coche. Nada aquí está puesto «porque queda bien».
- */
-const RADIO_FRECUENCIA = 105.6;
-const DIAL_DESDE = 88;
-const DIAL_HASTA = 108;
-const enDial = (mhz: number) => ((mhz - DIAL_DESDE) / (DIAL_HASTA - DIAL_DESDE)) * 100;
-
-/** Los números rotulados, los mismos que lleva un dial de verdad. */
-const ROTULADAS = [88, 92, 96, 100, 104, 108];
-
-const Dial: React.FC<{ encendida: boolean }> = ({ encendida }) => (
-  <div className="relative select-none" aria-hidden="true">
-    {/* Los números de banda */}
-    <div className="relative h-3.5">
-      {ROTULADAS.map((mhz) => (
-        <span
-          key={mhz}
-          className="absolute -translate-x-1/2 font-mono text-[9px] tabular-nums text-zinc-500"
-          style={{
-            left: `${enDial(mhz)}%`,
-            /* Los de los extremos se salen de la caja si se centran. */
-            transform:
-              mhz === DIAL_DESDE ? 'none' : mhz === DIAL_HASTA ? 'translateX(-100%)' : undefined,
-          }}
-        >
-          {mhz}
-        </span>
-      ))}
-    </div>
-
-    {/* La escala */}
-    <div className="relative mt-1 h-9 rounded-md border border-white/10 bg-black/25">
-      {/* El cristal del sintonizador: un brillo, no un color. */}
-      <span className="pointer-events-none absolute inset-0 rounded-md bg-gradient-to-b from-white/[0.07] to-transparent" />
-
-      {Array.from({ length: 81 }, (_, i) => {
-        const mhz = DIAL_DESDE + i * 0.25;
-        const rotulada = ROTULADAS.includes(mhz);
-        const media = Number.isInteger(mhz);
-        return (
-          <span
-            key={mhz}
-            className={`absolute bottom-1.5 w-px ${
-              rotulada ? 'h-5 bg-white/40' : media ? 'h-3 bg-white/22' : 'h-1.5 bg-white/12'
-            }`}
-            style={{ left: `${enDial(mhz)}%` }}
-          />
-        );
-      })}
-
-      {/* La aguja */}
-      <span
-        className={`absolute inset-y-1 w-0.5 rounded-full bg-brand-400 ${
-          encendida ? 'aguja-viva animate-[aguja_2.4s_ease-in-out_infinite]' : ''
-        }`}
-        style={{
-          left: `${enDial(RADIO_FRECUENCIA)}%`,
-          boxShadow: encendida ? undefined : '0 0 8px 1px rgba(77,148,240,0.55)',
-        }}
-      />
-    </div>
-  </div>
-);
-
-/**
  * Cuánto lleva emitiendo sin cortar, dicho en español.
  *
  * Sale de la hora en que se montó la emisión en el Icecast, y sustituye al
@@ -292,13 +214,18 @@ function llevaEnAntena(desde: string | null): string | null {
 /**
  * La emisora, en directo.
  *
- * Debajo del dial van datos LEÍDOS DEL PROPIO ICECAST, no rótulos: cuánto lleva
- * en antena sin cortar y a qué calidad emite. «En directo · 24 horas» se escribe
- * igual esté la emisora emitiendo o caída; esto no.
+ * LA TARJETA ES EL APARATO. Tres versiones anteriores decían «radio» con
+ * palabras —un rótulo con botón, un disco centrado, un dial plano— y ninguna lo
+ * parecía. Ahora hay un receptor dibujado, y encenderlo es pulsarlo.
  *
- * EL RECUENTO DE OYENTES NO SE PINTA aunque el dato viene. En una emisora
- * comarcal, «2 escuchando» a las cuatro de la mañana no invita a nadie a entrar,
- * y enseñarlo sólo cuando el número acompaña sería hacer trampa.
+ * TODO EL APARATO ES EL BOTÓN, envuelto en un `<button>` de verdad para que
+ * funcione con teclado y para que un lector de pantalla anuncie qué hace. El
+ * dibujo es decorativo por dentro; quien lo describe es la etiqueta del botón.
+ *
+ * Debajo, datos LEÍDOS DEL PROPIO ICECAST: cuánto lleva en antena sin cortar y
+ * a qué calidad emite. El recuento de oyentes viene en el dato pero no se
+ * pinta: «2 escuchando» a las cuatro de la mañana no invita a nadie a entrar, y
+ * enseñarlo sólo cuando el número acompaña sería hacer trampa.
  */
 const RadioEnVivo: React.FC = () => {
   const { isPlaying } = useRadio();
@@ -321,7 +248,7 @@ const RadioEnVivo: React.FC = () => {
   const antena = llevaEnAntena(estado.enAntenaDesde);
 
   return (
-    <div className="flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-brand-500/20 bg-gradient-to-b from-[#0b1f3f] to-[#04101f] text-white">
+    <div className="flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-amber-200/15 bg-gradient-to-b from-[#241a12] to-[#12100e] text-white">
       <div className="flex items-baseline gap-2 border-b border-white/[0.07] px-5 py-3">
         <span className="flex items-center gap-2">
           <span
@@ -329,56 +256,41 @@ const RadioEnVivo: React.FC = () => {
               isPlaying ? 'animate-pulse bg-red-500' : 'bg-red-500/70'
             }`}
           />
-          <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-zinc-300">
+          <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-amber-100/80">
             {isPlaying ? 'Sonando ahora' : 'En antena'}
           </span>
         </span>
         {antena && (
-          <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+          <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-amber-100/40">
             {antena}
           </span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between px-5 py-4">
-        <Dial encendida={isPlaying} />
-
-        <div className="mt-4 flex items-end justify-between gap-3">
-          <div>
-            <p className="flex items-baseline gap-1.5">
-              <span className="font-serif-title text-4xl font-black tabular-nums leading-none text-brand-400">
-                {RADIO_FRECUENCIA.toFixed(1).replace('.', ',')}
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
-                FM
-              </span>
-            </p>
-            <p className="mt-1.5 font-serif-title text-base font-bold leading-tight">
-              Radio Actualidad
-            </p>
-          </div>
-
-          {estado.bitrate && (
-            <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-zinc-600">
-              {estado.bitrate} kbps
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* El botón, a todo el ancho: es la única acción de la tarjeta. */}
       <button
         type="button"
         onClick={toggleRadio}
-        className="flex items-center justify-center gap-2.5 border-t border-white/[0.07] bg-brand-600/90 py-3 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-300"
+        aria-label={
+          isPlaying
+            ? 'Pausar la emisión de Radio Actualidad'
+            : 'Encender Radio Actualidad, en el 105.6 FM'
+        }
+        className="group flex flex-1 items-center justify-center px-3 py-2 transition-transform hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-amber-300"
       >
-        {isPlaying ? (
-          <Pause className="h-4 w-4 fill-current" />
-        ) : (
-          <Play className="ml-0.5 h-4 w-4 fill-current" />
-        )}
-        {isPlaying ? 'Pausar la emisión' : 'Escuchar en directo'}
+        <RadioAntigua encendida={isPlaying} />
       </button>
+
+      <div className="flex items-baseline gap-2 border-t border-white/[0.07] px-5 py-2.5">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-200">
+          105,6 FM
+        </span>
+        <span className="font-serif-title text-sm font-bold text-amber-50">Radio Actualidad</span>
+        {estado.bitrate && (
+          <span className="ml-auto font-mono text-[9px] uppercase tracking-wider text-amber-100/35">
+            {estado.bitrate} kbps
+          </span>
+        )}
+      </div>
     </div>
   );
 };
