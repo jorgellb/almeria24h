@@ -103,38 +103,17 @@ const diaCorto = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : '';
 
 /**
- * El dial de FM, en pequeño.
+ * El archivo sonoro, en corto.
  *
- * Banda real de 88 a 108 MHz y la aguja en el 105.6, que es donde emite. Se
- * mantiene porque es verdad y porque un dial se reconoce al instante; lo que no
- * se dibuja es una forma de onda, que parecería un dato sacado del audio sin
- * serlo.
+ * EL DIAL SE MUDA A LA TARJETA DE AL LADO. Estaba aquí y no le correspondía: un
+ * dial es la emisora en directo, y esto son grabaciones. Además, a ese tamaño
+ * las marcas no se leían y quedaba como una raya decorativa. Repartido, cada
+ * tarjeta tiene un motivo suyo y ninguno se pisa.
+ *
+ * Lo que manda ahora es lo que de verdad se busca aquí: la última emisión, con
+ * su botón y su duración, en su propia caja; y debajo las tres anteriores, para
+ * que se vea que esto es un archivo y no una pieza suelta.
  */
-const RADIO_FRECUENCIA = 105.6;
-const DIAL_DESDE = 88;
-const DIAL_HASTA = 108;
-const enDial = (mhz: number) => ((mhz - DIAL_DESDE) / (DIAL_HASTA - DIAL_DESDE)) * 100;
-
-const DialMini: React.FC = () => (
-  <div className="relative h-4 select-none" aria-hidden="true">
-    <div className="absolute inset-x-0 top-2 h-px bg-white/15" />
-    {Array.from({ length: 21 }, (_, i) => {
-      const mhz = DIAL_DESDE + i;
-      return (
-        <span
-          key={mhz}
-          className={`absolute top-2 w-px ${mhz % 4 === 0 ? 'h-2 bg-white/30' : 'h-1 bg-white/15'}`}
-          style={{ left: `${enDial(mhz)}%` }}
-        />
-      );
-    })}
-    <span
-      className="absolute top-0 h-4 w-0.5 rounded-full bg-brand-500 shadow-[0_0_8px_1px_rgba(77,148,240,0.9)]"
-      style={{ left: `${enDial(RADIO_FRECUENCIA)}%` }}
-    />
-  </div>
-);
-
 const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number }> = ({
   emisiones,
   total,
@@ -143,51 +122,52 @@ const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number }> = (
   const [abre, ...resto] = emisiones;
 
   return (
-    <div className="flex min-h-[15rem] flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#04101f] p-5 text-white">
-      <div>
-        <div className="flex items-baseline gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-brand-400">
-            Informativos
-          </span>
-          <a
-            href="/podcast"
-            className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-400 transition-colors hover:text-white"
-          >
-            {total} en el archivo
-          </a>
-        </div>
-        <div className="mt-2.5">
-          <DialMini />
-        </div>
+    <div className="flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#04101f] text-white">
+      <div className="flex items-baseline gap-2 border-b border-white/[0.07] px-5 py-3">
+        <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-brand-400">
+          Informativos
+        </span>
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+          {total} en el archivo
+        </span>
+      </div>
 
-        <a href={`/podcast/${abre.slug}`} className="group mt-3 flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-600 transition-transform group-hover:scale-105">
-            <Play className="ml-0.5 h-4 w-4 fill-current text-white" />
+      {/* La última, en caja propia: es lo que casi todo el mundo viene a buscar. */}
+      <a
+        href={`/podcast/${abre.slug}`}
+        className="group flex items-center gap-3.5 bg-white/[0.03] px-5 py-4 transition-colors hover:bg-white/[0.07]"
+      >
+        <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-600 transition-transform group-hover:scale-105">
+          <Play className="ml-0.5 h-4 w-4 fill-current text-white" />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-mono text-[9px] uppercase tracking-[0.2em] text-brand-400">
+            Lo último
           </span>
-          <span className="min-w-0">
-            <span className="block font-serif-title text-base font-bold leading-tight transition-colors group-hover:text-brand-400">
-              {abre.titulo}
-            </span>
+          <span className="mt-0.5 block truncate font-serif-title text-base font-bold leading-tight transition-colors group-hover:text-brand-400">
+            {abre.titulo}
+          </span>
+          {reloj(abre.duracionS) && (
             <span className="mt-0.5 block font-mono text-[10px] text-zinc-500">
               {reloj(abre.duracionS)}
             </span>
-          </span>
-        </a>
-      </div>
+          )}
+        </span>
+      </a>
 
-      <ul className="mt-3 divide-y divide-white/[0.07] border-t border-white/[0.07]">
+      <ul className="flex-1 divide-y divide-white/[0.07]">
         {resto.slice(0, 3).map((e) => (
           <li key={e.slug}>
             <a
               href={`/podcast/${e.slug}`}
-              className="group flex items-baseline gap-2.5 py-1.5"
+              className="group flex items-center gap-3 px-5 py-2 transition-colors hover:bg-white/[0.04]"
             >
               <span className="w-11 shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
                 {diaCorto(e.publicadoEn)}
               </span>
               <span
-                className={`h-3 w-0.5 shrink-0 rounded-full ${
-                  e.tipo === 'agenda' ? 'bg-emerald-500/70' : 'bg-brand-500/70'
+                className={`h-3.5 w-[3px] shrink-0 rounded-full ${
+                  e.tipo === 'agenda' ? 'bg-emerald-500' : 'bg-brand-500'
                 }`}
               />
               <span className="min-w-0 flex-1 truncate font-news-body text-xs text-zinc-300 transition-colors group-hover:text-white">
@@ -197,6 +177,14 @@ const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number }> = (
           </li>
         ))}
       </ul>
+
+      <a
+        href="/podcast"
+        className="flex items-center gap-1.5 border-t border-white/[0.07] px-5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white"
+      >
+        Ver el archivo completo
+        <ArrowRight className="h-3 w-3" />
+      </a>
     </div>
   );
 };
@@ -205,71 +193,122 @@ const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number }> = (
 /* 3. La radio en directo                                              */
 
 /**
- * La emisora, en directo, con las ondas saliendo de la antena.
+ * El dial de FM.
  *
- * LA ANIMACIÓN SON ONDAS DE EMISIÓN, no niveles de sonido. Es la diferencia que
- * importa: unas barras moviéndose parecerían medir lo que suena —y no lo miden,
- * porque de un `stream` remoto no se puede leer el volumen sin meter el audio en
- * Web Audio y arriesgarse a cortarlo—. Unos círculos saliendo de una antena son
- * el símbolo de «esto está emitiendo», que es verdad las veinticuatro horas.
+ * Se muda desde la tarjeta de informativos, que es donde no pintaba nada: un
+ * dial es la emisora en directo, no un archivo de grabaciones. Aquí sí, y con
+ * sitio suficiente para que las marcas se lean.
  *
- * Sólo se mueven cuando la radio está sonando. Parada, la tarjeta está quieta:
- * animar algo que no está pasando es contar una mentira pequeña.
+ * Banda real de 88 a 108 MHz y la aguja en el 105.6, que es donde emite. Si
+ * alguien lo compara con el dial de su coche, cuadra: eso es lo que lo separa
+ * de un adorno.
+ */
+const RADIO_FRECUENCIA = 105.6;
+const DIAL_DESDE = 88;
+const DIAL_HASTA = 108;
+const enDial = (mhz: number) => ((mhz - DIAL_DESDE) / (DIAL_HASTA - DIAL_DESDE)) * 100;
+
+const Dial: React.FC = () => (
+  <div className="relative h-5 select-none" aria-hidden="true">
+    <div className="absolute inset-x-0 top-2.5 h-px bg-white/15" />
+    {Array.from({ length: 41 }, (_, i) => {
+      const mhz = DIAL_DESDE + i * 0.5;
+      const gorda = Number.isInteger(mhz / 2);
+      return (
+        <span
+          key={mhz}
+          className={`absolute top-2.5 w-px ${gorda ? 'h-2.5 bg-white/30' : 'h-1.5 bg-white/15'}`}
+          style={{ left: `${enDial(mhz)}%` }}
+        />
+      );
+    })}
+    <span
+      className="absolute top-0 h-5 w-0.5 rounded-full bg-brand-500 shadow-[0_0_10px_1px_rgba(77,148,240,0.9)]"
+      style={{ left: `${enDial(RADIO_FRECUENCIA)}%` }}
+    />
+  </div>
+);
+
+/**
+ * La emisora, en directo.
+ *
+ * EL BOTÓN ES LA TARJETA. Antes había un rótulo arriba, un párrafo en medio y
+ * un botón pequeño abajo, con un hueco muerto entre unos y otros; ahora el
+ * disco va en el centro y todo lo demás lo rodea. Una tarjeta cuya única acción
+ * es «dale al play» debe verse como un botón, no como un texto con un botón.
+ *
+ * LAS ONDAS SALEN DEL PROPIO DISCO, que es de donde salen en la realidad. Y son
+ * ONDAS DE EMISIÓN, no niveles de sonido: unas barras moviéndose parecerían
+ * medir lo que suena, y de un `stream` remoto no se puede leer el volumen sin
+ * meter el audio en Web Audio y arriesgarse a cortarlo. Unos círculos saliendo
+ * de una antena significan «esto está emitiendo», que es verdad las
+ * veinticuatro horas.
+ *
+ * Sólo se mueven cuando la radio suena. Animar algo que no está pasando es una
+ * mentira pequeña, pero mentira.
  */
 const RadioEnVivo: React.FC = () => {
   const { isPlaying } = useRadio();
 
   return (
-    <div className="relative flex min-h-[15rem] flex-col justify-between overflow-hidden rounded-2xl border border-brand-500/20 bg-gradient-to-br from-[#0b1f3f] via-[#071a33] to-[#04101f] p-5 text-white">
-      {/* Las ondas */}
-      <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-6 h-40 w-40">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className={`absolute inset-0 rounded-full border border-brand-500/25 ${
-              isPlaying ? 'animate-[onda_3s_ease-out_infinite]' : 'opacity-30'
-            }`}
-            style={isPlaying ? { animationDelay: `${i}s` } : undefined}
-          />
-        ))}
-      </span>
-
-      <div className="relative">
+    <div className="relative flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-brand-500/20 bg-gradient-to-br from-[#0b1f3f] via-[#071a33] to-[#04101f] text-white">
+      <div className="flex items-baseline gap-2 border-b border-white/[0.07] px-5 py-3">
         <span className="flex items-center gap-2">
           <span
-            className={`h-2 w-2 rounded-full ${isPlaying ? 'animate-pulse bg-red-500' : 'bg-zinc-500'}`}
+            className={`h-2 w-2 rounded-full ${
+              isPlaying ? 'animate-pulse bg-red-500' : 'bg-zinc-500'
+            }`}
           />
-          <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-zinc-300">
-            {isPlaying ? 'Sonando ahora' : 'En directo · 24 h'}
+          <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-zinc-300">
+            {isPlaying ? 'Sonando ahora' : 'En directo'}
           </span>
         </span>
-        <h3 className="mt-2 font-serif-title text-2xl font-black leading-tight">
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+          24 horas
+        </span>
+      </div>
+
+      <div className="relative flex flex-1 flex-col items-center justify-center px-5 py-5">
+        {/* Las ondas, centradas en el disco. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[calc(50%-1.1rem)] h-40 w-40 -translate-x-1/2 -translate-y-1/2"
+        >
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className={`absolute inset-0 rounded-full border border-brand-400/30 ${
+                isPlaying ? 'animate-[onda_3s_ease-out_infinite]' : 'opacity-25'
+              }`}
+              style={isPlaying ? { animationDelay: `${i}s` } : undefined}
+            />
+          ))}
+        </span>
+
+        <button
+          type="button"
+          onClick={toggleRadio}
+          aria-label={isPlaying ? 'Pausar la emisión' : 'Escuchar la emisión en directo'}
+          className="relative grid h-16 w-16 place-items-center rounded-full bg-brand-600 shadow-[0_10px_30px_-8px_rgba(0,90,192,0.9)] transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-400"
+        >
+          {isPlaying ? (
+            <Pause className="h-6 w-6 fill-current text-white" />
+          ) : (
+            <Play className="ml-1 h-6 w-6 fill-current text-white" />
+          )}
+        </button>
+
+        <h3 className="relative mt-4 font-serif-title text-xl font-black leading-tight">
           Radio Actualidad
         </h3>
-        <p className="mt-1 font-mono text-[11px] tracking-wider text-brand-400">
+        <p className="relative font-mono text-[11px] tracking-wider text-brand-400">
           {RADIO_STATION_INFO.frequency}
-        </p>
-        <p className="mt-2 max-w-[16rem] font-news-body text-xs leading-relaxed text-zinc-400">
-          La emisora de la comarca, en directo y sin parar.
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={toggleRadio}
-        className="relative mt-4 flex items-center gap-3 self-start rounded-full bg-white/10 py-2 pl-2 pr-5 transition-colors hover:bg-white/20"
-      >
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-600 shadow-lg shadow-brand-900/50">
-          {isPlaying ? (
-            <Pause className="h-4 w-4 fill-current text-white" />
-          ) : (
-            <Play className="ml-0.5 h-4 w-4 fill-current text-white" />
-          )}
-        </span>
-        <span className="font-mono text-[11px] font-bold uppercase tracking-wider">
-          {isPlaying ? 'Pausar' : 'Escuchar ahora'}
-        </span>
-      </button>
+      <div className="px-5 pb-4">
+        <Dial />
+      </div>
     </div>
   );
 };
