@@ -105,6 +105,17 @@ Astro.response.headers.set(
 );
 ---
 
+<!--
+  LA OLA QUE SEPARA LAS SECCIONES.
+
+  Es el único adorno de la página y está puesto por lo que es esto: un club de
+  playa. Sustituye a las líneas rectas de separación, que en una página de mar
+  quedaban de formulario.
+
+  Va como fragmento reutilizado y no como imagen: son cuatro curvas, pesan nada
+  y se tiñen con el color de la sección que viene debajo, así que la costura no
+  se ve.
+-->
 <Layout
   title="Maraú, nueve años | Actualidad Almanzora"
   description="El club de playa de Vera cumple nueve años. El reportaje y las voces de quienes han seguido su recorrido."
@@ -197,31 +208,99 @@ Astro.response.headers.set(
 
     {/* ---------- el reportaje ---------- */}
     {reportaje && (
-      <section class="border-t border-white/10">
-        <div class="mx-auto max-w-5xl px-4 py-12 sm:py-16">
-          <a href={reportaje.href ?? `/entrada/${reportaje.slug}`} class="group block max-w-3xl">
+      <section class="relative">
+        <svg
+          aria-hidden="true"
+          class="block h-8 w-full text-[#031a24] sm:h-12"
+          viewBox="0 0 1440 60"
+          preserveAspectRatio="none"
+        >
+          <path
+            fill="currentColor"
+            d="M0 0h1440v18c-120 22-240 30-360 24s-240-26-360-30-240 6-360 20S120 56 0 42Z"
+          />
+        </svg>
+        {/*
+          DOS COLUMNAS, y no una.
+
+          A una columna el reportaje dejaba media página vacía a la derecha: un
+          titular, un párrafo y un botón flotando en un fondo enorme. A la
+          derecha van ahora las cuatro caras de quienes hablan más abajo, que ya
+          existen y no hay que inventar; hacen de anuncio de lo que viene y
+          llevan hasta allí.
+        */}
+        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:py-20 lg:grid-cols-[1.3fr_1fr] lg:items-center">
+          <a href={reportaje.href ?? `/entrada/${reportaje.slug}`} class="group block">
             <span class="font-mono text-[10px] uppercase tracking-[0.24em] text-[#5fd4d8]">
               El reportaje
             </span>
-            <h2 class="mt-3 font-serif-title text-3xl font-black leading-tight transition-colors group-hover:text-[#5fd4d8] sm:text-4xl">
+            <h2 class="mt-3 font-serif-title text-3xl font-black leading-tight transition-colors group-hover:text-[#5fd4d8] sm:text-[2.6rem]">
               {reportaje.title}
             </h2>
             {reportaje.subtitle && (
-              <p class="mt-4 font-news-body text-base leading-relaxed text-white/70">
+              <p class="mt-5 font-news-body text-base leading-relaxed text-white/70">
                 {primeraFrase(reportaje.subtitle, 320)}
               </p>
             )}
-            <span class="mt-5 inline-flex items-center gap-2 rounded-full border border-[#5fd4d8]/40 px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#5fd4d8] transition-colors group-hover:bg-[#5fd4d8] group-hover:text-[#04202c]">
+            <span class="mt-6 inline-flex items-center gap-2 rounded-full border border-[#5fd4d8]/40 px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#5fd4d8] transition-colors group-hover:bg-[#5fd4d8] group-hover:text-[#04202c]">
               Leer el reportaje
             </span>
           </a>
+
+          {voces.length > 0 && (
+            <a
+              href="#voces"
+              class="group flex flex-col items-start gap-5 rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors hover:border-[#5fd4d8]/40 hover:bg-white/[0.06] sm:p-7"
+            >
+              {/* Las caras solapadas, como una orla. Mismo orden que abajo, así
+                  que quien mire aquí reconoce lo que viene después. */}
+              <span class="flex -space-x-4">
+                {voces.map((v) => (
+                  hayFoto(v.foto) && (
+                    <img
+                      src={v.foto}
+                      alt=""
+                      loading="lazy"
+                      width="64"
+                      height="64"
+                      class="h-16 w-16 rounded-full object-cover object-[center_25%] ring-2 ring-[#04202c] transition-transform duration-500 group-hover:-translate-y-1"
+                    />
+                  )
+                ))}
+              </span>
+              <div>
+                <p class="font-serif-title text-2xl font-black leading-tight">
+                  {voces.length === 4 ? 'Cuatro voces' : `${voces.length} voces`}
+                  <span class="block text-[#5fd4d8]">sobre el club y sobre Vera</span>
+                </p>
+                <p class="mt-3 font-news-body text-sm leading-relaxed text-white/55">
+                  {voces.map((v) => v.nombre).join(' · ')}
+                </p>
+              </div>
+              <span class="font-mono text-[10px] uppercase tracking-wider text-white/40 transition-colors group-hover:text-[#5fd4d8]">
+                Bajar a las voces ↓
+              </span>
+            </a>
+          )}
         </div>
       </section>
     )}
 
+
     {/* ---------- las voces ---------- */}
     {voces.length > 0 && (
-      <section class="border-t border-white/10 bg-[#031a24]">
+      <section id="voces" class="scroll-mt-8 bg-[#031a24]">
+        <svg
+          aria-hidden="true"
+          class="-mt-px block h-8 w-full rotate-180 text-[#04202c] sm:h-12"
+          viewBox="0 0 1440 60"
+          preserveAspectRatio="none"
+        >
+          <path
+            fill="currentColor"
+            d="M0 0h1440v18c-120 22-240 30-360 24s-240-26-360-30-240 6-360 20S120 56 0 42Z"
+          />
+        </svg>
         <div class="mx-auto max-w-6xl px-4 py-12 sm:py-16">
           <h2 class="flex items-baseline gap-3">
             <span class="font-serif-title text-2xl font-black sm:text-3xl">
@@ -292,16 +371,58 @@ Astro.response.headers.set(
     )}
 
     {/* ---------- salida ---------- */}
-    <section class="border-t border-white/10">
-      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-8 font-mono text-[11px] uppercase tracking-wider">
-        <a href="/seccion/turismo" class="text-white/60 transition-colors hover:text-[#5fd4d8]">
-          Más turismo del Levante
-        </a>
-        <a href="/seccion/vera" class="text-white/60 transition-colors hover:text-[#5fd4d8]">
-          Noticias de Vera
-        </a>
-        <a href="/" class="ml-auto text-white/40 transition-colors hover:text-white">
-          Volver a portada
+    <section class="relative">
+      <svg
+        aria-hidden="true"
+        class="-mt-px block h-8 w-full text-[#031a24] sm:h-12"
+        viewBox="0 0 1440 60"
+        preserveAspectRatio="none"
+      >
+        <path
+          fill="currentColor"
+          d="M0 0h1440v18c-120 22-240 30-360 24s-240-26-360-30-240 6-360 20S120 56 0 42Z"
+        />
+      </svg>
+
+      {/*
+        La salida.
+
+        Era una fila de tres enlaces sueltos, que en una página que se ha
+        cuidado tanto se lee como un pie de formulario. Ahora dice de dónde sale
+        cada camino: el turismo de la comarca y las noticias del pueblo, que es
+        lo que puede querer quien acaba de leer esto.
+      */}
+      <div class="mx-auto max-w-6xl px-4 pb-14 pt-6 sm:pb-20">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <a
+            href="/seccion/turismo"
+            class="group rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors hover:border-[#5fd4d8]/40 hover:bg-white/[0.06]"
+          >
+            <span class="font-mono text-[10px] uppercase tracking-[0.22em] text-[#5fd4d8]">
+              Seguir leyendo
+            </span>
+            <span class="mt-2 block font-serif-title text-xl font-black transition-colors group-hover:text-[#5fd4d8]">
+              Turismo del Levante almeriense
+            </span>
+          </a>
+          <a
+            href="/seccion/vera"
+            class="group rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors hover:border-[#5fd4d8]/40 hover:bg-white/[0.06]"
+          >
+            <span class="font-mono text-[10px] uppercase tracking-[0.22em] text-[#5fd4d8]">
+              El municipio
+            </span>
+            <span class="mt-2 block font-serif-title text-xl font-black transition-colors group-hover:text-[#5fd4d8]">
+              Todas las noticias de Vera
+            </span>
+          </a>
+        </div>
+
+        <a
+          href="/"
+          class="mt-6 inline-block font-mono text-[10px] uppercase tracking-wider text-white/35 transition-colors hover:text-white"
+        >
+          ← Volver a portada
         </a>
       </div>
     </section>
