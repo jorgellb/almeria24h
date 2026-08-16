@@ -103,6 +103,26 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     separador: 'text-zinc-400 dark:text-zinc-600',
     tinta: 'text-zinc-700 dark:text-zinc-300',
   },
+  'accidentes-trenes': {
+    /*
+      Grafito, y oscuro también de día.
+
+      Es la única sección que no es una corriente de noticias sino UNA
+      investigación por entregas, con firma y con final. Las otras nueve
+      comparten la lógica del papel —fondo claro, titulares en negro— porque son
+      el periódico corriente; ésta es un cuadernillo aparte y se lee como tal
+      desde el primer vistazo, sin necesidad de que nadie explique que lo es.
+
+      El ámbar es el del señalizado ferroviario, no un adorno: es el color con
+      el que una vía avisa.
+    */
+    fondo: 'bg-[#15181c] dark:bg-[#101317]',
+    miga: 'text-amber-200/60 hover:text-amber-200 dark:text-amber-200/60 dark:hover:text-amber-200',
+    migaActiva: 'text-amber-300 dark:text-amber-300',
+    separador: 'text-amber-200/30 dark:text-amber-200/30',
+    tinta: 'text-amber-300 dark:text-amber-300',
+  },
+
   sucesos: {
     /* Gris frío y deliberadamente sobrio: en esta sección murieron catorce
        personas en un incendio y hay un niño asesinado. Ni rojos de alarma. */

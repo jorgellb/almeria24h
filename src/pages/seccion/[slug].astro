@@ -16,6 +16,7 @@ import { SeccionAgricultura } from '../../components/SeccionAgricultura';
 import { SeccionTurismo } from '../../components/SeccionTurismo';
 import { SeccionCultura } from '../../components/SeccionCultura';
 import { SeccionSucesos } from '../../components/SeccionSucesos';
+import { SeccionSerie } from '../../components/SeccionSerie';
 import { SeccionNoticias } from '../../components/SeccionNoticias';
 import SeccionActividades from '../../components/SeccionActividades.astro';
 import SeccionEntrevistas from '../../components/SeccionEntrevistas.astro';
@@ -27,6 +28,8 @@ const SLUG_AGRICULTURA = 'agricultura';
 const SLUG_TURISMO = 'turismo';
 const SLUG_CULTURA = 'cultura';
 const SLUG_SUCESOS = 'sucesos';
+/** La investigación por entregas: se lee en orden, no por lo último. */
+const SLUG_SERIE = 'accidentes-trenes';
 const SLUG_NOTICIAS = 'noticias';
 const SLUG_ACTIVIDADES = 'actividades';
 const SLUG_ENTREVISTAS = 'entrevistas';
@@ -146,6 +149,7 @@ const conMaquetaPropia =
   slugSeccion === SLUG_TURISMO ||
   slugSeccion === SLUG_CULTURA ||
   slugSeccion === SLUG_SUCESOS ||
+  slugSeccion === SLUG_SERIE ||
   slugSeccion === SLUG_NOTICIAS ||
   slugSeccion === SLUG_ACTIVIDADES ||
   slugSeccion === SLUG_ENTREVISTAS;
@@ -316,6 +320,7 @@ Astro.response.headers.set(
           slugSeccion !== SLUG_TURISMO &&
           slugSeccion !== SLUG_CULTURA &&
           slugSeccion !== SLUG_SUCESOS &&
+          slugSeccion !== SLUG_SERIE &&
           slugSeccion !== SLUG_NOTICIAS &&
           slugSeccion !== SLUG_ACTIVIDADES &&
           slugSeccion !== SLUG_ENTREVISTAS && (
@@ -406,6 +411,18 @@ Astro.response.headers.set(
           temas={temaPorEntrada}
           secciones={seccionesDelIndice}
           pueblos={pueblosDelIndice}
+          nombreSeccion={nombreSeccion}
+          descripcion={categoria?.descripcion ?? null}
+          client:load
+        />
+      ) : slugSeccion === SLUG_SERIE ? (
+        /*
+          La única sección que no es una corriente de actualidad sino una
+          investigación con principio y final. Se lee de la primera entrega a la
+          última, así que su maqueta ordena al revés que todas las demás.
+        */
+        <SeccionSerie
+          piezas={piezas.map(paraLaPortada)}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load
