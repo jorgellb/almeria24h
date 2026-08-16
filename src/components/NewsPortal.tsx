@@ -9,7 +9,7 @@ import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
-import { BloqueInformativos } from './BloqueInformativos';
+import { TresTarjetas } from './TresTarjetas';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
 import {
@@ -508,6 +508,19 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       {/* Primer anuncio en móvil: justo tras la apertura. */}
       <AdInline slot={nextAd()} />
 
+      {/*
+        LA FILA DE TRES: la serie de investigación, el archivo sonoro y la
+        emisora en directo.
+
+        Va justo entre la apertura y los bloques de sección porque ése es el
+        punto donde el lector ya ha visto qué ha pasado hoy y todavía no ha
+        entrado en la lista larga: es el sitio donde se puede enseñar lo que
+        este medio es además de una sucesión de titulares.
+
+        Sólo en la portada. En una sección filtrada sería ruido.
+      */}
+      {isFrontPage && <TresTarjetas />}
+
       {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
       {isFrontPage ? (
         <div className="mt-8 space-y-9">
@@ -559,15 +572,6 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           ))}
         </div>
       )}
-
-      {/*
-        La banda de la radio.
-
-        Va aquí y no arriba a propósito: el lector entra a la portada a ver qué
-        ha pasado, y sólo después de haberlo visto tiene sentido ofrecerle
-        oírlo. Sólo en la portada; en una sección filtrada sería ruido.
-      */}
-      {isFrontPage && <BloqueInformativos />}
 
       {/*
         Todo lo que quedaba, en orden de fecha. Se despliega de una vez: es la

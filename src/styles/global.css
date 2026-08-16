@@ -581,3 +581,23 @@
 @media (prefers-reduced-motion: reduce) {
   .frase-ia, .aguja-ia { transition: none; }
 }
+
+/*
+  Las ondas de la tarjeta de radio en directo.
+
+  Son ondas de EMISIÓN, no niveles de sonido: unos círculos saliendo de una
+  antena dicen «esto está emitiendo», que es verdad las veinticuatro horas. Unas
+  barras moviéndose parecerían medir lo que suena, y de un `stream` remoto no se
+  puede leer el volumen sin meter el audio en Web Audio y arriesgarse a cortarlo.
+
+  Fuera de toda @layer, como el resto de animaciones propias: Tailwind mete sus
+  utilidades en una capa y una regla sin capa gana sin pelear por especificidad.
+*/
+@keyframes onda {
+  0%   { transform: scale(0.35); opacity: 0.85; }
+  100% { transform: scale(1);    opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[onda_3s_ease-out_infinite\] { animation: none; opacity: 0.3; }
+}
