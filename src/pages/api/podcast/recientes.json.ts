@@ -30,7 +30,11 @@ export const GET: APIRoute = async ({ url }) => {
       audio: `/podcast-download/${e.id}/${e.slug}.mp3`,
     }));
 
-    return new Response(JSON.stringify({ episodios, total: todos.length }), {
+    /* Las horas de archivo, contadas sobre lo publicado. Es un dato que dice
+       de un vistazo el tamaño de esto mejor que el número de piezas. */
+    const horas = Math.round(todos.reduce((s, e) => s + (e.duracionS ?? 0), 0) / 3600);
+
+    return new Response(JSON.stringify({ episodios, total: todos.length, horas }), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         /* Cinco minutos: un informativo nuevo sale al día, no al minuto. */
@@ -44,7 +48,7 @@ export const GET: APIRoute = async ({ url }) => {
       portada, y un fallo aquí no puede tumbar la portada. Sin episodios, el
       bloque simplemente no se pinta.
     */
-    return new Response(JSON.stringify({ episodios: [], total: 0 }), {
+    return new Response(JSON.stringify({ episodios: [], total: 0, horas: 0 }), {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     });

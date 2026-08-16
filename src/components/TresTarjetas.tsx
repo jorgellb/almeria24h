@@ -92,6 +92,15 @@ interface Emision {
   publicadoEn: string | null;
 }
 
+/** Compacto para la lista: «1h49», «14m». Con «1 h 49 min» la columna se
+    partía en dos líneas y descuadraba la fila. */
+const relojCorto = (s: number | null) => {
+  if (s === null) return '';
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  return h > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${m}m`;
+};
+
 const reloj = (s: number | null) => {
   if (s === null) return null;
   const h = Math.floor(s / 3600);
@@ -103,20 +112,54 @@ const diaCorto = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : '';
 
 /**
+ * La duración, dibujada.
+ *
+ * Es el dato que de verdad distingue los dos programas y no se veía en ninguna
+ * parte: un informativo dura casi dos horas y una agenda diez minutos. Puestos
+ * en una lista de títulos, los dos ocupan un renglón igual y parecen lo mismo.
+ * Con una barra proporcional, la diferencia se ve antes de leer nada.
+ *
+ * LA REFERENCIA ES FIJA —dos horas—, no la pieza más larga de las que se estén
+ * enseñando. Si fuera relativa, la barra de una agenda crecería o encogería
+ * según qué otras emisiones la acompañaran ese día, y estaría midiendo el
+ * contexto en vez de la emisión. Con referencia fija, una barra a la mitad son
+ * siempre sesenta minutos.
+ *
+ * Las que pasen de las dos horas se quedan al tope, que es honesto: la barra
+ * dice «de las más largas», y el minutaje exacto está escrito al lado.
+ */
+const REFERENCIA_S = 2 * 3600;
+
+const BarraDuracion: React.FC<{ segundos: number | null; tipo: string }> = ({ segundos, tipo }) => {
+  if (!segundos) return null;
+  const parte = Math.min(1, segundos / REFERENCIA_S);
+  return (
+    <span className="block h-1 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+      <span
+        className={`block h-full rounded-full ${
+          tipo === 'agenda' ? 'bg-emerald-500/80' : 'bg-brand-500/80'
+        }`}
+        style={{ width: `${Math.max(3, parte * 100)}%` }}
+      />
+    </span>
+  );
+};
+
+/**
  * El archivo sonoro, en corto.
  *
- * EL DIAL SE MUDA A LA TARJETA DE AL LADO. Estaba aquí y no le correspondía: un
- * dial es la emisora en directo, y esto son grabaciones. Además, a ese tamaño
- * las marcas no se leían y quedaba como una raya decorativa. Repartido, cada
- * tarjeta tiene un motivo suyo y ninguno se pisa.
+ * EL DIAL SE MUDÓ A LA TARJETA DE AL LADO, que es donde le corresponde: un dial
+ * es la emisora en directo, no un archivo de grabaciones.
  *
- * Lo que manda ahora es lo que de verdad se busca aquí: la última emisión, con
- * su botón y su duración, en su propia caja; y debajo las tres anteriores, para
- * que se vea que esto es un archivo y no una pieza suelta.
+ * Lo que manda aquí es lo que de verdad se busca: la última emisión, con su
+ * botón y su duración, en su propia caja; y debajo las anteriores, cada una con
+ * la barra que dice cuánto dura. Así se ve de un vistazo que hay dos programas
+ * distintos y no una sucesión de títulos parecidos.
  */
-const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number }> = ({
+const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number; horas: number }> = ({
   emisiones,
   total,
+  horas,
 }) => {
   if (emisiones.length === 0) return null;
   const [abre, ...resto] = emisiones;
@@ -128,50 +171,54 @@ const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number }> = (
           Informativos
         </span>
         <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-          {total} en el archivo
+          {total} emisiones{horas > 0 && ` · ${horas} h`}
         </span>
       </div>
 
       {/* La última, en caja propia: es lo que casi todo el mundo viene a buscar. */}
       <a
         href={`/podcast/${abre.slug}`}
-        className="group flex items-center gap-3.5 bg-white/[0.03] px-5 py-4 transition-colors hover:bg-white/[0.07]"
+        className="group flex items-center gap-3.5 bg-white/[0.04] px-5 py-4 transition-colors hover:bg-white/[0.08]"
       >
-        <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-600 transition-transform group-hover:scale-105">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-600 transition-transform group-hover:scale-105">
           <Play className="ml-0.5 h-4 w-4 fill-current text-white" />
         </span>
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block font-mono text-[9px] uppercase tracking-[0.2em] text-brand-400">
             Lo último
           </span>
           <span className="mt-0.5 block truncate font-serif-title text-base font-bold leading-tight transition-colors group-hover:text-brand-400">
             {abre.titulo}
           </span>
-          {reloj(abre.duracionS) && (
-            <span className="mt-0.5 block font-mono text-[10px] text-zinc-500">
+          <span className="mt-1.5 flex items-center gap-2">
+            <BarraDuracion segundos={abre.duracionS} tipo={abre.tipo} />
+            <span className="shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
               {reloj(abre.duracionS)}
             </span>
-          )}
+          </span>
         </span>
       </a>
 
       <ul className="flex-1 divide-y divide-white/[0.07]">
-        {resto.slice(0, 3).map((e) => (
+        {resto.slice(0, 4).map((e) => (
           <li key={e.slug}>
             <a
               href={`/podcast/${e.slug}`}
               className="group flex items-center gap-3 px-5 py-2 transition-colors hover:bg-white/[0.04]"
             >
-              <span className="w-11 shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
+              <span className="w-10 shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
                 {diaCorto(e.publicadoEn)}
               </span>
-              <span
-                className={`h-3.5 w-[3px] shrink-0 rounded-full ${
-                  e.tipo === 'agenda' ? 'bg-emerald-500' : 'bg-brand-500'
-                }`}
-              />
-              <span className="min-w-0 flex-1 truncate font-news-body text-xs text-zinc-300 transition-colors group-hover:text-white">
-                {e.titulo}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-news-body text-xs text-zinc-300 transition-colors group-hover:text-white">
+                  {e.titulo}
+                </span>
+                <span className="mt-1 block">
+                  <BarraDuracion segundos={e.duracionS} tipo={e.tipo} />
+                </span>
+              </span>
+              <span className="w-9 shrink-0 text-right font-mono text-[10px] tabular-nums text-zinc-600">
+                {relojCorto(e.duracionS)}
               </span>
             </a>
           </li>
@@ -300,6 +347,7 @@ const RadioEnVivo: React.FC = () => {
 export const TresTarjetas: React.FC = () => {
   const [emisiones, setEmisiones] = useState<Emision[]>([]);
   const [total, setTotal] = useState(0);
+  const [horas, setHoras] = useState(0);
   const [serie, setSerie] = useState<PiezaSerie[]>([]);
 
   useEffect(() => {
@@ -310,12 +358,13 @@ export const TresTarjetas: React.FC = () => {
       del podcast se pinta la serie y la radio, y al revés. Una portada no se
       queda coja porque un bloque lateral no cargue.
     */
-    fetch('/api/podcast/recientes.json?n=4')
+    fetch('/api/podcast/recientes.json?n=6')
       .then((r) => r.json())
       .then((d) => {
         if (!vivo) return;
         setEmisiones(d.episodios ?? []);
         setTotal(d.total ?? 0);
+        setHoras(d.horas ?? 0);
       })
       .catch(() => undefined);
 
@@ -334,7 +383,7 @@ export const TresTarjetas: React.FC = () => {
   return (
     <section className="mt-8 grid items-stretch gap-5 lg:grid-cols-3">
       <SerieTrenes piezas={serie} />
-      <TarjetaInformativos emisiones={emisiones} total={total} />
+      <TarjetaInformativos emisiones={emisiones} total={total} horas={horas} />
       <RadioEnVivo />
     </section>
   );
