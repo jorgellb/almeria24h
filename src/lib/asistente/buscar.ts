@@ -80,9 +80,9 @@ export async function reunirArchivo(): Promise<Pieza[]> {
       titulo: e.titulo,
       href: `/entrada/${e.slug}`,
       fecha: e.publicadaEn ?? '',
-      seccion: 'Almería 24h',
+      seccion: 'Actualidad Almanzora',
       texto: [e.entradilla ?? '', toPlainText(e.cuerpoHtml)].filter(Boolean).join(' '),
-      origen: 'Almería 24h',
+      origen: 'Actualidad Almanzora',
     });
   }
 

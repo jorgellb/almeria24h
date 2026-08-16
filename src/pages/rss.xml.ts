@@ -32,7 +32,7 @@ export const GET: APIRoute = async ({ site }) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
-    <title>Almería 24h Noticias</title>
+    <title>Actualidad Almanzora</title>
     <link>${escapeXml(base)}</link>
     <description>Últimas noticias de Almería capital, el Almanzora y la costa.</description>
     <language>es-ES</language>

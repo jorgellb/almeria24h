@@ -242,7 +242,7 @@ const pueblosDelIndice = paraElIndice(true);
 const descripcion =
   categoria?.metaDescripcion ??
   categoria?.descripcion ??
-  `Todas las noticias de ${nombreSeccion} en Almería 24h.`;
+  `Todas las noticias de ${nombreSeccion} en Actualidad Almanzora.`;
 
 Astro.response.headers.set(
   'Cache-Control',
@@ -251,7 +251,7 @@ Astro.response.headers.set(
 ---
 
 <Layout
-  title={categoria?.metaTitulo ?? `${nombreSeccion} | Almería 24h`}
+  title={categoria?.metaTitulo ?? `${nombreSeccion} | Actualidad Almanzora`}
   description={descripcion}
   image={categoria?.metaImagen ?? undefined}
 >

@@ -118,8 +118,8 @@ const jsonLd = {
   datePublished: entrada.publicadaEn,
   dateModified: entrada.editadaEn,
   inLanguage: 'es-ES',
-  author: { '@type': 'Person', name: entrada.autor ?? 'Redacción Almería 24h' },
-  publisher: { '@type': 'Organization', name: 'Almería 24h Noticias' },
+  author: { '@type': 'Person', name: entrada.autor ?? 'Redacción de Actualidad Almanzora' },
+  publisher: { '@type': 'Organization', name: 'Actualidad Almanzora' },
 };
 
 // Las páginas de servidor no las cachea el CDN por defecto: 60 segundos evitan
@@ -131,7 +131,7 @@ Astro.response.headers.set(
 ---
 
 <Layout
-  title={entrada.metaTitulo ?? `${entrada.titulo} | Almería 24h`}
+  title={entrada.metaTitulo ?? `${entrada.titulo} | Actualidad Almanzora`}
   description={descripcion}
   image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
   canonicalOverride={entrada.canonical ?? undefined}

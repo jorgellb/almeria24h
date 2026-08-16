@@ -120,7 +120,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
       className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[10vh]"
       role="dialog"
       aria-modal="true"
-      aria-label="Buscar en Almería 24h"
+      aria-label="Buscar en Actualidad Almanzora"
     >
       {/* El velo. Pulsar fuera cierra, que es lo que todo el mundo intenta. */}
       <button

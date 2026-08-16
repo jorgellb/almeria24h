@@ -55,7 +55,7 @@ export function entradaAArticulo(
     subtitle: entrada.entradilla ?? '',
     category: (seccion?.slug ?? 'noticias') as CategoryId,
     categoryLabel: seccion?.nombre ?? 'Noticias',
-    author: entrada.autor ?? 'Almería 24h',
+    author: entrada.autor ?? 'Actualidad Almanzora',
     authorRole: '',
     date: formatDate(fecha),
     publishedAt: fecha.toISOString(),
@@ -66,7 +66,7 @@ export function entradaAArticulo(
     imageCaption: entrada.imagenPie ?? '',
     content: [],
     tags: [],
-    sourceName: 'Almería 24h',
+    sourceName: 'Actualidad Almanzora',
     sourceUrl: undefined,
   };
 }

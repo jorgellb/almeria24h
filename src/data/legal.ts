@@ -8,6 +8,19 @@
  * existen para evitar.
  */
 
+/**
+ * EL NOMBRE DEL PERIÓDICO ES «ACTUALIDAD ALMANZORA». Aquí, y sólo aquí.
+ *
+ * Conviene decirlo porque se torció una vez: el dominio es
+ * `almerianoticias24h.es` y de ahí se coló «Almería 24h» como si fuera el
+ * nombre del medio, en títulos, en el pie, en el RSS, en la ficha que lee
+ * Google y hasta en las instrucciones del asistente. Treinta y tres sitios.
+ *
+ * El dominio no es el nombre. El nombre es el que va en la cabecera impresa y
+ * en el logotipo, y es éste. «Almería 24h» sólo sobrevive como `alternateName`
+ * en la ficha de Google, que es su sitio: es un nombre por el que alguien puede
+ * buscar el medio, no el nombre del medio.
+ */
 export const TITULAR = {
   razonSocial: 'Comunicación Vera Levante S.L.',
   nombreComercial: 'Actualidad Almanzora',
