@@ -601,3 +601,20 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-\[onda_3s_ease-out_infinite\] { animation: none; opacity: 0.3; }
 }
+
+/*
+  El resplandor de la aguja del dial, cuando la emisora está sonando.
+
+  Es un indicador de ESTADO —el receptor está encendido—, no una medida de lo
+  que suena: no sube ni baja con el sonido porque de un `stream` remoto no se
+  puede leer el volumen sin meter el audio en Web Audio y arriesgarse a
+  cortarlo. Parada la radio, la aguja está quieta.
+*/
+@keyframes aguja {
+  0%, 100% { box-shadow: 0 0 10px 1px rgba(77, 148, 240, 0.75); }
+  50%      { box-shadow: 0 0 18px 3px rgba(99, 230, 255, 0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aguja-viva { animation: none !important; }
+}
