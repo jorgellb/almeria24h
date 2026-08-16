@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudSnow, Sun } from 'lucide-react';
 
 /**
- * Predicción de AEMET en la cabecera.
+ * Predicción en la cabecera.
  *
  * Se pide desde el navegador y no en el servidor porque la portada es estática:
  * incrustarla en el HTML la congelaría en el momento del build y acabaría
  * enseñando la temperatura de ayer. El endpoint ya cachea media hora, así que
- * la mayoría de visitas la sirve el CDN sin tocar AEMET.
+ * la mayoría de visitas la sirve el CDN sin salir a buscarla.
  *
  * Mientras carga no se reserva hueco ni se pinta un esqueleto: es un dato
  * accesorio y un placeholder daría un salto de maqueta en la cabecera.
@@ -93,7 +93,7 @@ export const Tiempo: React.FC<{ className?: string }> = ({ className = '' }) => 
       </span>
 
       <span className="sr-only">
-        {tiempo.cielo ? `. Cielo: ${tiempo.cielo}.` : ''} Datos de AEMET.
+        {tiempo.cielo ? `. Cielo: ${tiempo.cielo}.` : ''} Datos de Open-Meteo.
       </span>
     </span>
   );

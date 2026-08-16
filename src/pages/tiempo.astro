@@ -11,7 +11,7 @@ import { MapaTiempo } from '../components/MapaTiempo';
   esperar al siguiente despliegue pero esto no.
 
   Los datos los pide el propio componente al cargar, contra
-  /api/tiempo/levante.json, que es quien habla con AEMET y cachea media hora
+  /api/tiempo/levante.json, que trae los catorce de una vez y cachea media hora
   por municipio. Así la página se sirve al instante y el mapa se rellena solo,
   en vez de tener el lector esperando catorce consultas.
 */
@@ -25,7 +25,7 @@ Astro.response.headers.set(
 
 <Layout
   title="El tiempo en el Levante almeriense | Actualidad Almanzora"
-  description="Predicción de AEMET para los catorce municipios del Levante almeriense: Mojácar, Vera, Garrucha, Carboneras, Cuevas del Almanzora, Pulpí, Huércal-Overa y el resto de la comarca."
+  description="Predicción para los catorce municipios del Levante almeriense: Mojácar, Vera, Garrucha, Carboneras, Cuevas del Almanzora, Pulpí, Huércal-Overa y el resto de la comarca."
 >
   <SiteHeader />
 
@@ -45,7 +45,7 @@ Astro.response.headers.set(
             El tiempo en el Levante
           </h1>
           <p class="mt-3 font-news-body text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
-            La predicción de AEMET para los catorce municipios de la comarca.
+            La predicción para los catorce municipios de la comarca.
           </p>
         </header>
 

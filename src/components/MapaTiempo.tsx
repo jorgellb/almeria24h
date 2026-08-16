@@ -72,10 +72,14 @@ export const MapaTiempo: React.FC = () => {
   const [llenando, setLlenando] = useState(true);
 
   /*
-    El servidor contesta al momento con los municipios que ya tiene y va
-    pidiendo el resto a AEMET por detrás, porque no admite las veintiocho
-    peticiones seguidas. Mientras diga que aún faltan, se vuelve a preguntar:
-    el mapa se llena a la vista en vez de tener al lector esperando.
+    El servidor devuelve los catorce de una vez, así que en la práctica esto
+    pregunta una sola vez y termina.
+
+    El sondeo se conserva por lo que era: con AEMET la respuesta llegaba a
+    trozos —veintiocho peticiones a cuentagotas contra un límite de dieciséis
+    por minuto— y el mapa se rellenaba a la vista. Ahora `completo` viene cierto
+    a la primera y el bucle no da una segunda vuelta; queda como red por si un
+    día el proveedor contesta a medias.
   */
   useEffect(() => {
     let vivo = true;
@@ -90,11 +94,9 @@ export const MapaTiempo: React.FC = () => {
           setFilas(d.municipios ?? []);
           vueltas += 1;
           /*
-            Hasta cuatro minutos. Una barrida completa son veintiocho
-            peticiones y AEMET reparte dieciséis por minuto, así que no cabe en
-            menos de dos; el margen es para que un tropiezo suelto no deje el
-            mapa a medias. Sólo pasa la primera vez tras un despliegue: después
-            la caché ya está caliente y la primera respuesta viene entera.
+            Tope de seguridad. Con una sola petición esto se cumple en la primera
+            vuelta; el contador sólo evita un bucle eterno si algún día llegara una
+            respuesta coja una y otra vez.
           */
           if (d.completo || vueltas >= 80) {
             setLlenando(false);
@@ -188,8 +190,8 @@ export const MapaTiempo: React.FC = () => {
           <figcaption className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-zinc-500">
             {llenando && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
             {llenando
-              ? 'Consultando la predicción de AEMET…'
-              : 'Pulsa un municipio para ver su predicción completa. Datos de AEMET.'}
+              ? 'Consultando la predicción…'
+              : 'Pulsa un municipio para ver su predicción completa. Datos de Open-Meteo.'}
           </figcaption>
         </figure>
 
@@ -295,7 +297,7 @@ const Listado: React.FC<{
   if (filas === null) {
     return (
       <p className="flex items-center gap-2 py-8 text-sm text-zinc-500">
-        <Loader2 className="h-4 w-4 animate-spin" /> Consultando AEMET…
+        <Loader2 className="h-4 w-4 animate-spin" /> Consultando la predicción…
       </p>
     );
   }
@@ -368,7 +370,7 @@ const Ficha: React.FC<{ nombre: string; fila: Fila; onCerrar: () => void }> = ({
 
       {!t ? (
         <p className="px-4 py-8 text-center text-sm text-zinc-500">
-          AEMET no ha devuelto la predicción de este municipio.
+          No hay predicción para este municipio ahora mismo.
         </p>
       ) : (
         <>
@@ -431,7 +433,7 @@ const Ficha: React.FC<{ nombre: string; fila: Fila; onCerrar: () => void }> = ({
           )}
 
           <p className="border-t border-zinc-200 px-4 py-2 text-[11px] text-zinc-500 dark:border-zinc-800">
-            AEMET · {new Date(t.actualizado).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+            Open-Meteo · {new Date(t.actualizado).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit' })}
           </p>
         </>
       )}
