@@ -1,0 +1,275 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Footer from '../components/Footer.astro';
+import { armarPiezas } from '../lib/cms/piezasDeSeccion';
+
+/*
+  El noveno aniversario de Maraú.
+
+  POR QUÉ EXISTE ESTA PÁGINA. El banner de portada apunta desde hace meses a
+  `/marau-9-aniversario/`, y esa dirección vive en el WordPress viejo: el día que
+  se apague, el anunciante se queda con un banner que lleva a ninguna parte. Aquí
+  se reproduce en el sitio nuevo, en la misma dirección.
+
+  Y NO SE REPRODUCE LO QUE HABÍA. Lo que había era el listado automático de la
+  categoría: cinco titulares uno debajo de otro. El material da para mucho más y
+  ya está escrito: un reportaje de aniversario y CUATRO VOCES con nombre y cara
+  —el presidente de la Cámara de Comercio, un expresidente de ASEMPAL, otro
+  expresidente de la Cámara y un alcalde—. Eso es lo que se monta.
+
+  LOS CARGOS NO SE PONEN, y es una decisión, no un olvido. Las cuatro entradillas
+  los escriben de forma distinta: una en aposición entre comas, otra con dos
+  aposiciones seguidas, otra dentro de una oración con verbo, y la cuarta empieza
+  directamente con la cita y no dice el cargo por ninguna parte. Sacarlos «como
+  se pueda» acabaría poniéndole a alguien un cargo que no tiene. Se enseña el
+  nombre —que sí sale limpio del titular— y el arranque de la entradilla, que es
+  texto de la casa.
+*/
+export const prerender = false;
+
+const { piezas } = await armarPiezas('marau', 30);
+
+if (piezas.length === 0) {
+  return new Response(null, { status: 404, statusText: 'Sin contenido' });
+}
+
+/*
+  Las voces son las piezas cuyo titular es «Nombre: “cita”». Es la forma que
+  tienen las cuatro y no se parece a la del reportaje, así que separa sin
+  adivinar. Lo que no encaje se queda como pieza de la serie, no se descarta.
+*/
+interface Voz {
+  nombre: string;
+  cita: string;
+  slug: string;
+  href: string;
+  foto: string | null;
+  entradilla: string;
+}
+
+const CORTE = /^([^:]{3,60}):\s*[“"«]?(.+?)[”"»]?\s*$/;
+
+const voces: Voz[] = [];
+const otras: typeof piezas = [];
+
+for (const p of piezas) {
+  const m = CORTE.exec(p.title);
+  if (m && m[2].length > 20) {
+    voces.push({
+      nombre: m[1].trim(),
+      cita: m[2].trim(),
+      slug: p.slug,
+      href: p.href ?? `/entrada/${p.slug}`,
+      foto: p.imageUrl ?? null,
+      entradilla: p.subtitle ?? '',
+    });
+  } else {
+    otras.push(p);
+  }
+}
+
+/* El reportaje que abre: el más antiguo de los que no son cita, que es el que
+   cuenta el aniversario. Si no hubiera ninguno, abre la primera voz. */
+const reportaje = otras.sort((a, b) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt))[0] ?? null;
+
+const fecha = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** El arranque de la entradilla, cortado por la primera frase entera. */
+function primeraFrase(texto: string, tope = 165): string {
+  /* Las entradillas ingeridas arrastran el «… Leer más» del WordPress viejo.
+     Es un enlace convertido en texto: no dice nada y encima invita a pulsar
+     algo que aquí no existe. */
+  const limpio = texto
+    .replace(/\s*[.…]*\s*Leer m[áa]s\s*$/i, '')
+    .replace(/\s*\[…\]\s*$/, '')
+    .trim();
+  if (limpio.length <= tope) return limpio;
+  const corte = limpio.slice(0, tope);
+  const punto = corte.lastIndexOf('. ');
+  return punto > 60 ? corte.slice(0, punto + 1) : `${corte.trimEnd()}…`;
+}
+
+const RESPALDO = '/img/placeholder-almeria.svg';
+const hayFoto = (u?: string | null) => Boolean(u) && u !== RESPALDO;
+
+const portada = reportaje && hayFoto(reportaje.imageUrl) ? reportaje.imageUrl : null;
+
+Astro.response.headers.set(
+  'Cache-Control',
+  'public, max-age=0, s-maxage=600, stale-while-revalidate=3600'
+);
+---
+
+<Layout
+  title="Maraú, nueve años | Actualidad Almanzora"
+  description="El club de playa de Vera cumple nueve años. El reportaje y las voces de quienes han seguido su recorrido."
+  image={portada ?? undefined}
+>
+  <SiteHeader />
+
+  {/*
+    La página va a TODO EL ANCHO y sin raíles de publicidad.
+
+    Es el espacio de un aniversario, con su propio banner pagado detrás; meter
+    aquí los anuncios de otros anunciantes al lado sería vender dos veces el
+    mismo sitio. El resto del periódico sigue igual.
+  */}
+  <div class="bg-[#04202c] text-white">
+    {/* ---------- portada del aniversario ---------- */}
+    <header class="relative overflow-hidden">
+      {portada && (
+        <img
+          src={portada}
+          alt=""
+          fetchpriority="high"
+          class="absolute inset-0 h-full w-full object-cover object-[center_45%]"
+        />
+      )}
+      {/* Dos velos: uno que oscurece de abajo arriba para el texto y otro que
+          tiñe de azul mar para que la fotografía y la página sean lo mismo. */}
+      <span class="absolute inset-0 bg-[#04202c]/55"></span>
+      <span class="absolute inset-0 bg-gradient-to-t from-[#04202c] via-[#04202c]/70 to-transparent"></span>
+
+      {/*
+        El nueve, detrás de todo. Es lo que se celebra.
+
+        Colocado a la derecha y centrado en vertical, no volado por debajo: así
+        se lee como un número. Recortado por abajo parecía una mancha redonda y
+        no decía nada.
+      */}
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 select-none font-serif-title text-[14rem] font-black leading-none text-white/[0.11] sm:right-10 sm:text-[20rem]"
+      >9</span>
+
+      <div class="relative mx-auto max-w-5xl px-4 pb-14 pt-24 sm:pb-20 sm:pt-32">
+        <p class="font-mono text-[11px] uppercase tracking-[0.35em] text-[#5fd4d8]">
+          Noveno aniversario · Vera
+        </p>
+        <h1 class="mt-4 font-serif-title text-5xl font-black leading-[0.95] sm:text-7xl">
+          Maraú,<br />nueve años
+        </h1>
+        {reportaje && (
+          <p class="mt-6 max-w-2xl font-news-body text-lg leading-relaxed text-white/80">
+            {reportaje.title}
+          </p>
+        )}
+        <p class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-wider text-white/45">
+          {reportaje && <span>{fecha(reportaje.publishedAt)}</span>}
+          {voces.length > 0 && (
+            <>
+              <span class="text-[#5fd4d8]/50">·</span>
+              <span>{voces.length} voces</span>
+            </>
+          )}
+        </p>
+      </div>
+    </header>
+
+    {/* ---------- el reportaje ---------- */}
+    {reportaje && (
+      <section class="border-t border-white/10">
+        <div class="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+          <a href={reportaje.href ?? `/entrada/${reportaje.slug}`} class="group block max-w-3xl">
+            <span class="font-mono text-[10px] uppercase tracking-[0.24em] text-[#5fd4d8]">
+              El reportaje
+            </span>
+            <h2 class="mt-3 font-serif-title text-3xl font-black leading-tight transition-colors group-hover:text-[#5fd4d8] sm:text-4xl">
+              {reportaje.title}
+            </h2>
+            {reportaje.subtitle && (
+              <p class="mt-4 font-news-body text-base leading-relaxed text-white/70">
+                {primeraFrase(reportaje.subtitle, 320)}
+              </p>
+            )}
+            <span class="mt-5 inline-flex items-center gap-2 rounded-full border border-[#5fd4d8]/40 px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#5fd4d8] transition-colors group-hover:bg-[#5fd4d8] group-hover:text-[#04202c]">
+              Leer el reportaje
+            </span>
+          </a>
+        </div>
+      </section>
+    )}
+
+    {/* ---------- las voces ---------- */}
+    {voces.length > 0 && (
+      <section class="border-t border-white/10 bg-[#031a24]">
+        <div class="mx-auto max-w-6xl px-4 py-12 sm:py-16">
+          <h2 class="flex items-baseline gap-3">
+            <span class="font-serif-title text-2xl font-black sm:text-3xl">
+              {voces.length === 4 ? 'Cuatro voces' : `${voces.length} voces`}
+            </span>
+            <span class="font-mono text-[11px] uppercase tracking-[0.22em] text-white/35">
+              sobre el club y sobre Vera
+            </span>
+          </h2>
+
+          <ul class="mt-8 grid gap-6 sm:grid-cols-2">
+            {voces.map((v) => (
+              <li>
+                <a
+                  href={v.href}
+                  class="group flex h-full flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors hover:border-[#5fd4d8]/40 hover:bg-white/[0.06]"
+                >
+                  {/*
+                    La comilla como pieza de maqueta, no como carácter suelto:
+                    en una página de citas es lo que ordena la lectura.
+                  */}
+                  <span
+                    aria-hidden="true"
+                    class="font-serif-title text-5xl leading-none text-[#5fd4d8]/35"
+                  >“</span>
+
+                  <blockquote class="mt-2 flex-1 font-serif-title text-xl font-bold leading-snug transition-colors group-hover:text-[#5fd4d8]">
+                    {v.cita}
+                  </blockquote>
+
+                  <div class="mt-5 flex items-center gap-3 border-t border-white/10 pt-4">
+                    {hayFoto(v.foto) && (
+                      <img
+                        src={v.foto}
+                        alt=""
+                        loading="lazy"
+                        width="44"
+                        height="44"
+                        class="h-11 w-11 shrink-0 rounded-full object-cover object-[center_25%] ring-1 ring-[#5fd4d8]/40"
+                      />
+                    )}
+                    <div class="min-w-0">
+                      <p class="font-mono text-[11px] font-bold uppercase tracking-wider text-white">
+                        {v.nombre}
+                      </p>
+                      {v.entradilla && (
+                        <p class="mt-0.5 line-clamp-2 font-news-body text-xs leading-snug text-white/45">
+                          {primeraFrase(v.entradilla, 120)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )}
+
+    {/* ---------- salida ---------- */}
+    <section class="border-t border-white/10">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-8 font-mono text-[11px] uppercase tracking-wider">
+        <a href="/seccion/turismo" class="text-white/60 transition-colors hover:text-[#5fd4d8]">
+          Más turismo del Levante
+        </a>
+        <a href="/seccion/vera" class="text-white/60 transition-colors hover:text-[#5fd4d8]">
+          Noticias de Vera
+        </a>
+        <a href="/" class="ml-auto text-white/40 transition-colors hover:text-white">
+          Volver a portada
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <Footer />
+</Layout>
