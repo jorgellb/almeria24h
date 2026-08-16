@@ -31,6 +31,16 @@ import { RadioAntigua } from './RadioAntigua';
  * El número de entregas y la portada se piden al servidor: escribir «5» aquí
  * dejaría la tarjeta mintiendo el día que se publique la sexta.
  */
+/**
+ * El retrato del firmante de la serie.
+ *
+ * Va escrito aquí y no sale de la base porque el gestor no tiene fichas de
+ * autor: las firmas son texto suelto en cada entrada. Cuando las haya, esto
+ * saldrá de ahí; mientras tanto, una ruta con su motivo escrito al lado es
+ * mejor que no poner cara.
+ */
+const RETRATO_FIRMANTE = '/medios/2025/03/clemente-flores.png';
+
 interface PiezaSerie {
   slug: string;
   titulo: string;
@@ -69,8 +79,33 @@ const SerieTrenes: React.FC<{ piezas: PiezaSerie[] }> = ({ piezas }) => {
           Accidentes de trenes y responsabilidades
         </span>
         {firma && (
-          <span className="mt-2 block font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-            {firma}
+          <span className="mt-2.5 flex items-center gap-2.5">
+            {/*
+              El retrato del firmante.
+
+              Una serie de opinión firmada se lee distinto si se le ve la cara a
+              quien la firma: deja de ser «una sección» y pasa a ser alguien
+              contando algo. La fotografía ya estaba en la biblioteca, recortada
+              en círculo y en blanco y negro, así que encaja sin tocarla.
+
+              Si el fichero faltara, la imagen SE QUITA SOLA en vez de dejar el
+              icono roto del navegador: la firma se lee igual sin cara, y una
+              tarjeta de portada no puede enseñar un hueco partido.
+            */}
+            <img
+              src={RETRATO_FIRMANTE}
+              alt=""
+              loading="lazy"
+              width="32"
+              height="32"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-amber-400/50"
+            />
+            <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-300">
+              {firma}
+            </span>
           </span>
         )}
         <span className="mt-3 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-300 group-hover:text-white">
