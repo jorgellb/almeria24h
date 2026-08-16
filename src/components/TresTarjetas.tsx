@@ -230,25 +230,66 @@ const Dial: React.FC = () => (
 );
 
 /**
+ * Cuánto lleva emitiendo sin cortar, dicho en español.
+ *
+ * El dato viene del propio Icecast —la hora en que se montó la emisión— y
+ * sustituye al rótulo «24 horas», que lo ponía igual estuviera la emisora en
+ * antena o caída. Esto es comprobable: si la emisión se corta y vuelve, el
+ * contador se reinicia solo y la portada lo dice.
+ */
+function llevaEnAntena(desde: string | null): string | null {
+  if (!desde) return null;
+  const ms = Date.now() - Date.parse(desde);
+  if (!Number.isFinite(ms) || ms < 0) return null;
+
+  const horas = Math.floor(ms / 3_600_000);
+  if (horas < 1) return 'en antena ahora mismo';
+  if (horas < 48) return `${horas} h sin cortar`;
+  return `${Math.floor(horas / 24)} días sin cortar`;
+}
+
+/**
  * La emisora, en directo.
  *
- * EL BOTÓN ES LA TARJETA. Antes había un rótulo arriba, un párrafo en medio y
- * un botón pequeño abajo, con un hueco muerto entre unos y otros; ahora el
- * disco va en el centro y todo lo demás lo rodea. Una tarjeta cuya única acción
- * es «dale al play» debe verse como un botón, no como un texto con un botón.
+ * EL BOTÓN ES LA TARJETA: el disco va en el centro, grande, y todo lo demás lo
+ * rodea. Una tarjeta cuya única acción es «dale al play» tiene que verse como
+ * un botón, no como un texto con un botón dentro.
  *
- * LAS ONDAS SALEN DEL PROPIO DISCO, que es de donde salen en la realidad. Y son
- * ONDAS DE EMISIÓN, no niveles de sonido: unas barras moviéndose parecerían
- * medir lo que suena, y de un `stream` remoto no se puede leer el volumen sin
- * meter el audio en Web Audio y arriesgarse a cortarlo. Unos círculos saliendo
- * de una antena significan «esto está emitiendo», que es verdad las
- * veinticuatro horas.
+ * Y DEBAJO, DATOS DE VERDAD en vez de rótulos. Decía «En directo · 24 horas»,
+ * que es una frase que se pone igual esté la emisora emitiendo o apagada. Ahora
+ * se lee el estado del propio Icecast y se dice cuánto lleva en antena sin
+ * cortar y a qué calidad emite. Si el servidor de la emisora no contesta, esas
+ * líneas no se pintan y no pasa nada.
  *
- * Sólo se mueven cuando la radio suena. Animar algo que no está pasando es una
- * mentira pequeña, pero mentira.
+ * EL RECUENTO DE OYENTES NO SE ENSEÑA aunque el dato está disponible. En una
+ * emisora comarcal, «2 escuchando» a las cuatro de la mañana no invita a nadie
+ * a entrar, y elegir enseñarlo sólo cuando el número acompaña sería hacer
+ * trampa. Queda en el punto de datos por si la redacción decide otra cosa.
+ *
+ * LAS ONDAS SALEN DEL PROPIO DISCO y son ondas de EMISIÓN, no niveles de
+ * sonido: unas barras moviéndose parecerían medir lo que suena, y de un
+ * `stream` remoto no se puede leer el volumen sin meter el audio en Web Audio y
+ * arriesgarse a cortarlo. Sólo se mueven cuando la radio suena.
  */
 const RadioEnVivo: React.FC = () => {
   const { isPlaying } = useRadio();
+  const [estado, setEstado] = useState<{ enAntenaDesde: string | null; bitrate: number | null }>({
+    enAntenaDesde: null,
+    bitrate: null,
+  });
+
+  useEffect(() => {
+    let vivo = true;
+    fetch('/api/radio/estado.json')
+      .then((r) => r.json())
+      .then((d) => vivo && setEstado(d))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  const antena = llevaEnAntena(estado.enAntenaDesde);
 
   return (
     <div className="relative flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-brand-500/20 bg-gradient-to-br from-[#0b1f3f] via-[#071a33] to-[#04101f] text-white">
@@ -256,29 +297,31 @@ const RadioEnVivo: React.FC = () => {
         <span className="flex items-center gap-2">
           <span
             className={`h-2 w-2 rounded-full ${
-              isPlaying ? 'animate-pulse bg-red-500' : 'bg-zinc-500'
+              isPlaying ? 'animate-pulse bg-red-500' : 'bg-red-500/70'
             }`}
           />
           <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-zinc-300">
-            {isPlaying ? 'Sonando ahora' : 'En directo'}
+            {isPlaying ? 'Sonando ahora' : 'En antena'}
           </span>
         </span>
-        <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-          24 horas
-        </span>
+        {antena && (
+          <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+            {antena}
+          </span>
+        )}
       </div>
 
-      <div className="relative flex flex-1 flex-col items-center justify-center px-5 py-5">
+      <div className="relative flex flex-1 flex-col items-center justify-center px-5 py-6">
         {/* Las ondas, centradas en el disco. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-[calc(50%-1.1rem)] h-40 w-40 -translate-x-1/2 -translate-y-1/2"
+          className="pointer-events-none absolute left-1/2 top-[calc(50%-1.4rem)] h-44 w-44 -translate-x-1/2 -translate-y-1/2"
         >
           {[0, 1, 2].map((i) => (
             <span
               key={i}
               className={`absolute inset-0 rounded-full border border-brand-400/30 ${
-                isPlaying ? 'animate-[onda_3s_ease-out_infinite]' : 'opacity-25'
+                isPlaying ? 'animate-[onda_3s_ease-out_infinite]' : 'opacity-20'
               }`}
               style={isPlaying ? { animationDelay: `${i}s` } : undefined}
             />
@@ -301,14 +344,25 @@ const RadioEnVivo: React.FC = () => {
         <h3 className="relative mt-4 font-serif-title text-xl font-black leading-tight">
           Radio Actualidad
         </h3>
-        <p className="relative font-mono text-[11px] tracking-wider text-brand-400">
-          {RADIO_STATION_INFO.frequency}
+
+        {/* La frecuencia, en grande: es lo que se busca en el coche. */}
+        <p className="relative mt-1 flex items-baseline gap-1.5">
+          <span className="font-serif-title text-3xl font-black tabular-nums text-brand-400">
+            {RADIO_FRECUENCIA.toFixed(1).replace('.', ',')}
+          </span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">FM</span>
         </p>
       </div>
 
-      <div className="px-5 pb-4">
+      <div className="px-5 pb-3">
         <Dial />
       </div>
+
+      {estado.bitrate && (
+        <div className="border-t border-white/[0.07] px-5 py-2 text-center font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+          Emitiendo a {estado.bitrate} kbps
+        </div>
+      )}
     </div>
   );
 };
