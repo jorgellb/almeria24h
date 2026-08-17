@@ -31,7 +31,21 @@ export const SLOTS_PER_RAIL = 7;
  * izquierda; con uno solo se queda quieto, porque animar una sola pieza sería
  * movimiento gratuito.
  */
-export const AD_CENTRAL_ANCHO = { width: 970, height: 250 };
+/*
+  LA ALTURA DEL BANNER ANCHO, medida sobre las creatividades de verdad.
+
+  Estaba en 970×250, o sea proporción 3,88. Las cuatro que hay cargadas son
+  1160×400 (2,90), 1134×378 (3,00), 1160×350 (3,31) y 1600×533 (3,00). El hueco
+  era MÁS ANCHO que las imágenes que se le meten, y como se recortan al ocupar el
+  hueco, el banner se comía una cuarta parte del alto de cada creatividad. De ahí
+  la sensación de que quedaban bajos: no es que faltara altura al diseño, es que
+  el recorte se la quitaba a la imagen.
+
+  330 de alto son 2,94, que es lo que piden tres de las cuatro. Y las piezas
+  pasan a encajarse SIN RECORTAR: en publicidad, un recorte puede llevarse un
+  teléfono o un logotipo, y eso no se puede permitir por ganar un borde limpio.
+*/
+export const AD_CENTRAL_ANCHO = { width: 970, height: 330 };
 export const AD_CENTRAL_PEQUENO = { width: 300, height: 250 };
 export const CENTER_SLOTS = 8;
 

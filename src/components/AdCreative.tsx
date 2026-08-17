@@ -13,6 +13,12 @@ import { DOMINIO } from '../data/legal';
 /**
  * Pinta las piezas de un hueco: una imagen, un vídeo, o varias rotando.
  *
+ * LAS PIEZAS SE ENCAJAN SIN RECORTAR (`object-contain`). Antes se recortaban
+ * para llenar el hueco, y con el banner ancho eso se comía una cuarta parte del
+ * alto de cada creatividad. En publicidad un recorte puede llevarse un teléfono
+ * o un logotipo: si sobra un borde, sobra; lo que no puede faltar es lo que el
+ * anunciante pagó por enseñar.
+ *
  * Detalles que no son evidentes pero importan con 14 huecos en pantalla:
  *  - La rotación se para cuando la pestaña no está visible. Si no, un anuncio
  *    consumiría "pases" con nadie delante y las cuentas al anunciante saldrían
@@ -150,7 +156,7 @@ const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }
       width={AD_WIDTH}
       height={AD_HEIGHT}
       loading="lazy"
-      className="w-full h-full object-cover"
+      className="w-full h-full object-contain"
     />
   );
 };
@@ -251,7 +257,7 @@ const AdVideo: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isAct
       loop
       playsInline
       preload="none"
-      className="w-full h-full object-cover"
+      className="w-full h-full object-contain"
     />
   );
 };

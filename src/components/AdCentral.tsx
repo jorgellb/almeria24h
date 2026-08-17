@@ -85,10 +85,10 @@ const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
       no llegaba a los bordes y parecía descolocado respecto a las bandas de
       sección, que sí llegan.
 
-      La proporción 970×250 se mantiene, así que el hueco crece y encoge sin
-      deformar nada: en un móvil de 390px baja a unos 100px de alto y sigue
-      siendo legible. La imagen se estira para llenarlo, de ahí que en el panel
-      se pida el doble de resolución.
+      La proporción se mantiene, así que el hueco crece y encoge sin deformar
+      nada. Es 970×330 y no 970×250 como antes: las creatividades que se cargan
+      de verdad rondan la proporción 3, y con el hueco a 3,88 se les recortaba
+      una cuarta parte del alto. Ahora encajan sin recorte.
     */}
     <div
       className="w-full overflow-hidden rounded-lg"

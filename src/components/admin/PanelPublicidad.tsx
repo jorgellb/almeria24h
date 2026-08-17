@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { DOMINIO } from '../../data/legal';
-import { Plus, Trash2, Save, Check, AlertCircle, Loader2, GripVertical } from 'lucide-react';
+import { ModalMedios } from './ArchivoMedios';
+import { Plus, Trash2, Save, Check, AlertCircle, Loader2, GripVertical, Images } from 'lucide-react';
 import {
   DEFAULT_ROTATION_MS,
   MAX_ROTATION_MS,
@@ -12,9 +13,9 @@ import {
   esEnlaceInterno,
 } from '../../data/ads';
 
-const TIPOS: { value: AdMediaType; label: string; ayuda: string }[] = [
-  { value: 'image', label: 'Imagen', ayuda: 'URL de la imagen (300×600)' },
-  { value: 'video', label: 'Vídeo', ayuda: 'URL de un fichero .mp4' },
+const TIPOS: { value: AdMediaType; label: string; ayuda: string; clase?: string }[] = [
+  { value: 'image', label: 'Imagen', ayuda: 'Elige del archivo o pega una dirección', clase: 'imagen' },
+  { value: 'video', label: 'Vídeo', ayuda: 'Elige del archivo o pega una dirección', clase: 'video' },
   { value: 'youtube', label: 'YouTube', ayuda: 'Pega la URL del vídeo o su ID' },
 ];
 
@@ -360,6 +361,8 @@ const PiezaEditor: React.FC<{
   onMove: (dir: -1 | 1) => void;
 }> = ({ pieza, onChange, onRemove, onMove }) => {
   const tipo = TIPOS.find((t) => t.value === pieza.type) ?? TIPOS[0];
+  const [eligiendo, setEligiendo] = useState(false);
+  const [eligiendoPortada, setEligiendoPortada] = useState(false);
 
   return (
     <div className="flex items-start gap-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 p-2">
@@ -388,12 +391,75 @@ const PiezaEditor: React.FC<{
           />
         </div>
 
+        {/*
+          ELEGIR O SUBIR, en vez de pegar una dirección a mano.
+
+          Hasta ahora la única manera de poner una creatividad era pegar su URL,
+          y eso obligaba a que la imagen estuviera ya publicada en otro sitio: de
+          hecho las nueve que hay cargadas apuntan todavía al WordPress viejo, y
+          el día que se apague se quedan en blanco.
+
+          El selector es el mismo que usa el editor de noticias, y ese modal
+          TAMBIÉN SUBE: se puede arrastrar el fichero ahí mismo. Así vale igual
+          para una imagen que para un vídeo propio, que era la otra pata que
+          faltaba —hasta ahora un vídeo sólo podía ser de YouTube o una dirección
+          externa—.
+
+          Sale filtrado por el tipo de la pieza: en una pieza de vídeo no se
+          enseñan fotos, que es la forma de no equivocarse.
+        */}
+        {tipo.clase && (
+          <button
+            type="button"
+            onClick={() => setEligiendo(true)}
+            className="flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:underline dark:text-brand-500"
+          >
+            <Images className="h-3.5 w-3.5" />
+            {pieza.url ? 'Cambiar desde el archivo de medios' : 'Elegir o subir desde el archivo de medios'}
+          </button>
+        )}
+
         {pieza.type === 'video' && (
-          <input
-            value={pieza.poster ?? ''}
-            onChange={(e) => onChange({ ...pieza, poster: e.target.value || undefined })}
-            placeholder="Imagen de portada mientras carga (opcional)"
-            className="w-full text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
+          <div className="flex gap-2">
+            <input
+              value={pieza.poster ?? ''}
+              onChange={(e) => onChange({ ...pieza, poster: e.target.value || undefined })}
+              placeholder="Imagen de portada mientras carga (opcional)"
+              className="flex-1 min-w-0 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
+            />
+            <button
+              type="button"
+              onClick={() => setEligiendoPortada(true)}
+              className="shrink-0 rounded border border-zinc-300 px-2 text-xs font-semibold text-brand-600 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            >
+              Elegir
+            </button>
+          </div>
+        )}
+
+        {eligiendo && tipo.clase && (
+          <ModalMedios
+            titulo={pieza.type === 'video' ? 'Elegir o subir un vídeo' : 'Elegir o subir una imagen'}
+            soloClase={tipo.clase}
+            onElegir={(medios) => {
+              const m = medios[0];
+              if (m) onChange({ ...pieza, url: m.url });
+              setEligiendo(false);
+            }}
+            onCerrar={() => setEligiendo(false)}
+          />
+        )}
+
+        {eligiendoPortada && (
+          <ModalMedios
+            titulo="Elegir la imagen de portada del vídeo"
+            soloClase="imagen"
+            onElegir={(medios) => {
+              const m = medios[0];
+              if (m) onChange({ ...pieza, poster: m.url });
+              setEligiendoPortada(false);
+            }}
+            onCerrar={() => setEligiendoPortada(false)}
           />
         )}
       </div>
