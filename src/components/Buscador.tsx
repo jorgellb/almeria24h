@@ -117,7 +117,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[10vh]"
+      className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[8vh] sm:pt-[12vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Buscar en Actualidad Almanzora"
@@ -125,52 +125,85 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
       {/* El velo. Pulsar fuera cierra, que es lo que todo el mundo intenta. */}
       <button
         type="button"
-        className="absolute inset-0 cursor-default bg-zinc-950/70 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-zinc-950/75 backdrop-blur-md"
         onClick={onCerrar}
         aria-label="Cerrar la búsqueda"
         tabIndex={-1}
       />
 
-      <div className="relative flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-zinc-900">
-        <div className="flex items-center gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <Search className="h-5 w-5 shrink-0 text-zinc-400" aria-hidden="true" />
+      {/*
+        MÁS ANCHO: de 672 a 768 píxeles.
+
+        Cada resultado lleva sección, fecha, titular, entradilla y miniatura. A
+        672 los titulares se partían en tres líneas y la entradilla no cabía
+        entera; con 768 la fila respira y se ven más resultados sin desplazarse.
+      */}
+      <div className="relative flex max-h-[78vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] dark:bg-zinc-900">
+        {/* ---------- la caja de escribir ---------- */}
+        <div className="relative flex items-center gap-3.5 px-5 py-4 sm:px-6 sm:py-5">
+          <Search className="h-5 w-5 shrink-0 text-brand-600 dark:text-brand-500" aria-hidden="true" />
           <input
             ref={campo}
             type="search"
             value={consulta}
             onChange={(e) => setConsulta(e.target.value)}
             placeholder="Buscar en el diario…"
-            className="min-w-0 flex-1 bg-transparent font-news-body text-base text-zinc-900 outline-none placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:appearance-none dark:text-zinc-100"
+            className="min-w-0 flex-1 bg-transparent font-serif-title text-xl font-bold text-zinc-900 outline-none placeholder:font-news-body placeholder:font-normal placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:appearance-none dark:text-zinc-100 sm:text-2xl"
             /* El navegador no debe sugerir nada encima de los resultados. */
             autoComplete="off"
             spellCheck={false}
           />
-          {buscando && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-zinc-400" aria-hidden="true" />}
-          <button
-            type="button"
-            onClick={onCerrar}
-            className="shrink-0 rounded p-1 text-zinc-400 transition-colors hover:text-zinc-900 dark:hover:text-white"
-            aria-label="Cerrar"
+          {consulta && (
+            <button
+              type="button"
+              onClick={() => setConsulta('')}
+              className="shrink-0 rounded-full p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
+              aria-label="Borrar lo escrito"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          {/*
+            El aviso de que está buscando es una LÍNEA que corre por debajo del
+            campo, no una ruedecita al lado del texto. Ahí molestaba: aparecía y
+            desaparecía junto a lo que se está escribiendo, y el ojo la seguía.
+          */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-px overflow-hidden bg-zinc-200 dark:bg-zinc-800"
           >
-            <X className="h-5 w-5" />
-          </button>
+            {buscando && (
+              <span className="block h-full w-1/3 animate-[buscando_1.1s_ease-in-out_infinite] bg-brand-600" />
+            )}
+          </span>
         </div>
 
+        {/* ---------- los resultados ---------- */}
         <div className="min-h-0 flex-1 overflow-y-auto">
           {consulta.trim().length < 2 ? (
-            <p className="px-4 py-10 text-center font-news-body text-sm text-zinc-500">
-              Escribe al menos dos letras. Las tildes dan igual.
-            </p>
+            <div className="px-6 py-12 text-center">
+              <p className="font-news-body text-sm text-zinc-500">
+                Escribe al menos dos letras.
+              </p>
+              <p className="mt-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                Las tildes dan igual
+              </p>
+            </div>
           ) : resultados === null ? (
-            <p className="px-4 py-10 text-center font-news-body text-sm text-zinc-500">Buscando…</p>
+            <p className="px-6 py-12 text-center font-news-body text-sm text-zinc-500">Buscando…</p>
           ) : resultados.length === 0 ? (
-            <p className="px-4 py-10 text-center font-news-body text-sm text-zinc-500">
-              Nada para «{consulta.trim()}».
-            </p>
+            <div className="px-6 py-12 text-center">
+              <p className="font-serif-title text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                Nada para «{consulta.trim()}»
+              </p>
+              <p className="mt-1.5 font-news-body text-sm text-zinc-500">
+                Prueba con una palabra más corta o con el nombre de un pueblo.
+              </p>
+            </div>
           ) : (
             <>
               <p
-                className="px-4 pt-3 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-400"
+                className="border-b border-zinc-100 px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-400 sm:px-6 dark:border-zinc-800"
                 aria-live="polite"
               >
                 {resultados.length} {resultados.length === 1 ? 'resultado' : 'resultados'}
@@ -180,14 +213,14 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
                   <li key={r.slug}>
                     <a
                       href={`/entrada/${r.slug}`}
-                      className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+                      className="group flex items-start gap-4 px-5 py-3.5 transition-colors hover:bg-zinc-50 sm:px-6 dark:hover:bg-zinc-800/60"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-baseline gap-x-2 font-mono text-[10px] uppercase tracking-wide text-zinc-400">
                           {r.seccion && <span className="text-brand-600 dark:text-brand-500">{r.seccion}</span>}
                           <span>{fechaCorta(r.fecha)}</span>
                         </span>
-                        <span className="mt-1 block font-serif-title text-[15px] font-bold leading-snug text-zinc-900 dark:text-zinc-100">
+                        <span className="mt-1 block font-serif-title text-base font-bold leading-snug text-zinc-900 transition-colors group-hover:text-brand-600 dark:text-zinc-100 dark:group-hover:text-brand-500">
                           {r.titulo}
                         </span>
                         {/* La entradilla va SIN `block`: `line-clamp` necesita
@@ -204,7 +237,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
                           src={r.imagen}
                           alt=""
                           loading="lazy"
-                          className="h-14 w-14 shrink-0 rounded object-cover"
+                          className="h-16 w-16 shrink-0 rounded-lg object-cover object-[center_38%]"
                         />
                       )}
                     </a>
@@ -214,7 +247,20 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
             </>
           )}
         </div>
+
+        {/*
+          El pie con el atajo. Cuesta una línea y ahorra el gesto de buscar la
+          equis con el ratón, que es lo que hace quien no sabe que Esc cierra.
+        */}
+        <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400 sm:px-6 dark:border-zinc-800">
+          <span>Actualidad Almanzora</span>
+          <span className="flex items-center gap-1.5">
+            <kbd className="rounded border border-zinc-300 px-1.5 py-0.5 text-[9px] dark:border-zinc-700">Esc</kbd>
+            cerrar
+          </span>
+        </div>
       </div>
     </div>
   );
 };
+

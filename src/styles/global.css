@@ -661,3 +661,19 @@
 @media (prefers-reduced-motion: reduce) {
   .radio-antigua * { animation: none !important; }
 }
+
+/*
+  La línea que corre bajo el campo de búsqueda mientras se busca.
+
+  Sustituye a la ruedecita que había al lado del texto: ahí molestaba, porque
+  aparecía y desaparecía justo donde se está escribiendo y el ojo la seguía. Una
+  línea en el borde inferior dice lo mismo sin robar la atención.
+*/
+@keyframes buscando {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[buscando_1\.1s_ease-in-out_infinite\] { animation: none; width: 100%; opacity: 0.5; }
+}
