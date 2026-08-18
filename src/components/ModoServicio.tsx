@@ -271,7 +271,7 @@ export const ModoServicio: React.FC<Props> = ({
   return (
     <section
       style={{ bottom: SOBRE_LA_RADIO }}
-      className="dial-ia fixed inset-x-2 sm:inset-x-auto sm:right-4 z-40 sm:w-[25rem] max-h-[82vh] flex flex-col rounded-sm border border-[color:var(--filete)] bg-[color:var(--cal)] text-[color:var(--tinta)] shadow-[0_2px_12px_rgba(16,20,28,.14)] overflow-hidden"
+      className="dial-ia fixed inset-x-2 sm:inset-x-auto sm:right-4 z-40 sm:w-[26rem] max-h-[82vh] flex flex-col rounded-sm border border-[color:var(--tinta)]/15 bg-[color:var(--cal)] text-[color:var(--tinta)] shadow-[0_24px_60px_-12px_rgba(16,20,28,.45),0_2px_6px_rgba(16,20,28,.12)] overflow-hidden"
       aria-label="Redactor de guardia"
     >
       {/*
@@ -280,7 +280,7 @@ export const ModoServicio: React.FC<Props> = ({
         el nombre completo ya no cabían los dos en la misma línea sin apretarlo
         todo, y la mancheta es lo que manda.
       */}
-      <header className="flex items-baseline gap-3 px-4 pt-3.5 pb-2">
+      <header className="flex items-baseline gap-3 bg-[color:var(--tinta)]/[0.04] px-4 pt-3.5 pb-2">
         <span className="font-serif-title text-[15px] font-black leading-none tracking-tight">
           Actualidad <span className="text-[color:var(--azul)]">Almanzora</span>
         </span>
@@ -301,7 +301,12 @@ export const ModoServicio: React.FC<Props> = ({
         frecuencia sola ya dice que hay emisora; el estado sólo habla cuando
         hay algo que decir, y entonces lo hace en rojo.
       */}
-      <div className="flex items-baseline gap-2.5 px-4 pb-3 border-b border-[color:var(--filete)]">
+      {/*
+        DOBLE FILETE bajo la mancheta, que es como cierra su cabecera un
+        periódico: una línea fina y otra más marcada. Con un filete solo, la
+        cabecera y las acciones parecían la misma lista.
+      */}
+      <div className="flex items-baseline gap-2.5 bg-[color:var(--tinta)]/[0.04] px-4 pb-3 border-b border-[color:var(--filete)]">
         <span className="util-ia">redactor de guardia</span>
         <span className="ml-auto text-[13px] tracking-tight" style={{ fontFamily: 'var(--font-util)' }}>
           105.6 <span className="util-ia">fm</span>
@@ -383,7 +388,7 @@ export const ModoServicio: React.FC<Props> = ({
                 órdenes escritas. Sin decirlo, nadie escribe «léemela» a una
                 caja que pone «pregunta sobre esta pieza».
               */}
-              <p className="util-ia mt-3.5 leading-relaxed normal-case tracking-normal">
+              <p className="util-ia en-frase mt-3.5">
                 o escribe «{EJEMPLOS[0]}», «{EJEMPLOS[1]}» o «{EJEMPLOS[2]}»
               </p>
             </>
@@ -495,7 +500,7 @@ export const ModoServicio: React.FC<Props> = ({
               </>
             )}
 
-            <p className="util-ia mt-4 pt-3 border-t border-[color:var(--filete)] normal-case tracking-normal leading-relaxed">
+            <p className="util-ia en-frase mt-4 pt-3 border-t border-[color:var(--filete)]">
               redactado a partir de lo publicado. ante cualquier duda, manda el
               texto original.
             </p>
@@ -510,8 +515,14 @@ export const ModoServicio: React.FC<Props> = ({
         )}
       </div>
 
-      {/* ── preguntar: un filete, no una caja ───────────────── */}
-      <div className="px-4 pt-2.5 pb-3 border-t border-[color:var(--filete)]">
+      {/*
+        ── preguntar: un filete, no una caja ─────────────────
+
+        Va sobre el mismo fondo entintado que la mancheta. Con las dos bandas,
+        el panel se lee en tres partes —cabecera, cuerpo y pie— como una página
+        compuesta, en vez de como una lista que se acaba donde se acaba.
+      */}
+      <div className="bg-[color:var(--tinta)]/[0.04] px-4 pt-2.5 pb-3 border-t border-[color:var(--filete)]">
         <div className="flex gap-4">
           {(
             [
@@ -567,13 +578,29 @@ const Accion: React.FC<{
   desactivado?: boolean;
 }> = ({ texto, nota, onClick, desactivado }) => (
   <li>
+    {/*
+      LA ACCIÓN SE COMPORTA COMO UN BOTÓN SIN PARECER UNO.
+
+      Eran renglones de texto: nada decía que se podían pulsar hasta que el
+      ratón encima cambiaba el color. Ahora, al acercarse, aparece un cuadro
+      ocre a la izquierda —el mismo gesto con el que un periódico marca una
+      entradilla— y el renglón se desplaza un pelo. Es afinado, pero es lo que
+      distingue una lista de un menú.
+    */}
     <button
       onClick={onClick}
       disabled={desactivado}
-      className="w-full flex items-baseline justify-between gap-3 border-b border-[color:var(--filete)] py-2.5 text-left hover:text-[color:var(--azul)] disabled:opacity-40 transition-colors"
+      className="group w-full flex items-baseline gap-3 border-b border-[color:var(--filete)] py-2.5 text-left transition-colors hover:text-[color:var(--azul)] disabled:opacity-40"
     >
-      <span className="font-serif-title text-[17px] font-bold">{texto}</span>
-      {nota && <span className="util-ia">{nota}</span>}
+      <span
+        aria-hidden="true"
+        className="mt-[7px] block h-1.5 w-1.5 shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
+        style={{ background: 'var(--ocre)' }}
+      />
+      <span className="font-serif-title text-[17px] font-bold transition-transform duration-200 group-hover:translate-x-0.5">
+        {texto}
+      </span>
+      {nota && <span className="util-ia ml-auto">{nota}</span>}
     </button>
   </li>
 );

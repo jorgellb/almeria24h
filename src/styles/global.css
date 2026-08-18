@@ -550,6 +550,22 @@
   color: var(--levante);
 }
 
+/*
+  El mismo rótulo, pero escrito como una frase.
+
+  Hacía falta una clase: `.util-ia` vive FUERA de toda @layer —a propósito, para
+  ganarle a las utilidades de Tailwind— y por eso `normal-case` no le hacía
+  nada. Los dos avisos que están redactados como frases salían gritando en
+  mayúsculas y con el espaciado de un rótulo, que es justo lo contrario de lo
+  que se quiere leer ahí.
+*/
+.util-ia.en-frase {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
 /* Frase anclada a su fuente. El vínculo en los dos sentidos es el diseño. */
 .frase-ia {
   cursor: default;
