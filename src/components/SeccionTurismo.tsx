@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
-import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
+import { MostrarMas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 
 /**

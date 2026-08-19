@@ -192,7 +192,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
     );
   }
 
-  const [abre, ...resto] = ordenadas;
+  const [abre] = ordenadas;
   const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
   return (

@@ -6,7 +6,6 @@ import { entradaAArticulo, deduplicar } from './aArticulo';
 import type { Article } from '../../data/newsData';
 import type { Categoria } from './types';
 import type { Entrada } from './types';
-import { POR_TANDA } from '../tandas';
 
 /**
  * Las piezas de una sección, armadas en un solo sitio.

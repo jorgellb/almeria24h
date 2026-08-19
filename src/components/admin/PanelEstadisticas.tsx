@@ -162,6 +162,13 @@ const ACENTOS: Record<Acento, { chip: string; barra: string; punto: string; text
   },
 };
 
+/**
+ * ¿Este desglose dice algo? La consulta agrupa los nulos bajo «Sin dato», así
+ * que una lista que sólo tiene esa fila es una lista vacía con otro nombre.
+ */
+const hayDatos = (reparto: Reparto[]) =>
+  reparto.some((fila) => fila.etiqueta && fila.etiqueta !== 'Sin dato');
+
 export const PanelEstadisticas: React.FC = () => {
   const [dias, setDias] = useState(30);
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -410,13 +417,26 @@ export const PanelEstadisticas: React.FC = () => {
       {/* ============ 5. QUIÉN Y CON QUÉ =========================== */}
       <Grupo titulo="Quién y con qué" descripcion="Dónde está el lector y cómo entra">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
-          <Bloque titulo="Países" acento="indigo" icono={<Globe className="w-4 h-4" />}>
-            <ListaBarras datos={datos.paises} acento="indigo" formato={nombrePais} />
-          </Bloque>
+          {/*
+            De dónde se lee sólo se enseña si de verdad se sabe.
 
-          <Bloque titulo="Ciudades" acento="indigo" icono={<MapPin className="w-4 h-4" />}>
-            <ListaBarras datos={datos.ciudades} acento="indigo" />
-          </Bloque>
+            El país y la ciudad los ponía el borde de Vercel en unas cabeceras
+            suyas. En un servidor propio detrás de Coolify no las pone nadie, así
+            que las dos listas salían con un «Sin dato» al 100 %: una tarjeta que
+            ocupa sitio, parece una medición y no mide nada. Cuando haya delante
+            algo que resuelva la IP, vuelven solas sin tocar esto.
+          */}
+          {hayDatos(datos.paises) && (
+            <Bloque titulo="Países" acento="indigo" icono={<Globe className="w-4 h-4" />}>
+              <ListaBarras datos={datos.paises} acento="indigo" formato={nombrePais} />
+            </Bloque>
+          )}
+
+          {hayDatos(datos.ciudades) && (
+            <Bloque titulo="Ciudades" acento="indigo" icono={<MapPin className="w-4 h-4" />}>
+              <ListaBarras datos={datos.ciudades} acento="indigo" />
+            </Bloque>
+          )}
 
           <Bloque titulo="Idiomas" acento="indigo" icono={<Languages className="w-4 h-4" />}>
             <ListaBarras datos={datos.idiomas} acento="indigo" />

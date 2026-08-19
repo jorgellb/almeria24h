@@ -34,15 +34,11 @@ interface HeaderProps {
    * reciben el bueno, así que no tienen nada que comprobar.
    */
   revisarMenu?: boolean;
-  filtro?: {
-    onSearchChange: (query: string) => void;
-  };
   /** Ruta actual, para marcar en el menú la sección en la que se está. */
   rutaActual?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  filtro,
   rutaActual = '',
   secciones: seccionesDelServidor,
   revisarMenu,

@@ -135,7 +135,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
     );
   }
 
-  const [abre, ...resto] = visibles;
+  const [abre] = visibles;
   const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
   const nombrePueblo = pueblos.find(([s]) => s === pueblo)?.[1].nombre;
 

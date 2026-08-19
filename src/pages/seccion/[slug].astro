@@ -3,10 +3,8 @@ import Layout from '../../layouts/Layout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { ensureCmsSchema } from '../../lib/cms/schema';
-import { obtenerCategoriaPorSlug, slugsConDescendientes, listarCategorias } from '../../lib/cms/categorias';
-import { listarEntradas } from '../../lib/cms/entradas';
-import { getNews } from '../../lib/news';
-import { SLUGS_GENERALES, SLUGS_MUNICIPIO } from '../../data/categorias';
+import { obtenerCategoriaPorSlug, listarCategorias } from '../../lib/cms/categorias';
+import { SLUGS_MUNICIPIO } from '../../data/categorias';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { NewsPortal } from '../../components/NewsPortal';
@@ -82,16 +80,10 @@ const nombreDeRespaldo = String(slug)
   página vacía pese a haber decenas de noticias de sucesos.
 */
 /*
-  Una sección incluye lo suyo y lo de sus subsecciones. «Pueblos» no tiene
-  noticias propias —las tienen sus catorce municipios—, así que sin esto su
-  archivo era una página en blanco con catorce secciones llenas debajo.
+  Que una sección incluya lo suyo y lo de sus subsecciones —«Pueblos» no tiene
+  noticias propias, las tienen sus catorce municipios— lo resuelve `armarPiezas`,
+  que es quien arma la lista. Aquí se repetía el cálculo y ya no se usaba.
 */
-const slugsDeLaSeccion = new Set(
-  categoria
-    ? await slugsConDescendientes(categoria.slug).catch(() => [categoria!.slug])
-    : [String(slug)]
-);
-
 /*
   Cuántas piezas se mandan de entrada.
 
@@ -523,7 +515,6 @@ Astro.response.headers.set(
           secciones={[]}
           destacados={{}}
           selectedCategory="todas"
-          searchQuery=""
           modo="seccion"
           client:load
         />

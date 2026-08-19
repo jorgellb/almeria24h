@@ -479,7 +479,9 @@
         if (analizador || contextoImposible || audio.dataset.enganchado === '1') return;
         let fuente = null;
         try {
-          const AC = window.AudioContext || window.webkitAudioContext;
+          // El prefijo de Safari no está en los tipos del navegador.
+          const AC = window.AudioContext
+            || /** @type {{ webkitAudioContext?: typeof AudioContext }} */ (window).webkitAudioContext;
           if (!AC) { contextoImposible = true; return; }
           contexto = contexto || new AC();
           fuente = contexto.createMediaElementSource(audio);

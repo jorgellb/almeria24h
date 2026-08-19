@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Header } from './Header';
 import { BreakingNewsTicker } from './BreakingNewsTicker';
 import { NewsPortal } from './NewsPortal';
@@ -28,8 +28,6 @@ export const MainApp: React.FC<MainAppProps> = ({
   portadaSlug,
   menu,
 }) => {
-  const [searchQuery, setSearchQuery] = useState<string>('');
-
   // El teletipo es para la actualidad del día: lo que pertenece a una sección
   // destacada vive sólo en su banda y tampoco pasa por aquí.
   const tickerArticles = useMemo(
@@ -46,7 +44,6 @@ export const MainApp: React.FC<MainAppProps> = ({
         secciones={menu}
         /* La portada es estática: lleva el menú del despliegue y lo comprueba. */
         revisarMenu
-        filtro={{ onSearchChange: (q) => setSearchQuery(q) }}
       />
 
       <BreakingNewsTicker articles={tickerArticles} />
@@ -65,13 +62,9 @@ export const MainApp: React.FC<MainAppProps> = ({
             secciones={secciones}
             destacados={destacados}
             portadaSlug={portadaSlug}
-            /*
-              Siempre 'todas': el menú de secciones navega a /seccion/<slug> en
-              vez de filtrar aquí dentro. Lo que queda del filtro es el buscador,
-              que sí tiene sentido sobre lo que hay cargado.
-            */
+            /* Siempre 'todas': el menú de secciones navega a /seccion/<slug>
+               en vez de filtrar aquí dentro. */
             selectedCategory="todas"
-            searchQuery={searchQuery}
           />
         </div>
 

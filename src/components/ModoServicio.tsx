@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { recogerArticulo, trocearTexto, useLocutor } from '../lib/voz';
 import { EJEMPLOS, interpretar } from '../lib/asistente/ordenes';
 import { useRadio } from '../lib/radioStore';
@@ -233,7 +233,7 @@ export const ModoServicio: React.FC<Props> = ({
   );
 
 
-  const enviar = (e: React.FormEvent) => {
+  const enviar = (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     const texto = escrito.trim();
     if (!texto) return;

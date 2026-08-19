@@ -23,12 +23,6 @@ interface Props {
   onNoAutorizado: () => void;
 }
 
-/**
- * ¿El enlace lleva a este periódico? Misma regla que usa la web al pintarlo, así
- * que lo que dice el panel es exactamente lo que va a pasar.
- */
-const esInterno = (href: string) => esEnlaceInterno(href, DOMINIO);
-
 export const PanelPublicidad: React.FC<Props> = ({ onNoAutorizado }) => {
   const [slots, setSlots] = useState<AdSlot[] | null>(null);
   const [error, setError] = useState<string | null>(null);

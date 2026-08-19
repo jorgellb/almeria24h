@@ -28,7 +28,6 @@ interface NewsPortalProps {
   /** Slug de la apertura fijada en el panel. Vacío = la más reciente. */
   portadaSlug?: string;
   selectedCategory: string;
-  searchQuery: string;
   /**
    * `portada` monta el diario entero —apertura, bloques de sección y bandas
    * destacadas—. `seccion` monta el archivo de una categoría, que es la misma
@@ -122,7 +121,6 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   destacados,
   portadaSlug,
   selectedCategory,
-  searchQuery,
   modo = 'portada',
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -135,25 +133,29 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   */
   const [mostrarTodas, setMostrarTodas] = useState(false);
 
-  const filteredArticles = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return articles.filter((art) => {
-      const matchesCategory = selectedCategory === 'todas' || art.category === selectedCategory;
-      const matchesSearch =
-        !query ||
-        art.title.toLowerCase().includes(query) ||
-        art.subtitle.toLowerCase().includes(query) ||
-        art.tags.some((t) => t.toLowerCase().includes(query));
-      return matchesCategory && matchesSearch;
-    });
-  }, [articles, selectedCategory, searchQuery]);
+  /*
+    Aquí hubo además un filtro por texto sobre lo que la portada tuviera
+    cargado. Se retira porque no estaba conectado: la cabecera dejó de mandar
+    lo tecleado hace tiempo, así que la consulta llegaba siempre vacía y este
+    camino no se recorría nunca. Quien busca hoy usa la lupa, que va contra el
+    archivo entero por /api/buscar.json y encuentra también lo que la portada
+    no tiene a mano; devolver a la vez un filtro sobre veinte titulares sería
+    dos buscadores distintos y peores.
+  */
+  const filteredArticles = useMemo(
+    () =>
+      articles.filter(
+        (art) => selectedCategory === 'todas' || art.category === selectedCategory
+      ),
+    [articles, selectedCategory]
+  );
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
     setMostrarTodas(false);
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory]);
 
-  const isFrontPage = modo === 'portada' && selectedCategory === 'todas' && !searchQuery.trim();
+  const isFrontPage = modo === 'portada' && selectedCategory === 'todas';
 
   /*
     En portada, el contenido de las secciones destacadas se aparta del flujo
@@ -419,22 +421,13 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     return (
       <main className="max-w-7xl mx-auto px-4 py-20 text-center">
         <p className="font-serif-title text-2xl font-bold">No hay noticias que coincidan</p>
-        <p className="mt-2 text-sm text-zinc-500">
-          {searchQuery ? `Sin resultados para “${searchQuery}”.` : 'Prueba con otra sección.'}
-        </p>
+        <p className="mt-2 text-sm text-zinc-500">Prueba con otra sección.</p>
       </main>
     );
   }
 
   return (
     <main className="max-w-7xl mx-auto px-4 py-5 md:py-6">
-      {searchQuery && (
-        <p className="mb-5 text-sm text-zinc-600 dark:text-zinc-400">
-          <strong className="text-zinc-900 dark:text-zinc-100">{filteredArticles.length}</strong>{' '}
-          {filteredArticles.length === 1 ? 'noticia' : 'noticias'} para “{searchQuery}”
-        </p>
-      )}
-
       {/*
         Apertura + columna de apoyo, ya a todo el ancho.
 
