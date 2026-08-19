@@ -122,8 +122,17 @@ interface AdSlotRow {
 /**
  * Crea la tabla si no existe y siembra los 14 huecos.
  * Es idempotente: se puede llamar en cada arranque sin efectos.
+ *
+ * Se hace UNA VEZ POR PROCESO. Son cinco consultas —crear, dos alter, sembrar y
+ * la lectura—, y se llamaban enteras en cada petición de /api/ads.json, o sea
+ * en cada página que abría un lector. Ninguna cambiaba nada a partir de la
+ * segunda vez; sólo ocupaban las dos conexiones del pool.
  */
+let esquemaListo = false;
+
 export async function ensureSchema(): Promise<void> {
+  if (esquemaListo) return;
+
   const client = await getPool().connect();
   try {
     await client.query(`
@@ -163,6 +172,7 @@ export async function ensureSchema(): Promise<void> {
        on conflict (id) do nothing`,
       [ALL_SLOTS.map((s) => s.id), ALL_SLOTS.map((s) => s.formato ?? null)]
     );
+    esquemaListo = true;
   } finally {
     client.release();
   }
@@ -183,16 +193,39 @@ function toSlot(row: AdSlotRow, fallback: AdSlot): AdSlot {
   };
 }
 
-/** Los 14 huecos, en el orden de los raíles. */
-export async function readSlots(): Promise<AdSlot[]> {
+/**
+ * Los 14 huecos, en el orden de los raíles.
+ *
+ * Con caché de un minuto, que es lo que el propio endpoint prometía en su
+ * cabecera `s-maxage`. Eso valía cuando delante había un CDN que la respetaba;
+ * con servidor propio no hay quien la lea, así que la promesa se cumple aquí:
+ * la base recibe como mucho una consulta por minuto aunque haya miles de
+ * visitas, y un cambio en el panel se ve en menos de eso —al instante, en
+ * realidad, porque guardar vacía la caché—.
+ */
+const FRESCURA_SLOTS_MS = 60_000;
+let cacheSlots: { valor: AdSlot[]; caduca: number } | null = null;
+
+function olvidarSlotsCacheados(): void {
+  cacheSlots = null;
+}
+
+export async function readSlots(opciones?: { frescos?: boolean }): Promise<AdSlot[]> {
+  /* El panel pide `frescos`: quien está editando una campaña tiene que ver lo
+     que hay de verdad, también si acaba de tocarlo otra persona. */
+  if (!opciones?.frescos && cacheSlots && cacheSlots.caduca > Date.now()) return cacheSlots.valor;
+
   const defaults = ALL_SLOTS;
   const { rows } = await getPool().query<AdSlotRow>('select * from ad_slots');
   const byId = new Map(rows.map((row) => [row.id, row]));
 
-  return defaults.map((fallback) => {
+  const slots = defaults.map((fallback) => {
     const row = byId.get(fallback.id);
     return row ? toSlot(row, fallback) : fallback;
   });
+
+  cacheSlots = { valor: slots, caduca: Date.now() + FRESCURA_SLOTS_MS };
+  return slots;
 }
 
 export interface SlotUpdate {
@@ -246,6 +279,7 @@ export async function updateSlot(id: string, patch: SlotUpdate): Promise<void> {
     `update ad_slots set ${sets.join(', ')}, updated_at = now() where id = $1`,
     values
   );
+  olvidarSlotsCacheados();
 }
 
 /** Vaciar un hueco: se usa para retirar una campaña. */
@@ -257,4 +291,5 @@ export async function clearSlot(id: string): Promise<void> {
       where id = $1`,
     [id]
   );
+  olvidarSlotsCacheados();
 }
