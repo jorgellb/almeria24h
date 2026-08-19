@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { requireAdmin } from '../../../lib/adminAuth';
+import { requireRol } from '../../../lib/adminAuth';
 import {
   actualizarUsuario,
   borrarUsuario,
@@ -36,13 +36,13 @@ async function manejar(tarea: () => Promise<unknown>) {
 }
 
 export const GET: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireRol(context, 'admin');
   if (denegado) return denegado;
   return manejar(async () => ({ usuarios: await listarUsuarios() }));
 };
 
 export const POST: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireRol(context, 'admin');
   if (denegado) return denegado;
 
   let cuerpo: Record<string, unknown>;
@@ -63,7 +63,7 @@ export const POST: APIRoute = async (context) => {
 };
 
 export const PUT: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireRol(context, 'admin');
   if (denegado) return denegado;
 
   let cuerpo: { id?: unknown; datos?: Record<string, unknown> };
@@ -108,7 +108,7 @@ export const PUT: APIRoute = async (context) => {
 };
 
 export const DELETE: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireRol(context, 'admin');
   if (denegado) return denegado;
 
   const id = Number(new URL(context.request.url).searchParams.get('id'));

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import type { APIContext } from 'astro';
 import { envSecreto } from './env';
+import { obtenerUsuario, type RolUsuario } from './cms/usuarios';
 
 /**
  * Sesión del panel de administración.
@@ -73,9 +74,14 @@ export function checkPassword(candidate: string): boolean {
   const coincide = safeEqual(sign(escrito), sign(expected));
 
   if (!coincide) {
-    console.warn(
-      `[auth] contraseña incorrecta (esperada de ${expected.length} caracteres, recibida de ${escrito.length})`
-    );
+    /*
+      No se escribe la longitud de la contraseña BUENA. Se ponía para depurar
+      —delataba unas comillas de más— pero es un dato que acerca a quien lea los
+      registros del servidor a adivinarla, y los registros de Coolify los ve más
+      gente que la clave. La longitud de lo TECLEADO sí sirve para lo mismo
+      (un espacio pegado se ve igual) y no revela nada que el otro no supiera.
+    */
+    console.warn(`[auth] contraseña incorrecta (se recibieron ${escrito.length} caracteres)`);
   }
 
   return coincide;
@@ -135,11 +141,98 @@ export function sessionCookieOptions(secure: boolean) {
   };
 }
 
-/** Atajo para las rutas protegidas. */
-export function requireAdmin(context: APIContext): Response | null {
-  if (isValidSession(context.cookies.get(SESSION_COOKIE)?.value)) return null;
-  return new Response(JSON.stringify({ error: 'No autorizado' }), {
-    status: 401,
-    headers: { 'Content-Type': 'application/json' },
+/**
+ * Quién trae la cookie y qué se le permite.
+ *
+ * La firma sólo dice que la cookie la emitimos nosotros. Quién es esa persona
+ * HOY —si sigue en la redacción y con qué mando— está en la tabla, y hay que
+ * ir a mirarlo: la cookie dura ocho horas, así que fiándose sólo de ella,
+ * desactivar a alguien no le echaba del panel hasta el día siguiente. Es justo
+ * lo que la tabla de usuarios venía a resolver.
+ */
+export interface Sesion {
+  usuarioId: number;
+  nombre: string;
+  rol: RolUsuario;
+  /** La clave del servidor, que no es nadie de la tabla. Manda siempre. */
+  esMaestra: boolean;
+}
+
+export type FalloSesion = 'sin-sesion' | 'baja' | 'base-caida';
+
+export async function sesionDe(context: APIContext): Promise<Sesion | FalloSesion> {
+  const cookie = context.cookies.get(SESSION_COOKIE)?.value;
+  const id = usuarioDeSesion(cookie);
+  if (id === null) return 'sin-sesion';
+
+  /*
+    La maestra no se comprueba contra la base a propósito: es la salida de
+    emergencia, y tiene que abrir precisamente cuando la base no responde o
+    cuando no queda ningún administrador en la tabla.
+  */
+  if (id === USUARIO_MAESTRO) {
+    return { usuarioId: USUARIO_MAESTRO, nombre: 'clave maestra', rol: 'admin', esMaestra: true };
+  }
+
+  let usuario;
+  try {
+    usuario = await obtenerUsuario(id);
+  } catch (error) {
+    /*
+      Sin poder comprobar quién es, no se le deja pasar. Podría parecer duro
+      —deja el panel cerrado si la base tropieza—, pero lo contrario es peor:
+      dar por bueno el rol que dice una cookie es exactamente el agujero que
+      esto viene a tapar. Y el panel sin base no sirve de nada de todos modos:
+      para eso está la clave maestra, que sí entra.
+    */
+    console.error('[auth] No se pudo comprobar la sesión:', (error as Error).message);
+    return 'base-caida';
+  }
+
+  // Dado de baja o borrado: la cookie que tenga en la mano ya no vale.
+  if (!usuario || !usuario.activo) return 'baja';
+
+  return { usuarioId: usuario.id, nombre: usuario.nombre, rol: usuario.rol, esMaestra: false };
+}
+
+const negar = (mensaje: string, estado: number) =>
+  new Response(JSON.stringify({ error: mensaje }), {
+    status: estado,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
+
+function respuestaDeFallo(fallo: FalloSesion): Response {
+  if (fallo === 'base-caida') {
+    return negar('No se pudo comprobar la sesión. Vuelve a intentarlo.', 503);
+  }
+  /* La baja responde 401 y no 403 para que el panel enseñe la pantalla de
+     entrada: quien ya no está tiene que volver a identificarse, no leer que no
+     le dejan. */
+  return negar('No autorizado', 401);
+}
+
+/** Atajo para las rutas del panel: hace falta una sesión viva, del rol que sea. */
+export async function requireAdmin(context: APIContext): Promise<Response | null> {
+  const sesion = await sesionDe(context);
+  return typeof sesion === 'string' ? respuestaDeFallo(sesion) : null;
+}
+
+/**
+ * Atajo para lo que sólo toca a quien manda.
+ *
+ * Son las tres cosas con las que un editor podría hacer daño más allá de su
+ * trabajo: los usuarios (nombrarse administrador, cambiarle la clave a otro),
+ * la publicidad (el campo HTML se sirve tal cual en todas las páginas) y los
+ * ajustes del sitio (que incluyen los datos legales del medio).
+ */
+export async function requireRol(
+  context: APIContext,
+  rol: RolUsuario
+): Promise<Response | null> {
+  const sesion = await sesionDe(context);
+  if (typeof sesion === 'string') return respuestaDeFallo(sesion);
+  if (rol === 'admin' && sesion.rol !== 'admin') {
+    return negar('Hace falta ser administrador para esto.', 403);
+  }
+  return null;
 }

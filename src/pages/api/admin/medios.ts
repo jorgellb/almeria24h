@@ -28,7 +28,7 @@ const json = (cuerpo: unknown, estado = 200) =>
   });
 
 export const GET: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   const p = context.url.searchParams;
@@ -59,7 +59,7 @@ export const GET: APIRoute = async (context) => {
 };
 
 export const POST: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   try {
@@ -98,7 +98,7 @@ export const POST: APIRoute = async (context) => {
 };
 
 export const PATCH: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   try {
@@ -114,7 +114,7 @@ export const PATCH: APIRoute = async (context) => {
 };
 
 export const DELETE: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   try {

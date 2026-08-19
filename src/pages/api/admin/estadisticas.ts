@@ -8,7 +8,7 @@ export const prerender = false;
 const DIAS_VALIDOS = [1, 7, 30, 90, 365];
 
 export const GET: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   const pedido = Number(new URL(context.request.url).searchParams.get('dias'));

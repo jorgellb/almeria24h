@@ -1,9 +1,19 @@
 import type { APIRoute } from 'astro';
-import { requireAdmin } from '../../../lib/adminAuth';
+import { requireAdmin, requireRol } from '../../../lib/adminAuth';
 import { guardarAjustes, leerAjustes, type AjustesSitio } from '../../../lib/cms/ajustes';
 import { pedirReconstruccion } from '../../../lib/cms/reconstruir';
 
 export const prerender = false;
+
+/**
+ * Lo único que aquí es trabajo de redacción.
+ *
+ * La apertura del diario la elige quien cierra la portada, y para eso está la
+ * pestaña de Portada, que usa este mismo endpoint. Todo lo demás —el director,
+ * la razón social, el NIF, el domicilio, los tamaños del logo— son datos de la
+ * empresa editora y de la identidad del medio: eso lo firma quien administra.
+ */
+const DE_REDACCION = new Set<keyof AjustesSitio>(['portadaSlug']);
 
 function json(cuerpo: unknown, status = 200) {
   return new Response(JSON.stringify(cuerpo), {
@@ -13,7 +23,7 @@ function json(cuerpo: unknown, status = 200) {
 }
 
 export const GET: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   try {
@@ -24,7 +34,7 @@ export const GET: APIRoute = async (context) => {
 };
 
 export const PUT: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   let cuerpo: Partial<AjustesSitio>;
@@ -32,6 +42,16 @@ export const PUT: APIRoute = async (context) => {
     cuerpo = await context.request.json();
   } catch {
     return json({ error: 'Petición inválida' }, 400);
+  }
+
+  /* Se mira lo que trae el parche, no la pestaña desde la que viene: la API se
+     alcanza con curl y la pestaña no protege nada por sí sola. */
+  const tocaAdministracion = Object.keys(cuerpo).some(
+    (campo) => !DE_REDACCION.has(campo as keyof AjustesSitio)
+  );
+  if (tocaAdministracion) {
+    const sinMando = await requireRol(context, 'admin');
+    if (sinMando) return sinMando;
   }
 
   try {

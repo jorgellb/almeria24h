@@ -37,7 +37,7 @@ async function manejar(accion: () => Promise<unknown>) {
 
 /** Con `?id=` devuelve una entrada; sin él, el listado completo. */
 export const GET: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   const idParam = new URL(context.request.url).searchParams.get('id');
@@ -62,7 +62,7 @@ export const GET: APIRoute = async (context) => {
 };
 
 export const POST: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   let cuerpo: Record<string, unknown>;
@@ -83,7 +83,7 @@ export const POST: APIRoute = async (context) => {
 };
 
 export const PUT: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   let cuerpo: { id?: unknown; datos?: Record<string, unknown> };
@@ -118,7 +118,7 @@ export const PUT: APIRoute = async (context) => {
 
 /** Devolver una entrada de la papelera. */
 export const PATCH: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   const id = Number(new URL(context.request.url).searchParams.get('id'));
@@ -136,7 +136,7 @@ export const PATCH: APIRoute = async (context) => {
 };
 
 export const DELETE: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   const id = Number(new URL(context.request.url).searchParams.get('id'));

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import {
   LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users, Radio } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
@@ -25,19 +25,33 @@ type Pestana =
   | 'estadisticas' | 'portada' | 'entradas' | 'medios' | 'podcast' | 'categorias'
   | 'publicidad' | 'usuarios' | 'ajustes';
 
-const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode }[] = [
+/**
+ * `soloAdmin` marca lo que un editor no puede tocar, y se corresponde una a una
+ * con lo que el servidor exige en `requireRol`. Si aquí se abriera una pestaña
+ * de más, el editor la vería y recibiría un 403 al guardar: es incómodo, pero
+ * no es un agujero. Al revés —abrirla en el servidor y esconderla aquí— sí lo
+ * sería, y por eso la lista de verdad es la de allí.
+ */
+const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode; soloAdmin?: boolean }[] = [
   { id: 'estadisticas', label: 'Estadísticas', icono: <BarChart3 className="w-4 h-4" /> },
   { id: 'portada', label: 'Portada', icono: <Star className="w-4 h-4" /> },
   { id: 'entradas', label: 'Entradas', icono: <FileText className="w-4 h-4" /> },
   { id: 'medios', label: 'Medios', icono: <Images className="w-4 h-4" /> },
   { id: 'podcast', label: 'Podcast', icono: <Radio className="w-4 h-4" /> },
   { id: 'categorias', label: 'Categorías', icono: <FolderTree className="w-4 h-4" /> },
-  { id: 'publicidad', label: 'Publicidad', icono: <Megaphone className="w-4 h-4" /> },
-  { id: 'usuarios', label: 'Usuarios', icono: <Users className="w-4 h-4" /> },
-  { id: 'ajustes', label: 'Ajustes', icono: <Settings className="w-4 h-4" /> },
+  { id: 'publicidad', label: 'Publicidad', icono: <Megaphone className="w-4 h-4" />, soloAdmin: true },
+  { id: 'usuarios', label: 'Usuarios', icono: <Users className="w-4 h-4" />, soloAdmin: true },
+  { id: 'ajustes', label: 'Ajustes', icono: <Settings className="w-4 h-4" />, soloAdmin: true },
 ];
 
+interface Sesion {
+  nombre: string;
+  rol: 'editor' | 'admin';
+  esMaestra: boolean;
+}
+
 export const AdminPanel: React.FC = () => {
+  const [sesion, setSesion] = useState<Sesion | null>(null);
   const [autenticado, setAutenticado] = useState<boolean | null>(null);
   // Se abre en estadísticas, que es la primera pestaña: tenerla la primera y
   // abrir en otra distinta desconcierta.
@@ -46,8 +60,27 @@ export const AdminPanel: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const cargarCategorias = useCallback(async () => {
+    /*
+      Primero quién es y después qué hay. Al recargar la página, el panel sólo
+      sabía que la cookie valía; ahora pregunta también por el rol, que es lo
+      que decide qué pestañas tienen sentido para esta persona.
+    */
+    const s = await fetch('/api/admin/sesion');
+    if (s.status === 401) {
+      setSesion(null);
+      setAutenticado(false);
+      return;
+    }
+    if (!s.ok) {
+      setError('No se pudo comprobar la sesión. Vuelve a intentarlo en un momento.');
+      return;
+    }
+    const datosSesion = await s.json();
+    setSesion(datosSesion.sesion);
+
     const r = await fetch('/api/admin/categorias');
     if (r.status === 401) {
+      setSesion(null);
       setAutenticado(false);
       return;
     }
@@ -64,6 +97,18 @@ export const AdminPanel: React.FC = () => {
     cargarCategorias();
   }, [cargarCategorias]);
 
+  const visibles = useMemo(
+    () => PESTANAS.filter((p) => !p.soloAdmin || sesion?.rol === 'admin'),
+    [sesion?.rol]
+  );
+
+  /* Si alguien pierde el mando mientras tiene el panel abierto, la pestaña en
+     la que estuviera deja de existir: se vuelve a la primera en vez de dejar
+     la pantalla en blanco. */
+  useEffect(() => {
+    if (autenticado && !visibles.some((p) => p.id === pestana)) setPestana('estadisticas');
+  }, [autenticado, pestana, visibles]);
+
   if (autenticado === null) {
     return (
       <p className="flex items-center gap-2 text-zinc-500 py-16">
@@ -78,7 +123,7 @@ export const AdminPanel: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800">
         <nav className="flex items-end gap-1" role="tablist">
-          {PESTANAS.map((p) => (
+          {visibles.map((p) => (
             <button
               key={p.id}
               role="tab"
@@ -96,7 +141,17 @@ export const AdminPanel: React.FC = () => {
           ))}
         </nav>
 
-        <button
+        <div className="flex items-center gap-3 pb-3">
+          {/* Quién firma lo que se guarde. En una redacción donde antes había
+              una contraseña compartida, verlo escrito evita el «creía que
+              estaba con mi usuario». */}
+          {sesion && (
+            <span className="text-sm text-zinc-500">
+              {sesion.nombre}
+              {sesion.rol === 'admin' && !sesion.esMaestra && ' · administra'}
+            </span>
+          )}
+          <button
           onClick={async () => {
             /*
               El Content-Type no es adorno. Sin él, el chequeo de origen de
@@ -119,12 +174,14 @@ export const AdminPanel: React.FC = () => {
               return;
             }
 
+            setSesion(null);
             setAutenticado(false);
           }}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-brand-600 pb-3"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-brand-600"
         >
           <LogOut className="w-4 h-4" /> Salir
-        </button>
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -143,12 +200,12 @@ export const AdminPanel: React.FC = () => {
       {pestana === 'categorias' && (
         <PanelCategorias categorias={categorias} onCambio={cargarCategorias} />
       )}
-      {pestana === 'publicidad' && (
+      {pestana === 'publicidad' && sesion?.rol === 'admin' && (
         <PanelPublicidad onNoAutorizado={() => setAutenticado(false)} />
       )}
       {pestana === 'podcast' && <PanelEpisodios />}
-      {pestana === 'usuarios' && <PanelUsuarios />}
-      {pestana === 'ajustes' && <PanelAjustes />}
+      {pestana === 'usuarios' && sesion?.rol === 'admin' && <PanelUsuarios />}
+      {pestana === 'ajustes' && sesion?.rol === 'admin' && <PanelAjustes />}
     </div>
   );
 };
@@ -159,7 +216,7 @@ const Login: React.FC<{ onEntrar: () => void }> = ({ onEntrar }) => {
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const entrar = async (e: React.FormEvent) => {
+  const entrar = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     setEnviando(true);
     setError(null);

@@ -20,7 +20,7 @@ const json = (datos: unknown, estado = 200) =>
   });
 
 export const GET: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   const params = new URL(context.request.url).searchParams;

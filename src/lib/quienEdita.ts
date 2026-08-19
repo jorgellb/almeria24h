@@ -1,6 +1,6 @@
 import type { APIContext } from 'astro';
 import { SESSION_COOKIE, USUARIO_MAESTRO, usuarioDeSesion } from './adminAuth';
-import { listarUsuarios } from './cms/usuarios';
+import { obtenerUsuario } from './cms/usuarios';
 
 /**
  * Quién está firmando el cambio, en texto y listo para guardar.
@@ -16,8 +16,10 @@ export async function quienEdita(context: APIContext): Promise<string> {
   if (id === USUARIO_MAESTRO) return 'clave maestra';
 
   try {
-    const usuarios = await listarUsuarios();
-    return usuarios.find((u) => u.id === id)?.nombre ?? 'usuario retirado';
+    /* Por identificador y no recorriendo la tabla entera: esto se llama en cada
+       guardado, y traerse todos los usuarios para quedarse con un nombre es
+       trabajo de más en el camino que más importa que sea rápido. */
+    return (await obtenerUsuario(id))?.nombre ?? 'usuario retirado';
   } catch {
     return 'desconocido';
   }

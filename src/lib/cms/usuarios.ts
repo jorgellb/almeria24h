@@ -93,6 +93,39 @@ export async function listarUsuarios(): Promise<Usuario[]> {
   return rows.map(aUsuario);
 }
 
+/**
+ * Quién es el de la cookie, para decidir qué puede hacer.
+ *
+ * Se consulta en CADA petición del panel, así que lleva una caché de medio
+ * minuto: sin ella, mirar el rol añadiría un viaje a la base a cada guardado.
+ * Medio minuto es el compromiso entre eso y lo otro: dar de baja a alguien
+ * tarda como mucho treinta segundos en surtir efecto, y no ocho horas, que es
+ * lo que dura la cookie.
+ *
+ * Cualquier escritura sobre la tabla vacía la caché, así que quitarle el mando
+ * a alguien que está dentro se nota al momento; el medio minuto sólo cubre el
+ * caso de que la fila cambie por fuera del panel.
+ */
+const CADUCIDAD_CACHE_MS = 30_000;
+const cacheUsuarios = new Map<number, { usuario: Usuario | null; caduca: number }>();
+
+/** Se llama tras cualquier alta, cambio o baja: lo cacheado ya no vale. */
+export function olvidarUsuariosCacheados(): void {
+  cacheUsuarios.clear();
+}
+
+export async function obtenerUsuario(id: number): Promise<Usuario | null> {
+  const guardado = cacheUsuarios.get(id);
+  if (guardado && guardado.caduca > Date.now()) return guardado.usuario;
+
+  await ensureUsuariosSchema();
+  const { rows } = await getPool().query<Fila>('select * from usuarios where id = $1', [id]);
+  const usuario = rows[0] ? aUsuario(rows[0]) : null;
+
+  cacheUsuarios.set(id, { usuario, caduca: Date.now() + CADUCIDAD_CACHE_MS });
+  return usuario;
+}
+
 export async function crearUsuario(datos: {
   usuario: string;
   nombre: string;
@@ -112,6 +145,7 @@ export async function crearUsuario(datos: {
     `insert into usuarios (usuario, nombre, clave_hash, rol) values ($1,$2,$3,$4) returning *`,
     [usuario, nombre, await cifrar(datos.clave), datos.rol === 'admin' ? 'admin' : 'editor']
   );
+  olvidarUsuariosCacheados();
   return aUsuario(rows[0]);
 }
 
@@ -147,6 +181,7 @@ export async function actualizarUsuario(
     `update usuarios set ${campos.join(', ')} where id = $${valores.length} returning *`,
     valores
   );
+  olvidarUsuariosCacheados();
   if (!rows[0]) throw new Error('El usuario no existe.');
   return aUsuario(rows[0]);
 }
@@ -154,6 +189,7 @@ export async function actualizarUsuario(
 export async function borrarUsuario(id: number): Promise<void> {
   await ensureUsuariosSchema();
   await getPool().query('delete from usuarios where id = $1', [id]);
+  olvidarUsuariosCacheados();
 }
 
 /**

@@ -20,7 +20,7 @@ export const prerender = false;
  * cabeceras.
  */
 export const GET: APIRoute = async (context) => {
-  const denegado = requireAdmin(context);
+  const denegado = await requireAdmin(context);
   if (denegado) return denegado;
 
   try {

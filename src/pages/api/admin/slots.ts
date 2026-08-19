@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { requireAdmin } from '../../../lib/adminAuth';
+import { requireRol } from '../../../lib/adminAuth';
 import { clearSlot, ensureSchema, readSlots, updateSlot, type SlotUpdate } from '../../../lib/db';
 import {
   MAX_ROTATION_MS,
@@ -23,19 +23,19 @@ function json(body: unknown, status = 200) {
 
 /** Lectura para el panel: sin caché, para ver siempre el estado real. */
 export const GET: APIRoute = async (context) => {
-  const denied = requireAdmin(context);
+  const denied = await requireRol(context, 'admin');
   if (denied) return denied;
 
   try {
     await ensureSchema();
-    return json({ slots: await readSlots() });
+    return json({ slots: await readSlots({ frescos: true }) });
   } catch (error) {
     return json({ error: (error as Error).message }, 500);
   }
 };
 
 export const PUT: APIRoute = async (context) => {
-  const denied = requireAdmin(context);
+  const denied = await requireRol(context, 'admin');
   if (denied) return denied;
 
   let body: { id?: string; patch?: Record<string, unknown> };
@@ -71,7 +71,7 @@ export const PUT: APIRoute = async (context) => {
 };
 
 export const DELETE: APIRoute = async (context) => {
-  const denied = requireAdmin(context);
+  const denied = await requireRol(context, 'admin');
   if (denied) return denied;
 
   const id = new URL(context.request.url).searchParams.get('id');
