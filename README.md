@@ -1,38 +1,40 @@
 # Almería 24h Noticias
 
-Portal de noticias y radio online de Almería. El contenido no se escribe aquí:
-se ingiere automáticamente de nuestros dos medios en cada build.
+Portal de noticias y radio online de Almería. **El diario escribe lo suyo**: el
+contenido sale de su propio gestor, en `/admin`, sobre una base de Postgres.
 
-| Fuente | Tecnología | Endpoint |
-| :-- | :-- | :-- |
-| actualidadalmanzora.es | WordPress | `https://www.actualidadalmanzora.es/wp-json/wp/v2/posts` |
-| almeriahoy.com | Blogger | `https://www.almeriahoy.com/feeds/posts/default?alt=json` |
-
-> Ojo: almeriahoy.com **no es WordPress**. Su `/wp-json` redirige a otro host y
-> devuelve HTML; la API válida es el feed GData de Blogger.
+Hasta hace poco no era así. Esto nació como agregador de dos cabeceras
+—actualidadalmanzora.es en WordPress y almeriahoy.com en Blogger— y las ingería
+en cada build. El archivo de Actualidad Almanzora se volcó aquí entero (1.507
+entradas y 1.775 ficheros), Almería Hoy quedó fuera, y con ello desapareció la
+ingesta: ni `src/lib/sources/`, ni el workflow que preguntaba cada diez minutos
+si había novedades. Se cuenta porque el código conserva la forma de entonces
+—el tipo `Article`, la deduplicación— y sin este párrafo no se entiende por qué.
 
 ## Cómo funciona
 
-Build estático. En cada despliegue, `src/lib/news.ts` pide las últimas 30
-noticias a cada fuente, las normaliza a un tipo `Article` común, deduplica las
-que publican los dos medios y genera:
+Mitad congelada y mitad viva, a propósito:
 
-- `/` — portada (SSR + hidratación React, indexable sin JavaScript)
-- `/noticia/<slug>` — una página por noticia, con JSON-LD `NewsArticle`
-- `/rss.xml` y `/sitemap.xml`
-
-Si **una** fuente falla, el build continúa con la otra y lo avisa en el log. Si
-fallan **las dos**, el build se aborta a propósito: así Vercel mantiene el
-despliegue anterior con noticias reales en vez de publicar una web vacía.
+- **La portada es estática.** Se arma en el build y ahí se queda, que es lo que
+  la hace instantánea. Quien pide el siguiente build es el propio panel al
+  publicar (`src/lib/cms/reconstruir.ts`), porque es lo único que sabe cuándo
+  hay algo nuevo.
+- **Lo demás se pinta en el servidor**: las fichas de entrada, los archivos de
+  sección, la Agenda, el podcast y el panel. Se marcan una a una con
+  `export const prerender = false`.
+- Los anuncios y los ajustes del sitio se leen en caliente, así que cambiarlos
+  en el panel no exige desplegar.
 
 ```
 src/lib/
-├── news.ts            # agregador: dedup, orden, elección de portada
-├── categories.ts      # etiquetas reales de cada medio → secciones del portal
-├── sources/
-│   ├── wordpress.ts   # adaptador Actualidad Almanzora
-│   └── blogger.ts     # adaptador Almería Hoy
-├── html.ts            # limpieza de HTML y entidades
+├── cms/               # el gestor: entradas, categorías, medios, usuarios…
+│   ├── entradas.ts    #   altas, bajas y consultas del archivo
+│   ├── buscar.ts      #   el buscador, sin tildes y en dos pasos
+│   ├── sanitize.ts    #   lista blanca del HTML que escribe la redacción
+│   └── reconstruir.ts #   pide el despliegue cuando se publica
+├── news.ts            # la portada y sus bandas, sobre lo del gestor
+├── adminAuth.ts       # sesión del panel y quién puede hacer qué
+├── stats/             # analítica propia, sin cookies ni terceros
 ├── format.ts          # fechas, "hace X", tiempo de lectura
 └── slug.ts
 ```
@@ -53,9 +55,11 @@ Variables de entorno:
 | `DATABASE_URL` | Postgres de Aiven, para el panel. |
 | `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` | Entrada al panel. |
 | `DEPLOY_HOOK_URL`, `DEPLOY_HOOK_TOKEN` | Redespliegue al publicar (ver 2). |
-| `AEMET_API_KEY` | El tiempo en la cabecera. |
 | `OPENROUTER_API_KEY` | Modo Servicio. Sin ella no aparece. |
 | `PUBLIC_RADIO_STREAM_URL` | URL HTTPS del stream (ver abajo). |
+
+> El tiempo ya no necesita clave: se pide a Open-Meteo. `AEMET_API_KEY` era de
+> cuando lo servía AEMET y no la lee nadie desde entonces.
 
 > **`SITE_URL` tiene que estar disponible al construir, no sólo al arrancar.**
 > Es cuando Astro congela los canónicos, el RSS y el sitemap. En Coolify hay que
@@ -83,7 +87,38 @@ despliegue.
 De eso se encarga el propio panel: al publicar, editar o borrar una entrada
 llama a `pedirReconstruccion` (`src/lib/cms/reconstruir.ts`), que pide el
 despliegue a Coolify con `DEPLOY_HOOK_URL`. Hay un minuto de espera entre
-peticiones, así que guardar tres veces seguidas no encadena tres builds.
+peticiones, así que guardar tres veces seguidas no encadena tres builds: la
+última queda en cola y sale al vencer la espera. **Aplaza, no descarta** —antes
+las descartaba, y la segunda pieza de una ráfaga podía quedarse fuera de portada
+sin que nada lo dijera.
+
+### 2 bis. Quién puede hacer qué
+
+Cada persona entra con su usuario, y hay dos papeles:
+
+| | Editor | Administrador |
+| :-- | :--: | :--: |
+| Escribir, publicar, papelera, medios, podcast, categorías | ✅ | ✅ |
+| Elegir la apertura de portada | ✅ | ✅ |
+| Estadísticas | ✅ | ✅ |
+| Usuarios (altas, bajas, contraseñas, papeles) | — | ✅ |
+| Publicidad | — | ✅ |
+| Ajustes del sitio (director, datos registrales, logo) | — | ✅ |
+
+La publicidad es de administración porque un hueco admite HTML de red
+publicitaria y eso se sirve tal cual en todas las páginas del diario.
+
+Lo decide el servidor (`requireRol`, en `src/lib/adminAuth.ts`), no el panel: la
+API se alcanza con `curl` y esconder una pestaña no protege nada. El panel sólo
+oculta lo que no se va a poder hacer, para no ofrecer un botón que responde 403.
+
+**Dar de baja a alguien surte efecto en menos de un minuto**, sin esperar a que
+caduque su sesión: cada petición comprueba contra la tabla que quien trae la
+cookie sigue estando de alta.
+
+La contraseña maestra (`ADMIN_PASSWORD`, sin usuario) sigue entrando y siempre
+como administradora. Es la salida de emergencia: no depende de que la base
+responda ni de que quede alguien con mando en la tabla.
 
 Aquí hubo un workflow que cada diez minutos preguntaba a Actualidad Almanzora y
 a Almería Hoy si habían publicado algo, y desplegaba sólo en ese caso. Se retiró
@@ -109,7 +144,12 @@ Después, apunta `PUBLIC_RADIO_STREAM_URL` a la URL HTTPS resultante.
 ## Publicidad
 
 14 huecos de 300×600 (`izq-1`…`izq-7` y `der-1`…`der-7`) definidos en
-`src/data/ads.ts`. Para poner un anuncio, rellena el hueco que toque:
+`src/data/ads.ts`.
+
+**Para poner un anuncio no hace falta tocar el código**: se hace en
+`/admin` → Publicidad, que guarda en la base y se ve en menos de un minuto sin
+desplegar. Lo de abajo es la forma de la creatividad, que es la misma que rellena
+el panel:
 
 ```ts
 // Creatividad propia
@@ -160,5 +200,6 @@ Para probar la colocación rápido hay una creatividad de ejemplo en
 | :-- | :-- |
 | `npm install` | Instala dependencias |
 | `npm run dev` | Servidor local en `localhost:4321` |
-| `npm run build` | Build de producción a `./dist/` (hace red: ingiere noticias) |
+| `npm run build` | Build de producción a `./dist/` (necesita la base: congela la portada) |
 | `npm run preview` | Previsualiza el build |
+| `npm run check` | Comprueba tipos en todo el proyecto |
