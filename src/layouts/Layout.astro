@@ -1,5 +1,6 @@
 ---
 import { ClientRouter } from 'astro:transitions';
+import { aJsonLd } from '../lib/jsonLd';
 import { RadioDock } from '../components/RadioDock';
 import Analitica from '../components/Analitica.astro';
 import { leerAjustes } from '../lib/cms/ajustes';
@@ -62,7 +63,7 @@ const datosDelMedio = {
 };
 ---
 
-<!html>
+<!doctype html>
 <html lang="es" class="scroll-smooth">
   <head>
     {/*
@@ -108,7 +109,7 @@ const datosDelMedio = {
     <script
       type="application/ld+json"
       is:inline
-      set:html={JSON.stringify(datosDelMedio)}
+      set:html={aJsonLd(datosDelMedio)}
     />
 
     <!-- Cabecera extra por página (canonical de origen, JSON-LD, etc.) -->

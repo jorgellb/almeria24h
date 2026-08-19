@@ -68,6 +68,25 @@ function limpiar(html: unknown): string | null {
   return texto || null;
 }
 
+/**
+ * Una dirección de la fuente, sólo si es una dirección de verdad.
+ *
+ * Lo que llega aquí lo escribe otra redacción en su WordPress, y acaba en un
+ * `href` y en un `src` de nuestra página. Un `javascript:` colado ahí se
+ * ejecutaría en nuestro dominio al pulsar, así que se admiten http y https y
+ * nada más. Si no cuadra, se devuelve el respaldo: mejor un enlace a la portada
+ * de la fuente que uno que no se sabe adónde lleva.
+ */
+function direccion(valor: unknown, respaldo: string | null = null): string | null {
+  if (typeof valor !== 'string' || !valor) return respaldo;
+  try {
+    const url = new URL(valor);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : respaldo;
+  } catch {
+    return respaldo;
+  }
+}
+
 function aEvento(crudo: any): Evento | null {
   if (!crudo?.title || !crudo?.start_date) return null;
 
@@ -79,8 +98,10 @@ function aEvento(crudo: any): Evento | null {
     Huércal-Overa. Es la clasificación más útil para el lector —lo primero que
     pregunta es dónde—, así que se usa como tal.
   */
+  /* Por `limpiar` como el título, y no con un `String()` pelado: es texto que
+     escribe otra casa y que acaba en la página y en los datos estructurados. */
   const municipio = Array.isArray(crudo.categories) && crudo.categories[0]?.name
-    ? String(crudo.categories[0].name)
+    ? limpiar(crudo.categories[0].name)
     : null;
 
   // `venue` llega como objeto cuando hay sitio y como array vacío cuando no.
@@ -89,15 +110,15 @@ function aEvento(crudo: any): Evento | null {
   return {
     id: String(crudo.id ?? crudo.global_id ?? crudo.url),
     titulo: limpiar(crudo.title) ?? 'Sin título',
-    url: String(crudo.url ?? ORIGEN),
-    imagen: crudo.image?.url ?? (typeof crudo.image === 'string' ? crudo.image : null),
+    url: direccion(crudo.url, ORIGEN) ?? ORIGEN,
+    imagen: direccion(crudo.image?.url ?? crudo.image),
     dia: inicio.dia,
     hora: crudo.all_day ? null : inicio.hora,
     diaFin: fin && fin.dia !== inicio.dia ? fin.dia : null,
     todoElDia: Boolean(crudo.all_day),
     municipio,
-    lugar: sede?.venue ? String(sede.venue) : null,
-    direccion: sede?.address ? String(sede.address) : null,
+    lugar: limpiar(sede?.venue),
+    direccion: limpiar(sede?.address),
     coste: limpiar(crudo.cost),
     resumen: limpiar(crudo.excerpt) ?? limpiar(crudo.description),
   };
