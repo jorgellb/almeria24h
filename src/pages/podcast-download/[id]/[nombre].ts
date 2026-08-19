@@ -67,8 +67,27 @@ export const GET: APIRoute = async ({ params, request }) => {
   if (rango) {
     const casa = /^bytes=(\d*)-(\d*)$/.exec(rango.trim());
     if (casa) {
-      const desde = casa[1] ? Number(casa[1]) : 0;
-      const hasta = casa[2] ? Math.min(Number(casa[2]), tam - 1) : tam - 1;
+      const pedidoDesde = casa[1];
+      const pedidoHasta = casa[2];
+
+      let desde: number;
+      let hasta = tam - 1;
+
+      if (pedidoDesde === '' && pedidoHasta !== '') {
+        /*
+          `bytes=-500` son los ÚLTIMOS 500 bytes, no los primeros. Aquí se
+          leía el 500 como final y se devolvía el principio del fichero, con un
+          `Content-Range` que además decía otra cosa. Lo piden los lectores de
+          etiquetas, que van al final del MP3 a buscar el ID3, así que el
+          síntoma era un episodio sin carátula ni título en algún agregador.
+          `servidor.mjs` ya lo resolvía bien; esto era la copia que se quedó a
+          medias.
+        */
+        desde = Math.max(0, tam - Number(pedidoHasta));
+      } else {
+        desde = pedidoDesde ? Number(pedidoDesde) : 0;
+        if (pedidoHasta) hasta = Math.min(hasta, Number(pedidoHasta));
+      }
 
       if (Number.isFinite(desde) && desde <= hasta && desde < tam) {
         const trozo = createReadStream(fichero, { start: desde, end: hasta });

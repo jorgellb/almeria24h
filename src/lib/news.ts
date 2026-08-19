@@ -12,13 +12,35 @@ export interface NewsBundle {
 
 /**
  * Se memoiza porque en un build de Astro esto lo piden varias páginas
- * (portada, fichas, sitemap, RSS) y sólo debe haber una ronda de red.
+ * (portada, fichas, sitemap, RSS) y una sola consulta debe servir a todas.
+ *
+ * PERO CADUCA, porque el mismo código corre en dos sitios que no se parecen.
+ * En el build, el proceso dura lo que dura y la memoria se tira al acabar. En
+ * el servidor de producción, en cambio, el proceso vive semanas y esto lo
+ * llaman las páginas de sección, que se pintan en cada visita: sin caducidad,
+ * la lista quedaba congelada en el primer render tras arrancar el contenedor
+ * —que además lo fuerza el precalentado— y las secciones generales enseñaban
+ * el diario del día del despliegue.
+ *
+ * Un minuto: el build entero cabe de sobra dentro y en producción es la misma
+ * frescura que ya prometen las cabeceras de las páginas de sección.
  */
-let cached: Promise<NewsBundle> | null = null;
+const FRESCURA_MS = 60_000;
+let cached: { datos: Promise<NewsBundle>; caduca: number } | null = null;
 
 export function getNews(): Promise<NewsBundle> {
-  cached ??= loadNews();
-  return cached;
+  if (cached && cached.caduca > Date.now()) return cached.datos;
+
+  const datos = loadNews();
+  cached = { datos, caduca: Date.now() + FRESCURA_MS };
+
+  /* Si la consulta falla no se deja la promesa rota guardada un minuto: se
+     olvida para que el siguiente lector vuelva a intentarlo. */
+  datos.catch(() => {
+    cached = null;
+  });
+
+  return datos;
 }
 
 /**
