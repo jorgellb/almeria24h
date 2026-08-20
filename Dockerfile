@@ -75,6 +75,28 @@ EXPOSE 4321
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget --quiet --tries=1 --spider http://127.0.0.1:4321/ || exit 1
 
+# El portal NO corre como root.
+#
+# Es la diferencia entre un fallo y un desastre. Este proceso recibe ficheros de
+# fuera —la redacción sube fotos y audios al volumen— y escribe en disco; si
+# alguna vez se le escapa algo por ahí, siendo root eso es el contenedor entero,
+# y siendo `node` es un usuario sin permisos que sólo puede tocar lo suyo.
+#
+# `node:24-alpine` ya trae el usuario `node` (uid 1000) creado; sólo hay que
+# usarlo. La aplicación no necesita root para nada: escucha en el 4321, que está
+# por encima de los puertos privilegiados, y no instala nada al arrancar.
+#
+# EL VOLUMEN DE MEDIOS TIENE QUE PERTENECERLE. Está montado desde el anfitrión,
+# así que sus permisos NO los decide este fichero: si el volumen es de root, la
+# subida de fotos empezará a fallar con EACCES en cuanto se despliegue esto. En
+# el servidor, una vez:
+#
+#     chown -R 1000:1000 <ruta del volumen en el anfitrión>
+#
+# Lo que ya está subido se sigue LEYENDO igual pase lo que pase; lo que exige el
+# cambio de dueño es poder escribir.
+USER node
+
 # servidor.mjs y no dist/server/entry.mjs: arrancar el segundo directamente
 # sirve el portal igual pero sin ninguna cabecera de seguridad, y nadie lo
 # notaría.

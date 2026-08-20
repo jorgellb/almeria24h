@@ -33,15 +33,54 @@ const CABECERAS = {
   // Al salir a otro sitio sólo se manda el dominio, no la ruta leída.
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   /*
-    Nadie puede meter el diario en un marco salvo él mismo. Evita el secuestro
-    de clics: una capa invisible encima que convierte un clic normal en otra
-    cosa.
+    La política de contenido COMPLETA la construye Astro y la escribe como
+    <meta> en cada página (ver `security.csp` en astro.config.mjs): allí van
+    `script-src` con las firmas, `img-src`, `frame-src` y las demás.
+
+    Aquí quedan las tres que un <meta> no puede dar:
+
+      · `frame-ancestors`, que el navegador IGNORA en <meta> por norma. Es la
+        que impide meter el diario en un marco ajeno para el secuestro de
+        clics: una capa invisible encima que convierte un clic normal en otra
+        cosa.
+      · `base-uri` y `form-action`, repetidas a propósito. Van también en el
+        <meta>, pero éste alcanza además a lo que se sirve FUERA de Astro —el
+        volumen de medios, de aquí abajo— y a cualquier respuesta de error que
+        no llegue a pintar una página.
+
+    Las dos políticas conviven sin estorbarse: el navegador exige cumplir las
+    dos, y lo que una no nombra lo decide la otra.
   */
-  'Content-Security-Policy': "frame-ancestors 'self'",
+  'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
   'X-Frame-Options': 'SAMEORIGIN',
   // Se renuncia a permisos que esta web no usa; si un anuncio de terceros
   // pidiera cámara o localización, el navegador se lo niega.
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  /*
+    Aísla la pestaña del diario de cualquiera que la abra.
+
+    Sin esto, una página que abra el diario con window.open conserva una
+    referencia viva a esa ventana. Con `same-origin` esa referencia se corta, y
+    de paso el navegador puede aislar el proceso, que es lo que protege de las
+    fugas por canal lateral tipo Spectre.
+  */
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  /*
+    Nadie de fuera puede incrustar lo que sirve este dominio.
+
+    `same-site` y no `same-origin`: hay que dejar sitio a un subdominio propio
+    —el de la radio, por ejemplo— sin abrir la puerta a que otra web cuelgue
+    directamente las fotos del archivo y se ahorre el ancho de banda a costa
+    del diario.
+  */
+  'Cross-Origin-Resource-Policy': 'same-site',
+  /*
+    Cierra la puerta de los clientes viejos de Flash y Acrobat, que buscan un
+    crossdomain.xml en la raíz para decidir si pueden leer de este dominio. No
+    hay ninguno, pero declararlo cuesta una línea y evita depender de que no lo
+    haya.
+  */
+  'X-Permitted-Cross-Domain-Policies': 'none',
 };
 
 /**
@@ -143,6 +182,28 @@ function servirMedio(peticion, respuesta, ruta) {
 
   respuesta.setHeader('Content-Type', tipo);
   respuesta.setHeader('Last-Modified', info.mtime.toUTCString());
+
+  /*
+    Lo que sale de aquí lo ha subido una persona, no lo ha escrito el programa,
+    así que se le pone una política propia y cerrada: abierto directamente en
+    una pestaña, un fichero del volumen no puede cargar NADA.
+
+    La lista blanca de extensiones ya deja fuera lo peligroso de verdad —el SVG,
+    que lleva scripts dentro, y cualquier cosa que huela a HTML—, pero esa lista
+    protege mientras nadie le añada una extensión sin pensarlo. Esto sigue
+    protegiendo aunque eso pase.
+
+    El PDF se queda con la política general a propósito: el visor del navegador
+    necesita cargar sus propias piezas para pintarlo, y con `default-src 'none'`
+    hay navegadores que enseñan una página en blanco. El PDF, además, se pinta
+    en el visor y no en el documento, así que no alcanza a nada de este dominio.
+  */
+  if (tipo !== 'application/pdf') {
+    respuesta.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+    );
+  }
   /*
     Un año e inmutable: son ficheros de un archivo cerrado, no cambian nunca. Y
     si alguno se sustituye, WordPress ya versionaba el nombre.
