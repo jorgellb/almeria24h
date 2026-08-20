@@ -3,7 +3,6 @@ import { ClientRouter } from 'astro:transitions';
 import { aJsonLd } from '../lib/jsonLd';
 import { RadioDock } from '../components/RadioDock';
 import Analitica from '../components/Analitica.astro';
-import { leerAjustes } from '../lib/cms/ajustes';
 import '../styles/global.css';
 
 interface Props {
@@ -26,13 +25,6 @@ const {
   tipoOg = 'website',
   noindex = false,
 } = Astro.props;
-
-/*
-  Tamaños del logo configurables desde el panel. Se inyectan como variables CSS
-  en el <html> para que los use cualquier logo de la página sin arrastrar el
-  valor por props hasta las islas de React.
-*/
-const ajustes = await leerAjustes();
 
 const selfUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const canonical = canonicalOverride ?? selfUrl.href;
@@ -67,13 +59,18 @@ const datosDelMedio = {
 <html lang="es" class="scroll-smooth">
   <head>
     {/*
-      Dos capas a propósito. El <style> lleva los valores del build y sirve de
-      red por si la hoja dinámica no llegara. El <link> los pisa con lo que hay
+      Los tamaños del logo llegan en una hoja aparte, servida con lo que hay
       guardado ahora mismo, de modo que un cambio en el panel se ve también en
       la portada, que es estática. Al ser hoja de estilos y no JavaScript, se
       aplica antes del primer pintado y no hay parpadeo.
+
+      Aquí había además un <style> en línea con los valores del build, como red
+      por si la hoja no llegaba. Se ha quitado por dos razones que van juntas:
+      esa red YA la da global.css, donde cada `var(--logo-alto-…)` lleva escrito
+      su valor de reserva; y un <style> en línea de contenido variable no se
+      puede firmar, así que obligaba a abrir `style-src` con 'unsafe-inline'
+      para todo el diario a cambio de una duplicidad que no aportaba nada.
     */}
-    <style is:inline set:html={`:root{--logo-alto-escritorio:${ajustes.logoAltoEscritorio}px;--logo-alto-movil:${ajustes.logoAltoMovil}px;--logo-alto-pie:${ajustes.logoAltoPie}px}`} />
     <link rel="stylesheet" href="/api/estilos.css" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -124,17 +121,29 @@ const datosDelMedio = {
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700&display=swap" rel="stylesheet">
 
     <!--
-      Resuelve el tema antes de pintar para que no haya destello blanco al
-      cargar en oscuro. Va inline y sin defer a propósito.
+      Resuelve el tema antes de pintar, para que quien tiene elegido el oscuro
+      no vea un destello blanco al cargar. Va inline y sin defer a propósito.
+
+      EL CLARO ES EL TEMA DEL DIARIO. El oscuro es una preferencia que el lector
+      activa desde la cabecera, no un modo al que se entre solo.
+
+      Antes, sin nada guardado, se miraba `prefers-color-scheme` y se abría en
+      oscuro a todo el que llevara el móvil o el sistema en oscuro, que hoy es
+      medio mundo y va a más porque muchos teléfonos lo activan de noche por su
+      cuenta. Es decir: la mayoría de los lectores nuevos no llegaban a ver
+      nunca la maqueta del periódico —el papel hueso, el azul de marca, el
+      contraste medido sobre ese fondo—, y ninguno lo había pedido.
+
+      Ahora sólo se pone en oscuro quien lo pidió expresamente y quedó guardado.
+      Nada más cambia: el botón de la cabecera sigue funcionando igual y su
+      elección se respeta en cada visita.
     -->
     <script is:inline>
       (() => {
         const applyTheme = () => {
           try {
-            const saved = localStorage.getItem('a24h-theme');
-            const dark = saved
-              ? saved === 'dark'
-              : window.matchMedia('(prefers-color-scheme: dark)').matches;
+            // Sólo lo elegido a mano. Sin nada guardado, el diario va en claro.
+            const dark = localStorage.getItem('a24h-theme') === 'dark';
             document.documentElement.classList.toggle('dark', dark);
           } catch {
             /* Sin localStorage (modo privado): se queda en claro. */
