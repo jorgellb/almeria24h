@@ -1,4 +1,9 @@
 // @ts-check
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig } from 'astro/config';
 
 import tailwindcss from '@tailwindcss/vite';
@@ -6,6 +11,80 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@astrojs/react';
 
 import node from '@astrojs/node';
+
+/* ---------------------------------------------------------------------------
+   Firmas de los scripts en línea, para la política de contenido (ver `csp`).
+
+   Astro firma solo los scripts que genera él, pero NO los que llevan
+   `is:inline`, que son los nuestros: el que resuelve el tema antes de pintar,
+   el de estadísticas, el del reproductor y el filtro del archivo de podcast.
+   Sin su firma, un `script-src` estricto los tira y el diario se queda sin
+   tema, sin analítica y sin reproductor.
+
+   Las firmas se calculan aquí LEYENDO EL FUENTE, en vez de estar escritas a
+   mano en una lista. Es la diferencia entre una protección que se mantiene sola
+   y una trampa: con la lista a mano, el día que alguien corrija una línea de
+   uno de esos scripts la firma deja de cuadrar, el navegador lo bloquea sin
+   decir nada en el servidor y lo que se ve es un diario que abre en blanco o
+   una radio que no suena, sin ningún error que apunte al motivo. Calculándolas,
+   editar el script actualiza su firma en la siguiente construcción.
+
+   Comprobado que el cuerpo del fuente y el que acaba en el HTML son idénticos
+   byte a byte, que es lo que hace que esto valga.
+--------------------------------------------------------------------------- */
+
+const DIR_SRC = fileURLToPath(new URL('./src', import.meta.url));
+
+/**
+ * Todos los .astro del proyecto, recorriendo subcarpetas.
+ *
+ * @param {string} carpeta
+ * @returns {Generator<string>}
+ */
+function* ficherosAstro(carpeta) {
+  for (const entrada of readdirSync(carpeta, { withFileTypes: true })) {
+    const ruta = join(carpeta, entrada.name);
+    if (entrada.isDirectory()) yield* ficherosAstro(ruta);
+    else if (entrada.name.endsWith('.astro')) yield ruta;
+  }
+}
+
+const RE_SCRIPT = /<script([^>]*)>([\s\S]*?)<\/script>/g;
+
+/*
+  Las etiquetas que se cierran solas (`<script … />`) se quitan ANTES de buscar.
+
+  Son las de los datos estructurados, que en Astro se escriben así porque el
+  contenido llega por `set:html`. Sin quitarlas, la búsqueda de abajo abre en
+  una de ellas y, como no tiene `</script>` propio, se come el script siguiente
+  entero y firma el trozo equivocado. Pasó: el script del tema se quedaba sin
+  firma y la portada abría sin resolverlo.
+*/
+const RE_AUTOCERRADO = /<script[^>]*\/>/g;
+
+/**
+ * Los tipos que el navegador NO ejecuta. Un `application/ld+json` es un bloque
+ * de datos, no código: comprobado en Chrome que `script-src 'self'` ni lo
+ * bloquea ni lo denuncia, así que los datos estructurados no necesitan firma.
+ */
+const ES_BLOQUE_DE_DATOS = /type\s*=\s*["'](?!module|text\/javascript|application\/javascript)/;
+
+function hashesDeScriptsEnLinea() {
+  const hashes = new Set();
+
+  for (const fichero of ficherosAstro(DIR_SRC)) {
+    const fuente = readFileSync(fichero, 'utf8').replace(RE_AUTOCERRADO, '');
+
+    for (const [, atributos, cuerpo] of fuente.matchAll(RE_SCRIPT)) {
+      if (!atributos.includes('is:inline')) continue; // lo empaqueta Astro: ya lo firma él
+      if (ES_BLOQUE_DE_DATOS.test(atributos)) continue; // no se ejecuta
+      if (!cuerpo.trim()) continue; // <script src="…">: lo cubre 'self'
+      hashes.add(`sha256-${createHash('sha256').update(cuerpo, 'utf8').digest('base64')}`);
+    }
+  }
+
+  return [...hashes];
+}
 
 /**
  * URL pública del sitio. Hace falta para el canonical, el RSS y el sitemap, y
@@ -68,6 +147,146 @@ export default defineConfig({
   */
   security: {
     allowedDomains: [{ hostname: dominio, protocol: 'https' }],
+
+    /*
+      Política de contenido: de qué sitios se deja cargar cada cosa.
+
+      Es lo que convierte un fallo de saneado en un susto en vez de en un
+      desastre. El diario tiene dos puntos por donde entra HTML que no escribe
+      el programa —el cuerpo de las entradas, que pasa por `sanitize-html`, y el
+      campo HTML de los anuncios, que NO pasa por nada— y hasta ahora la única
+      línea de defensa era ese saneado. Con esto, aunque un día se cuele un
+      `<script>` por cualquiera de los dos, el navegador se niega a ejecutarlo.
+
+      Astro la construye al empaquetar y la escribe como <meta> en cada página,
+      así que cubre también la portada y las fichas, que son estáticas y no
+      pasan por el middleware. Lo que NO puede ir en un <meta> es
+      `frame-ancestors`: ése sigue viajando como cabecera desde servidor.mjs,
+      que además alcanza a lo que se sirve del volumen de medios.
+
+      No hay 'unsafe-inline' en `script-src`: los scripts propios van firmados
+      (ver arriba) y los de Astro los firma él. Es la diferencia entre una
+      política que protege y una que sólo lo parece.
+    */
+    csp: {
+      algorithm: 'SHA-256',
+      directives: [
+        // Todo lo que no se nombre abajo, sólo del propio diario.
+        "default-src 'self'",
+
+        /*
+          Las imágenes vienen de donde diga cada pieza: el archivo propio, las
+          que se trajeron de WordPress y Blogger, y las de una campaña. Aquí se
+          es ancho a propósito —una foto no ejecuta nada— y `data:` hace falta
+          para los marcadores de posición en línea.
+        */
+        'img-src * data: blob:',
+
+        /*
+          Audio y vídeo, por lo mismo: el archivo de declaraciones, los
+          informativos y la emisión. Incluye http: porque el Icecast sólo sirve
+          en claro y en local se le apunta directamente; en producción va por el
+          puente de mismo origen.
+        */
+        'media-src * blob:',
+
+        // Tipografías: las de Google y las que sirva el propio diario.
+        "font-src 'self' https://fonts.gstatic.com data:",
+
+        /*
+          Las peticiones del navegador van todas a la propia API: analítica,
+          buscador, anuncios, tiempo y el asistente. Ninguna sale fuera.
+        */
+        "connect-src 'self'",
+
+        /*
+          Vídeo incrustado. Es la misma lista blanca que ya aplica el saneador
+          del cuerpo, repetida aquí para que valga también en los anuncios.
+        */
+        'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
+
+        // El diario no usa Flash, Java ni <object>: se cierra del todo.
+        "object-src 'none'",
+
+        /*
+          Sin esto, un <base href="https://…"> colado en el cuerpo de una
+          entrada reescribe TODOS los enlaces y recursos relativos de la página
+          hacia otro dominio. Es un secuestro completo de la página con una sola
+          etiqueta que no ejecuta nada, así que el saneador de HTML no lo ve
+          como peligroso.
+        */
+        "base-uri 'self'",
+
+        // Ningún formulario del diario envía fuera; el del panel, menos.
+        "form-action 'self'",
+
+        // También va por cabecera (ver servidor.mjs): un <meta> lo ignora.
+        "frame-ancestors 'self'",
+
+        "worker-src 'self' blob:",
+        "manifest-src 'self'",
+
+        /*
+          Dónde avisa el navegador de lo que ha bloqueado.
+
+          Va porque una política de contenido es lo único de esta revisión que
+          puede romper algo sin dar la cara: lo que se bloquea no deja rastro en
+          el servidor y el síntoma aparece en el navegador de un lector, no
+          aquí. Con esto, lo que estorbe sale en el registro del contenedor el
+          primer día en vez de descubrirse por una queja.
+        */
+        'report-uri /api/csp-informe',
+      ],
+
+      scriptDirective: {
+        hashes: hashesDeScriptsEnLinea(),
+      },
+
+      styleDirective: {
+        resources: [
+          /*
+            `'self'` VA EXPRESAMENTE, y no sobra.
+
+            En cuanto se le dan `resources` propios, Astro deja de poner los
+            suyos: sin esta línea, `style-src` se queda con la fuente de Google y
+            las firmas, y el diario bloquea SUS PROPIAS hojas de estilo —las de
+            /_astro/ y la de /api/estilos.css—, o sea que se queda sin maqueta
+            ninguna. Se vio al reconstruir, comparando con lo que salía antes.
+          */
+          "'self'",
+
+          /*
+            La hoja de las tipografías de Google.
+
+            Va aquí porque sin ella el diario pierde SUS CUATRO LETRAS —Playfair
+            en los titulares, Merriweather en el cuerpo, Inter en la interfaz y
+            IBM Plex Mono en los rótulos de la emisora— y cae a las del sistema.
+            No es un detalle: es la maqueta entera del periódico.
+
+            Se descubrió probando con un navegador de verdad, no leyendo: el
+            `default-src 'self'` la bloqueaba en las ocho páginas y no había
+            forma de enterarse desde el servidor. Es exactamente el fallo que el
+            `report-uri` de arriba existe para cazar.
+          */
+          'https://fonts.googleapis.com',
+
+          /*
+            `'unsafe-inline'` SÓLO para el atributo `style`, no para bloques
+            <style>.
+
+            Hace falta porque diez componentes de React pintan medidas
+            calculadas —el ancho de una barra, el desplazamiento de un
+            carrusel— con `style={{…}}`, y eso sale como atributo. Firmar
+            atributos uno a uno no es posible: el valor cambia en cada render.
+
+            El reparto importa: los bloques <style> siguen exigiendo firma, que
+            es donde se colaría una hoja entera ajena. Un atributo suelto no
+            puede cargar nada de fuera ni ejecutar código.
+          */
+          { resource: "'unsafe-inline'", kind: 'attribute' },
+        ],
+      },
+    },
   },
 
   vite: {

@@ -76,6 +76,19 @@ const CONFIG: sanitizeHtml.IOptions = {
   allowIframeRelativeUrls: false,
   // Sin data: ni javascript:, que son las vías clásicas de colar código.
   allowedSchemes: ['http', 'https', 'mailto'],
+  /*
+    Nada de `//sitio.com`, que es una dirección sin protocolo.
+
+    `sanitize-html` las admite por defecto y NO las considera absolutas, así que
+    se colaban por dos sitios a la vez: no las tocaba la comprobación de
+    esquemas —no tienen esquema que comprobar— y aquí abajo tampoco contaban
+    como enlace externo, de modo que salían sin el `rel` de seguridad. El
+    navegador, en cambio, las resuelve al protocolo de la página: en producción,
+    `//sitio.com` ES `https://sitio.com`.
+
+    Escribir el enlace entero no cuesta nada y deja claro adónde lleva.
+  */
+  allowProtocolRelative: false,
   allowedSchemesByTag: {
     img: ['http', 'https'],
     iframe: ['https'],
@@ -88,7 +101,11 @@ const CONFIG: sanitizeHtml.IOptions = {
     // página de destino puede manipular la nuestra a través de window.opener.
     a: (tagName, attribs) => {
       const href = attribs.href ?? '';
-      const externo = /^https?:\/\//i.test(href);
+      /* `//sitio.com` cuenta como externo aunque no lleve protocolo: el
+         navegador le pone el de la página y sale del diario igual. Con
+         `allowProtocolRelative: false` ya no debería llegar ninguno, pero la
+         cuenta de qué es externo no debe depender de eso. */
+      const externo = /^(https?:)?\/\//i.test(href);
       return {
         tagName,
         attribs: {

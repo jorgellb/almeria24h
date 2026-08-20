@@ -54,7 +54,25 @@ export function checkPassword(candidate: string): boolean {
     throw new Error('[auth] ADMIN_PASSWORD no ha llegado al servidor');
   }
   if (expected.length < 8) {
-    throw new Error(`[auth] ADMIN_PASSWORD sólo tiene ${expected.length} caracteres`);
+    /*
+      LA LONGITUD VA AL REGISTRO, NO AL MENSAJE.
+
+      Este texto acaba en la pantalla de entrada (login.ts lo enseña para que
+      quien administra pueda arreglarlo desde el móvil sin abrir los logs), y
+      decía «ADMIN_PASSWORD sólo tiene 5 caracteres». O sea: se lo contaba a
+      cualquiera que abriese /admin, incluido quien está intentando entrar. Y la
+      longitud es el primer dato que se busca para probar contraseñas a lo
+      bruto: saber que son cinco caracteres reduce el trabajo en varios órdenes
+      de magnitud.
+
+      Al servidor sí se le dice, porque ahí el dato es justo lo que hace falta
+      —delata unas comillas o un espacio de más— y quien lee esos registros ya
+      podría leer la variable.
+    */
+    console.error(
+      `[auth] ADMIN_PASSWORD es demasiado corta: ${expected.length} caracteres, mínimo 8`
+    );
+    throw new Error('[auth] ADMIN_PASSWORD es demasiado corta (mínimo 8 caracteres)');
   }
   /*
     Se comparan los HMAC y no las contraseñas.
@@ -101,27 +119,36 @@ export function createSessionValue(usuarioId: number = USUARIO_MAESTRO): string 
 
 /**
  * El identificador de quien tiene la sesión, o `null` si no vale.
- *
- * Las cookies emitidas antes de que existieran los usuarios no llevan el
- * trozo `uN`. Se aceptan como maestras en vez de echar a quien estuviera
- * dentro: al desplegar esto no debe saltar la sesión de nadie.
  */
 export function usuarioDeSesion(value: string | undefined): number | null {
   if (!isValidSession(value)) return null;
-  const partes = (value as string).split('.');
-  const marca = partes.length === 4 ? partes[2] : '';
-  if (!marca.startsWith('u')) return USUARIO_MAESTRO;
+  const marca = (value as string).split('.')[2];
+  if (!marca.startsWith('u')) return null;
   const id = Number(marca.slice(1));
-  return Number.isInteger(id) ? id : USUARIO_MAESTRO;
+  return Number.isInteger(id) && id >= 0 ? id : null;
 }
 
 export function isValidSession(value: string | undefined): boolean {
   if (!value) return false;
 
   const parts = value.split('.');
-  /* Tres trozos son las cookies de antes de los usuarios; cuatro, las de
-     ahora. Se admiten las dos para no echar a nadie al desplegar. */
-  if (parts.length !== 3 && parts.length !== 4) return false;
+  /*
+    Cuatro trozos exactos: caducidad, azar, quién y firma.
+
+    Antes se admitían también las de TRES, que eran las de antes de que
+    existieran los usuarios, y una cookie sin el trozo `uN` se daba por buena
+    COMO MAESTRA, o sea con el mando entero del panel. Se dejó puesto para no
+    echar a nadie el día del despliegue.
+
+    Ese día pasó hace mucho, y la regla no podía seguir sirviendo para nada: una
+    sesión dura ocho horas, así que cualquier cookie de tres trozos lleva
+    caducada desde entonces y `isValidSession` la rechazaría igualmente por
+    fecha. Lo único que quedaba vivo era la regla: «una cookie a la que le falte
+    el trozo de identidad manda sobre todo el panel». Eso es un camino al rol
+    máximo que no debería existir escrito en ningún sitio, y menos siendo ya
+    inalcanzable por el motivo que lo justificaba.
+  */
+  if (parts.length !== 4) return false;
 
   const firma = parts[parts.length - 1];
   const carga = parts.slice(0, -1).join('.');
