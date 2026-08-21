@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles,
 } from 'lucide-react';
+import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
+import { POR_DEFECTO } from '../../lib/medios/procesar';
+import { MARCA_POR_DEFECTO } from '../../lib/medios/marcaAgua';
+import { FAMILIAS_CROMATICAS } from '../../lib/medios/color';
+import { posicionCss, RELACIONES, ETIQUETAS_RELACION, type NombreRelacion } from '../../lib/medios/recortes';
 
 /**
  * Archivo de medios: la misma rejilla sirve para gestionar y para elegir.
@@ -18,6 +23,13 @@ import {
 
 export interface Medio {
   ruta: string;
+  huella?: string | null;
+  colorHex?: string | null;
+  colorFamilia?: string | null;
+  foco?: { x: number; y: number } | null;
+  ancho?: number | null;
+  alto?: number | null;
+  teniaGps?: boolean | null;
   url: string;
   nombre: string;
   bytes: number;
@@ -34,6 +46,25 @@ const CLASES = [
   { id: 'video', label: 'Vídeo' },
   { id: 'documento', label: 'Documentos' },
 ];
+
+/*
+  El color con el que se pinta cada botón del filtro.
+
+  Es una muestra representativa de la familia, elegida a mano, y no el color
+  medio de las fotos que hay dentro: ese cambia cada vez que alguien sube algo,
+  y un filtro cuyos botones cambian de color solos es imposible de aprender.
+*/
+const MUESTRA_COLOR: Record<string, string> = {
+  rojo: '#c62828',
+  naranja: '#ef6c00',
+  tierra: '#a1887f',
+  amarillo: '#f9a825',
+  verde: '#2e7d32',
+  cian: '#0097a7',
+  azul: '#1565c0',
+  violeta: '#6a1b9a',
+  rosa: '#ad1457',
+};
 
 const pesoLegible = (b: number) =>
   b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
@@ -67,6 +98,16 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [abierta, setAbierta] = useState<Medio | null>(null);
   const [arrastrando, setArrastrando] = useState(false);
+  const [color, setColor] = useState('');
+  /* La tanda preparada, esperando el visto bueno. Mientras hay algo aquí, el
+     panel enseña la revisión en vez de la rejilla. */
+  const [tanda, setTanda] = useState<Preparado[] | null>(null);
+  const [avance, setAvance] = useState<{ hechos: number; total: number } | null>(null);
+  /* Los ficheros originales se guardan para poder volver a prepararlos si se
+     activa la marca de agua: el blob procesado ya no sirve, porque marcar sobre
+     algo ya recomprimido añade una segunda pérdida de calidad. */
+  const [ficherosTanda, setFicherosTanda] = useState<File[]>([]);
+  const [conMarca, setConMarca] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
 
   const POR_PAGINA = 48;
@@ -81,6 +122,7 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
       });
       if (busqueda.trim()) p.set('q', busqueda.trim());
       if (clase) p.set('clase', clase);
+      if (color) p.set('color', color);
 
       const r = await fetch(`/api/admin/medios?${p}`);
       const d = await r.json();
@@ -92,7 +134,7 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
     } finally {
       setCargando(false);
     }
-  }, [pagina, busqueda, clase]);
+  }, [pagina, busqueda, clase, color]);
 
   /* La búsqueda espera a que se deje de teclear: si no, cada letra es una
      petición que recorre mil setecientos ficheros. */
@@ -101,40 +143,80 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
     return () => clearTimeout(t);
   }, [cargar, busqueda]);
 
-  useEffect(() => setPagina(1), [busqueda, clase]);
+  useEffect(() => setPagina(1), [busqueda, clase, color]);
 
-  const subir = useCallback(
-    async (ficheros: FileList | File[]) => {
-      const lista = [...ficheros];
-      if (lista.length === 0) return;
+  /**
+   * Soltar ficheros ya no sube: PREPARA.
+   *
+   * Todo pasa antes por el navegador —se gira, se reduce, se limpia y se
+   * compara con el archivo— y lo que sale es un informe que hay que aprobar.
+   * El paso de más existe por los dos avisos que sólo se pueden dar aquí: que
+   * la foto ya está subida, y que lleva dentro coordenadas. Después de subir,
+   * los dos llegan tarde.
+   */
+  const preparar = useCallback(async (ficheros: FileList | File[], marcar = conMarca) => {
+    const lista = [...ficheros];
+    if (lista.length === 0) return;
 
-      setSubiendo(true);
-      setError(null);
-      try {
-        const cuerpo = new FormData();
-        for (const f of lista) cuerpo.append('archivo', f);
+    setError(null);
+    setFicherosTanda(lista);
+    setAvance({ hechos: 0, total: lista.length });
+    try {
+      const preparados = await prepararTanda(
+        lista,
+        (hechos, total) => setAvance({ hechos, total }),
+        marcar ? { ...POR_DEFECTO, marcaAgua: MARCA_POR_DEFECTO } : POR_DEFECTO
+      );
+      setTanda(preparados);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAvance(null);
+    }
+  }, [conMarca]);
 
-        const r = await fetch('/api/admin/medios', { method: 'POST', body: cuerpo });
-        const d = await r.json();
-        if (!r.ok && !d.subidos?.length) throw new Error(d.error ?? 'No se pudo subir');
+  /* Activar o quitar la marca rehace la tanda desde los originales. Es más
+     trabajo que estamparla encima, y es el único modo de que quitarla vuelva a
+     dejar la foto como estaba. */
+  const alternarMarca = useCallback((valor: boolean) => {
+    setConMarca(valor);
+    if (ficherosTanda.length > 0) void preparar(ficherosTanda, valor);
+  }, [ficherosTanda, preparar]);
 
-        if (d.fallos?.length) {
-          setError(
-            `No se subieron ${d.fallos.length}: ` +
-              d.fallos.map((f: { nombre: string; motivo: string }) => `${f.nombre} (${f.motivo})`).join('; ')
-          );
-        }
-        setBusqueda('');
-        setPagina(1);
-        await cargar();
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setSubiendo(false);
+  /** Envía lo que haya quedado marcado en la revisión. */
+  const confirmarSubida = useCallback(async () => {
+    if (!tanda) return;
+    const marcados = tanda.filter((t) => t.subir);
+    if (marcados.length === 0) { setTanda(null); return; }
+
+    setSubiendo(true);
+    setError(null);
+    try {
+      const r = await fetch('/api/admin/medios', { method: 'POST', body: cuerpoDeSubida(tanda) });
+      const d = await r.json();
+      if (!r.ok && !d.subidos?.length) throw new Error(d.error ?? 'No se pudo subir');
+
+      if (d.fallos?.length) {
+        setError(
+          `No se subieron ${d.fallos.length}: ` +
+            d.fallos.map((f: { nombre: string; motivo: string }) => `${f.nombre} (${f.motivo})`).join('; ')
+        );
       }
-    },
-    [cargar]
-  );
+      setTanda(null);
+      setBusqueda('');
+      setPagina(1);
+      await cargar();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSubiendo(false);
+    }
+  }, [tanda, cargar]);
+
+  const marcar = (indice: number, valor: boolean) =>
+    setTanda((previa) =>
+      previa ? previa.map((t, i) => (i === indice ? { ...t, subir: valor } : t)) : previa
+    );
 
   const alternar = (m: Medio) => {
     if (modo !== 'elegir') {
@@ -167,7 +249,7 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
       onDrop={(e) => {
         e.preventDefault();
         setArrastrando(false);
-        if (e.dataTransfer.files.length) subir(e.dataTransfer.files);
+        if (e.dataTransfer.files.length) preparar(e.dataTransfer.files);
       }}
     >
       {/* Buscador, filtros y subida */}
@@ -199,12 +281,45 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
             </button>
           ))}
 
+        {/* Filtro por color dominante: lo pidió maquetación para encajar una
+            foto con el diseño de la portada sin abrir miniaturas de una en una. */}
+        {!soloClase && (clase === '' || clase === 'imagen') && (
+          <div className="flex items-center gap-1">
+            {FAMILIAS_CROMATICAS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                title={`Fotos donde predomina el ${f}`}
+                aria-pressed={color === f}
+                onClick={() => setColor(color === f ? '' : f)}
+                className={`w-5 h-5 rounded-full border transition-all ${
+                  color === f
+                    ? 'ring-2 ring-offset-1 ring-brand-600 border-transparent scale-110'
+                    : 'border-zinc-300 dark:border-zinc-600 hover:scale-110'
+                }`}
+                style={{ backgroundColor: MUESTRA_COLOR[f] }}
+              >
+                <span className="sr-only">{f}</span>
+              </button>
+            ))}
+            {color && (
+              <button
+                type="button"
+                onClick={() => setColor('')}
+                className="ml-1 text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              >
+                quitar
+              </button>
+            )}
+          </div>
+        )}
+
         <input
           ref={entrada}
           type="file"
           multiple
           className="hidden"
-          onChange={(e) => e.target.files && subir(e.target.files)}
+          onChange={(e) => e.target.files && preparar(e.target.files)}
         />
         <button
           type="button"
@@ -221,6 +336,36 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
         <p className="rounded-lg border-2 border-dashed border-brand-600 bg-brand-50 dark:bg-brand-950/30 py-6 text-center text-sm font-semibold text-brand-700 dark:text-brand-400">
           Suelta aquí los ficheros
         </p>
+      )}
+
+      {avance && (
+        <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2.5">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
+            Preparando en tu navegador… {avance.hechos} de {avance.total}
+          </p>
+          <div className="mt-2 h-1 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className="h-full bg-brand-600 transition-[width] duration-200"
+              style={{ width: `${(avance.hechos / Math.max(1, avance.total)) * 100}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-zinc-500">
+            Se reducen, se convierten y se les quitan los metadatos antes de salir de aquí.
+          </p>
+        </div>
+      )}
+
+      {tanda && (
+        <RevisionTanda
+          tanda={tanda}
+          subiendo={subiendo}
+          onMarcar={marcar}
+          onConfirmar={confirmarSubida}
+          onCancelar={() => { setTanda(null); setFicherosTanda([]); }}
+          conMarca={conMarca}
+          onAlternarMarca={alternarMarca}
+        />
       )}
 
       {error && (
@@ -348,6 +493,7 @@ const FichaMedio: React.FC<{
   onCambio: () => void;
 }> = ({ medio, onCerrar, onCambio }) => {
   const [alt, setAlt] = useState(medio.alt ?? '');
+  const [foco, setFoco] = useState<{ x: number; y: number } | null>(medio.foco ?? null);
   const [usos, setUsos] = useState<number | null>(null);
   const [estado, setEstado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -373,6 +519,31 @@ const FichaMedio: React.FC<{
     else {
       setError((await r.json()).error ?? 'No se pudo guardar');
       setEstado(null);
+    }
+  };
+
+  /**
+   * Marcar el punto de interés guarda al momento, sin botón.
+   *
+   * Es un gesto de puntería —se pincha en la cara de quien habla— y obligar a
+   * confirmarlo después rompe el ritmo: se prueba un punto, se mira el recorte,
+   * se corrige. Con un botón de por medio, nadie itera.
+   *
+   * Va en su propia petición y sin el `alt` a propósito: son dos campos que se
+   * tocan en momentos distintos, y mandarlos juntos haría que encuadrar pisara
+   * un texto alternativo que otro acabara de escribir.
+   */
+  const marcarFoco = async (nuevo: { x: number; y: number } | null) => {
+    const previo = foco;
+    setFoco(nuevo); // se pinta ya: la espera de red no debe notarse al apuntar
+    const r = await fetch('/api/admin/medios', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ruta: medio.ruta, foco: nuevo }),
+    });
+    if (!r.ok) {
+      setFoco(previo); // no se guardó: la interfaz no debe mentir sobre lo que hay
+      setError((await r.json()).error ?? 'No se pudo guardar el encuadre');
     }
   };
 
@@ -413,7 +584,7 @@ const FichaMedio: React.FC<{
         </div>
 
         {medio.esImagen ? (
-          <img src={medio.url} alt={alt} className="max-h-72 w-full rounded-lg object-contain bg-zinc-100 dark:bg-zinc-900" />
+          <SelectorEncuadre medio={medio} alt={alt} foco={foco} onMarcar={marcarFoco} />
         ) : medio.tipo.startsWith('audio/') ? (
           <audio controls src={medio.url} className="w-full" />
         ) : medio.tipo.startsWith('video/') ? (
@@ -509,3 +680,314 @@ export const ModalMedios: React.FC<{
     </div>
   </div>
 );
+
+
+/**
+ * La revisión previa a subir.
+ *
+ * Es la pantalla que justifica todo lo anterior. Enseña lo que se ha ganado —el
+ * peso que se ha quitado— y, sobre todo, las dos cosas que hay que decidir
+ * ANTES de publicar y no después: que una foto ya está en el archivo, y que otra
+ * traía dentro las coordenadas de donde se hizo.
+ *
+ * Los duplicados llegan desmarcados y todo lo demás marcado. La idea es que
+ * pulsar «Subir» sin leer nada haga lo correcto, y que llevar la contraria
+ * cueste un clic: quien de verdad quiera subir la repetida, puede.
+ */
+const RevisionTanda: React.FC<{
+  tanda: Preparado[];
+  subiendo: boolean;
+  onMarcar: (indice: number, valor: boolean) => void;
+  onConfirmar: () => void;
+  onCancelar: () => void;
+  conMarca: boolean;
+  onAlternarMarca: (valor: boolean) => void;
+}> = ({ tanda, subiendo, onMarcar, onConfirmar, onCancelar, conMarca, onAlternarMarca }) => {
+  const r = resumir(tanda);
+
+  return (
+    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800">
+        <div>
+          <p className="text-sm font-semibold">
+            {r.marcados} de {r.total} {r.total === 1 ? 'fichero listo' : 'ficheros listos'} para subir
+          </p>
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            {r.bytesAntes > 0 && (
+              <>
+                {pesoLegible(r.bytesAntes)} → {pesoLegible(r.bytesDespues)}
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                  {' '}({(r.ahorro * 100).toFixed(0)} % menos)
+                </span>
+              </>
+            )}
+            {r.conDatos > 0 && ` · ${r.conDatos} con metadatos retirados`}
+            {r.duplicados > 0 && ` · ${r.duplicados} ya en el archivo`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {tanda.some((t) => t.procesado) && (
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none mr-1">
+              <input
+                type="checkbox"
+                checked={conMarca}
+                disabled={subiendo}
+                onChange={(e) => onAlternarMarca(e.target.checked)}
+                className="w-3.5 h-3.5 accent-brand-600"
+              />
+              Marca de agua
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={onCancelar}
+            disabled={subiendo}
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 disabled:opacity-50"
+          >
+            Descartar
+          </button>
+          <button
+            type="button"
+            onClick={onConfirmar}
+            disabled={subiendo || r.marcados === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 disabled:opacity-50"
+          >
+            {subiendo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            Subir {r.marcados > 0 ? r.marcados : ''}
+          </button>
+        </div>
+      </div>
+
+      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-[26rem] overflow-y-auto">
+        {tanda.map((t, i) => (
+          <FilaRevision key={`${t.original.name}-${i}`} preparado={t} onMarcar={(v) => onMarcar(i, v)} />
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+const FilaRevision: React.FC<{ preparado: Preparado; onMarcar: (v: boolean) => void }> = ({
+  preparado,
+  onMarcar,
+}) => {
+  const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
+
+  /* La miniatura sale del blob YA PROCESADO, no del original: así se ve lo que
+     de verdad se va a subir, girado y recortado incluidos. */
+  useEffect(() => {
+    const blob = preparado.procesado?.blob;
+    if (!blob || !blob.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(blob);
+    setVistaPrevia(url);
+    // Sin esto, cada tanda deja en memoria una copia de cada foto.
+    return () => URL.revokeObjectURL(url);
+  }, [preparado.procesado]);
+
+  const p = preparado.procesado;
+
+  return (
+    <li className="flex items-start gap-3 px-3.5 py-2.5">
+      <input
+        type="checkbox"
+        checked={preparado.subir}
+        onChange={(e) => onMarcar(e.target.checked)}
+        className="mt-1 w-4 h-4 accent-brand-600 shrink-0"
+        aria-label={`Subir ${preparado.original.name}`}
+      />
+
+      <div className="w-12 h-12 rounded-md bg-zinc-100 dark:bg-zinc-800 shrink-0 overflow-hidden grid place-items-center">
+        {vistaPrevia ? (
+          <img src={vistaPrevia} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <FileText className="w-5 h-5 text-zinc-400" />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium truncate">{p?.nombre ?? preparado.original.name}</p>
+
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          {p ? (
+            <>
+              {pesoLegible(p.bytesOriginales)} → {pesoLegible(p.bytes)}
+              {p.ahorro > 0.02 && (
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                  {' '}−{(p.ahorro * 100).toFixed(0)} %
+                </span>
+              )}
+              {' · '}{p.ancho}×{p.alto}
+            </>
+          ) : preparado.motivo ? (
+            <span className="text-amber-700 dark:text-amber-500">
+              se subirá sin procesar: {preparado.motivo}
+            </span>
+          ) : (
+            <>{pesoLegible(preparado.original.size)} · se sube tal cual</>
+          )}
+        </p>
+
+        {preparado.duplicadoDe && (
+          <p className="mt-1 inline-flex items-start gap-1.5 text-xs rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 px-2 py-1">
+            <Copy className="w-3.5 h-3.5 shrink-0 mt-px" />
+            <span>
+              Ya está en el archivo como <b className="font-semibold">{preparado.duplicadoDe}</b>
+              {preparado.distancia === 0 ? ' (idéntica)' : ' (prácticamente igual)'}. Márcala si
+              aun así quieres subirla.
+            </span>
+          </p>
+        )}
+
+        {preparado.llevabaDatos && (
+          <p className="mt-1 inline-flex items-start gap-1.5 text-xs rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 px-2 py-1">
+            {p?.exif.gps ? <MapPin className="w-3.5 h-3.5 shrink-0 mt-px" /> : <Sparkles className="w-3.5 h-3.5 shrink-0 mt-px" />}
+            <span>
+              {p?.exif.gps
+                ? `Traía las coordenadas del sitio donde se hizo (${p.exif.gps.latitud.toFixed(4)}, ${p.exif.gps.longitud.toFixed(4)})`
+                : `Traía datos de la cámara${p?.exif.camara ? ` (${p.exif.camara})` : ''}`}
+              . Se han quitado: no salen de este navegador.
+            </span>
+          </p>
+        )}
+      </div>
+
+      {p?.color && (
+        <span
+          title={`Color dominante: ${p.color.familia}`}
+          className="mt-1 w-4 h-4 rounded-full border border-zinc-300 dark:border-zinc-600 shrink-0"
+          style={{ backgroundColor: p.color.hex }}
+        />
+      )}
+    </li>
+  );
+};
+
+
+/**
+ * Dónde está lo que importa de la foto.
+ *
+ * Sustituye al recorte desde el centro, que es lo que hace todo el mundo y lo
+ * que deja fuera al alcalde que está hablando en un lado. Se pincha en la cara
+ * —o en el balón, o en la pancarta— y de ese punto salen TODOS los encuadres:
+ * el 16:9 de la portada, el cuadrado de Instagram y el vertical de una historia.
+ *
+ * Las miniaturas de debajo son lo que hace que se entienda sin explicarlo. No
+ * son adorno: enseñan el resultado de los tres recortes a la vez, así que se ve
+ * de un golpe si el punto está bien puesto o si en el vertical se corta una
+ * cabeza. Sin ellas habría que publicar para descubrirlo.
+ *
+ * Y no se genera ningún fichero: la web pública aplica el mismo punto con
+ * `object-position` (ver `recortes.ts`), así que el encuadre sigue siendo
+ * correcto el día que cambien las proporciones del diseño.
+ */
+const SelectorEncuadre: React.FC<{
+  medio: Medio;
+  alt: string;
+  foco: { x: number; y: number } | null;
+  onMarcar: (foco: { x: number; y: number } | null) => void;
+}> = ({ medio, alt, foco, onMarcar }) => {
+  const marco = useRef<HTMLButtonElement>(null);
+
+  const apuntar = (clienteX: number, clienteY: number) => {
+    const caja = marco.current?.getBoundingClientRect();
+    if (!caja || caja.width === 0 || caja.height === 0) return;
+    onMarcar({
+      x: Math.min(1, Math.max(0, (clienteX - caja.left) / caja.width)),
+      y: Math.min(1, Math.max(0, (clienteY - caja.top) / caja.height)),
+    });
+  };
+
+  /* Con el teclado se mueve de dos en dos por ciento: es la precisión con la
+     que se ajusta un encuadre, y sin esto el selector sólo existe para quien
+     puede usar un ratón. */
+  const conTeclado = (e: React.KeyboardEvent) => {
+    const paso = e.shiftKey ? 0.1 : 0.02;
+    const actual = foco ?? { x: 0.5, y: 0.5 };
+    const mover: Record<string, [number, number]> = {
+      ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso],
+    };
+    const delta = mover[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    onMarcar({
+      x: Math.min(1, Math.max(0, actual.x + delta[0])),
+      y: Math.min(1, Math.max(0, actual.y + delta[1])),
+    });
+  };
+
+  const posicion = posicionCss(foco);
+
+  return (
+    <div className="space-y-2.5">
+      <button
+        ref={marco}
+        type="button"
+        onClick={(e) => apuntar(e.clientX, e.clientY)}
+        onKeyDown={conTeclado}
+        aria-label="Marcar el punto de interés de la fotografía"
+        /*
+          `min-h-32` no es estética: sin altura mínima, una foto que no carga
+          —un fichero que ya no está en el volumen, la red a medias— deja el
+          <img> con altura cero, y con `object-contain` eso colapsa el botón
+          entero. El selector desaparece de la página sin dejar rastro, y quien
+          lo mira no ve un error: ve que no hay encuadre que marcar.
+
+          Se descubrió probándolo contra un servidor que no servía el volumen,
+          que es exactamente lo que le pasa a un fichero borrado a mano.
+        */
+        className="relative block w-full min-h-32 cursor-crosshair overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-600"
+      >
+        <img src={medio.url} alt={alt} className="max-h-72 w-full object-contain pointer-events-none" />
+
+        {foco && (
+          <span
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+            style={{ left: `${foco.x * 100}%`, top: `${foco.y * 100}%` }}
+          >
+            {/* Doble aro, claro sobre oscuro: una marca de un solo color
+                desaparece en cuanto la foto tiene ese color debajo. */}
+            <span className="block w-6 h-6 rounded-full border-2 border-white shadow-[0_0_0_2px_rgba(0,0,0,.55)]" />
+          </span>
+        )}
+      </button>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          {foco
+            ? 'Pincha para mover el punto, o usa las flechas del teclado.'
+            : 'Pincha en lo que no puede quedar fuera al recortar.'}
+        </p>
+        {foco && (
+          <button
+            type="button"
+            onClick={() => onMarcar(null)}
+            className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 underline underline-offset-2"
+          >
+            Volver al centro
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        {(['portada', 'cuadrado', 'vertical'] as NombreRelacion[]).map((nombre) => (
+          <figure key={nombre} className="space-y-1">
+            <div
+              className="overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-900"
+              style={{ aspectRatio: String(RELACIONES[nombre]) }}
+            >
+              <img
+                src={medio.url}
+                alt=""
+                className="w-full h-full object-cover"
+                style={{ objectPosition: posicion }}
+              />
+            </div>
+            <figcaption className="text-[10px] text-center text-zinc-500 dark:text-zinc-400">
+              {ETIQUETAS_RELACION[nombre]}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  );
+};

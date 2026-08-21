@@ -79,6 +79,30 @@ export interface Medio {
   alt: string | null;
   /** Cuántas entradas lo usan. Sólo se calcula cuando se pide. */
   usos?: number;
+
+  /* Lo que midió el navegador al subirlo. Nulo en las 1.775 del archivo, que
+     entraron antes de que esto existiera: el panel las trata como «sin medir». */
+  huella: string | null;
+  colorHex: string | null;
+  colorFamilia: string | null;
+  /** Punto de interés, de 0 a 1. Ver `recortes.ts`. */
+  foco: { x: number; y: number } | null;
+  ancho: number | null;
+  alto: number | null;
+  /** Si el original traía metadatos, y si traía coordenadas. */
+  teniaExif: boolean | null;
+  teniaGps: boolean | null;
+}
+
+/** Lo que el cliente manda tras procesar una foto. */
+export interface Metadatos {
+  huella?: string | null;
+  colorHex?: string | null;
+  colorFamilia?: string | null;
+  ancho?: number | null;
+  alto?: number | null;
+  teniaExif?: boolean | null;
+  teniaGps?: boolean | null;
 }
 
 /**
@@ -135,6 +159,14 @@ async function recorrer(carpeta: string, base = ''): Promise<Medio[]> {
       tipo,
       esImagen: tipo.startsWith('image/'),
       alt: null,
+      huella: null,
+      colorHex: null,
+      colorFamilia: null,
+      foco: null,
+      ancho: null,
+      alto: null,
+      teniaExif: null,
+      teniaGps: null,
     });
   }
   return salida;
@@ -165,18 +197,91 @@ export interface Consulta {
   busqueda?: string;
   /** `imagen`, `audio`, `video` o `documento`. */
   clase?: string;
+  /** Familia de color dominante: `azul`, `tierra`… Ver lib/medios/color.ts. */
+  color?: string;
   pagina?: number;
   porPagina?: number;
 }
 
-export async function listarMedios(consulta: Consulta = {}) {
-  const { busqueda = '', clase = '', pagina = 1, porPagina = 48 } = consulta;
+/* ------------------------------------------------------------------------- *
+   Metadatos: lo que mide el navegador y el disco no sabe.
+ * ------------------------------------------------------------------------- */
 
-  let medios = await todos();
+interface FilaMetadatos {
+  ruta: string;
+  alt: string | null;
+  huella: string | null;
+  color_hex: string | null;
+  color_familia: string | null;
+  foco_x: number | null;
+  foco_y: number | null;
+  ancho: number | null;
+  alto: number | null;
+  tenia_exif: boolean | null;
+  tenia_gps: boolean | null;
+}
+
+/*
+  La tabla entera, cacheada como el recorrido del disco y por lo mismo.
+
+  Antes bastaba con pedir el `alt` de las 48 miniaturas de la página. Ahora hay
+  que filtrar POR estos datos —«fotos donde predomine el azul»— y eso obliga a
+  tenerlos todos antes de paginar, no después. Son 1.775 filas de campos cortos:
+  una consulta cada diez segundos en lugar de una por pulsación.
+*/
+let cacheMeta: { hasta: number; datos: Map<string, FilaMetadatos> } | null = null;
+
+export function olvidarMetadatos(): void {
+  cacheMeta = null;
+}
+
+async function metadatosDeTodos(): Promise<Map<string, FilaMetadatos>> {
+  if (cacheMeta && cacheMeta.hasta > Date.now()) return cacheMeta.datos;
+
+  const { rows } = await getPool().query<FilaMetadatos>(
+    `select ruta, alt, huella, color_hex, color_familia, foco_x, foco_y,
+            ancho, alto, tenia_exif, tenia_gps
+       from medios`
+  );
+
+  const datos = new Map(rows.map((r) => [r.ruta, r]));
+  cacheMeta = { hasta: Date.now() + CACHE_MS, datos };
+  return datos;
+}
+
+/** Vuelca sobre un medio del disco lo que la base sepa de él. */
+function fundir(medio: Medio, fila: FilaMetadatos | undefined): Medio {
+  if (!fila) return medio;
+  medio.alt = fila.alt;
+  medio.huella = fila.huella;
+  medio.colorHex = fila.color_hex;
+  medio.colorFamilia = fila.color_familia;
+  medio.ancho = fila.ancho;
+  medio.alto = fila.alto;
+  medio.teniaExif = fila.tenia_exif;
+  medio.teniaGps = fila.tenia_gps;
+  medio.foco =
+    fila.foco_x !== null && fila.foco_y !== null ? { x: fila.foco_x, y: fila.foco_y } : null;
+  return medio;
+}
+
+export async function listarMedios(consulta: Consulta = {}) {
+  const { busqueda = '', clase = '', color = '', pagina = 1, porPagina = 48 } = consulta;
+
+  const meta = await metadatosDeTodos();
+  /* Copia superficial: `todos()` devuelve el array cacheado, y fundir escribe
+     sobre los objetos. Sin copiar, la caché del disco acabaría contaminada con
+     los metadatos de una petición anterior. */
+  let medios = (await todos()).map((m) => fundir({ ...m }, meta.get(m.ruta)));
 
   if (busqueda.trim()) {
     const q = busqueda.trim().toLowerCase();
-    medios = medios.filter((m) => m.ruta.toLowerCase().includes(q));
+    /* Se busca también en el texto alternativo: quien escribió «alcalde de Vera
+       en el pleno» va a buscar por ahí, no por el nombre del fichero, que suele
+       ser el número que le puso el móvil. */
+    medios = medios.filter(
+      (m) => m.ruta.toLowerCase().includes(q) || (m.alt ?? '').toLowerCase().includes(q)
+    );
   }
 
   if (clase) {
@@ -185,21 +290,84 @@ export async function listarMedios(consulta: Consulta = {}) {
     medios = medios.filter((m) => m.tipo.startsWith(familia));
   }
 
+  if (color) medios = medios.filter((m) => m.colorFamilia === color);
+
   const total = medios.length;
   const desde = Math.max(0, (pagina - 1) * porPagina);
-  const pagina_ = medios.slice(desde, desde + porPagina);
 
-  // El alt se trae de la base sólo para lo que se va a pintar.
-  if (pagina_.length > 0) {
-    const { rows } = await getPool().query<{ ruta: string; alt: string | null }>(
-      'select ruta, alt from medios where ruta = any($1::text[])',
-      [pagina_.map((m) => m.ruta)]
-    );
-    const alt = new Map(rows.map((r) => [r.ruta, r.alt]));
-    for (const m of pagina_) m.alt = alt.get(m.ruta) ?? null;
+  return { medios: medios.slice(desde, desde + porPagina), total, pagina, porPagina };
+}
+
+/**
+ * Todas las huellas conocidas, para buscar duplicados desde el navegador.
+ *
+ * Se manda la lista entera y la comparación se hace en el cliente. Parece al
+ * revés, pero la distancia de Hamming no se puede indexar: buscar en el
+ * servidor sería recorrer las 1.775 filas EN CADA fichero de una tanda de
+ * veinte. Así se recorren una vez, en una lista de unos 70 KB, y el aviso sale
+ * al instante mientras la foto todavía se está procesando.
+ */
+export async function huellasConocidas(): Promise<{ ruta: string; huella: string }[]> {
+  const meta = await metadatosDeTodos();
+  const salida: { ruta: string; huella: string }[] = [];
+  for (const fila of meta.values()) {
+    if (fila.huella) salida.push({ ruta: fila.ruta, huella: fila.huella });
+  }
+  return salida;
+}
+
+/** Guarda lo que el navegador midió al procesar el fichero. */
+export async function guardarMetadatos(ruta: string, datos: Metadatos): Promise<void> {
+  if (!dentro(ruta)) throw new Error('Ruta no válida');
+
+  await getPool().query(
+    `insert into medios (ruta, huella, color_hex, color_familia, ancho, alto, tenia_exif, tenia_gps)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
+     on conflict (ruta) do update set
+       huella        = excluded.huella,
+       color_hex     = excluded.color_hex,
+       color_familia = excluded.color_familia,
+       ancho         = excluded.ancho,
+       alto          = excluded.alto,
+       tenia_exif    = excluded.tenia_exif,
+       tenia_gps     = excluded.tenia_gps`,
+    [
+      ruta,
+      datos.huella ?? null,
+      datos.colorHex ?? null,
+      datos.colorFamilia ?? null,
+      datos.ancho ?? null,
+      datos.alto ?? null,
+      datos.teniaExif ?? null,
+      datos.teniaGps ?? null,
+    ]
+  );
+  olvidarMetadatos();
+}
+
+/**
+ * Guarda el punto de interés, o lo quita si llega `null`.
+ *
+ * Se acota a 0..1 aquí y no sólo en la interfaz: esto llega por la API y un
+ * valor fuera de rango dejaría recortes que se salen de la foto.
+ */
+export async function guardarFoco(ruta: string, foco: { x: number; y: number } | null): Promise<void> {
+  if (!dentro(ruta)) throw new Error('Ruta no válida');
+
+  const acotar = (n: number) => Math.min(1, Math.max(0, n));
+  const x = foco ? acotar(foco.x) : null;
+  const y = foco ? acotar(foco.y) : null;
+
+  if (foco && (!Number.isFinite(foco.x) || !Number.isFinite(foco.y))) {
+    throw new Error('El punto de interés no es un par de números');
   }
 
-  return { medios: pagina_, total, pagina, porPagina };
+  await getPool().query(
+    `insert into medios (ruta, foco_x, foco_y) values ($1, $2, $3)
+     on conflict (ruta) do update set foco_x = excluded.foco_x, foco_y = excluded.foco_y`,
+    [ruta, x, y]
+  );
+  olvidarMetadatos();
 }
 
 export async function guardarAlt(ruta: string, alt: string): Promise<void> {
@@ -209,6 +377,7 @@ export async function guardarAlt(ruta: string, alt: string): Promise<void> {
      on conflict (ruta) do update set alt = excluded.alt`,
     [ruta, alt.trim() || null]
   );
+  olvidarMetadatos();
 }
 
 /**
@@ -300,6 +469,14 @@ export async function subirMedio({ nombre, datos }: Subida): Promise<Medio> {
     tipo,
     esImagen: tipo.startsWith('image/'),
     alt: null,
+    huella: null,
+    colorHex: null,
+    colorFamilia: null,
+    foco: null,
+    ancho: null,
+    alto: null,
+    teniaExif: null,
+    teniaGps: null,
   };
 }
 
@@ -331,4 +508,5 @@ export async function borrarMedio(ruta: string, forzar = false): Promise<void> {
 
   await getPool().query('delete from medios where ruta = $1', [ruta]).catch(() => {});
   olvidarCache();
+  olvidarMetadatos();
 }
