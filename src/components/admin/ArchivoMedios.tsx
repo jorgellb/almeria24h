@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2, RotateCcw, Archive,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2, RotateCcw, Archive, Copyright, CalendarClock,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
@@ -9,6 +9,7 @@ import { MARCA_POR_DEFECTO } from '../../lib/medios/marcaAgua';
 import { rellenarArchivo, type AvanceRelleno } from '../../lib/medios/rellenar';
 import { describirFoto } from '../../lib/medios/altCliente';
 import { FAMILIAS_CROMATICAS } from '../../lib/medios/color';
+import { LICENCIAS } from '../../lib/cms/mediosTipos';
 import { posicionCss, RELACIONES, ETIQUETAS_RELACION, RECORTES_OFRECIDOS, mapearFoco, type NombreRelacion } from '../../lib/medios/recortes';
 import {
   taparRegiones, ETIQUETAS_MODO, CONSEJO_MODO,
@@ -36,6 +37,9 @@ export interface Medio {
   ancho?: number | null;
   alto?: number | null;
   teniaGps?: boolean | null;
+  credito?: string | null;
+  licencia?: string | null;
+  licenciaCaduca?: string | null;
   url: string;
   nombre: string;
   bytes: number;
@@ -472,6 +476,8 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
         </div>
       )}
 
+      {modo === 'biblioteca' && !verPapelera && <AvisoLicencias />}
+
       {verPapelera && <PanelPapelera onRestaurado={cargar} />}
 
       {avance && (
@@ -887,6 +893,8 @@ const FichaMedio: React.FC<{
             <span>{error}</span>
           </p>
         )}
+
+          {medio.esImagen && <CamposDeCredito medio={medio} onGuardado={onRefrescar} />}
 
         {/*
           Dónde se usa, CON NOMBRE Y ENLACE.
@@ -1929,6 +1937,175 @@ const PanelPapelera: React.FC<{ onRestaurado: () => void }> = ({ onRestaurado })
           ))}
         </ul>
       )}
+    </div>
+  );
+};
+
+/**
+ * Crédito y condiciones de uso de una foto.
+ *
+ * Publicar una foto de agencia sin crédito no es un descuido de estilo: es
+ * incumplir el contrato que la trajo. Y una licencia vencida es una foto que hay
+ * que retirar aunque siga en el archivo. Hasta ahora no había dónde anotar ni
+ * una cosa ni la otra.
+ *
+ * La fecha sólo aparece cuando el tipo de licencia caduca. Pedirla para una foto
+ * propia llenaría el archivo de fechas que no significan nada, y el aviso de
+ * caducidad vale justo por lo raro que es.
+ */
+const CamposDeCredito: React.FC<{ medio: Medio; onGuardado: () => void }> = ({
+  medio,
+  onGuardado,
+}) => {
+  const [credito, setCredito] = useState(medio.credito ?? '');
+  const [licencia, setLicencia] = useState(medio.licencia ?? '');
+  const [caduca, setCaduca] = useState(medio.licenciaCaduca ?? '');
+  const [estado, setEstado] = useState<string | null>(null);
+
+  const caducable = Boolean(licencia && LICENCIAS[licencia]?.caduca);
+
+  const guardar = async (cambios: Partial<{ credito: string; licencia: string; licenciaCaduca: string }>) => {
+    setEstado('guardando');
+    const r = await fetch('/api/admin/medios', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ruta: medio.ruta,
+        credito: cambios.credito ?? credito,
+        licencia: cambios.licencia ?? licencia,
+        licenciaCaduca: cambios.licenciaCaduca ?? caduca,
+      }),
+    });
+    setEstado(r.ok ? 'guardado' : 'error');
+    if (r.ok) onGuardado();
+  };
+
+  return (
+    <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+        <Copyright className="h-3.5 w-3.5" /> Crédito y uso
+        {estado === 'guardado' && (
+          <span className="ml-1 font-medium normal-case text-emerald-700 dark:text-emerald-400">
+            guardado
+          </span>
+        )}
+      </p>
+
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <input
+          value={credito}
+          onChange={(e) => { setCredito(e.target.value); setEstado(null); }}
+          onBlur={() => guardar({ credito })}
+          placeholder="Firma: fotógrafo o agencia"
+          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        <select
+          value={licencia}
+          onChange={(e) => {
+            const nueva = e.target.value;
+            setLicencia(nueva);
+            /* Al pasar a un tipo que no caduca, la fecha se va: dejarla puesta
+               generaría avisos sobre una foto que ya no los necesita. */
+            const nuevaFecha = LICENCIAS[nueva]?.caduca ? caduca : '';
+            setCaduca(nuevaFecha);
+            void guardar({ licencia: nueva, licenciaCaduca: nuevaFecha });
+          }}
+          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          <option value="">Sin especificar</option>
+          {Object.entries(LICENCIAS).map(([id, l]) => (
+            <option key={id} value={id}>{l.etiqueta}</option>
+          ))}
+        </select>
+      </div>
+
+      {caducable && (
+        <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+          <CalendarClock className="h-3.5 w-3.5" />
+          Se puede publicar hasta
+          <input
+            type="date"
+            value={caduca}
+            onChange={(e) => { setCaduca(e.target.value); void guardar({ licenciaCaduca: e.target.value }); }}
+            className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        </label>
+      )}
+    </div>
+  );
+};
+
+/**
+ * Aviso de licencias vencidas o a punto de vencer.
+ *
+ * Enseña EN QUÉ NOTICIAS está cada foto, y ahí está todo el valor: saber que una
+ * de agencia caducó el martes no dice qué hacer; saber que caducó y está en
+ * cuatro noticias, dos de ellas en portada, sí.
+ */
+const AvisoLicencias: React.FC = () => {
+  const [lista, setLista] = useState<
+    {
+      ruta: string; url: string; credito: string | null; caduca: string; diasRestantes: number;
+      usos: { id: number; slug: string; titulo: string }[];
+    }[]
+  >([]);
+
+  useEffect(() => {
+    fetch('/api/admin/medios?licencias=30')
+      .then((r) => r.json())
+      .then((d) => setLista(Array.isArray(d.licencias) ? d.licencias : []))
+      .catch(() => setLista([]));
+  }, []);
+
+  if (lista.length === 0) return null;
+
+  const vencidas = lista.filter((x) => x.diasRestantes < 0);
+
+  return (
+    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 dark:border-amber-900 dark:bg-amber-950/40">
+      <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+        {vencidas.length > 0
+          ? `${vencidas.length} ${vencidas.length === 1 ? 'foto con la licencia vencida' : 'fotos con la licencia vencida'}`
+          : `${lista.length} ${lista.length === 1 ? 'licencia a punto de vencer' : 'licencias a punto de vencer'}`}
+      </p>
+      <ul className="mt-2 space-y-2">
+        {lista.slice(0, 6).map((x) => (
+          <li key={x.ruta} className="flex items-start gap-2.5">
+            <img src={x.url} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
+            <div className="min-w-0 text-xs">
+              <p className="font-medium text-amber-900 dark:text-amber-200">
+                {x.credito || x.ruta.split('/').pop()}
+                {' · '}
+                {x.diasRestantes < 0
+                  ? `venció hace ${-x.diasRestantes} ${-x.diasRestantes === 1 ? 'día' : 'días'}`
+                  : x.diasRestantes === 0
+                    ? 'vence hoy'
+                    : `vence en ${x.diasRestantes} ${x.diasRestantes === 1 ? 'día' : 'días'}`}
+              </p>
+              {x.usos.length === 0 ? (
+                <p className="text-amber-800 dark:text-amber-300">No está publicada en ninguna noticia.</p>
+              ) : (
+                <p className="text-amber-800 dark:text-amber-300">
+                  Publicada en{' '}
+                  {x.usos.map((u, i) => (
+                    <React.Fragment key={u.id}>
+                      {i > 0 && ', '}
+                      <a
+                        href={`/entrada/${u.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-2"
+                      >
+                        {u.titulo}
+                      </a>
+                    </React.Fragment>
+                  ))}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 };
