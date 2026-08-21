@@ -19,6 +19,8 @@ import {
   listarPapelera,
   restaurarDePapelera,
   vaciarCaducados,
+  guardarCredito,
+  licenciasEnRiesgo,
   topeDe,
   type Metadatos,
 } from '../../../lib/cms/medios';
@@ -74,6 +76,11 @@ export const GET: APIRoute = async (context) => {
       no tiene tareas programadas, y con limpiar cuando alguien pasa por aquí
       basta —lo caducado no molesta a nadie mientras espera—.
     */
+    /* Licencias vencidas o a punto, CON las noticias en las que están. */
+    if (p.get('licencias')) {
+      return json({ licencias: await licenciasEnRiesgo(Number(p.get('licencias')) || 30) });
+    }
+
     if (p.get('papelera')) {
       await vaciarCaducados().catch(() => 0);
       return json({ papelera: await listarPapelera() });
@@ -224,6 +231,20 @@ export const PATCH: APIRoute = async (context) => {
   try {
     await ensureCmsSchema();
     const cuerpo = await context.request.json();
+
+    /* Crédito y condiciones de uso. Van solos por lo mismo que el foco: se
+       rellenan en otro momento que el texto alternativo. */
+    if (cuerpo?.credito !== undefined || cuerpo?.licencia !== undefined) {
+      if (typeof cuerpo.ruta !== 'string' || !cuerpo.ruta) {
+        return json({ error: 'Falta la ruta.' }, 400);
+      }
+      await guardarCredito(cuerpo.ruta, {
+        credito: typeof cuerpo.credito === 'string' ? cuerpo.credito : null,
+        licencia: typeof cuerpo.licencia === 'string' ? cuerpo.licencia : null,
+        licenciaCaduca: typeof cuerpo.licenciaCaduca === 'string' ? cuerpo.licenciaCaduca : null,
+      });
+      return json({ ok: true });
+    }
 
     /* Devolver algo de la papelera a su sitio. */
     if (typeof cuerpo?.restaurar === 'string' && cuerpo.restaurar) {

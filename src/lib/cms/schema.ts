@@ -203,6 +203,21 @@ async function construirEsquema(): Promise<void> {
     */
     'tenia_exif boolean',
     'tenia_gps boolean',
+    /*
+      Autoría y condiciones de uso.
+
+      `credito` es lo que se publica al pie: el nombre del fotógrafo o de la
+      agencia. Publicar una foto de agencia sin crédito no es un descuido de
+      estilo, es incumplir el contrato que la trajo.
+
+      `licencia` distingue lo propio de lo prestado, que es lo que decide si hay
+      fecha que vigilar. Y `licencia_caduca` es esa fecha: pasada, la foto no se
+      puede seguir publicando aunque siga en el archivo, y hasta ahora no había
+      dónde anotarlo ni quién avisara.
+    */
+    'credito text',
+    'licencia text',
+    'licencia_caduca date',
   ]) {
     await pool.query(`alter table medios add column if not exists ${columna}`);
   }
@@ -211,6 +226,13 @@ async function construirEsquema(): Promise<void> {
      diseño de portada, y recorre la tabla entera. */
   await pool.query(
     'create index if not exists medios_color_idx on medios (color_familia)'
+  );
+
+  /* Las que caducan se consultan por fecha, y son pocas: el índice es parcial
+     para no cargar con una entrada por cada foto del archivo. */
+  await pool.query(
+    `create index if not exists medios_caducidad_idx
+       on medios (licencia_caduca) where licencia_caduca is not null`
   );
 
   /*

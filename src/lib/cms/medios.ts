@@ -2,6 +2,7 @@ import { readdir, stat, mkdir, writeFile, unlink, rename } from 'node:fs/promise
 import { join, extname, resolve, sep, normalize } from 'node:path';
 import { getPool } from '../db';
 import { env } from '../env';
+import { LICENCIAS } from './mediosTipos';
 
 /**
  * Archivo de medios del diario.
@@ -17,6 +18,8 @@ import { env } from '../env';
  */
 
 /** Carpeta del volumen. Coincide con la de servidor.mjs, que es quien sirve. */
+export { LICENCIAS };
+
 export const CARPETA = resolve(env('MEDIOS_DIR') ?? '/img');
 
 /** Prefijo público. Ver el comentario de servidor.mjs sobre por qué no es /img/. */
@@ -92,7 +95,15 @@ export interface Medio {
   /** Si el original traía metadatos, y si traía coordenadas. */
   teniaExif: boolean | null;
   teniaGps: boolean | null;
+
+  /** Quién firma la foto: fotógrafo o agencia. Se publica al pie. */
+  credito: string | null;
+  /** `propia`, `agencia`, `cedida` o `libre`. Ver `LICENCIAS`. */
+  licencia: string | null;
+  /** Hasta cuándo se puede publicar, en AAAA-MM-DD. Sólo lo prestado la lleva. */
+  licenciaCaduca: string | null;
 }
+
 
 /** Lo que el cliente manda tras procesar una foto. */
 export interface Metadatos {
@@ -167,6 +178,9 @@ async function recorrer(carpeta: string, base = ''): Promise<Medio[]> {
       alto: null,
       teniaExif: null,
       teniaGps: null,
+      credito: null,
+      licencia: null,
+      licenciaCaduca: null,
     });
   }
   return salida;
@@ -219,6 +233,9 @@ interface FilaMetadatos {
   alto: number | null;
   tenia_exif: boolean | null;
   tenia_gps: boolean | null;
+  credito: string | null;
+  licencia: string | null;
+  licencia_caduca: string | null;
 }
 
 /*
@@ -240,7 +257,15 @@ async function metadatosDeTodos(): Promise<Map<string, FilaMetadatos>> {
 
   const { rows } = await getPool().query<FilaMetadatos>(
     `select ruta, alt, huella, color_hex, color_familia, foco_x, foco_y,
-            ancho, alto, tenia_exif, tenia_gps
+            ancho, alto, tenia_exif, tenia_gps,
+            credito, licencia,
+            -- Como TEXTO, no como fecha. Una columna date llega a Node como un
+            -- objeto Date, que lleva hora y zona pegadas; al volver a texto con
+            -- toISOString() se pasa a UTC, y con Madrid en +2 la medianoche local
+            -- cae en el día ANTERIOR. Se guardaba el 14 y se leía el 13, y en una
+            -- caducidad de licencia un día de menos es decir que algo venció
+            -- antes de tiempo.
+            to_char(licencia_caduca, 'YYYY-MM-DD') as licencia_caduca
        from medios`
   );
 
@@ -260,6 +285,9 @@ function fundir(medio: Medio, fila: FilaMetadatos | undefined): Medio {
   medio.alto = fila.alto;
   medio.teniaExif = fila.tenia_exif;
   medio.teniaGps = fila.tenia_gps;
+  medio.credito = fila.credito;
+  medio.licencia = fila.licencia;
+  medio.licenciaCaduca = fila.licencia_caduca;
   medio.foco =
     fila.foco_x !== null && fila.foco_y !== null ? { x: fila.foco_x, y: fila.foco_y } : null;
   return medio;
@@ -602,6 +630,9 @@ export async function subirMedio({ nombre, datos }: Subida): Promise<Medio> {
     alto: null,
     teniaExif: null,
     teniaGps: null,
+    credito: null,
+    licencia: null,
+    licenciaCaduca: null,
   };
 }
 
@@ -659,8 +690,113 @@ export async function reemplazarMedio(ruta: string, datos: Buffer): Promise<Medi
     alto: null,
     teniaExif: null,
     teniaGps: null,
+    credito: null,
+    licencia: null,
+    licenciaCaduca: null,
   };
 }
+
+/**
+ * Guarda el crédito y las condiciones de uso.
+ *
+ * Va aparte del texto alternativo y del punto de interés a propósito: son datos
+ * que se rellenan en otro momento —al recibir la foto, no al maquetarla— y
+ * mandarlos juntos haría que anotar el crédito pisara un alt que otro acabara de
+ * escribir.
+ */
+export async function guardarCredito(
+  ruta: string,
+  datos: { credito?: string | null; licencia?: string | null; licenciaCaduca?: string | null }
+): Promise<void> {
+  if (!dentro(ruta)) throw new Error('Ruta no válida');
+
+  const licencia = datos.licencia && LICENCIAS[datos.licencia] ? datos.licencia : null;
+
+  /* La fecha sólo se guarda si el tipo de licencia caduca. Anotar una caducidad
+     en una foto propia dejaría avisos que no significan nada, y el aviso vale
+     justo por lo raro que es. */
+  const caduca =
+    licencia && LICENCIAS[licencia].caduca && datos.licenciaCaduca
+      ? datos.licenciaCaduca
+      : null;
+
+  if (caduca && !/^\d{4}-\d{2}-\d{2}$/.test(caduca)) {
+    throw new Error('La fecha de caducidad debe ser AAAA-MM-DD.');
+  }
+
+  await getPool().query(
+    `insert into medios (ruta, credito, licencia, licencia_caduca) values ($1, $2, $3, $4)
+     on conflict (ruta) do update set
+       credito = excluded.credito,
+       licencia = excluded.licencia,
+       licencia_caduca = excluded.licencia_caduca`,
+    [ruta, datos.credito?.trim() || null, licencia, caduca]
+  );
+  olvidarMetadatos();
+}
+
+export interface LicenciaEnRiesgo {
+  ruta: string;
+  url: string;
+  credito: string | null;
+  licencia: string | null;
+  caduca: string;
+  /** Negativo si ya venció. */
+  diasRestantes: number;
+  /** En qué noticias está publicada. Es lo que convierte el aviso en algo útil. */
+  usos: UsoDeMedio[];
+}
+
+/**
+ * Fotos cuya licencia ha vencido o está a punto.
+ *
+ * Y VIENEN CON SUS NOTICIAS DENTRO. Ésa es la diferencia entre un aviso y un
+ * recordatorio inútil: «esta foto de agencia caducó el martes» no dice qué hacer;
+ * «caducó el martes y está en estas cuatro noticias, dos de ellas en portada» sí.
+ *
+ * Se miran sólo las que tienen fecha, que son pocas: el resto del archivo es
+ * propio y no caduca.
+ */
+export async function licenciasEnRiesgo(dentroDeDias = 30): Promise<LicenciaEnRiesgo[]> {
+  const { rows } = await getPool().query<{
+    ruta: string;
+    credito: string | null;
+    licencia: string | null;
+    licencia_caduca: string;
+    dias: number;
+  }>(
+    /* La fecha, como texto, por lo mismo que arriba. Y los días se cuentan en la
+       propia base contra current_date, que es su fecha civil: haciéndolo en
+       JavaScript habría que reconstruir un Date y reaparecería el desfase de
+       zona que esto viene a evitar. */
+    `select ruta, credito, licencia,
+            to_char(licencia_caduca, 'YYYY-MM-DD') as licencia_caduca,
+            (licencia_caduca - current_date) as dias
+       from medios
+      where licencia_caduca is not null
+        and licencia_caduca <= current_date + ($1 || ' days')::interval
+      order by licencia_caduca`,
+    [String(dentroDeDias)]
+  );
+
+  const salida: LicenciaEnRiesgo[] = [];
+  for (const r of rows) {
+    /* Los usos se piden uno a uno, pero son pocas filas: lo normal es que no
+       haya ninguna, y cuando la hay son dos o tres. */
+    const usos = await usosDe(r.ruta).catch(() => []);
+    salida.push({
+      ruta: r.ruta,
+      url: PREFIJO_URL + r.ruta,
+      credito: r.credito,
+      licencia: r.licencia,
+      caduca: r.licencia_caduca,
+      diasRestantes: Number(r.dias),
+      usos,
+    });
+  }
+  return salida;
+}
+
 
 /** Carpeta de la papelera, dentro del volumen. El punto la hace no servible. */
 const PAPELERA = '.papelera';
