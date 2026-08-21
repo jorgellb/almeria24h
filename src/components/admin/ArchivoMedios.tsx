@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
 import { MARCA_POR_DEFECTO } from '../../lib/medios/marcaAgua';
 import { rellenarArchivo, type AvanceRelleno } from '../../lib/medios/rellenar';
+import { describirFoto } from '../../lib/medios/altCliente';
 import { FAMILIAS_CROMATICAS } from '../../lib/medios/color';
 import { posicionCss, RELACIONES, ETIQUETAS_RELACION, RECORTES_OFRECIDOS, mapearFoco, type NombreRelacion } from '../../lib/medios/recortes';
 import {
@@ -617,6 +618,7 @@ const FichaMedio: React.FC<{
   /* Las dos herramientas comparten el sitio de la foto en vez de apilarse: la
      ficha ya se salía de la pantalla con una sola. */
   const [herramienta, setHerramienta] = useState<'encuadre' | 'recortar' | 'tapar'>('encuadre');
+  const [describiendo, setDescribiendo] = useState(false);
   /* Cambia al sustituir la foto, para que el navegador no siga enseñando la
      versión sin tapar que tiene cacheada de hace un momento. */
   const [version, setVersion] = useState(0);
@@ -806,8 +808,39 @@ const FichaMedio: React.FC<{
 
         {medio.esImagen && (
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
-              Texto alternativo
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+                Texto alternativo
+              </span>
+              {/*
+                Escribe un BORRADOR en el campo; no guarda nada. Un texto
+                alternativo describe la foto a quien no la ve, y dar por buena la
+                descripción de una máquina sin leerla es justo el descuido que
+                este campo existe para evitar.
+
+                Sale sólo en imágenes y sólo a petición: cada pulsación es una
+                llamada al modelo, y eso se paga.
+              */}
+              <button
+                type="button"
+                disabled={describiendo}
+                onClick={async () => {
+                  setDescribiendo(true);
+                  setError(null);
+                  try {
+                    setAlt(await describirFoto(medio.url));
+                    setEstado(null);
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setDescribiendo(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+              >
+                {describiendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                Proponer
+              </button>
             </span>
             <input
               value={alt}

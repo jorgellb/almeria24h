@@ -9,7 +9,13 @@
 import { env, envSecreto } from '../env';
 import { DOMINIO } from '../../data/legal';
 
-const URL_OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
+/*
+  Se puede apuntar a otro sitio con OPENROUTER_URL. Sirve para dos cosas: cambiar
+  a otro proveedor compatible sin tocar código, y poder probar en local contra un
+  servidor de mentira, que es la única forma de comprobar QUÉ se envía sin gastar
+  dinero ni depender de la red.
+*/
+const URL_POR_DEFECTO = 'https://openrouter.ai/api/v1/chat/completions';
 
 /**
  * Modelo por defecto: pequeño y rápido.
@@ -46,6 +52,17 @@ export function hayClave(): boolean {
 interface Peticion {
   sistema: string;
   usuario: string;
+  /**
+   * Imagen a mirar, como `data:` con la foto YA REDUCIDA.
+   *
+   * Va en `data:` y no como enlace público por dos razones. La primera es que
+   * funciona con fotos que aún no se han publicado, que es cuando más falta hace
+   * describirlas. La segunda es que obliga a que sea el navegador quien la
+   * reduzca antes de mandarla: si se pasara la dirección, el modelo se
+   * descargaría el original de doce megapíxeles y se pagaría por mirarlo entero
+   * cuando con 768 px se describe igual de bien.
+   */
+  imagen?: string;
   /** Tope de la respuesta. Un resumen no necesita mil palabras. */
   maximoTokens?: number;
   /** 0 para traducir y resumir —queremos fidelidad, no creatividad—. */
@@ -55,6 +72,7 @@ interface Peticion {
 export async function preguntarAlModelo({
   sistema,
   usuario,
+  imagen,
   maximoTokens = 700,
   temperatura = 0.2,
 }: Peticion): Promise<string> {
@@ -63,7 +81,7 @@ export async function preguntarAlModelo({
 
   const corte = AbortSignal.timeout(ESPERA_MAXIMA_MS);
 
-  const respuesta = await fetch(URL_OPENROUTER, {
+  const respuesta = await fetch(env('OPENROUTER_URL') ?? URL_POR_DEFECTO, {
     method: 'POST',
     signal: corte,
     headers: {
@@ -85,7 +103,19 @@ export async function preguntarAlModelo({
       max_tokens: maximoTokens,
       messages: [
         { role: 'system', content: sistema },
-        { role: 'user', content: usuario },
+        {
+          role: 'user',
+          /* Con imagen, el contenido deja de ser una cadena y pasa a ser una
+             lista de partes. Es el formato de OpenAI, que es el que habla
+             OpenRouter. Sin imagen se manda la cadena de siempre, para no
+             cambiar lo que ya funciona en el Modo Servicio. */
+          content: imagen
+            ? [
+                { type: 'text', text: usuario },
+                { type: 'image_url', image_url: { url: imagen } },
+              ]
+            : usuario,
+        },
       ],
     }),
   });
