@@ -284,7 +284,13 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
         {/* Filtro por color dominante: lo pidió maquetación para encajar una
             foto con el diseño de la portada sin abrir miniaturas de una en una. */}
         {!soloClase && (clase === '' || clase === 'imagen') && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
+            {/* Sin este rótulo son nueve puntos de colores que nadie sabe para
+                qué sirven: la función existía y no la encontraba ni quien la
+                había pedido. */}
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Color
+            </span>
             {FAMILIAS_CROMATICAS.map((f) => (
               <button
                 key={f}
@@ -919,6 +925,17 @@ const SelectorEncuadre: React.FC<{
 
   return (
     <div className="space-y-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h4 className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          Punto de interés
+        </h4>
+        {foco && (
+          <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+            Guardado
+          </span>
+        )}
+      </div>
+
       <button
         ref={marco}
         type="button"
@@ -939,6 +956,14 @@ const SelectorEncuadre: React.FC<{
       >
         <img src={medio.url} alt={alt} className="max-h-72 w-full object-contain pointer-events-none" />
 
+        {/* Sin esto, la foto no se distingue de una vista previa cualquiera y
+            nadie descubre que es pinchable. La pista se va en cuanto se marca. */}
+        {!foco && (
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 text-left text-xs font-semibold text-white">
+            Pincha en la cara o en lo que no puede quedar fuera al recortar
+          </span>
+        )}
+
         {foco && (
           <span
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
@@ -952,10 +977,12 @@ const SelectorEncuadre: React.FC<{
       </button>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* La instrucción principal va sobre la foto; aquí sólo lo que allí no
+            cabe. Estaban las dos y se leía el mismo aviso dos veces seguidas. */}
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
           {foco
-            ? 'Pincha para mover el punto, o usa las flechas del teclado.'
-            : 'Pincha en lo que no puede quedar fuera al recortar.'}
+            ? 'Pincha otra vez para moverlo, o afina con las flechas del teclado.'
+            : 'También puedes colocarlo con las flechas del teclado.'}
         </p>
         {foco && (
           <button
@@ -968,11 +995,19 @@ const SelectorEncuadre: React.FC<{
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      {/*
+        Alto FIJO y ancho derivado de la proporción, no al revés.
+
+        Antes cada vista previa ocupaba el ancho de su columna y el alto salía de
+        la proporción: la vertical 9:16 se iba a 355 px y se comía la ficha
+        entera, dejando el texto alternativo y el botón de borrar fuera de
+        pantalla. Se vio en cuanto se miró una captura, no leyendo el código.
+      */}
+      <div className="flex flex-wrap items-start justify-center gap-3">
         {(['portada', 'cuadrado', 'vertical'] as NombreRelacion[]).map((nombre) => (
           <figure key={nombre} className="space-y-1">
             <div
-              className="overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-900"
+              className="h-20 overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-900"
               style={{ aspectRatio: String(RELACIONES[nombre]) }}
             >
               <img
