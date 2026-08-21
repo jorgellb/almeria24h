@@ -68,6 +68,22 @@ COPY --from=build /app/servidor.mjs ./servidor.mjs
 # conexión con la base no puede verificarse.
 COPY --from=build /app/certs ./certs
 
+# Auditoría de metadatos del archivo de medios.
+#
+# Viaja en la imagen porque es una herramienta de PRODUCCIÓN: lo que audita son
+# las fotos del volumen, que sólo existen en el servidor. Fuera de aquí no hay
+# nada que revisar, y un script de mantenimiento que no se puede ejecutar donde
+# está el problema no sirve de nada.
+#
+#     docker exec <contenedor> node scripts/auditar-exif.mjs
+#
+# Se copian los dos ficheros exactos y no las carpetas enteras: el resto de
+# `scripts/` importa cosas del gestor que no están en esta etapa, así que
+# copiarlo todo dejaría en la imagen media docena de scripts que fallarían al
+# arrancar. Node 24 lee el .ts directamente, sin compilarlo.
+COPY --from=build /app/scripts/auditar-exif.mjs ./scripts/auditar-exif.mjs
+COPY --from=build /app/src/lib/medios/exif.ts ./src/lib/medios/exif.ts
+
 EXPOSE 4321
 
 # Comprobación de salud: si el proceso sigue vivo pero no sirve, Coolify lo
