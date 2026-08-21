@@ -1,4 +1,4 @@
-import { readdir, stat, mkdir, writeFile, unlink } from 'node:fs/promises';
+import { readdir, stat, mkdir, writeFile, unlink, rename } from 'node:fs/promises';
 import { join, extname, resolve, sep, normalize } from 'node:path';
 import { getPool } from '../db';
 import { env } from '../env';
@@ -466,6 +466,63 @@ export async function subirMedio({ nombre, datos }: Subida): Promise<Medio> {
     nombre: seguro,
     bytes: datos.length,
     modificado: ahora.toISOString(),
+    tipo,
+    esImagen: tipo.startsWith('image/'),
+    alt: null,
+    huella: null,
+    colorHex: null,
+    colorFamilia: null,
+    foco: null,
+    ancho: null,
+    alto: null,
+    teniaExif: null,
+    teniaGps: null,
+  };
+}
+
+/**
+ * Sustituye el contenido de un fichero que ya existe, conservando su ruta.
+ *
+ * Lo necesita el tapado de caras: si al difuminar se guardara una copia con otro
+ * nombre, la foto SIN tapar seguiría en su dirección de siempre, servida a
+ * quien la pida. Eso no es proteger a nadie; es publicar las dos versiones.
+ *
+ * Por eso sustituye y no duplica, y por eso no hay copia de seguridad: una copia
+ * del original dentro del volumen se serviría igual —`servidor.mjs` sirve todo
+ * lo que hay bajo la carpeta— así que «guardarla por si acaso» sería dejar
+ * publicada justo la que se quería retirar.
+ *
+ * Sólo sobre ficheros que YA existen: crear se hace por `subirMedio`, que asigna
+ * nombre libre. Así una ruta inventada no puede escribir nada nuevo.
+ */
+export async function reemplazarMedio(ruta: string, datos: Buffer): Promise<Medio> {
+  const absoluta = dentro(ruta);
+  if (!absoluta) throw new Error('Ruta no válida');
+
+  const ext = extname(ruta).toLowerCase();
+  const tipo = TIPOS[ext];
+  if (!tipo) throw new Error(`No se admiten ficheros ${ext || 'sin extensión'}`);
+  if (datos.length === 0) throw new Error('El fichero está vacío');
+  if (datos.length > topeDe(ruta)) throw new Error('El fichero es demasiado grande');
+
+  const info = await stat(absoluta).catch(() => null);
+  if (!info || !info.isFile()) throw new Error('Ese fichero no existe');
+
+  /* Se escribe a un temporal y se renombra encima: el renombrado es atómico, así
+     que si el proceso muere a mitad queda el original entero y no medio fichero
+     ilegible en el archivo del diario. */
+  const temporal = `${absoluta}.reemplazando`;
+  await writeFile(temporal, datos);
+  await rename(temporal, absoluta);
+
+  olvidarCache();
+
+  return {
+    ruta,
+    url: PREFIJO_URL + ruta,
+    nombre: ruta.split('/').pop() ?? ruta,
+    bytes: datos.length,
+    modificado: new Date().toISOString(),
     tipo,
     esImagen: tipo.startsWith('image/'),
     alt: null,
