@@ -623,6 +623,9 @@ const FichaMedio: React.FC<{
      versión sin tapar que tiene cacheada de hace un momento. */
   const [version, setVersion] = useState(0);
   const [usos, setUsos] = useState<number | null>(null);
+  const [entradasQueLoUsan, setEntradasQueLoUsan] = useState<
+    { id: number; slug: string; titulo: string; estado: string; comoApertura: boolean; enElCuerpo: boolean }[]
+  >([]);
   const [estado, setEstado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -631,7 +634,10 @@ const FichaMedio: React.FC<{
   useEffect(() => {
     fetch(`/api/admin/medios?usos=${encodeURIComponent(medio.ruta)}`)
       .then((r) => r.json())
-      .then((d) => setUsos(d.usos ?? 0))
+      .then((d) => {
+        setUsos(d.usos ?? 0);
+        setEntradasQueLoUsan(Array.isArray(d.entradas) ? d.entradas : []);
+      })
       .catch(() => setUsos(null));
   }, [medio.ruta]);
 
@@ -864,6 +870,48 @@ const FichaMedio: React.FC<{
           </p>
         )}
 
+        {/*
+          Dónde se usa, CON NOMBRE Y ENLACE.
+
+          Antes esto era sólo un número, y un número no responde a la pregunta que
+          se hace quien está mirando: si borro esta foto, ¿qué se rompe? Y el día
+          que caduque la licencia de una de agencia, ¿en qué noticias está? Con el
+          titular delante se puede ir a comprobarlo; con un 3, no.
+        */}
+        {entradasQueLoUsan.length > 0 && (
+          <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+              Se usa en {usos} {usos === 1 ? 'entrada' : 'entradas'}
+            </p>
+            <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
+              {entradasQueLoUsan.map((e) => (
+                <li key={e.id} className="flex items-baseline gap-2 text-sm">
+                  <a
+                    href={`/entrada/${e.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={e.titulo}
+                    className="min-w-0 flex-1 truncate font-medium text-zinc-700 underline-offset-2 hover:text-brand-600 hover:underline dark:text-zinc-300"
+                  >
+                    {e.titulo}
+                  </a>
+                  {/* Apertura y cuerpo no son lo mismo: quitar la de apertura deja la
+                      noticia sin foto en portada y al compartirla. */}
+                  {e.comoApertura && (
+                    <span className="shrink-0 rounded bg-brand-600/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-700 dark:text-brand-400">
+                      Apertura
+                    </span>
+                  )}
+                  {e.estado !== 'publicada' && (
+                    <span className="shrink-0 text-[10px] font-semibold uppercase text-zinc-400">
+                      Borrador
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
           <span className="text-xs text-zinc-500">
             {usos === null ? 'Comprobando dónde se usa…'
