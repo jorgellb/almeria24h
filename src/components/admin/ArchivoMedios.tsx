@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2, RotateCcw, Archive, Copyright, CalendarClock,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2, RotateCcw, Archive, Copyright, CalendarClock, FileAudio,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
@@ -37,6 +37,7 @@ export interface Medio {
   ancho?: number | null;
   alto?: number | null;
   teniaGps?: boolean | null;
+  transcripcion?: string | null;
   credito?: string | null;
   licencia?: string | null;
   licenciaCaduca?: string | null;
@@ -893,6 +894,10 @@ const FichaMedio: React.FC<{
             <span>{error}</span>
           </p>
         )}
+
+          {medio.tipo.startsWith('audio/') && (
+            <PanelTranscripcion medio={medio} onGuardado={onRefrescar} />
+          )}
 
           {medio.esImagen && <CamposDeCredito medio={medio} onGuardado={onRefrescar} />}
 
@@ -2106,6 +2111,98 @@ const AvisoLicencias: React.FC = () => {
           </li>
         ))}
       </ul>
+    </div>
+  );
+};
+
+
+/**
+ * Lo que se dice en un audio.
+ *
+ * Es la función que más material rescata de todo el gestor. En el volumen hay
+ * más de cien declaraciones y entrevistas —alcaldes, plenos, ruedas de prensa—
+ * y hasta ahora eran inbuscables: para saber si alguien dijo algo había que
+ * acordarse de en qué fichero fue y escucharlo entero. Con el texto guardado, la
+ * lupa del panel encuentra también lo que se dijo.
+ *
+ * Se pide a mano, uno a uno. Transcribir tarda y se paga a otro proveedor, así
+ * que lanzarlo solo al abrir una ficha sería gastar sin que nadie lo haya
+ * pedido.
+ */
+const PanelTranscripcion: React.FC<{ medio: Medio; onGuardado: () => void }> = ({
+  medio,
+  onGuardado,
+}) => {
+  const [texto, setTexto] = useState(medio.transcripcion ?? '');
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pedir = async () => {
+    setTrabajando(true);
+    setError(null);
+    try {
+      const r = await fetch('/api/admin/transcribir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ruta: medio.ruta }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? 'No se pudo transcribir');
+      setTexto(d.texto);
+      onGuardado();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  return (
+    <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+          <FileAudio className="h-3.5 w-3.5" /> Lo que se dice
+        </p>
+        <button
+          type="button"
+          onClick={pedir}
+          disabled={trabajando}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+        >
+          {trabajando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+          {texto ? 'Rehacer' : 'Transcribir'}
+        </button>
+      </div>
+
+      {trabajando && (
+        <p className="mt-2 text-xs text-zinc-500">
+          Puede tardar un minuto largo si el audio es de una rueda de prensa entera.
+        </p>
+      )}
+
+      {error && (
+        <p className="mt-2 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800 dark:bg-red-950/40 dark:text-red-300">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
+
+      {texto ? (
+        <>
+          <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 text-sm leading-relaxed text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+            {texto}
+          </p>
+          <p className="mt-1 text-[11px] text-zinc-500">
+            Ya se puede encontrar buscando cualquier palabra de aquí dentro.
+          </p>
+        </>
+      ) : (
+        !trabajando && (
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            Sin transcribir. Hasta que lo esté, este audio no aparece en ninguna búsqueda.
+          </p>
+        )
+      )}
     </div>
   );
 };
