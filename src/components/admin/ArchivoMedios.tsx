@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2, RotateCcw, Archive, Copyright, CalendarClock, FileAudio,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2, RotateCcw, Archive, Copyright, CalendarClock, FileAudio, CheckSquare,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
@@ -137,6 +137,15 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
   const [ficherosTanda, setFicherosTanda] = useState<File[]>([]);
   const [conMarca, setConMarca] = useState(false);
   /* Relleno del archivo: cuántas quedan sin medir y cómo va, si está en marcha. */
+  /*
+    Selección múltiple en la biblioteca.
+
+    Va detrás de un interruptor y no siempre activa: en la biblioteca, pulsar una
+    foto abre su ficha, que es lo que se hace el 95 % de las veces. Si pulsar
+    empezara a seleccionar, cada visita al archivo obligaría a un clic de más
+    para lo normal a cambio de ahorrarlo en lo raro.
+  */
+  const [seleccionando, setSeleccionando] = useState(false);
   const [verPapelera, setVerPapelera] = useState(false);
   const [sinMedir, setSinMedir] = useState<number | null>(null);
   const [relleno, setRelleno] = useState<AvanceRelleno | null>(null);
@@ -276,12 +285,12 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
     );
 
   const alternar = (m: Medio) => {
-    if (modo !== 'elegir') {
+    if (modo !== 'elegir' && !seleccionando) {
       setAbierta(m);
       return;
     }
     setMarcadas((previas) => {
-      const copia = new Set(multiple ? previas : []);
+      const copia = new Set(multiple || seleccionando ? previas : []);
       if (copia.has(m.ruta)) copia.delete(m.ruta);
       else copia.add(m.ruta);
       return copia;
@@ -384,6 +393,24 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
           className="hidden"
           onChange={(e) => e.target.files && preparar(e.target.files)}
         />
+        {modo === 'biblioteca' && !verPapelera && (
+          <button
+            type="button"
+            onClick={() => {
+              setSeleccionando((v) => !v);
+              setMarcadas(new Set());
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${
+              seleccionando
+                ? 'bg-brand-600 text-white'
+                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+            }`}
+          >
+            <CheckSquare className="h-4 w-4" />
+            Seleccionar
+          </button>
+        )}
+
         {modo === 'biblioteca' && (
           <button
             type="button"
@@ -478,6 +505,18 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
       )}
 
       {modo === 'biblioteca' && !verPapelera && <AvisoLicencias />}
+
+      {seleccionando && marcadas.size > 0 && (
+        <AccionesEnTanda
+          rutas={[...marcadas]}
+          medios={medios.filter((m) => marcadas.has(m.ruta))}
+          onTerminado={async () => {
+            setMarcadas(new Set());
+            await cargar();
+          }}
+          onCancelar={() => setMarcadas(new Set())}
+        />
+      )}
 
       {verPapelera && <PanelPapelera onRestaurado={cargar} />}
 
@@ -2202,6 +2241,229 @@ const PanelTranscripcion: React.FC<{ medio: Medio; onGuardado: () => void }> = (
             Sin transcribir. Hasta que lo esté, este audio no aparece en ninguna búsqueda.
           </p>
         )
+      )}
+    </div>
+  );
+};
+
+/**
+ * Lo que se puede hacer con varias fotos a la vez.
+ *
+ * Es lo que convierte en usables tres funciones que ya existían. Anotar el
+ * crédito de veinte fotos de la misma rueda de prensa, o describir las que no
+ * tienen texto alternativo, se hacía de una en una: con 1.367 ficheros, eso no
+ * es lento, es que no se hace nunca.
+ *
+ * Las acciones se aplican LLAMANDO A LOS MISMOS ENDPOINTS de siempre, uno por
+ * fichero, en vez de inventar rutas nuevas que hagan lo mismo en bloque. Así la
+ * validación, el permiso y el freno son exactamente los que ya estaban probados,
+ * y no hay una segunda puerta que se pueda olvidar de comprobar algo.
+ *
+ * Todo lo que cuesta dinero dice cuánto va a costar ANTES, con el número
+ * delante: son llamadas a un modelo y una tanda de cincuenta no se lanza sin
+ * saberlo.
+ */
+const AccionesEnTanda: React.FC<{
+  rutas: string[];
+  medios: Medio[];
+  onTerminado: () => void;
+  onCancelar: () => void;
+}> = ({ rutas, medios, onTerminado, onCancelar }) => {
+  const [trabajando, setTrabajando] = useState<string | null>(null);
+  const [avance, setAvance] = useState({ hechos: 0, total: 0, fallos: 0 });
+  const [error, setError] = useState<string | null>(null);
+  const [credito, setCredito] = useState('');
+  const [licencia, setLicencia] = useState('');
+  const [abrirCredito, setAbrirCredito] = useState(false);
+
+  const imagenes = medios.filter((m) => m.esImagen);
+  const sinAlt = imagenes.filter((m) => !m.alt);
+  const audios = medios.filter((m) => m.tipo.startsWith('audio/'));
+
+  /** Recorre la selección aplicando `hacer`, contando lo que falla. */
+  const enTanda = async (etiqueta: string, lista: Medio[], hacer: (m: Medio) => Promise<void>) => {
+    setTrabajando(etiqueta);
+    setError(null);
+    setAvance({ hechos: 0, total: lista.length, fallos: 0 });
+    let hechos = 0;
+    let fallos = 0;
+    for (const m of lista) {
+      try {
+        await hacer(m);
+        hechos += 1;
+      } catch {
+        /* Que una falle no puede parar las otras diecinueve: se cuenta y se
+           sigue, y al final se dice cuántas quedaron sin hacer. */
+        fallos += 1;
+      }
+      setAvance({ hechos, total: lista.length, fallos });
+    }
+    setTrabajando(null);
+    if (fallos > 0) setError(`${fallos} de ${lista.length} no se pudieron completar.`);
+    onTerminado();
+  };
+
+  const guardarCreditos = () =>
+    enTanda('credito', medios, async (m) => {
+      const r = await fetch('/api/admin/medios', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ruta: m.ruta, credito, licencia }),
+      });
+      if (!r.ok) throw new Error('falló');
+    });
+
+  const describir = () =>
+    enTanda('alt', sinAlt, async (m) => {
+      const alt = await describirFoto(m.url);
+      const r = await fetch('/api/admin/medios', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ruta: m.ruta, alt }),
+      });
+      if (!r.ok) throw new Error('falló');
+    });
+
+  const transcribir = () =>
+    enTanda('audio', audios, async (m) => {
+      const r = await fetch('/api/admin/transcribir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ruta: m.ruta }),
+      });
+      if (!r.ok) throw new Error('falló');
+    });
+
+  const borrar = async () => {
+    if (!window.confirm(
+      `¿Mandar ${rutas.length} ${rutas.length === 1 ? 'fichero' : 'ficheros'} a la papelera?\n\n` +
+        'Se pueden recuperar durante 30 días.'
+    )) return;
+    await enTanda('borrar', medios, async (m) => {
+      const r = await fetch('/api/admin/medios', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ruta: m.ruta, forzar: true }),
+      });
+      if (!r.ok) throw new Error('falló');
+    });
+  };
+
+  if (trabajando) {
+    return (
+      <div className="rounded-lg border border-zinc-200 px-3.5 py-3 dark:border-zinc-800">
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <Loader2 className="h-4 w-4 animate-spin text-brand-600" />
+          {avance.hechos} de {avance.total}
+          {avance.fallos > 0 && (
+            <span className="text-amber-700 dark:text-amber-400">· {avance.fallos} con problemas</span>
+          )}
+        </p>
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+          <div
+            className="h-full bg-brand-600 transition-[width] duration-200"
+            style={{ width: `${(avance.hechos / Math.max(1, avance.total)) * 100}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-brand-600/40 bg-brand-600/5 px-3.5 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold">
+          {rutas.length} {rutas.length === 1 ? 'seleccionado' : 'seleccionados'}
+        </p>
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAbrirCredito((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <Copyright className="h-3.5 w-3.5" /> Crédito y licencia
+          </button>
+
+          {sinAlt.length > 0 && (
+            <button
+              type="button"
+              onClick={describir}
+              title={`Son ${sinAlt.length} llamadas al modelo`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-200"
+            >
+              <Wand2 className="h-3.5 w-3.5" /> Describir {sinAlt.length} sin alt
+            </button>
+          )}
+
+          {audios.length > 0 && (
+            <button
+              type="button"
+              onClick={transcribir}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-200"
+            >
+              <FileAudio className="h-3.5 w-3.5" /> Transcribir {audios.length}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={borrar}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> A la papelera
+          </button>
+
+          <button
+            type="button"
+            onClick={onCancelar}
+            className="text-xs font-semibold text-zinc-500 underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-200"
+          >
+            Quitar selección
+          </button>
+        </div>
+      </div>
+
+      {abrirCredito && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-brand-600/20 pt-3">
+          <input
+            value={credito}
+            onChange={(e) => setCredito(e.target.value)}
+            placeholder="Firma para las seleccionadas"
+            className="min-w-[12rem] flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          <select
+            value={licencia}
+            onChange={(e) => setLicencia(e.target.value)}
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            <option value="">Sin cambiar licencia</option>
+            {Object.entries(LICENCIAS).map(([id, l]) => (
+              <option key={id} value={id}>{l.etiqueta}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={guardarCreditos}
+            disabled={!credito && !licencia}
+            className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40"
+          >
+            Aplicar a {rutas.length}
+          </button>
+        </div>
+      )}
+
+      {sinAlt.length > 0 && (
+        <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+          Describir cuesta una llamada al modelo por foto. Son {sinAlt.length}.
+        </p>
+      )}
+
+      {error && (
+        <p className="mt-2 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>{error}</span>
+        </p>
       )}
     </div>
   );
