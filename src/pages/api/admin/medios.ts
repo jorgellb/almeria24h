@@ -9,6 +9,7 @@ import {
   guardarFoco,
   guardarMetadatos,
   huellasConocidas,
+  reemplazarMedio,
   contarUsos,
   topeDe,
   type Metadatos,
@@ -92,6 +93,30 @@ export const POST: APIRoute = async (context) => {
     const ficheros = formulario.getAll('archivo').filter((f): f is File => f instanceof File);
 
     if (ficheros.length === 0) return json({ error: 'No llegó ningún fichero.' }, 400);
+
+    /*
+      Sustituir una foto en su sitio, en vez de subir una nueva.
+
+      Es lo que usa el tapado de caras: la versión tapada tiene que ocupar la
+      dirección de la original, porque dejar las dos publicadas no protege a
+      nadie. Va por el mismo endpoint y no por uno aparte para que la comprobación
+      de sesión, el tope de tamaño y la lista de extensiones sean exactamente las
+      mismas: dos caminos para escribir en el volumen son dos sitios donde
+      olvidarse de una de esas tres cosas.
+    */
+    const reemplazar = formulario.get('reemplazar');
+    if (typeof reemplazar === 'string' && reemplazar) {
+      if (ficheros.length !== 1) {
+        return json({ error: 'Al sustituir sólo puede llegar un fichero.' }, 400);
+      }
+      try {
+        const datos = Buffer.from(await ficheros[0].arrayBuffer());
+        const medio = await reemplazarMedio(reemplazar, datos);
+        return json({ subidos: [medio], fallos: [], reemplazado: true });
+      } catch (error) {
+        return json({ error: (error as Error).message }, 400);
+      }
+    }
 
     /*
       Lo que el navegador midió, en el mismo orden que los ficheros.

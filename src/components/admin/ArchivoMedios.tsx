@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
 import { MARCA_POR_DEFECTO } from '../../lib/medios/marcaAgua';
 import { FAMILIAS_CROMATICAS } from '../../lib/medios/color';
 import { posicionCss, RELACIONES, ETIQUETAS_RELACION, type NombreRelacion } from '../../lib/medios/recortes';
+import {
+  taparRegiones, ETIQUETAS_MODO, CONSEJO_MODO,
+  type ModoTapado, type Region,
+} from '../../lib/medios/difuminar';
 
 /**
  * Archivo de medios: la misma rejilla sirve para gestionar y para elegir.
@@ -64,6 +68,23 @@ const MUESTRA_COLOR: Record<string, string> = {
   azul: '#1565c0',
   violeta: '#6a1b9a',
   rosa: '#ad1457',
+};
+
+/**
+ * La misma URL, con la fecha del fichero pegada detrás.
+ *
+ * Hace falta porque el volumen se sirve como `immutable` durante un año: es lo
+ * correcto para un archivo que no cambia, y desde que se pueden tapar caras SÍ
+ * cambia. Sin esto, sustituir una foto dejaba al navegador enseñando la versión
+ * SIN TAPAR que tenía guardada, y quien acababa de difuminar una cara veía la
+ * cara. El peor sitio posible para una caché.
+ *
+ * Sólo lo usa el panel. En la web pública las direcciones siguen limpias: son
+ * las que van escritas dentro de las noticias y no pueden llevar cola.
+ */
+const conVersion = (url: string, modificado: string) => {
+  const marca = Date.parse(modificado);
+  return Number.isFinite(marca) ? `${url}?v=${marca}` : url;
 };
 
 const pesoLegible = (b: number) =>
@@ -405,7 +426,7 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
                 <span className="flex aspect-square items-center justify-center bg-zinc-100 dark:bg-zinc-800 text-zinc-400">
                   {m.esImagen ? (
                     <img
-                      src={m.url}
+                      src={conVersion(m.url, m.modificado)}
                       alt={m.alt ?? ''}
                       loading="lazy"
                       className="h-full w-full object-cover"
@@ -486,6 +507,7 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
             setAbierta(null);
             cargar();
           }}
+          onRefrescar={cargar}
         />
       )}
     </div>
@@ -497,9 +519,17 @@ const FichaMedio: React.FC<{
   medio: Medio;
   onCerrar: () => void;
   onCambio: () => void;
-}> = ({ medio, onCerrar, onCambio }) => {
+  /** Refresca la rejilla SIN cerrar la ficha. Ver el comentario de `onHecho`. */
+  onRefrescar: () => void;
+}> = ({ medio, onCerrar, onCambio, onRefrescar }) => {
   const [alt, setAlt] = useState(medio.alt ?? '');
   const [foco, setFoco] = useState<{ x: number; y: number } | null>(medio.foco ?? null);
+  /* Las dos herramientas comparten el sitio de la foto en vez de apilarse: la
+     ficha ya se salía de la pantalla con una sola. */
+  const [herramienta, setHerramienta] = useState<'encuadre' | 'tapar'>('encuadre');
+  /* Cambia al sustituir la foto, para que el navegador no siga enseñando la
+     versión sin tapar que tiene cacheada de hace un momento. */
+  const [version, setVersion] = useState(0);
   const [usos, setUsos] = useState<number | null>(null);
   const [estado, setEstado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -590,7 +620,57 @@ const FichaMedio: React.FC<{
         </div>
 
         {medio.esImagen ? (
-          <SelectorEncuadre medio={medio} alt={alt} foco={foco} onMarcar={marcarFoco} />
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
+              {([
+                ['encuadre', 'Encuadre', Crosshair],
+                ['tapar', 'Tapar caras', EyeOff],
+              ] as const).map(([id, etiqueta, Icono]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setHerramienta(id)}
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
+                    herramienta === id
+                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-950 dark:text-white'
+                      : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  <Icono className="h-3.5 w-3.5" />
+                  {etiqueta}
+                </button>
+              ))}
+            </div>
+
+            {herramienta === 'encuadre' ? (
+              <SelectorEncuadre
+                key={version}
+                medio={medio}
+                alt={alt}
+                foco={foco}
+                onMarcar={marcarFoco}
+              />
+            ) : (
+              <Tapador
+                key={version}
+                medio={{ ...medio, url: version ? `${medio.url}?v=${version}` : medio.url }}
+                onHecho={() => {
+                  /*
+                    La ficha se queda ABIERTA y enseñando el resultado.
+
+                    `onCambio` cierra la ficha —lo usa el borrado, donde tiene
+                    sentido porque ya no hay ficha que enseñar— y aquí sería lo
+                    contrario de lo que hace falta: quien acaba de tapar una cara
+                    necesita VER que ha quedado tapada, no volver a la rejilla y
+                    tener que buscar la foto otra vez para comprobarlo.
+                  */
+                  setVersion((v) => v + 1);
+                  setHerramienta('encuadre');
+                  onRefrescar();
+                }}
+              />
+            )}
+          </div>
         ) : medio.tipo.startsWith('audio/') ? (
           <audio controls src={medio.url} className="w-full" />
         ) : medio.tipo.startsWith('video/') ? (
@@ -1023,6 +1103,201 @@ const SelectorEncuadre: React.FC<{
           </figure>
         ))}
       </div>
+    </div>
+  );
+};
+
+
+/**
+ * Tapar caras, matrículas y lo que no deba publicarse.
+ *
+ * Se dibujan rectángulos arrastrando sobre la foto y se aplican. Lo que se
+ * guarda ES la foto tapada, en su misma dirección: no se deja una copia sin
+ * tapar, porque tenerla en el volumen significa que sigue publicada y a un clic
+ * de quien sepa la ruta. Por eso el botón avisa de que no se puede deshacer.
+ *
+ * Lo marca una persona. La detección automática vendrá a PROPONER regiones, no a
+ * decidirlas: en una foto de clase con treinta niños, un detector que acierte el
+ * 95 % se deja uno, y quien mire la pantalla verá caras tapadas y dará por hecho
+ * que están todas.
+ */
+const Tapador: React.FC<{
+  medio: Medio;
+  onHecho: () => void;
+}> = ({ medio, onHecho }) => {
+  const [regiones, setRegiones] = useState<Region[]>([]);
+  const [modo, setModo] = useState<ModoTapado>('desenfoque');
+  const [dibujando, setDibujando] = useState<Region | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const marco = useRef<HTMLDivElement>(null);
+
+  const puntoRelativo = (e: React.PointerEvent) => {
+    const caja = marco.current?.getBoundingClientRect();
+    if (!caja || caja.width === 0 || caja.height === 0) return null;
+    return {
+      x: Math.min(1, Math.max(0, (e.clientX - caja.left) / caja.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - caja.top) / caja.height)),
+    };
+  };
+
+  const inicio = useRef<{ x: number; y: number } | null>(null);
+
+  const empezar = (e: React.PointerEvent) => {
+    const p = puntoRelativo(e);
+    if (!p) return;
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    inicio.current = p;
+    setDibujando({ x: p.x, y: p.y, ancho: 0, alto: 0 });
+  };
+
+  const mover = (e: React.PointerEvent) => {
+    if (!inicio.current) return;
+    const p = puntoRelativo(e);
+    if (!p) return;
+    setDibujando({
+      x: Math.min(inicio.current.x, p.x),
+      y: Math.min(inicio.current.y, p.y),
+      ancho: Math.abs(p.x - inicio.current.x),
+      alto: Math.abs(p.y - inicio.current.y),
+    });
+  };
+
+  const soltar = () => {
+    /* Un rectángulo diminuto es un clic sin querer, no una región: se descarta
+       en vez de dejar una mancha de dos píxeles que nadie ve y que confunde. */
+    if (dibujando && dibujando.ancho > 0.02 && dibujando.alto > 0.02) {
+      setRegiones((previas) => [...previas, dibujando]);
+    }
+    inicio.current = null;
+    setDibujando(null);
+  };
+
+  const aplicar = async () => {
+    if (regiones.length === 0) return;
+    setGuardando(true);
+    setError(null);
+    try {
+      /* Se parte del fichero ORIGINAL, no de lo que se ve en pantalla: lo de
+         pantalla está reducido a lo que cabe en la ficha, y guardar eso
+         reemplazaría la foto por una miniatura. */
+      const blob = await (await fetch(medio.url)).blob();
+      const bitmap = await createImageBitmap(blob);
+      const lienzo = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = lienzo.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+
+      const hechas = taparRegiones(ctx, lienzo.width, lienzo.height, regiones, modo);
+      if (hechas === 0) throw new Error('No se pudo aplicar ninguna región.');
+
+      /* Se guarda en el formato que ya tenía: cambiarlo aquí rompería el enlace,
+         que lleva la extensión dentro. */
+      const salida = await lienzo.convertToBlob({
+        type: medio.tipo === 'image/png' ? 'image/png' : 'image/jpeg',
+        quality: 0.92,
+      });
+
+      const cuerpo = new FormData();
+      cuerpo.append('archivo', new File([salida], medio.nombre, { type: salida.type }));
+      cuerpo.append('reemplazar', medio.ruta);
+
+      const r = await fetch('/api/admin/medios', { method: 'POST', body: cuerpo });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? 'No se pudo guardar');
+
+      onHecho();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const pintadas = dibujando ? [...regiones, dibujando] : regiones;
+
+  return (
+    <div className="space-y-2.5">
+      <div
+        ref={marco}
+        onPointerDown={empezar}
+        onPointerMove={mover}
+        onPointerUp={soltar}
+        onPointerCancel={soltar}
+        className="relative block w-full min-h-32 cursor-crosshair select-none overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 touch-none"
+      >
+        <img src={medio.url} alt="" draggable={false} className="max-h-72 w-full object-contain pointer-events-none" />
+
+        {pintadas.map((r, i) => (
+          <span
+            key={i}
+            className="pointer-events-none absolute border-2 border-amber-400 bg-amber-400/25"
+            style={{
+              left: `${r.x * 100}%`, top: `${r.y * 100}%`,
+              width: `${r.ancho * 100}%`, height: `${r.alto * 100}%`,
+            }}
+          />
+        ))}
+
+        {regiones.length === 0 && !dibujando && (
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 text-left text-xs font-semibold text-white">
+            Arrastra sobre cada cara o matrícula que haya que tapar
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(Object.keys(ETIQUETAS_MODO) as ModoTapado[]).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => setModo(m)}
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              modo === m
+                ? 'bg-brand-600 text-white'
+                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+            }`}
+          >
+            {ETIQUETAS_MODO[m]}
+          </button>
+        ))}
+        {regiones.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setRegiones((p) => p.slice(0, -1))}
+            className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+          >
+            <Undo2 className="h-3.5 w-3.5" /> Quitar la última
+          </button>
+        )}
+      </div>
+
+      {/* El consejo cambia con el modo porque la elección NO es estética: el
+          pixelado de un texto se puede deshacer. Ver difuminar.ts. */}
+      <p className="text-xs text-zinc-500 dark:text-zinc-400">{CONSEJO_MODO[modo]}</p>
+
+      {error && (
+        <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={aplicar}
+        disabled={regiones.length === 0 || guardando}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-40"
+      >
+        {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <EyeOff className="h-4 w-4" />}
+        {regiones.length === 0
+          ? 'Marca al menos una zona'
+          : `Tapar ${regiones.length} ${regiones.length === 1 ? 'zona' : 'zonas'} y sustituir la foto`}
+      </button>
+      <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+        Sustituye la foto original y no se puede deshacer. No se guarda copia sin tapar:
+        tenerla en el servidor sería dejarla publicada.
+      </p>
     </div>
   );
 };
