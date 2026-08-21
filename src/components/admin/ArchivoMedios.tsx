@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
 import { MARCA_POR_DEFECTO } from '../../lib/medios/marcaAgua';
 import { FAMILIAS_CROMATICAS } from '../../lib/medios/color';
-import { posicionCss, RELACIONES, ETIQUETAS_RELACION, type NombreRelacion } from '../../lib/medios/recortes';
+import { posicionCss, RELACIONES, ETIQUETAS_RELACION, RECORTES_OFRECIDOS, mapearFoco, type NombreRelacion } from '../../lib/medios/recortes';
 import {
   taparRegiones, ETIQUETAS_MODO, CONSEJO_MODO,
   type ModoTapado, type Region,
@@ -526,7 +526,7 @@ const FichaMedio: React.FC<{
   const [foco, setFoco] = useState<{ x: number; y: number } | null>(medio.foco ?? null);
   /* Las dos herramientas comparten el sitio de la foto en vez de apilarse: la
      ficha ya se salía de la pantalla con una sola. */
-  const [herramienta, setHerramienta] = useState<'encuadre' | 'tapar'>('encuadre');
+  const [herramienta, setHerramienta] = useState<'encuadre' | 'recortar' | 'tapar'>('encuadre');
   /* Cambia al sustituir la foto, para que el navegador no siga enseñando la
      versión sin tapar que tiene cacheada de hace un momento. */
   const [version, setVersion] = useState(0);
@@ -632,6 +632,7 @@ const FichaMedio: React.FC<{
             <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
               {([
                 ['encuadre', 'Encuadre', Crosshair],
+                ['recortar', 'Recortar', Crop],
                 ['tapar', 'Tapar caras', EyeOff],
               ] as const).map(([id, etiqueta, Icono]) => (
                 <button
@@ -657,6 +658,25 @@ const FichaMedio: React.FC<{
                 alt={alt}
                 foco={foco}
                 onMarcar={marcarFoco}
+              />
+            ) : herramienta === 'recortar' ? (
+              <Recortador
+                key={version}
+                medio={{ ...medio, url: version ? `${medio.url}?v=${version}` : medio.url }}
+                foco={foco}
+                onHecho={(focoNuevo) => {
+                  /*
+                    El punto de interés se guarda RECOLOCADO, o se borra si se ha
+                    quedado fuera de lo recortado. Sin esto seguiría apuntando a
+                    la misma fracción de una foto que ya tiene otro marco, y los
+                    recortes automáticos de la web saldrían mal semanas después
+                    sin que nadie hubiera tocado nada.
+                  */
+                  void marcarFoco(focoNuevo);
+                  setVersion((v) => v + 1);
+                  setHerramienta('encuadre');
+                  onRefrescar();
+                }}
               />
             ) : (
               <Tapador
@@ -1024,6 +1044,22 @@ const SelectorEncuadre: React.FC<{
         )}
       </div>
 
+      {/*
+        EL MARCO SE CIÑE A LA FOTO, sin franjas.
+
+        Antes el <img> ocupaba todo el ancho con `object-contain`, así que con
+        una foto apaisada dentro de un hueco más apaisado todavía quedaban 121 px
+        de franja gris a cada lado —medido—. Y como las coordenadas se calculan
+        en fracciones del marco, una fracción del marco NO era la misma fracción
+        de la foto: el punto que se marcaba y las zonas que se tapaban salían
+        DESPLAZADAS, tanto más cuanto más lejos del centro.
+
+        Se puede corregir con matemáticas, restando las franjas en cada cálculo.
+        Sale más barato quitarlas: si el marco mide exactamente lo que la foto,
+        una fracción del marco es una fracción de la foto por construcción, y no
+        hay conversión que se pueda olvidar en la siguiente herramienta.
+      */}
+      <div className="flex justify-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900">
       <button
         ref={marco}
         type="button"
@@ -1040,9 +1076,9 @@ const SelectorEncuadre: React.FC<{
           Se descubrió probándolo contra un servidor que no servía el volumen,
           que es exactamente lo que le pasa a un fichero borrado a mano.
         */
-        className="relative block w-full min-h-32 cursor-crosshair overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-600"
+        className="relative block cursor-crosshair focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-600"
       >
-        <img src={medio.url} alt={alt} className="max-h-[52vh] w-full object-contain pointer-events-none" />
+        <img src={medio.url} alt={alt} className="block max-h-[52vh] max-w-full w-auto pointer-events-none" />
 
         {/* Sin esto, la foto no se distingue de una vista previa cualquiera y
             nadie descubre que es pinchable. La pista se va en cuanto se marca. */}
@@ -1063,6 +1099,7 @@ const SelectorEncuadre: React.FC<{
           </span>
         )}
       </button>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* La instrucción principal va sobre la foto; aquí sólo lo que allí no
@@ -1226,15 +1263,18 @@ const Tapador: React.FC<{
 
   return (
     <div className="space-y-2.5">
+      <div className="flex justify-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900">
       <div
         ref={marco}
         onPointerDown={empezar}
         onPointerMove={mover}
         onPointerUp={soltar}
         onPointerCancel={soltar}
-        className="relative block w-full min-h-32 cursor-crosshair select-none overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 touch-none"
+        /* Ceñido a la foto, sin franjas: ver el comentario de SelectorEncuadre
+           sobre por qué esto no es cosmética sino corrección de coordenadas. */
+        className="relative block cursor-crosshair select-none touch-none"
       >
-        <img src={medio.url} alt="" draggable={false} className="max-h-[52vh] w-full object-contain pointer-events-none" />
+        <img src={medio.url} alt="" draggable={false} className="block max-h-[52vh] max-w-full w-auto pointer-events-none" />
 
         {pintadas.map((r, i) => {
           const enCurso = dibujando !== null && i === pintadas.length - 1;
@@ -1291,6 +1331,7 @@ const Tapador: React.FC<{
             Pulsa la ✕ de una zona para quitarla. Sigue arrastrando para añadir más.
           </span>
         )}
+      </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -1356,6 +1397,227 @@ const Tapador: React.FC<{
       <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
         Sustituye la foto original y no se puede deshacer. No se guarda copia sin tapar:
         tenerla en el servidor sería dejarla publicada.
+      </p>
+    </div>
+  );
+};
+
+
+/**
+ * Recortar la foto de verdad.
+ *
+ * Es distinto del punto de interés, y la diferencia costaba de ver: el punto NO
+ * recorta nada, sólo dice por dónde debe recortar la web cuando le hace falta un
+ * cuadrado o un vertical. Aquí se corta el fichero: lo que quede fuera, se va.
+ *
+ * Las dos cosas conviven porque resuelven problemas distintos. El punto arregla
+ * los recortes automáticos de todas las pantallas a la vez; el recorte arregla
+ * una foto concreta que trae de más —una farola en el borde, medio coche, un
+ * espacio muerto que resta fuerza al encuadre—.
+ *
+ * Al recortar se RECOLOCA el punto de interés, porque está guardado en
+ * proporción y al cambiar el marco pasaría a señalar otra cosa. Si se queda
+ * fuera de lo recortado se borra: un punto que no señala nada es peor que
+ * ninguno, porque a falta de punto se usa el centro, que al menos es razonable.
+ */
+const Recortador: React.FC<{
+  medio: Medio;
+  foco: { x: number; y: number } | null;
+  onHecho: (focoNuevo: { x: number; y: number } | null) => void;
+}> = ({ medio, foco, onHecho }) => {
+  const [recorte, setRecorte] = useState<Region | null>(null);
+  const [relacion, setRelacion] = useState<string>('libre');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const marco = useRef<HTMLDivElement>(null);
+  const inicio = useRef<{ x: number; y: number } | null>(null);
+
+  const proporcion = RECORTES_OFRECIDOS.find((r) => r.id === relacion)?.relacion ?? null;
+
+  const punto = (e: React.PointerEvent) => {
+    const caja = marco.current?.getBoundingClientRect();
+    if (!caja || caja.width === 0 || caja.height === 0) return null;
+    return {
+      x: Math.min(1, Math.max(0, (e.clientX - caja.left) / caja.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - caja.top) / caja.height)),
+      caja,
+    };
+  };
+
+  const empezar = (e: React.PointerEvent) => {
+    const p = punto(e);
+    if (!p) return;
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    inicio.current = { x: p.x, y: p.y };
+    setRecorte({ x: p.x, y: p.y, ancho: 0, alto: 0 });
+  };
+
+  const mover = (e: React.PointerEvent) => {
+    if (!inicio.current) return;
+    const p = punto(e);
+    if (!p) return;
+
+    let ancho = Math.abs(p.x - inicio.current.x);
+    let alto = Math.abs(p.y - inicio.current.y);
+
+    /*
+      Con proporción fija manda el lado que más se ha arrastrado, y el otro se
+      calcula. Hay que pasar por PÍXELES: la proporción es del rectángulo real
+      de la foto, y las coordenadas van en fracciones de un marco que casi nunca
+      es cuadrado. Calculándolo en fracciones, un 16:9 salía deformado según lo
+      apaisada que fuera la foto.
+    */
+    if (proporcion) {
+      const anchoPx = ancho * p.caja.width;
+      const altoPx = alto * p.caja.height;
+      if (anchoPx / proporcion >= altoPx) {
+        alto = (anchoPx / proporcion) / p.caja.height;
+      } else {
+        ancho = (altoPx * proporcion) / p.caja.width;
+      }
+    }
+
+    const x = p.x < inicio.current.x ? Math.max(0, inicio.current.x - ancho) : inicio.current.x;
+    const y = p.y < inicio.current.y ? Math.max(0, inicio.current.y - alto) : inicio.current.y;
+
+    setRecorte({
+      x,
+      y,
+      ancho: Math.min(ancho, 1 - x),
+      alto: Math.min(alto, 1 - y),
+    });
+  };
+
+  const soltar = () => {
+    inicio.current = null;
+    setRecorte((r) => (r && r.ancho > 0.03 && r.alto > 0.03 ? r : null));
+  };
+
+  const aplicar = async () => {
+    if (!recorte) return;
+    setGuardando(true);
+    setError(null);
+    try {
+      const blob = await (await fetch(medio.url)).blob();
+      const bitmap = await createImageBitmap(blob);
+
+      const sx = Math.round(recorte.x * bitmap.width);
+      const sy = Math.round(recorte.y * bitmap.height);
+      const sw = Math.max(1, Math.round(recorte.ancho * bitmap.width));
+      const sh = Math.max(1, Math.round(recorte.alto * bitmap.height));
+
+      const lienzo = new OffscreenCanvas(sw, sh);
+      const ctx = lienzo.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+      bitmap.close();
+
+      const salida = await lienzo.convertToBlob({
+        type: medio.tipo === 'image/png' ? 'image/png' : 'image/jpeg',
+        quality: 0.92,
+      });
+
+      const cuerpo = new FormData();
+      cuerpo.append('archivo', new File([salida], medio.nombre, { type: salida.type }));
+      cuerpo.append('reemplazar', medio.ruta);
+
+      const r = await fetch('/api/admin/medios', { method: 'POST', body: cuerpo });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? 'No se pudo guardar');
+
+      onHecho(mapearFoco(foco, recorte));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex justify-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900">
+      <div
+        ref={marco}
+        onPointerDown={empezar}
+        onPointerMove={mover}
+        onPointerUp={soltar}
+        onPointerCancel={soltar}
+        /* Ceñido a la foto, sin franjas: ver el comentario de SelectorEncuadre
+           sobre por qué esto no es cosmética sino corrección de coordenadas. */
+        className="relative block cursor-crosshair select-none touch-none"
+      >
+        <img src={medio.url} alt="" draggable={false} className="block max-h-[52vh] max-w-full w-auto pointer-events-none" />
+
+        {recorte && (
+          <>
+            {/*
+              Lo de fuera se oscurece con cuatro paños en vez de con un recuadro
+              y `box-shadow`: así el borde del recorte queda nítido y se ve
+              exactamente por dónde va a cortar, que es lo único que se mira.
+            */}
+            <span className="pointer-events-none absolute inset-x-0 top-0 bg-black/55" style={{ height: `${recorte.y * 100}%` }} />
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/55" style={{ height: `${(1 - recorte.y - recorte.alto) * 100}%` }} />
+            <span className="pointer-events-none absolute left-0 bg-black/55" style={{ top: `${recorte.y * 100}%`, height: `${recorte.alto * 100}%`, width: `${recorte.x * 100}%` }} />
+            <span className="pointer-events-none absolute right-0 bg-black/55" style={{ top: `${recorte.y * 100}%`, height: `${recorte.alto * 100}%`, width: `${(1 - recorte.x - recorte.ancho) * 100}%` }} />
+            <span
+              className="pointer-events-none absolute border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,.5)]"
+              style={{ left: `${recorte.x * 100}%`, top: `${recorte.y * 100}%`, width: `${recorte.ancho * 100}%`, height: `${recorte.alto * 100}%` }}
+            />
+          </>
+        )}
+
+        {!recorte && (
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 text-left text-xs font-semibold text-white">
+            Arrastra para elegir lo que se queda. El resto se corta.
+          </span>
+        )}
+      </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {RECORTES_OFRECIDOS.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            onClick={() => { setRelacion(r.id); setRecorte(null); }}
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              relacion === r.id
+                ? 'bg-brand-600 text-white'
+                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+            }`}
+          >
+            {r.etiqueta}
+          </button>
+        ))}
+        {recorte && (
+          <button
+            type="button"
+            onClick={() => setRecorte(null)}
+            className="ml-auto text-xs font-semibold text-zinc-500 underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-200"
+          >
+            Empezar de nuevo
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={aplicar}
+        disabled={!recorte || guardando}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-40"
+      >
+        {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crop className="h-4 w-4" />}
+        {recorte ? 'Recortar y sustituir la foto' : 'Arrastra sobre la foto para recortar'}
+      </button>
+      <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+        Sustituye la foto original y no se puede deshacer. Lo que quede fuera se pierde.
       </p>
     </div>
   );
