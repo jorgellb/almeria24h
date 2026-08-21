@@ -167,6 +167,52 @@ async function construirEsquema(): Promise<void> {
     )
   `);
 
+  /*
+    Lo que el navegador del periodista mide al subir una foto.
+
+    Va en columnas añadidas aparte, como el resto de este esquema, porque la
+    tabla ya estaba en uso con las 1.775 del archivo. Las que ya están se quedan
+    con estos campos a nulo y siguen funcionando igual: el panel las trata como
+    «sin medir», y sólo se rellenan si alguien las vuelve a procesar.
+
+    Ninguno de estos datos se puede sacar del fichero desde el servidor sin
+    volver a decodificar la imagen, que es justo el trabajo que se hace en el
+    cliente para no hacerlo aquí.
+  */
+  for (const columna of [
+    // Huella perceptual (dHash de 64 bits en hexadecimal), para los duplicados.
+    'huella text',
+    // Color dominante: el hexadecimal para pintar la muestra, la familia para buscar.
+    'color_hex text',
+    'color_familia text',
+    /*
+      Punto de interés, en proporción de 0 a 1 desde la esquina superior
+      izquierda. Es lo que permite que un recorte cuadrado para una red social y
+      uno apaisado para la portada conserven los dos la cara de quien habla.
+      Sin valor, se recorta desde el centro, que es lo de siempre.
+    */
+    'foco_x real',
+    'foco_y real',
+    // Dimensiones ya procesadas, para poder maquetar sin abrir el fichero.
+    'ancho integer',
+    'alto integer',
+    /*
+      Qué traía dentro el original. NO se guarda el dato sensible —eso es lo que
+      se está quitando—, sólo la constancia de que lo había: sirve para saber
+      que la limpieza actuó y para poder auditar el archivo después.
+    */
+    'tenia_exif boolean',
+    'tenia_gps boolean',
+  ]) {
+    await pool.query(`alter table medios add column if not exists ${columna}`);
+  }
+
+  /* La búsqueda por color la usa maquetación para encajar una foto con el
+     diseño de portada, y recorre la tabla entera. */
+  await pool.query(
+    'create index if not exists medios_color_idx on medios (color_familia)'
+  );
+
   await pool.query(
     `insert into categorias (slug, nombre, orden)
      select * from unnest($1::text[], $2::text[], $3::int[])
