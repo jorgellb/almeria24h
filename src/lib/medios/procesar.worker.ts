@@ -18,6 +18,15 @@ interface Encargo {
   fichero: File;
   indice: number;
   opciones: Opciones;
+  /*
+    Medir y nada más: ni girar, ni reducir, ni recomprimir.
+
+    Lo usa el relleno del archivo. Las 1.367 fotos que ya están NO deben
+    tocarse: sólo hay que calcularles la huella y el color que les faltan. Con
+    la tubería completa se recomprimirían 1.367 fotos publicadas para tirar el
+    resultado, que es trabajo inútil y riesgo de estropear lo que ya está bien.
+  */
+  soloMedir?: boolean;
 }
 
 /* Se comprueba UNA vez si el navegador sabe escribir AVIF. Chrome sí; otros
@@ -48,6 +57,32 @@ function paraMedir(bitmap: ImageBitmap): ImagenCruda {
   const ctx = lienzo.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(bitmap, 0, 0, w, h);
   return ctx.getImageData(0, 0, w, h);
+}
+
+/** Huella y color de una imagen, sin tocarla. */
+async function medir(fichero: File): Promise<MedioProcesado> {
+  const bitmap = await createImageBitmap(await fichero.arrayBuffer().then(
+    (b) => new Blob([b], { type: fichero.type })
+  ), { imageOrientation: 'from-image' });
+
+  const muestra = paraMedir(bitmap);
+  const resultado: MedioProcesado = {
+    /* No hay fichero nuevo que subir: el que hay se queda como está. El blob va
+       vacío para no arrastrar megas por el paso de mensajes del worker. */
+    blob: new Blob([]),
+    nombre: fichero.name,
+    ancho: bitmap.width,
+    alto: bitmap.height,
+    bytes: fichero.size,
+    bytesOriginales: fichero.size,
+    exif: EXIF_VACIO,
+    huella: huellaDe(muestra),
+    color: colorDominante(muestra),
+    ahorro: 0,
+    marcada: false,
+  };
+  bitmap.close();
+  return resultado;
 }
 
 async function procesar({ fichero, opciones }: Encargo): Promise<MedioProcesado> {
@@ -144,9 +179,11 @@ async function procesar({ fichero, opciones }: Encargo): Promise<MedioProcesado>
 }
 
 self.onmessage = async (evento: MessageEvent<Encargo>) => {
-  const { indice } = evento.data;
+  const { indice, soloMedir } = evento.data;
   try {
-    const resultado = await procesar(evento.data);
+    const resultado = soloMedir
+      ? await medir(evento.data.fichero)
+      : await procesar(evento.data);
     self.postMessage({ ok: true, indice, resultado });
   } catch (error) {
     self.postMessage({ ok: false, indice, motivo: (error as Error).message });
