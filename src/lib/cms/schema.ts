@@ -241,6 +241,32 @@ async function construirEsquema(): Promise<void> {
     'create index if not exists entradas_imagen_url_idx on entradas (imagen_url)'
   );
 
+  /*
+    Papelera del archivo de medios.
+
+    Borrar era definitivo: `unlink` y se acabó. En un archivo con diecisiete años
+    de fotografías, un clic de más no tenía arreglo ninguno.
+
+    El fichero NO se borra: se mueve a `.papelera/` dentro del propio volumen.
+    Tiene que quedarse ahí porque el volumen es lo único que sobrevive a un
+    despliegue, y `servidor.mjs` se niega a servir cualquier ruta con un tramo
+    que empiece por punto, así que dentro de la papelera no está publicado.
+
+    `ruta_original` es a dónde vuelve al restaurar; `archivo`, dónde está
+    mientras tanto.
+  */
+  await pool.query(`
+    create table if not exists medios_papelera (
+      archivo       text primary key,
+      ruta_original text not null,
+      borrado_en    timestamptz not null default now(),
+      borrado_por   text
+    )
+  `);
+  await pool.query(
+    'create index if not exists medios_papelera_fecha_idx on medios_papelera (borrado_en)'
+  );
+
   await pool.query(
     `insert into categorias (slug, nombre, orden)
      select * from unnest($1::text[], $2::text[], $3::int[])

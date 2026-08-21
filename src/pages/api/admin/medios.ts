@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '../../../lib/adminAuth';
+import { quienEdita } from '../../../lib/quienEdita';
 import { ensureCmsSchema } from '../../../lib/cms/schema';
 import {
   listarMedios,
@@ -15,6 +16,9 @@ import {
   guardarMedidas,
   contarUsos,
   usosDe,
+  listarPapelera,
+  restaurarDePapelera,
+  vaciarCaducados,
   topeDe,
   type Metadatos,
 } from '../../../lib/cms/medios';
@@ -65,6 +69,16 @@ export const GET: APIRoute = async (context) => {
       al abrirse y las compara en el navegador contra cada foto de la tanda. Ver
       `huellasConocidas` sobre por qué la comparación no puede ir en la base.
     */
+    /*
+      La papelera. Se aprovecha la visita para tirar lo caducado: este proyecto
+      no tiene tareas programadas, y con limpiar cuando alguien pasa por aquí
+      basta —lo caducado no molesta a nadie mientras espera—.
+    */
+    if (p.get('papelera')) {
+      await vaciarCaducados().catch(() => 0);
+      return json({ papelera: await listarPapelera() });
+    }
+
     /* Qué falta por medir, y cuánto. Lo usa el relleno del archivo. */
     if (p.get('cuantasSinMedir')) return json(await cuantasSinMedir());
     if (p.get('sinMedir')) {
@@ -211,6 +225,12 @@ export const PATCH: APIRoute = async (context) => {
     await ensureCmsSchema();
     const cuerpo = await context.request.json();
 
+    /* Devolver algo de la papelera a su sitio. */
+    if (typeof cuerpo?.restaurar === 'string' && cuerpo.restaurar) {
+      const devuelto = await restaurarDePapelera(cuerpo.restaurar);
+      return json({ ok: true, ruta: devuelto });
+    }
+
     /*
       Medidas en tanda, del relleno del archivo. Va por PATCH y no por POST
       porque no sube ningún fichero: sólo anota lo que el navegador ha calculado
@@ -254,7 +274,9 @@ export const DELETE: APIRoute = async (context) => {
     const { ruta, forzar } = await context.request.json();
     if (typeof ruta !== 'string' || !ruta) return json({ error: 'Falta la ruta.' }, 400);
 
-    await borrarMedio(ruta, forzar === true);
+    /* Se apunta quién lo apartó: en la papelera de una redacción con varias
+       personas, «lo borró alguien» no sirve para decidir si se restaura. */
+    await borrarMedio(ruta, forzar === true, await quienEdita(context));
     return json({ ok: true });
   } catch (error) {
     // 409 y no 500: no es un fallo del servidor, es que el fichero está en uso.
