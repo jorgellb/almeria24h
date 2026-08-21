@@ -122,3 +122,41 @@ export const ETIQUETAS_RELACION: Record<NombreRelacion, string> = {
   vertical: 'Vertical 9:16',
   tarjeta: 'Tarjeta 4:3',
 };
+
+/**
+ * Dónde queda el punto de interés después de recortar la foto.
+ *
+ * Al recortar cambian las proporciones, y el punto está guardado EN
+ * PROPORCIÓN: sin recalcularlo, un punto que estaba sobre una cara acaba
+ * señalando cualquier otra cosa, y los recortes automáticos de la web salen mal
+ * sin que nadie lo haya tocado. El fallo aparecería semanas después y en una
+ * página distinta de donde se hizo el recorte.
+ *
+ * Si el punto se queda FUERA de lo recortado, se devuelve `null`: ya no señala
+ * nada de la foto, y conservarlo sería peor que no tener ninguno, porque el
+ * centro —lo que se usa a falta de punto— al menos es una posición razonable.
+ *
+ * `recorte` va en proporción de la foto original, igual que las regiones.
+ */
+export function mapearFoco(
+  foco: Foco | null,
+  recorte: { x: number; y: number; ancho: number; alto: number }
+): Foco | null {
+  if (!foco) return null;
+  if (recorte.ancho <= 0 || recorte.alto <= 0) return null;
+
+  const x = (foco.x - recorte.x) / recorte.ancho;
+  const y = (foco.y - recorte.y) / recorte.alto;
+
+  if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+  return { x, y };
+}
+
+/** Las proporciones que ofrece el recorte, con «libre» delante. */
+export const RECORTES_OFRECIDOS: { id: string; etiqueta: string; relacion: number | null }[] = [
+  { id: 'libre', etiqueta: 'Libre', relacion: null },
+  { id: 'portada', etiqueta: '16:9', relacion: RELACIONES.portada },
+  { id: 'tarjeta', etiqueta: '4:3', relacion: RELACIONES.tarjeta },
+  { id: 'cuadrado', etiqueta: '1:1', relacion: RELACIONES.cuadrado },
+  { id: 'vertical', etiqueta: '9:16', relacion: RELACIONES.vertical },
+];
