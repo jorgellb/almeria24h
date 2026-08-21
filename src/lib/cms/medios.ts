@@ -451,11 +451,72 @@ export async function guardarAlt(ruta: string, alt: string): Promise<void> {
  * borrar una foto que está publicada en veinte artículos y te enteras cuando
  * alguien ve el hueco. Aquí se pregunta antes.
  */
+/** Una entrada que usa un fichero, con lo justo para ir a ella. */
+export interface UsoDeMedio {
+  id: number;
+  slug: string;
+  titulo: string;
+  estado: string;
+  publicadaEn: string | null;
+  /** Dónde aparece: como imagen de apertura, dentro del texto, o las dos. */
+  comoApertura: boolean;
+  enElCuerpo: boolean;
+}
+
+/**
+ * En qué entradas se usa un fichero, con nombre y enlace.
+ *
+ * Antes esto devolvía un NÚMERO, y un número no sirve para lo que hace falta.
+ * «Se usa en 3 entradas» deja igual de parado al que va a borrar una foto que al
+ * que ve caducar la licencia de una de agencia: en los dos casos lo que se
+ * necesita saber es CUÁLES, para ir a mirarlas.
+ *
+ * Se marca además cómo se usa. No es lo mismo que la foto esté dentro del texto
+ * —donde quitarla deja el artículo entero— que que sea la imagen de apertura,
+ * que es la que sale en portada y al compartir en redes.
+ */
+export async function usosDe(ruta: string): Promise<UsoDeMedio[]> {
+  const url = PREFIJO_URL + ruta;
+  const { rows } = await getPool().query<{
+    id: number;
+    slug: string;
+    titulo: string;
+    estado: string;
+    publicada_en: Date | null;
+    apertura: boolean;
+    cuerpo: boolean;
+  }>(
+    /* `is not distinct from` y no `=`: con imagen_url a NULL, una igualdad
+       devuelve NULL en vez de falso, y el campo llegaba al panel como null
+       diciendo ser un booleano. */
+    `select id, slug, titulo, estado, publicada_en,
+            (imagen_url is not distinct from $1) as apertura,
+            (cuerpo_html like '%' || $1 || '%') as cuerpo
+       from entradas
+      where borrada_en is null
+        and (imagen_url = $1 or cuerpo_html like '%' || $1 || '%')
+      order by publicada_en desc nulls last
+      limit 50`,
+    [url]
+  );
+
+  return rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    titulo: r.titulo,
+    estado: r.estado,
+    publicadaEn: r.publicada_en ? r.publicada_en.toISOString() : null,
+    comoApertura: r.apertura,
+    enElCuerpo: r.cuerpo,
+  }));
+}
+
 export async function contarUsos(ruta: string): Promise<number> {
   const url = PREFIJO_URL + ruta;
   const { rows } = await getPool().query<{ n: number }>(
     `select count(*)::int as n from entradas
-      where cuerpo_html like '%' || $1 || '%' or imagen_url = $1`,
+      where borrada_en is null
+        and (imagen_url = $1 or cuerpo_html like '%' || $1 || '%')`,
     [url]
   );
   return rows[0]?.n ?? 0;

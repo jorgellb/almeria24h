@@ -14,6 +14,7 @@ import {
   cuantasSinMedir,
   guardarMedidas,
   contarUsos,
+  usosDe,
   topeDe,
   type Metadatos,
 } from '../../../lib/cms/medios';
@@ -51,7 +52,13 @@ export const GET: APIRoute = async (context) => {
       quinientas entradas buscando la ruta dentro del cuerpo.
     */
     const ruta = p.get('usos');
-    if (ruta) return json({ usos: await contarUsos(ruta) });
+    if (ruta) {
+      /* Se devuelven las entradas, no sólo cuántas: un número deja igual de
+         parado al que va a borrar la foto. El recuento va también, para que la
+         ficha no tenga que contarlas. */
+      const usos = await usosDe(ruta);
+      return json({ usos: usos.length, entradas: usos });
+    }
 
     /*
       Las huellas van aparte y no dentro del listado: el panel las pide UNA vez

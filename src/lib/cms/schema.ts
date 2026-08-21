@@ -213,6 +213,34 @@ async function construirEsquema(): Promise<void> {
     'create index if not exists medios_color_idx on medios (color_familia)'
   );
 
+  /*
+    Buscar en qué entradas se usa una foto.
+
+    Son dos condiciones. La de la imagen de apertura es una igualdad, y ésta sí
+    se indexa: cuesta 40 kB y no se nota al escribir.
+
+    La del cuerpo es un `like '%…%'`, que ningún índice normal aprovecha. Se
+    probó con `pg_trgm`, que sí sabe resolverlo, y SE DESCARTÓ CON LOS NÚMEROS
+    DELANTE. Medido sobre 1.504 entradas con cuerpos de 6,7 KB, que es el
+    tamaño real de este archivo:
+
+      · el índice ocupaba 3.096 kB para una tabla de datos de 528 kB, seis
+        veces lo que indexa;
+      · guardar una entrada pasaba de 0,23 ms a 0,80 ms, tres veces y media más
+        en CADA edición de un artículo;
+      · y a cambio la consulta bajaba de 9,5 ms a 4,5 ms… pero sólo forzándolo,
+        porque el planificador prefería recorrer la tabla y acertaba.
+
+    O sea: pagar en cada guardado para ahorrar cinco milisegundos al abrir la
+    ficha de un fichero. Nueve milisegundos y medio no es lento. Si algún día lo
+    fuera —al doblar el archivo, o al empezar a buscar texto libre— la respuesta
+    tampoco sería este índice, sino una tabla de relación entrada-medio que se
+    escribe al guardar y se lee por clave.
+  */
+  await pool.query(
+    'create index if not exists entradas_imagen_url_idx on entradas (imagen_url)'
+  );
+
   await pool.query(
     `insert into categorias (slug, nombre, orden)
      select * from unnest($1::text[], $2::text[], $3::int[])
