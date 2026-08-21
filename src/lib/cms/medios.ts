@@ -316,6 +316,70 @@ export async function huellasConocidas(): Promise<{ ruta: string; huella: string
   return salida;
 }
 
+/**
+ * Las imágenes del archivo que aún no tienen huella ni color.
+ *
+ * Son las 1.367 que se trajeron de WordPress y todo lo subido antes de que la
+ * tubería existiera. Sin medirlas, dos funciones ya desplegadas están apagadas:
+ * el aviso de duplicado no puede compararlas con nada, y la búsqueda por color
+ * devuelve vacío para casi todo el archivo.
+ *
+ * Sólo imágenes: de un audio o un PDF no hay huella visual que sacar.
+ */
+export async function sinMedir(limite = 500): Promise<Medio[]> {
+  const meta = await metadatosDeTodos();
+  return (await todos())
+    .filter((m) => m.esImagen && !meta.get(m.ruta)?.huella)
+    .slice(0, limite)
+    .map((m) => ({ ...m }));
+}
+
+/** Cuántas quedan, para poder enseñar el avance sin traerse la lista entera. */
+export async function cuantasSinMedir(): Promise<{ pendientes: number; total: number }> {
+  const meta = await metadatosDeTodos();
+  const imagenes = (await todos()).filter((m) => m.esImagen);
+  return {
+    pendientes: imagenes.filter((m) => !meta.get(m.ruta)?.huella).length,
+    total: imagenes.length,
+  };
+}
+
+/**
+ * Guarda las medidas de varias a la vez.
+ *
+ * En una sola sentencia y no en un bucle de mil trescientas: el pool tiene DOS
+ * conexiones, y mil trescientas idas y venidas lo dejarían ocupado el rato que
+ * dure el relleno, que es el mismo pool del que come cada página que pinta el
+ * diario mientras tanto.
+ */
+export async function guardarMedidas(
+  lote: { ruta: string; datos: Metadatos }[]
+): Promise<number> {
+  const validas = lote.filter((x) => dentro(x.ruta));
+  if (validas.length === 0) return 0;
+
+  await getPool().query(
+    `insert into medios (ruta, huella, color_hex, color_familia, ancho, alto)
+     select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::int[], $6::int[])
+     on conflict (ruta) do update set
+       huella        = excluded.huella,
+       color_hex     = excluded.color_hex,
+       color_familia = excluded.color_familia,
+       ancho         = excluded.ancho,
+       alto          = excluded.alto`,
+    [
+      validas.map((x) => x.ruta),
+      validas.map((x) => x.datos.huella ?? null),
+      validas.map((x) => x.datos.colorHex ?? null),
+      validas.map((x) => x.datos.colorFamilia ?? null),
+      validas.map((x) => x.datos.ancho ?? null),
+      validas.map((x) => x.datos.alto ?? null),
+    ]
+  );
+  olvidarMetadatos();
+  return validas.length;
+}
+
 /** Guarda lo que el navegador midió al procesar el fichero. */
 export async function guardarMetadatos(ruta: string, datos: Metadatos): Promise<void> {
   if (!dentro(ruta)) throw new Error('Ruta no válida');

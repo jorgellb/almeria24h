@@ -10,6 +10,9 @@ import {
   guardarMetadatos,
   huellasConocidas,
   reemplazarMedio,
+  sinMedir,
+  cuantasSinMedir,
+  guardarMedidas,
   contarUsos,
   topeDe,
   type Metadatos,
@@ -55,6 +58,12 @@ export const GET: APIRoute = async (context) => {
       al abrirse y las compara en el navegador contra cada foto de la tanda. Ver
       `huellasConocidas` sobre por qué la comparación no puede ir en la base.
     */
+    /* Qué falta por medir, y cuánto. Lo usa el relleno del archivo. */
+    if (p.get('cuantasSinMedir')) return json(await cuantasSinMedir());
+    if (p.get('sinMedir')) {
+      return json({ medios: await sinMedir(Math.min(500, Number(p.get('sinMedir')) || 200)) });
+    }
+
     if (p.get('huellas')) {
       return new Response(JSON.stringify({ huellas: await huellasConocidas() }), {
         headers: {
@@ -193,7 +202,19 @@ export const PATCH: APIRoute = async (context) => {
 
   try {
     await ensureCmsSchema();
-    const { ruta, alt, foco } = await context.request.json();
+    const cuerpo = await context.request.json();
+
+    /*
+      Medidas en tanda, del relleno del archivo. Va por PATCH y no por POST
+      porque no sube ningún fichero: sólo anota lo que el navegador ha calculado
+      de los que ya están en el volumen.
+    */
+    if (Array.isArray(cuerpo?.medidas)) {
+      const guardadas = await guardarMedidas(cuerpo.medidas);
+      return json({ ok: true, guardadas });
+    }
+
+    const { ruta, alt, foco } = cuerpo;
     if (typeof ruta !== 'string' || !ruta) return json({ error: 'Falta la ruta.' }, 400);
 
     /*

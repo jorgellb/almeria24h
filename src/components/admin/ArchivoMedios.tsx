@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
 import { MARCA_POR_DEFECTO } from '../../lib/medios/marcaAgua';
+import { rellenarArchivo, type AvanceRelleno } from '../../lib/medios/rellenar';
 import { FAMILIAS_CROMATICAS } from '../../lib/medios/color';
 import { posicionCss, RELACIONES, ETIQUETAS_RELACION, RECORTES_OFRECIDOS, mapearFoco, type NombreRelacion } from '../../lib/medios/recortes';
 import {
@@ -129,6 +130,10 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
      algo ya recomprimido añade una segunda pérdida de calidad. */
   const [ficherosTanda, setFicherosTanda] = useState<File[]>([]);
   const [conMarca, setConMarca] = useState(false);
+  /* Relleno del archivo: cuántas quedan sin medir y cómo va, si está en marcha. */
+  const [sinMedir, setSinMedir] = useState<number | null>(null);
+  const [relleno, setRelleno] = useState<AvanceRelleno | null>(null);
+  const pararRelleno = useRef(false);
   const entrada = useRef<HTMLInputElement>(null);
 
   const POR_PAGINA = 48;
@@ -156,6 +161,30 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
       setCargando(false);
     }
   }, [pagina, busqueda, clase, color]);
+
+  /* Cuántas fotos del archivo están sin medir. Se pregunta una vez al abrir:
+     es el dato que decide si se enseña el aviso del relleno. */
+  useEffect(() => {
+    if (modo !== 'biblioteca') return;
+    fetch('/api/admin/medios?cuantasSinMedir=1')
+      .then((r) => r.json())
+      .then((d) => setSinMedir(typeof d.pendientes === 'number' ? d.pendientes : null))
+      .catch(() => setSinMedir(null));
+  }, [modo]);
+
+  const lanzarRelleno = useCallback(async () => {
+    pararRelleno.current = false;
+    setError(null);
+    try {
+      const fin = await rellenarArchivo(setRelleno, () => pararRelleno.current);
+      setSinMedir(fin.pendientes);
+      await cargar();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRelleno(null);
+    }
+  }, [cargar]);
 
   /* La búsqueda espera a que se deje de teclear: si no, cada letra es una
      petición que recorre mil setecientos ficheros. */
@@ -363,6 +392,67 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
         <p className="rounded-lg border-2 border-dashed border-brand-600 bg-brand-50 dark:bg-brand-950/30 py-6 text-center text-sm font-semibold text-brand-700 dark:text-brand-400">
           Suelta aquí los ficheros
         </p>
+      )}
+
+      {/*
+        Aviso del archivo sin medir.
+
+        Sale solo, sin que nadie lo busque, porque el problema que resuelve es
+        invisible: las funciones de duplicados y de color están puestas y no
+        encuentran nada, y sin este aviso pareceria que no funcionan en vez de
+        que les falta el dato.
+      */}
+      {modo === 'biblioteca' && !relleno && sinMedir !== null && sinMedir > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 dark:border-amber-900 dark:bg-amber-950/40">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              {sinMedir} {sinMedir === 1 ? 'foto del archivo sin medir' : 'fotos del archivo sin medir'}
+            </p>
+            <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
+              Hasta medirlas, el aviso de foto repetida no puede compararlas y la búsqueda
+              por color no las encuentra. No se modifica ningún fichero.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={lanzarRelleno}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+          >
+            <Gauge className="h-4 w-4" /> Medir el archivo
+          </button>
+        </div>
+      )}
+
+      {relleno && (
+        <div className="rounded-lg border border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <Loader2 className="h-4 w-4 animate-spin text-brand-600" />
+              Midiendo el archivo… {relleno.hechas} de {relleno.total}
+              {relleno.fallidas > 0 && (
+                <span className="text-amber-700 dark:text-amber-400">
+                  · {relleno.fallidas} ilegibles
+                </span>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => { pararRelleno.current = true; }}
+              className="text-xs font-semibold text-zinc-500 underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-200"
+            >
+              Parar
+            </button>
+          </div>
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <div
+              className="h-full bg-brand-600 transition-[width] duration-200"
+              style={{ width: `${(relleno.hechas / Math.max(1, relleno.total)) * 100}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-zinc-500">
+            Puedes parar cuando quieras: lo medido se guarda y la próxima vez sigue desde ahí.
+          </p>
+        </div>
       )}
 
       {avance && (
