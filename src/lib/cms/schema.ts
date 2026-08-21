@@ -218,6 +218,15 @@ async function construirEsquema(): Promise<void> {
     'credito text',
     'licencia text',
     'licencia_caduca date',
+    /*
+      Lo que se dice en un audio.
+
+      Más de cien declaraciones y entrevistas del archivo eran inbuscables: para
+      saber si alguien dijo algo había que acordarse del fichero y escucharlo.
+      Con el texto aquí, la lupa del panel encuentra también lo que se dijo.
+    */
+    'transcripcion text',
+    'transcrita_en timestamptz',
   ]) {
     await pool.query(`alter table medios add column if not exists ${columna}`);
   }

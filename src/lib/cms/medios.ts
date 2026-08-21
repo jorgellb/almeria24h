@@ -102,6 +102,8 @@ export interface Medio {
   licencia: string | null;
   /** Hasta cuándo se puede publicar, en AAAA-MM-DD. Sólo lo prestado la lleva. */
   licenciaCaduca: string | null;
+  /** Lo que se dice en el audio. Sólo la tienen los que se han transcrito. */
+  transcripcion: string | null;
 }
 
 
@@ -181,6 +183,7 @@ async function recorrer(carpeta: string, base = ''): Promise<Medio[]> {
       credito: null,
       licencia: null,
       licenciaCaduca: null,
+      transcripcion: null,
     });
   }
   return salida;
@@ -236,6 +239,7 @@ interface FilaMetadatos {
   credito: string | null;
   licencia: string | null;
   licencia_caduca: string | null;
+  transcripcion: string | null;
 }
 
 /*
@@ -265,7 +269,8 @@ async function metadatosDeTodos(): Promise<Map<string, FilaMetadatos>> {
             -- cae en el día ANTERIOR. Se guardaba el 14 y se leía el 13, y en una
             -- caducidad de licencia un día de menos es decir que algo venció
             -- antes de tiempo.
-            to_char(licencia_caduca, 'YYYY-MM-DD') as licencia_caduca
+            to_char(licencia_caduca, 'YYYY-MM-DD') as licencia_caduca,
+            transcripcion
        from medios`
   );
 
@@ -288,6 +293,7 @@ function fundir(medio: Medio, fila: FilaMetadatos | undefined): Medio {
   medio.credito = fila.credito;
   medio.licencia = fila.licencia;
   medio.licenciaCaduca = fila.licencia_caduca;
+  medio.transcripcion = fila.transcripcion;
   medio.foco =
     fila.foco_x !== null && fila.foco_y !== null ? { x: fila.foco_x, y: fila.foco_y } : null;
   return medio;
@@ -307,8 +313,17 @@ export async function listarMedios(consulta: Consulta = {}) {
     /* Se busca también en el texto alternativo: quien escribió «alcalde de Vera
        en el pleno» va a buscar por ahí, no por el nombre del fichero, que suele
        ser el número que le puso el móvil. */
+    /*
+      Se busca en la ruta, en el texto alternativo y EN LO QUE SE DICE EN LOS
+      AUDIOS. Lo último es el motivo de transcribirlos: buscar «depuradora»
+      encuentra ahora también la rueda de prensa donde se habló de ella, que
+      hasta ahora sólo se encontraba acordándose del nombre del fichero.
+    */
     medios = medios.filter(
-      (m) => m.ruta.toLowerCase().includes(q) || (m.alt ?? '').toLowerCase().includes(q)
+      (m) =>
+        m.ruta.toLowerCase().includes(q) ||
+        (m.alt ?? '').toLowerCase().includes(q) ||
+        (m.transcripcion ?? '').toLowerCase().includes(q)
     );
   }
 
@@ -633,6 +648,7 @@ export async function subirMedio({ nombre, datos }: Subida): Promise<Medio> {
     credito: null,
     licencia: null,
     licenciaCaduca: null,
+    transcripcion: null,
   };
 }
 
@@ -693,6 +709,7 @@ export async function reemplazarMedio(ruta: string, datos: Buffer): Promise<Medi
     credito: null,
     licencia: null,
     licenciaCaduca: null,
+    transcripcion: null,
   };
 }
 
@@ -795,6 +812,28 @@ export async function licenciasEnRiesgo(dentroDeDias = 30): Promise<LicenciaEnRi
     });
   }
   return salida;
+}
+
+
+/** Guarda lo que se ha transcrito de un audio. */
+export async function guardarTranscripcion(ruta: string, texto: string): Promise<void> {
+  if (!dentro(ruta)) throw new Error('Ruta no válida');
+  await getPool().query(
+    `insert into medios (ruta, transcripcion, transcrita_en) values ($1, $2, now())
+     on conflict (ruta) do update set
+       transcripcion = excluded.transcripcion,
+       transcrita_en = excluded.transcrita_en`,
+    [ruta, texto]
+  );
+  olvidarMetadatos();
+}
+
+/** Audios del archivo que todavía no se han transcrito. */
+export async function audiosSinTranscribir(): Promise<Medio[]> {
+  const meta = await metadatosDeTodos();
+  return (await todos())
+    .filter((m) => m.tipo.startsWith('audio/') && !meta.get(m.ruta)?.transcripcion)
+    .map((m) => ({ ...m }));
 }
 
 
