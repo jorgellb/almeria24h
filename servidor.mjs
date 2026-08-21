@@ -160,6 +160,22 @@ function servirMedio(peticion, respuesta, ruta) {
   // Un byte nulo trunca la ruta en algunas capas de C: fuera antes de tocar disco.
   if (!relativa || relativa.includes('\0')) return noEncontrado();
 
+  /*
+    NADA QUE EMPIECE POR PUNTO, en ningún tramo de la ruta.
+
+    Hasta ahora este servidor entregaba cualquier fichero del volumen cuya
+    extensión estuviera en la lista, ocultos incluidos. El listado del panel sí
+    los saltaba, así que un `.algo` dentro del volumen no se veía en el panel y
+    se descargaba igual con sólo saber la ruta: invisible y público a la vez, que
+    es la peor combinación.
+
+    Importa desde que existe la papelera. Lo borrado tiene que seguir en el
+    volumen —es lo único que sobrevive a un despliegue— pero NO puede servirse:
+    una foto que la redacción retiró seguiría a un clic de quien recordara su
+    dirección, y entonces la papelera no sería una papelera.
+  */
+  if (relativa.split('/').some((tramo) => tramo.startsWith('.'))) return noEncontrado();
+
   const tipo = TIPOS[extname(relativa).toLowerCase()];
   if (!tipo) return noEncontrado();
 
