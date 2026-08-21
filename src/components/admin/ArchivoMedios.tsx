@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search, Upload, Trash2, X, Loader2, AlertCircle, Check,
-  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2,
+  Image as ImageIcon, Music, Video, FileText, Copy, MapPin, Sparkles, Crosshair, EyeOff, Undo2, Crop, Gauge, Wand2, RotateCcw, Archive,
 } from 'lucide-react';
 import { prepararTanda, cuerpoDeSubida, resumir, type Preparado } from '../../lib/medios/subida';
 import { POR_DEFECTO } from '../../lib/medios/procesar';
@@ -132,6 +132,7 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
   const [ficherosTanda, setFicherosTanda] = useState<File[]>([]);
   const [conMarca, setConMarca] = useState(false);
   /* Relleno del archivo: cuántas quedan sin medir y cómo va, si está en marcha. */
+  const [verPapelera, setVerPapelera] = useState(false);
   const [sinMedir, setSinMedir] = useState<number | null>(null);
   const [relleno, setRelleno] = useState<AvanceRelleno | null>(null);
   const pararRelleno = useRef(false);
@@ -378,6 +379,21 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
           className="hidden"
           onChange={(e) => e.target.files && preparar(e.target.files)}
         />
+        {modo === 'biblioteca' && (
+          <button
+            type="button"
+            onClick={() => setVerPapelera((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${
+              verPapelera
+                ? 'bg-zinc-900 text-white dark:bg-zinc-200 dark:text-zinc-900'
+                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+            }`}
+          >
+            <Archive className="h-4 w-4" />
+            Papelera
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => entrada.current?.click()}
@@ -455,6 +471,8 @@ export const ArchivoMedios: React.FC<Props> = ({ modo, onElegir, multiple, soloC
           </p>
         </div>
       )}
+
+      {verPapelera && <PanelPapelera onRestaurado={cargar} />}
 
       {avance && (
         <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2.5">
@@ -1790,6 +1808,127 @@ const Recortador: React.FC<{
       <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
         Sustituye la foto original y no se puede deshacer. Lo que quede fuera se pierde.
       </p>
+    </div>
+  );
+};
+
+
+/**
+ * La papelera del archivo.
+ *
+ * Borrar dejó de ser definitivo: el fichero se aparta a una carpeta oculta del
+ * volumen, donde ya no se sirve pero sigue existiendo. Esta vista es la otra
+ * mitad de eso —sin ella, lo apartado sería lo mismo que borrado, sólo que
+ * ocupando disco—.
+ *
+ * Se enseñan los días que le quedan a cada uno. Es el dato que decide: quien
+ * duda si restaurar algo necesita saber si tiene un mes o le quedan dos días.
+ */
+const PanelPapelera: React.FC<{ onRestaurado: () => void }> = ({ onRestaurado }) => {
+  const [lista, setLista] = useState<
+    { archivo: string; rutaOriginal: string; borradoEn: string; borradoPor: string | null; diasRestantes: number }[]
+  >([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [restaurando, setRestaurando] = useState<string | null>(null);
+
+  const recargar = useCallback(async () => {
+    setCargando(true);
+    try {
+      const r = await fetch('/api/admin/medios?papelera=1');
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? 'No se pudo leer la papelera');
+      setLista(d.papelera ?? []);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void recargar();
+  }, [recargar]);
+
+  const restaurar = async (archivo: string) => {
+    setRestaurando(archivo);
+    setError(null);
+    try {
+      const r = await fetch('/api/admin/medios', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restaurar: archivo }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? 'No se pudo restaurar');
+      await recargar();
+      onRestaurado();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRestaurando(null);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800">
+      <div className="border-b border-zinc-200 px-3.5 py-3 dark:border-zinc-800">
+        <p className="text-sm font-semibold">Papelera</p>
+        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          Lo borrado se guarda 30 días y no se sirve mientras tanto. Pasado ese plazo se
+          tira de verdad.
+        </p>
+      </div>
+
+      {error && (
+        <p className="flex items-start gap-2 px-3.5 py-2 text-sm text-red-800 dark:text-red-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
+
+      {cargando ? (
+        <p className="flex items-center gap-2 px-3.5 py-6 text-sm text-zinc-500">
+          <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+        </p>
+      ) : lista.length === 0 ? (
+        <p className="px-3.5 py-6 text-center text-sm text-zinc-500">
+          La papelera está vacía.
+        </p>
+      ) : (
+        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {lista.map((x) => (
+            <li key={x.archivo} className="flex flex-wrap items-center gap-3 px-3.5 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium" title={x.rutaOriginal}>
+                  {x.rutaOriginal}
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {new Date(x.borradoEn).toLocaleDateString('es-ES', {
+                    day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+                  })}
+                  {x.borradoPor && ` · ${x.borradoPor}`}
+                  {' · '}
+                  <span className={x.diasRestantes <= 3 ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}>
+                    {x.diasRestantes === 0
+                      ? 'se tira hoy'
+                      : `${x.diasRestantes} ${x.diasRestantes === 1 ? 'día' : 'días'} para tirarse`}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => restaurar(x.archivo)}
+                disabled={restaurando === x.archivo}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+              >
+                {restaurando === x.archivo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                Restaurar
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

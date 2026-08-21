@@ -662,7 +662,36 @@ export async function reemplazarMedio(ruta: string, datos: Buffer): Promise<Medi
   };
 }
 
-export async function borrarMedio(ruta: string, forzar = false): Promise<void> {
+/** Carpeta de la papelera, dentro del volumen. El punto la hace no servible. */
+const PAPELERA = '.papelera';
+
+/** Días que se guarda lo borrado antes de irse de verdad. */
+export const DIAS_EN_PAPELERA = 30;
+
+export interface EnPapelera {
+  archivo: string;
+  rutaOriginal: string;
+  borradoEn: string;
+  borradoPor: string | null;
+  /** Cuántos días le quedan antes de desaparecer. */
+  diasRestantes: number;
+}
+
+/**
+ * Aparta un fichero en vez de borrarlo.
+ *
+ * Se MUEVE a `.papelera/`, dentro del mismo volumen. Tiene que quedarse dentro
+ * porque el volumen es lo único que sobrevive a un despliegue; y ahí dentro no
+ * está publicado, porque `servidor.mjs` rechaza cualquier ruta con un tramo que
+ * empiece por punto. O sea: deja de verse al instante, que es lo que se pide al
+ * borrar, y sigue existiendo, que es lo que hace falta cuando el clic fue un
+ * error. En un archivo con diecisiete años de fotografías, eso segundo importa.
+ *
+ * El nombre lleva la fecha delante y la ruta original aplanada: así dos ficheros
+ * que se llamaban igual en carpetas distintas no se pisan, y mirando la carpeta
+ * por SSH se entiende qué es cada cosa sin consultar la base.
+ */
+export async function borrarMedio(ruta: string, forzar = false, quien?: string): Promise<void> {
   const absoluta = dentro(ruta);
   if (!absoluta) throw new Error('Ruta no válida');
 
@@ -676,19 +705,127 @@ export async function borrarMedio(ruta: string, forzar = false): Promise<void> {
     }
   }
 
+  const marca = new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '');
+  const archivo = `${PAPELERA}/${marca}-${ruta.replace(/\//g, '_')}`;
+  const destino = resolve(CARPETA, archivo);
+
+  await mkdir(join(CARPETA, PAPELERA), { recursive: true });
+
   /*
-    El error de `unlink` no se propaga tal cual: trae la ruta absoluta del
-    servidor dentro del mensaje, y eso acababa en la pantalla del panel y en
-    cualquier respuesta de la API. Se cuenta qué pasó, no dónde.
+    El error de mover no se propaga tal cual: trae la ruta absoluta del servidor
+    dentro del mensaje, y eso acababa en la pantalla del panel. Se cuenta qué
+    pasó, no dónde.
   */
   try {
-    await unlink(absoluta);
+    await rename(absoluta, destino);
   } catch (error) {
     const codigo = (error as NodeJS.ErrnoException).code;
     throw new Error(codigo === 'ENOENT' ? 'Ese fichero ya no está.' : 'No se pudo borrar.');
   }
 
+  await getPool()
+    .query(
+      `insert into medios_papelera (archivo, ruta_original, borrado_por) values ($1, $2, $3)
+       on conflict (archivo) do nothing`,
+      [archivo, ruta, quien ?? null]
+    )
+    .catch((error) =>
+      /* El fichero ya está apartado y despublicado, que es lo importante. Sin la
+         fila no se podrá restaurar desde el panel, pero sigue en disco. */
+      console.warn('[medios] Apartado sin registrar en la papelera:', (error as Error).message)
+    );
+
   await getPool().query('delete from medios where ruta = $1', [ruta]).catch(() => {});
   olvidarCache();
   olvidarMetadatos();
+}
+
+/** Lo que hay en la papelera, lo más reciente primero. */
+export async function listarPapelera(): Promise<EnPapelera[]> {
+  const { rows } = await getPool().query<{
+    archivo: string;
+    ruta_original: string;
+    borrado_en: Date;
+    borrado_por: string | null;
+  }>('select * from medios_papelera order by borrado_en desc limit 200');
+
+  const ahora = Date.now();
+  return rows.map((r) => ({
+    archivo: r.archivo,
+    rutaOriginal: r.ruta_original,
+    borradoEn: r.borrado_en.toISOString(),
+    borradoPor: r.borrado_por,
+    diasRestantes: Math.max(
+      0,
+      DIAS_EN_PAPELERA - Math.floor((ahora - r.borrado_en.getTime()) / 86_400_000)
+    ),
+  }));
+}
+
+/**
+ * Devuelve un fichero a su sitio.
+ *
+ * Si mientras tanto alguien subió otro con el mismo nombre, se restaura con un
+ * sufijo en vez de pisarlo: recuperar algo borrado por error no puede convertirse
+ * en borrar algo que sí estaba bien.
+ */
+export async function restaurarDePapelera(archivo: string): Promise<string> {
+  const { rows } = await getPool().query<{ ruta_original: string }>(
+    'select ruta_original from medios_papelera where archivo = $1',
+    [archivo]
+  );
+  const original = rows[0]?.ruta_original;
+  if (!original) throw new Error('Ese fichero no está en la papelera.');
+
+  const origen = dentro(archivo);
+  if (!origen) throw new Error('Ruta no válida');
+
+  const ext = extname(original);
+  let destinoRelativo = original;
+  let intento = 1;
+  while (await stat(join(CARPETA, destinoRelativo)).then(() => true).catch(() => false)) {
+    destinoRelativo = `${original.slice(0, original.length - ext.length)}-recuperado-${intento}${ext}`;
+    intento += 1;
+  }
+
+  const destino = dentro(destinoRelativo);
+  if (!destino) throw new Error('Ruta no válida');
+
+  const carpeta = destinoRelativo.split('/').slice(0, -1).join('/');
+  if (carpeta) await mkdir(join(CARPETA, carpeta), { recursive: true });
+  await rename(origen, destino);
+  await getPool().query('delete from medios_papelera where archivo = $1', [archivo]);
+
+  olvidarCache();
+  olvidarMetadatos();
+  return destinoRelativo;
+}
+
+/**
+ * Tira lo que lleve más de `DIAS_EN_PAPELERA` apartado.
+ *
+ * Se llama al abrir la papelera y al borrar algo, no con un reloj: este proyecto
+ * no tiene tareas programadas, y montar una para vaciar una carpeta sería más
+ * pieza de la que el problema merece. Con que se limpie cuando alguien pasa por
+ * ahí basta, porque lo caducado no molesta a nadie mientras espera.
+ */
+export async function vaciarCaducados(): Promise<number> {
+  const { rows } = await getPool().query<{ archivo: string }>(
+    `delete from medios_papelera
+      where borrado_en < now() - ($1 || ' days')::interval
+      returning archivo`,
+    [String(DIAS_EN_PAPELERA)]
+  );
+
+  let tirados = 0;
+  for (const { archivo } of rows) {
+    const absoluta = dentro(archivo);
+    if (!absoluta) continue;
+    await unlink(absoluta)
+      .then(() => {
+        tirados += 1;
+      })
+      .catch(() => {});
+  }
+  return tirados;
 }
