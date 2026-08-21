@@ -609,7 +609,15 @@ const FichaMedio: React.FC<{
       onClick={onCerrar}
     >
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white dark:bg-zinc-950 p-5 space-y-4"
+        /*
+          Ancha de verdad. Con 672 px la foto salía a menos de 300 px de alto y
+          había que apuntar a una cara del tamaño de una uña: para marcar el
+          punto de interés valía a duras penas, y para encuadrar un rectángulo
+          sobre una cara, no. El alto de la imagen va en unidades de pantalla
+          (`vh`) y no en píxeles fijos, para que en un portátil pequeño la ficha
+          siga cabiendo entera sin desplazarse.
+        */
+        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-xl bg-white dark:bg-zinc-950 p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -1034,7 +1042,7 @@ const SelectorEncuadre: React.FC<{
         */
         className="relative block w-full min-h-32 cursor-crosshair overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-600"
       >
-        <img src={medio.url} alt={alt} className="max-h-72 w-full object-contain pointer-events-none" />
+        <img src={medio.url} alt={alt} className="max-h-[52vh] w-full object-contain pointer-events-none" />
 
         {/* Sin esto, la foto no se distingue de una vista previa cualquiera y
             nadie descubre que es pinchable. La pista se va en cuanto se marca. */}
@@ -1226,22 +1234,61 @@ const Tapador: React.FC<{
         onPointerCancel={soltar}
         className="relative block w-full min-h-32 cursor-crosshair select-none overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 touch-none"
       >
-        <img src={medio.url} alt="" draggable={false} className="max-h-72 w-full object-contain pointer-events-none" />
+        <img src={medio.url} alt="" draggable={false} className="max-h-[52vh] w-full object-contain pointer-events-none" />
 
-        {pintadas.map((r, i) => (
-          <span
-            key={i}
-            className="pointer-events-none absolute border-2 border-amber-400 bg-amber-400/25"
-            style={{
-              left: `${r.x * 100}%`, top: `${r.y * 100}%`,
-              width: `${r.ancho * 100}%`, height: `${r.alto * 100}%`,
-            }}
-          />
-        ))}
+        {pintadas.map((r, i) => {
+          const enCurso = dibujando !== null && i === pintadas.length - 1;
+          return (
+            <span
+              key={i}
+              className="pointer-events-none absolute border-2 border-amber-400 bg-amber-400/25"
+              style={{
+                left: `${r.x * 100}%`, top: `${r.y * 100}%`,
+                width: `${r.ancho * 100}%`, height: `${r.alto * 100}%`,
+              }}
+            >
+              {/*
+                Un aspa por región, y no sólo «quitar la última».
+
+                Con una sola forma de deshacer, corregir la primera de cinco
+                zonas obligaba a borrar las cuatro buenas de detrás. En una foto
+                de grupo se marcan seis o siete y siempre hay una que se queda
+                corta: es el caso normal, no el raro.
+
+                `stopPropagation` en el pointerdown es imprescindible: sin él, el
+                mismo gesto que pulsa el aspa empieza a dibujar un rectángulo
+                nuevo encima del que se acaba de quitar.
+              */}
+              {!enCurso && (
+                <button
+                  type="button"
+                  aria-label={`Quitar la zona ${i + 1}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setRegiones((previas) => previas.filter((_, j) => j !== i));
+                  }}
+                  className="pointer-events-auto absolute -right-2.5 -top-2.5 grid h-6 w-6 place-items-center rounded-full bg-zinc-900 text-white shadow-md ring-2 ring-white transition-colors hover:bg-red-600 dark:ring-zinc-950"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <span className="pointer-events-none absolute left-1 top-1 rounded bg-amber-400 px-1 text-[10px] font-bold text-zinc-900">
+                {i + 1}
+              </span>
+            </span>
+          );
+        })}
 
         {regiones.length === 0 && !dibujando && (
           <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 text-left text-xs font-semibold text-white">
             Arrastra sobre cada cara o matrícula que haya que tapar
+          </span>
+        )}
+
+        {regiones.length > 0 && !dibujando && (
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 text-left text-xs font-medium text-white">
+            Pulsa la ✕ de una zona para quitarla. Sigue arrastrando para añadir más.
           </span>
         )}
       </div>
@@ -1262,13 +1309,25 @@ const Tapador: React.FC<{
           </button>
         ))}
         {regiones.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setRegiones((p) => p.slice(0, -1))}
-            className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
-          >
-            <Undo2 className="h-3.5 w-3.5" /> Quitar la última
-          </button>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              {regiones.length} {regiones.length === 1 ? 'zona marcada' : 'zonas marcadas'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setRegiones((p) => p.slice(0, -1))}
+              className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+            >
+              <Undo2 className="h-3.5 w-3.5" /> Deshacer
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegiones([])}
+              className="text-xs font-semibold text-zinc-500 underline underline-offset-2 hover:text-red-600"
+            >
+              Quitar todas
+            </button>
+          </div>
         )}
       </div>
 
