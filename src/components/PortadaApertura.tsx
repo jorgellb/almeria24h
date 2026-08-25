@@ -247,20 +247,36 @@ const ApoyoTexto: React.FC<{ article: ArticuloEnPortada; numero?: number }> = ({
   article,
   numero,
 }) => (
-  <a href={rutaDe(article)} className="group flex gap-3">
-    {numero !== undefined && (
-      /* El número es decorativo: ordena la vista, no jerarquiza la noticia.
-         `aria-hidden` para que el lector de pantalla no cante «uno» antes de
-         cada titular, que es ruido y no información. */
-      <span
-        aria-hidden
-        className="shrink-0 font-serif-title text-2xl font-black leading-none text-zinc-200 dark:text-zinc-800 tabular-nums"
-      >
-        {numero}
-      </span>
-    )}
-    <div className="min-w-0">
+  <a href={rutaDe(article)} className="group flex items-start gap-3.5">
+    {/*
+      Foto redonda y pequeña, como el retrato de una firma.
+
+      El estilo se llama tipográfico y la lista de abajo iba a pelo, sin una
+      sola imagen: seis renglones de texto seguidos bajo una foto enorme se leían
+      como el pie de la apertura y no como seis noticias distintas. El círculo
+      da un punto de entrada a cada una sin devolver la maqueta a una rejilla de
+      tarjetas —redondo y a 48px no compite con nada, sólo ancla el renglón—.
+    */}
+    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-zinc-100 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+      <img
+        src={article.imageUrl}
+        alt=""
+        loading="lazy"
+        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+      />
+    </div>
+
+    <div className="min-w-0 flex-1">
       <span className="block text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
+        {/* El número se queda, pero pegado al antetítulo en vez de como cifra
+            suelta: con la foto delante, una cifra grande a la izquierda eran
+            dos anclas peleándose por el mismo sitio. `aria-hidden` porque
+            ordena la vista, no la noticia. */}
+        {numero !== undefined && (
+          <span aria-hidden className="mr-1.5 font-mono text-zinc-300 dark:text-zinc-700">
+            {String(numero).padStart(2, '0')}
+          </span>
+        )}
         {article.categoryLabel}
       </span>
       <h3 className="mt-0.5 font-serif-title text-[16px] font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
@@ -271,6 +287,47 @@ const ApoyoTexto: React.FC<{ article: ArticuloEnPortada; numero?: number }> = ({
       </span>
     </div>
   </a>
+);
+
+/**
+ * Tira de apoyos que se mueve sola.
+ *
+ * La usan la cinta y el cartel. Se saca a componente en cuanto son dos: la
+ * marquesina tiene cuatro detalles que hay que acertar —el duplicado sin
+ * costura, la copia oculta al lector de pantalla, la duración proporcional al
+ * número de piezas y el caso de una sola— y con dos copias, el día que se
+ * corrija uno se corrige en una sola.
+ *
+ * Reutiliza `.marquesina` de global.css, la de los anunciantes del carril
+ * central, que ya trae resuelto lo caro: la pista lleva el contenido DUPLICADO
+ * y se desplaza hasta el -50%, momento en que la segunda copia ocupa el sitio
+ * exacto de la primera y el bucle no da tirón. Se para al pasar el ratón —aquí
+ * es obligatorio: son titulares, y uno que se escapa mientras lo lees convierte
+ * la tira en un estorbo— y con movimiento reducido no se anima, quedando como
+ * tira que se arrastra a mano.
+ */
+const TiraDeApoyos: React.FC<{ piezas: ArticuloEnPortada[]; className?: string }> = ({
+  piezas,
+  className = '',
+}) => (
+  <div className={`${className} marquesina ${piezas.length > 1 ? '' : 'marquesina--quieta'}`}>
+    <div
+      className="marquesina__pista"
+      style={{ ['--marquesina-duracion' as string]: `${SEGUNDOS_POR_PIEZA * piezas.length}s` }}
+    >
+      {[0, 1].map((copia) => (
+        /* La copia repetida va `aria-hidden`: con lector de pantalla los
+           titulares son seis, no doce. */
+        <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1}>
+          {piezas.map((a) => (
+            <div key={`${copia}-${a.id}`} className="shrink-0 w-56 sm:w-64">
+              <ApoyoTarjeta article={a} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
 );
 
 /** El filete grueso que cierra la apertura, común a las siete maquetas. */
@@ -395,13 +452,13 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
 
         <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 md:p-10">
           <Antetitulo article={lead} claro />
-          <h2 className="mt-2 max-w-4xl font-serif-title text-3xl sm:text-5xl md:text-6xl font-black leading-[1.03] text-white drop-shadow-sm">
+          <h2 className="mt-2 max-w-4xl font-serif-title text-3xl sm:text-5xl md:text-6xl font-bold leading-[1.03] text-white drop-shadow-sm">
             {lead.title}
           </h2>
-          {/* Dos líneas de entradilla, no las que salgan. Sobre la foto, un
-              párrafo largo tapa la imagen y compite con el titular, que es
-              quien tiene que mandar en un cartel. */}
-          <p className="hidden sm:block mt-3 max-w-2xl font-news-body text-[16px] leading-relaxed text-white/85 line-clamp-2">
+          {/* Una línea, y sólo en pantalla ancha. Sobre la foto, cada renglón
+              de entradilla tapa imagen y le quita fuerza al titular, que es
+              quien manda en un cartel. */}
+          <p className="hidden md:block mt-2.5 max-w-xl font-news-body text-[15px] leading-relaxed text-white/80 line-clamp-1">
             {lead.subtitle}
           </p>
           <PieApertura article={lead} claro soloEnlace />
@@ -409,16 +466,15 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
       </div>
     </a>
 
-    {/* Seis en dos filas de tres. La rejilla las reparte sola: no hace falta
-        partir la lista, y con cinco o menos la última fila queda incompleta sin
-        romper nada. */}
-    {support.length > 0 && (
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-7">
-        {support.map((a) => (
-          <ApoyoTarjeta key={a.id} article={a} />
-        ))}
-      </div>
-    )}
+    {/*
+      Los seis apoyos en tira, no en dos filas de tres.
+
+      La rejilla añadía casi trescientos píxeles de alto debajo de un cartel que
+      ya ocupa media pantalla, y empujaba el resto del diario fuera de la
+      primera vista. En tira caben los seis en una sola banda, y el movimiento
+      es además lo que dice que hay más de los tres que se ven.
+    */}
+    {support.length > 0 && <TiraDeApoyos piezas={support} className="mt-6" />}
   </div>
 );
 
@@ -498,7 +554,10 @@ const Tesela: React.FC<{
         {article.categoryLabel}
       </span>
       <h3
-        className={`mt-1 font-serif-title font-black leading-[1.12] text-white ${titulo} ${
+        /* `font-bold` y no `font-black`: sobre foto, el peso máximo empasta
+           las letras entre sí y el titular se lee como una mancha. La negrita
+           simple aguanta igual el contraste y respira. */
+        className={`mt-1 font-serif-title font-bold leading-[1.12] text-white ${titulo} ${
           grande ? 'line-clamp-4' : 'line-clamp-3'
         }`}
       >
@@ -600,16 +659,18 @@ const Tipografico: React.FC<Props> = ({ lead, support }) => (
         <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 md:p-12">
           <Antetitulo article={lead} claro />
           {/*
-            `font-bold` y no `font-black`. A cuerpo 72 el peso máximo cierra los
-            contraataques de la letra y el titular se lee como una mancha negra
-            en vez de como texto: cuanto mayor es el cuerpo, menos peso hace
-            falta. Es la regla de siempre de la tipografía de titulares.
+            `font-semibold`. A cuerpo 72 el peso sobra: cuanto mayor es el
+            cuerpo, menos grosor hace falta para que la letra pese en la página.
+            Con negrita fuerte, los contraataques se cierran y el titular se lee
+            como una mancha negra en vez de como texto. Es la regla de siempre
+            de la tipografía de titulares, y en este estilo —donde la letra ES
+            el diseño— se nota más que en ningún otro.
 
             Y sin pie: ni firma ni «ver noticia completa». La foto entera es el
             enlace, y en un estilo que se llama tipográfico lo que tiene que
             quedar sobre la imagen es el titular y nada más.
           */}
-          <h2 className="mt-3 max-w-5xl font-serif-title text-4xl sm:text-6xl md:text-7xl font-bold leading-[1.0] tracking-tight text-white">
+          <h2 className="mt-3 max-w-5xl font-serif-title text-4xl sm:text-6xl md:text-7xl font-semibold leading-[1.0] tracking-tight text-white">
             {lead.title}
           </h2>
         </div>
@@ -654,10 +715,13 @@ const Revista: React.FC<Props> = ({ lead, support }) => (
         <h2 className="mt-3 font-serif-title text-3xl sm:text-4xl md:text-[2.9rem] font-black leading-[1.06] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
           {lead.title}
         </h2>
-        <p className="mt-4 font-news-body text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+        {/* Dos líneas. Esta maqueta vive del aire que deja alrededor, y una
+            entradilla larga junto a una foto grande la convierte en un bloque
+            de texto más. Sin firma ni «ver noticia completa»: la pieza entera
+            es el enlace, y aquí cada línea de más se come el aire. */}
+        <p className="mt-4 font-news-body text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-2">
           {lead.subtitle}
         </p>
-        <PieApertura article={lead} />
       </div>
     </a>
 
@@ -721,7 +785,16 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
         translúcida volvería a depender de lo que haya en esa zona de la foto,
         que es justo el problema que esta maqueta evita.
       */}
-      <div className="relative z-10 -mt-10 sm:-mt-14 md:-mt-20 mx-3 sm:mx-8 md:mx-14 rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 md:p-8 shadow-xl shadow-zinc-900/10 dark:shadow-black/40">
+      {/*
+        La tarjeta, más recogida que antes.
+
+        Estrechada al centro y no casi a todo el ancho, con menos sombra y sin
+        borde marcado: antes era un rectángulo blanco enorme cruzado sobre la
+        foto que parecía otro bloque encima, no un rótulo. Ahora ocupa lo justo
+        para llevar el titular, deja ver más imagen a los lados y se apoya en la
+        foto con una sombra suave en vez de recortarse contra ella.
+      */}
+      <div className="relative z-10 -mt-10 sm:-mt-14 md:-mt-16 mx-4 sm:mx-12 md:mx-24 lg:mx-32 rounded-2xl bg-white/95 backdrop-blur-sm dark:bg-zinc-900/95 px-5 py-5 sm:px-8 sm:py-7 shadow-lg shadow-zinc-900/8 ring-1 ring-zinc-900/5 dark:ring-white/10 dark:shadow-black/30">
         <Antetitulo article={lead} />
         {/*
           Sólo el titular. Fuera la entradilla, la firma y el «ver noticia
@@ -730,49 +803,13 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
           encoge y deja ver bastante más de la foto que lleva detrás, que es de
           lo que va este estilo.
         */}
-        <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-5xl font-black leading-[1.05] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+        <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.75rem] font-semibold leading-[1.08] tracking-tight group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
           {lead.title}
         </h2>
       </div>
     </a>
 
-    {support.length > 0 && (
-      /*
-        La tira se mueve sola, como la marquesina de anunciantes del carril
-        central: se reutiliza esa misma pieza (`.marquesina`, en global.css) en
-        vez de escribir otra. Ya trae resuelto lo que cuesta:
-
-          · El bucle sin costura. La lista va DUPLICADA y la pista se desplaza
-            hasta el -50%, momento en que la segunda copia ocupa exactamente el
-            sitio de la primera. Sin el duplicado, al reiniciarse pega un salto.
-          · Se para al pasar el ratón. Es imprescindible aquí y no en los
-            anuncios: esto son titulares, y un titular que se escapa mientras
-            lo lees o vas a pulsarlo es una tira que estorba en vez de ayudar.
-          · Con movimiento reducido no se anima: queda como tira que se arrastra
-            a mano, que es como estaba antes y sigue llegando a las seis piezas.
-
-        La copia repetida va `aria-hidden`: para quien navega con lector de
-        pantalla los titulares son seis, no doce.
-      */
-      <div
-        className={`mt-7 ${support.length > 1 ? 'marquesina' : 'marquesina marquesina--quieta'}`}
-      >
-        <div
-          className="marquesina__pista"
-          style={{ ['--marquesina-duracion' as string]: `${SEGUNDOS_POR_PIEZA * support.length}s` }}
-        >
-          {[0, 1].map((copia) => (
-            <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1}>
-              {support.map((a) => (
-                <div key={`${copia}-${a.id}`} className="shrink-0 w-56 sm:w-64">
-                  <ApoyoTarjeta article={a} />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-    )}
+    {support.length > 0 && <TiraDeApoyos piezas={support} className="mt-7" />}
   </div>
 );
 
@@ -817,18 +854,24 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
         style={{ backgroundColor: fondo }}
       >
         <div className="grid grid-cols-1 md:grid-cols-12 md:items-stretch">
-          <div className="md:col-span-6 lg:col-span-7 order-2 md:order-1 p-6 sm:p-8 md:p-10 flex flex-col justify-center">
+          {/* El texto cede una columna: de 7 a 5 en pantalla grande. Un panel
+              de color con la mitad de texto y la mitad de foto se leía como
+              dos bloques pegados; dándole el ancho a la imagen, el color pasa a
+              ser el fondo sobre el que descansa la foto, que es de lo que va
+              este estilo. */}
+          <div className="md:col-span-5 order-2 md:order-1 p-6 sm:p-8 md:p-10 flex flex-col justify-center">
             <Antetitulo article={lead} claro={!oscuro} />
-            <h2 className="mt-3 font-serif-title text-3xl sm:text-4xl md:text-5xl font-black leading-[1.05]">
+            <h2 className="mt-3 font-serif-title text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.05]">
               {lead.title}
             </h2>
-            <p className={`mt-4 font-news-body text-[17px] leading-relaxed ${tintaSuave}`}>
+            {/* Dos líneas, y sin firma ni reclamo: el panel entero es el
+                enlace, y lo que tiene que quedar aquí es el titular. */}
+            <p className={`mt-3.5 font-news-body text-[16px] leading-relaxed line-clamp-2 ${tintaSuave}`}>
               {lead.subtitle}
             </p>
-            <PieApertura article={lead} claro={!oscuro} />
           </div>
 
-          <div className="md:col-span-6 lg:col-span-5 order-1 md:order-2 relative min-h-[240px] md:min-h-[380px]">
+          <div className="md:col-span-7 order-1 md:order-2 relative min-h-[260px] md:min-h-[420px]">
             {/* Sin animación al pasar el ratón, a diferencia del resto de
                 estilos. Este panel ya llama la atención por sí solo —es una
                 mancha de color que corta la página— y encima de eso una foto
@@ -841,15 +884,34 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
               className="absolute inset-0 w-full h-full object-cover"
             />
             {/*
-              Funde la foto con el panel por su borde izquierdo, y el degradado
-              sale del color ELEGIDO, no de un negro fijo: con un panel azul y
-              una veladura negra, la unión se veía como una banda sucia entre
-              los dos. Se escribe en línea porque el color no se sabe hasta que
-              se pinta y Tailwind no puede generar una clase por color.
+              LA FUSIÓN. Tres capas, y cada una arregla algo distinto.
+
+              El degradado sale del color ELEGIDO y no de un negro fijo: con un
+              panel azul y una veladura negra, la unión se veía como una banda
+              sucia entre los dos. Va en línea porque el color no se sabe hasta
+              que se pinta y Tailwind no puede generar una clase por color.
+
+              Es ancho —un tercio del bloque— y con parada intermedia al 55%.
+              Con la franja estrecha de antes, la foto se cortaba de golpe
+              contra el color y se veía el filo; repartido en tres paradas, la
+              imagen se apaga hacia el panel sin que haya una línea donde acabe
+              una cosa y empiece la otra.
+
+              Y en móvil hay otro por arriba, no por el lado: ahí la foto va
+              ENCIMA del texto, así que el filo que hay que disolver es el
+              horizontal. Con sólo el lateral, en móvil se veía el corte recto.
             */}
             <div
-              className="hidden md:block absolute inset-y-0 left-0 w-24"
-              style={{ backgroundImage: `linear-gradient(to right, ${fondo}, transparent)` }}
+              className="hidden md:block absolute inset-y-0 left-0 w-1/3"
+              style={{
+                backgroundImage: `linear-gradient(to right, ${fondo} 0%, ${fondo}cc 55%, transparent 100%)`,
+              }}
+            />
+            <div
+              className="md:hidden absolute inset-x-0 bottom-0 h-24"
+              style={{
+                backgroundImage: `linear-gradient(to top, ${fondo} 0%, ${fondo}cc 55%, transparent 100%)`,
+              }}
             />
             {lead.category === SLUG_MANCOMUNIDAD && (
               <SelloMancomunidad className="absolute right-3 bottom-3 shadow-lg" />
