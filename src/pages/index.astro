@@ -8,6 +8,7 @@ import { seccionesDePortada } from '../lib/cms/portada';
 import { contenidoDestacados } from '../lib/cms/destacadosServidor';
 import { leerAjustes } from '../lib/cms/ajustes';
 import { armarMenu } from '../lib/cms/menu';
+import { videosPublicados } from '../lib/cms/videos';
 
 // Se resuelve en el build: cada despliegue congela las noticias del momento.
 const { articles, generatedAt, failedSources } = await getNews();
@@ -17,11 +18,14 @@ const { articles, generatedAt, failedSources } = await getNews();
 // Los ajustes traen la apertura fijada a mano, si la hay.
 /* El menú sale de la tabla de categorías, igual que en el resto de páginas:
    así el orden y las ocultas del panel valen para algo. */
-const [secciones, destacados, ajustes, menu] = await Promise.all([
+const [secciones, destacados, ajustes, menu, videos] = await Promise.all([
   seccionesDePortada(),
   contenidoDestacados(),
   leerAjustes(),
   armarMenu(),
+  /* Los vídeos del bloque «En vídeo». Si la base falla devuelve lista vacía y
+     el bloque no se pinta: es contenido de más, no la portada. */
+  videosPublicados(),
 ]);
 
 if (failedSources.length > 0) {
@@ -63,6 +67,7 @@ const description = lead
     portadaSlug={ajustes.portadaSlug}
     portadaEstilo={ajustes.portadaEstilo}
     portadaContrasteColor={ajustes.portadaContrasteColor}
+    videos={videos}
     client:load
   />
   <Footer />

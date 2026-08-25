@@ -9,6 +9,7 @@ import { seccionesDePortada } from '../../lib/cms/portada';
 import { contenidoDestacados } from '../../lib/cms/destacadosServidor';
 import { leerAjustes } from '../../lib/cms/ajustes';
 import { armarMenu } from '../../lib/cms/menu';
+import { videosPublicados } from '../../lib/cms/videos';
 import { sesionDe } from '../../lib/adminAuth';
 import { estiloValido, definicionDe, colorValido } from '../../lib/portadaEstilos';
 
@@ -53,11 +54,12 @@ const estilo = estiloValido(Astro.url.searchParams.get('estilo') ?? undefined);
 const ficha = definicionDe(estilo);
 
 const { articles } = await getNews();
-const [secciones, destacados, ajustes, menu] = await Promise.all([
+const [secciones, destacados, ajustes, menu, videos] = await Promise.all([
   seccionesDePortada(),
   contenidoDestacados(),
   leerAjustes(),
   armarMenu(),
+  videosPublicados(),
 ]);
 
 /*
@@ -117,6 +119,7 @@ const esElPuesto = ajustes.portadaEstilo === estilo;
     portadaSlug={ajustes.portadaSlug}
     portadaEstilo={estilo}
     portadaContrasteColor={color}
+    videos={videos}
     client:load
   />
   <Footer />

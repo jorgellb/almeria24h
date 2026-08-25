@@ -7,6 +7,7 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import type { SeccionPortada } from '../lib/cms/types';
 import { SLUGS_DESTACADOS, type ContenidoDestacados } from '../lib/destacados';
 import type { EntradaDeMenu } from '../data/newsData';
+import type { Video } from '../lib/video/youtube';
 
 interface MainAppProps {
   /** Ingestadas en el build desde Actualidad Almanzora y Almería Hoy. */
@@ -21,6 +22,8 @@ interface MainAppProps {
   portadaEstilo?: string;
   /** Color del panel del estilo «Contraste». */
   portadaContrasteColor?: string;
+  /** Vídeos del bloque «En vídeo». */
+  videos?: Video[];
   /** El menú principal, leído de la base. Sin él, la cabecera usa su respaldo. */
   menu?: EntradaDeMenu[];
 }
@@ -32,6 +35,7 @@ export const MainApp: React.FC<MainAppProps> = ({
   portadaSlug,
   portadaEstilo,
   portadaContrasteColor,
+  videos,
   menu,
 }) => {
   // El teletipo es para la actualidad del día: lo que pertenece a una sección
@@ -70,6 +74,7 @@ export const MainApp: React.FC<MainAppProps> = ({
             portadaSlug={portadaSlug}
             portadaEstilo={portadaEstilo}
             portadaContrasteColor={portadaContrasteColor}
+            videos={videos}
             /* Siempre 'todas': el menú de secciones navega a /seccion/<slug>
                en vez de filtrar aquí dentro. */
             selectedCategory="todas"

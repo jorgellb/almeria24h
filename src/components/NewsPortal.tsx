@@ -11,6 +11,8 @@ import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
 import { PortadaApertura } from './PortadaApertura';
 import { TodasLasNoticias } from './TodasLasNoticias';
+import { BloqueVideos } from './BloqueVideos';
+import type { Video } from '../lib/video/youtube';
 import { estiloValido } from '../lib/portadaEstilos';
 import { TresTarjetas } from './TresTarjetas';
 import { SelloMancomunidad } from './SelloMancomunidad';
@@ -41,6 +43,8 @@ interface NewsPortalProps {
   portadaEstilo?: string;
   /** Color del panel del estilo «Contraste». Sólo lo usa ese estilo. */
   portadaContrasteColor?: string;
+  /** Los shorts del canal para el bloque «En vídeo». Vacío = no se pinta. */
+  videos?: Video[];
   selectedCategory: string;
   /**
    * `portada` monta el diario entero —apertura, bloques de sección y bandas
@@ -126,6 +130,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   portadaSlug,
   portadaEstilo,
   portadaContrasteColor,
+  videos = [],
   selectedCategory,
   modo = 'portada',
 }) => {
@@ -503,6 +508,17 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
                   piezas={elemento.banda.piezas}
                 />
               )}
+
+              {/*
+                «En vídeo» va enganchado DETRÁS DE FIESTAS, no en una posición
+                fija de la lista. Fiestas es hoy el último destacado, pero el
+                orden de las bandas depende de cuántas secciones haya ese día;
+                atándolo al bloque en vez de a un índice, el vídeo lo sigue
+                aunque mañana se mueva o se añada otra banda por delante.
+              */}
+              {elemento.tipo === 'destacado' &&
+                elemento.banda.bloque.slug === 'fiestas' &&
+                videos.length > 0 && <BloqueVideos videos={videos} />}
 
               {/* Publicidad central entre bloques, en las posiciones
                   que decide la lógica de reparto. */}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import {
-  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users, Radio , Inbox } from 'lucide-react';
+  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users, Radio , Inbox, Clapperboard } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
 import { PanelCategorias } from './admin/PanelCategorias';
@@ -8,6 +8,7 @@ import { PanelAjustes } from './admin/PanelAjustes';
 import { PanelUsuarios } from './admin/PanelUsuarios';
 import { PanelPortada } from './admin/PanelPortada';
 import { PanelContactos } from './admin/PanelContactos';
+import { PanelVideos } from './admin/PanelVideos';
 import { PanelEstadisticas } from './admin/PanelEstadisticas';
 import { PanelEpisodios } from './admin/PanelEpisodios';
 import { ArchivoMedios } from './admin/ArchivoMedios';
@@ -24,7 +25,8 @@ import type { Categoria } from '../lib/cms/types';
 
 type Pestana =
   | 'estadisticas'
-  | 'contactos' | 'portada' | 'entradas' | 'medios' | 'podcast' | 'categorias'
+  | 'contactos'
+  | 'videos' | 'portada' | 'entradas' | 'medios' | 'podcast' | 'categorias'
   | 'publicidad' | 'usuarios' | 'ajustes';
 
 /**
@@ -38,6 +40,7 @@ const PESTANAS: { id: Pestana; label: string; icono: React.ReactNode; soloAdmin?
   { id: 'estadisticas', label: 'Estadísticas', icono: <BarChart3 className="w-4 h-4" /> },
   { id: 'portada', label: 'Portada', icono: <Star className="w-4 h-4" /> },
   { id: 'contactos', label: 'Contactos', icono: <Inbox className="w-4 h-4" /> },
+  { id: 'videos', label: 'Vídeos', icono: <Clapperboard className="w-4 h-4" /> },
   { id: 'entradas', label: 'Entradas', icono: <FileText className="w-4 h-4" /> },
   { id: 'medios', label: 'Medios', icono: <Images className="w-4 h-4" /> },
   { id: 'podcast', label: 'Podcast', icono: <Radio className="w-4 h-4" /> },
@@ -197,6 +200,7 @@ export const AdminPanel: React.FC = () => {
       {pestana === 'estadisticas' && <PanelEstadisticas />}
       {pestana === 'portada' && <PanelPortada />}
       {pestana === 'contactos' && <PanelContactos />}
+      {pestana === 'videos' && <PanelVideos />}
       {pestana === 'entradas' && (
         <PanelEntradas categorias={categorias} onCambio={cargarCategorias} />
       )}
