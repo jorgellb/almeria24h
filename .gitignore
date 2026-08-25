@@ -23,3 +23,30 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Cache de Python (scripts/parche-graphify-astro.py)
+__pycache__/
+*.pyc
+
+# ---------------------------------------------------------------------------
+# graphify: fuera los artefactos regenerables, dentro la caché que ahorra tokens
+# ---------------------------------------------------------------------------
+# graph.json y graph.html son 2,8 MB que el hook post-commit reescribe en CADA
+# commit: conflictos garantizados y ruido en cada diff. La caché AST tampoco va
+# porque se regenera sola y gratis (es determinista, sin LLM).
+#
+# Se SALVA graphify-out/cache/semantic/ (77 KB, 13 ficheros): es lo único que
+# cuesta tokens de LLM al construir. Commiteada, un clon nuevo —tuyo o de un
+# agente— arranca con extracción a coste cero en vez de volver a pagarla.
+graphify-out/*
+!graphify-out/cache/
+graphify-out/cache/*
+!graphify-out/cache/semantic/
+
+# serena: 5,7 MB de caché del servidor de lenguaje, puramente local
+.serena/cache/
+.serena/logs/
+.serena/project.local.yml
+
+# ajustes locales de Claude Code (los compartidos sí van: .claude/settings.json)
+.claude/settings.local.json

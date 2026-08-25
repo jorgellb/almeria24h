@@ -1,0 +1,18 @@
+# Tooling / agent config — not part of the Almería24h project itself
+.claude/
+.serena/
+graphify-out/
+
+# Instrucciones para agentes: hablan DEL grafo, no del diario. Metidas en el
+# corpus creaban una comunidad circular ("Instrucciones para agentes") que no
+# responde a ninguna pregunta sobre el código.
+AGENTS.md
+CLAUDE.md
+
+# Imágenes de marca y placeholders. Son lo ÚNICO que consume tokens de visión
+# en cada extracción no cacheada, y a cambio no aportan ni una relación útil:
+# generaban dos comunidades de ruido (logos y creatividades de prueba) y la
+# única pregunta AMBIGUOUS del informe era "qué relación hay entre dos logos".
+public/anuncios/
+public/favicon.svg
+public/img/
