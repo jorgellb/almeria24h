@@ -52,7 +52,7 @@ Variables de entorno:
 | Variable | Para qué |
 | :-- | :-- |
 | `SITE_URL` | **Obligatoria, y marcada como «Build Variable».** Ver el aviso de abajo. |
-| `DATABASE_URL` | Postgres de Aiven, para el panel. |
+| `DATABASE_URL` | Postgres del gestor. Si la base va sin TLS —la del propio servidor—, tiene que llevar `?sslmode=disable`. |
 | `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` | Entrada al panel. |
 | `DEPLOY_HOOK_URL`, `DEPLOY_HOOK_TOKEN` | Redespliegue al publicar (ver 2). |
 | `OPENROUTER_API_KEY` | Modo Servicio. Sin ella no aparece. |

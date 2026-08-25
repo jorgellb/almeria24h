@@ -114,8 +114,9 @@ export async function ensureStatsSchema(): Promise<void> {
 /**
  * Días que se conservan los datos en crudo.
  *
- * La capa gratuita de Aiven tiene el disco contado, y una fila por página
- * vista crece deprisa. Un año es de sobra para comparar temporadas.
+ * Una fila por página vista crece deprisa, y el disco del servidor no es
+ * infinito por mucho que la base sea propia. Un año y pico es de sobra para
+ * comparar temporadas, que es para lo que se miran estos datos.
  */
 export const DIAS_RETENCION = 400;
 

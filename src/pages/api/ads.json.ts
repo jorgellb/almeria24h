@@ -9,8 +9,7 @@ export const prerender = false;
  *
  * Se cachea 60 segundos en el CDN con `stale-while-revalidate`, así que:
  *  - la base de datos recibe como mucho una consulta por minuto, aunque haya
- *    miles de visitas (importante: el plan gratuito de Aiven tiene pocas
- *    conexiones y no trae agrupador),
+ *    miles de visitas —el pool son dos conexiones y no hay agrupador delante—,
  *  - un cambio en el panel se ve en menos de un minuto, sin reconstruir nada.
  *
  * Si la base falla, se devuelven los huecos vacíos en vez de un error: la web

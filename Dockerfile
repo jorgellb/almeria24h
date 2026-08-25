@@ -64,9 +64,14 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 # El servidor propio, que pone las cabeceras de seguridad delante de todo.
 COPY --from=build /app/servidor.mjs ./servidor.mjs
-# Certificado de la CA de Aiven. No es secreto y va versionado; sin él, la
-# conexión con la base no puede verificarse.
-COPY --from=build /app/certs ./certs
+# Aquí se copiaba certs/, con la CA de la base gestionada que había antes. La
+# base es ahora propia y va en la misma red, sin TLS: la conexión se pide en
+# claro con `?sslmode=disable` en DATABASE_URL y no se lee ningún certificado.
+#
+# El camino con TLS sigue en src/lib/db.ts, que es donde tiene que estar. El día
+# que la base vuelva a estar fuera hará falta su CA, y entonces se vuelve a
+# copiar la carpeta aquí: son tres líneas, y tenerlas puestas mientras tanto
+# sólo servía para que alguien creyera que se está verificando algo.
 
 # Auditoría de metadatos del archivo de medios.
 #

@@ -6,8 +6,16 @@ import { ALL_SLOTS, type AdMedia, type AdSlot, type FormatoCentral , type Destin
 /**
  * Acceso a la base de datos.
  *
- * Sirve para los dos escenarios: una base remota con TLS verificado —como la de
- * Aiven— y una en la misma red de Docker que el portal, sin TLS.
+ * Sirve para los dos escenarios: una base remota con TLS verificado y una en la
+ * misma máquina o red que el portal, sin TLS. Hoy es la segunda —Postgres
+ * propio—, pero el primer camino se mantiene: es el que hace falta el día que
+ * la base vuelva a estar fuera, y quitarlo obligaría a reescribirlo con prisa.
+ *
+ * PARA LA BASE PROPIA HAY QUE PEDIR CONEXIÓN EN CLARO con `?sslmode=disable` en
+ * DATABASE_URL. Sin eso, esto exige un certificado de CA y no conecta: es
+ * deliberado —ver `sslConfig`—, porque caer en una conexión sin verificar
+ * cuando falta el certificado es lo que convierte un despiste en tráfico en
+ * claro por internet sin que nadie se entere.
  *
  * El pool es pequeño a propósito. Viene de cuando esto corría en funciones
  * serverless, donde cada instancia abría su conexión contra un plan gratuito con
@@ -70,10 +78,10 @@ function sslConfig(raw: string): pg.ConnectionConfig['ssl'] {
 /**
  * Quita `sslmode` de la cadena de conexión.
  *
- * Aiven la entrega con `?sslmode=require`, y `pg` la interpreta creando su
- * propia configuración TLS que sustituye a la que pasamos aparte. El efecto
- * es que el certificado de la CA se ignora y la conexión falla con
- * "self-signed certificate in certificate chain". Al quitarlo, manda el
+ * Muchos proveedores gestionados la entregan con `?sslmode=require`, y `pg` lo
+ * interpreta creando su propia configuración TLS que sustituye a la que pasamos
+ * aparte. El efecto es que el certificado de la CA se ignora y la conexión falla
+ * con "self-signed certificate in certificate chain". Al quitarlo, manda el
  * objeto `ssl` explícito y la verificación funciona.
  */
 function normalizeConnectionString(raw: string): string {
