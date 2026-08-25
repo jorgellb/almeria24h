@@ -4,6 +4,8 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
+import { calcularPosiciones, REGLAS_CASCADA } from '../lib/adPlacement';
 
 /**
  * Agricultura: el archivo de la sección colgado de una acequia.
@@ -73,6 +75,208 @@ const Rotulo: React.FC<{ children: React.ReactNode; claro?: boolean }> = ({ chil
     {children}
   </span>
 );
+
+/* ── Las piezas de la cascada ───────────────────────────────────────────── */
+
+interface PiezaProps {
+  p: ArticuloEnPortada;
+  pueblos: MunicipioAgro[];
+  href: string;
+}
+
+const Antetitulo: React.FC<PiezaProps> = ({ p, pueblos }) => (
+  <span className="flex flex-wrap items-baseline gap-x-2.5">
+    <span className="font-mono text-[10px] uppercase tracking-wide tabular-nums text-zinc-500">
+      {fechaCorta(p.publishedAt)}
+    </span>
+    {pueblos.length > 0 && <Rotulo>{pueblos.map((m) => m.nombre).join(' · ')}</Rotulo>}
+  </span>
+);
+
+const TITULAR =
+  'font-serif-title font-bold leading-snug transition-colors group-hover:text-[#3d5a22] dark:group-hover:text-lime-400';
+const ENTRADILLA = 'font-news-body leading-relaxed text-zinc-700 dark:text-zinc-400';
+const FOTO = 'object-cover transition-transform duration-700 group-hover:scale-[1.06]';
+
+/** Abre un año: fotografía ancha y el titular debajo, a cuerpo grande. */
+const Destacada: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
+  <a href={href} className="group block">
+    <span className="mb-3.5 block max-w-3xl overflow-hidden rounded-lg bg-[#3d5a22]/10">
+      <img src={p.imageUrl} alt="" loading="lazy" className={`aspect-16/9 w-full ${FOTO}`} />
+    </span>
+    <span className="block max-w-3xl">
+      <Antetitulo p={p} pueblos={pueblos} href={href} />
+      <h3 className={`mt-1.5 text-[1.4rem] sm:text-[1.6rem] ${TITULAR}`}>
+        {sinPrefijoMancomunidad(p.title)}
+      </h3>
+      {sinFirmaDuplicada(p.subtitle, p.author) && (
+        <p className={`mt-2 text-[15px] line-clamp-2 ${ENTRADILLA}`}>
+          {sinFirmaDuplicada(p.subtitle, p.author)}
+        </p>
+      )}
+    </span>
+  </a>
+);
+
+/** Fotografía mediana a un lado y el texto al otro. El escalón intermedio. */
+const Media: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
+  <a href={href} className="group flex flex-col gap-4 sm:flex-row sm:items-start">
+    <span className="block shrink-0 overflow-hidden rounded-lg bg-[#3d5a22]/10 sm:w-56">
+      <img src={p.imageUrl} alt="" loading="lazy" className={`aspect-4/3 w-full ${FOTO}`} />
+    </span>
+    <span className="min-w-0 flex-1">
+      <Antetitulo p={p} pueblos={pueblos} href={href} />
+      <h3 className={`mt-1.5 text-lg sm:text-xl ${TITULAR}`}>{sinPrefijoMancomunidad(p.title)}</h3>
+      {sinFirmaDuplicada(p.subtitle, p.author) && (
+        <p className={`mt-1.5 text-sm line-clamp-2 ${ENTRADILLA}`}>
+          {sinFirmaDuplicada(p.subtitle, p.author)}
+        </p>
+      )}
+    </span>
+  </a>
+);
+
+/** Dos en paralelo, con la foto arriba. Rompe la lectura en vertical. */
+const Tarjeta: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
+  <a href={href} className="group block">
+    <span className="mb-2.5 block overflow-hidden rounded-lg bg-[#3d5a22]/10">
+      <img src={p.imageUrl} alt="" loading="lazy" className={`aspect-16/10 w-full ${FOTO}`} />
+    </span>
+    <Antetitulo p={p} pueblos={pueblos} href={href} />
+    <h3 className={`mt-1.5 text-base ${TITULAR}`}>{sinPrefijoMancomunidad(p.title)}</h3>
+  </a>
+);
+
+/** La fila de siempre: texto a la izquierda y miniatura a la derecha. */
+const Compacta: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
+  <a href={href} className="group flex items-start gap-4">
+    <span className="min-w-0 flex-1">
+      <Antetitulo p={p} pueblos={pueblos} href={href} />
+      <h3 className={`mt-1.5 text-lg sm:text-xl ${TITULAR}`}>{sinPrefijoMancomunidad(p.title)}</h3>
+      {sinFirmaDuplicada(p.subtitle, p.author) && (
+        <p className={`mt-1.5 text-sm line-clamp-2 ${ENTRADILLA}`}>
+          {sinFirmaDuplicada(p.subtitle, p.author)}
+        </p>
+      )}
+    </span>
+    <span className="block shrink-0 overflow-hidden rounded-md bg-[#3d5a22]/10">
+      <img src={p.imageUrl} alt="" loading="lazy" className={`h-16 w-16 sm:h-24 sm:w-32 ${FOTO}`} />
+    </span>
+  </a>
+);
+
+/**
+ * Sólo titular, sin fotografía.
+ *
+ * Es donde caen las piezas que no traen imagen —en vez de dejar un hueco gris
+ * del tamaño de un titular— y de paso da respiro: en una cascada de sesenta
+ * piezas, una fila que pesa cero cada pocas es lo que evita que el archivo se
+ * lea como un muro.
+ */
+const Breve: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
+  <a href={href} className="group block">
+    <Antetitulo p={p} pueblos={pueblos} href={href} />
+    <h3 className={`mt-1 text-base sm:text-[17px] ${TITULAR}`}>
+      {sinPrefijoMancomunidad(p.title)}
+    </h3>
+  </a>
+);
+
+/* ── El ritmo de la cascada ─────────────────────────────────────────────── */
+
+/**
+ * Las cinco formas en que se puede pintar una pieza del archivo.
+ *
+ * El hilo estaba bien —la acequia con el año marcado en el cauce es lo que
+ * distingue a esta sección— pero después de la apertura eran treinta filas
+ * IDÉNTICAS. Un archivo así se hojea y se abandona: no hay ningún punto donde
+ * el ojo se pare, porque todas las piezas se presentan con el mismo peso.
+ */
+type Forma = 'destacada' | 'media' | 'par' | 'compacta' | 'breve';
+
+interface Fila {
+  forma: Forma;
+  piezas: ArticuloEnPortada[];
+}
+
+/**
+ * El ciclo que se repite dentro de cada año.
+ *
+ * Va como datos y no como maqueta: reafinar el archivo es editar este array, y
+ * no hay que tocar ningún JSX. Suma siete piezas por vuelta, y no importa que
+ * un año no llegue a completarla: las filas que se quedan sin piezas se caen.
+ */
+const RITMO: Array<{ forma: Forma; cuantas: number }> = [
+  { forma: 'compacta', cuantas: 2 },
+  { forma: 'media', cuantas: 1 },
+  { forma: 'par', cuantas: 2 },
+  { forma: 'compacta', cuantas: 2 },
+];
+
+/**
+ * Agrupa por año y reparte las formas dentro de cada tramo.
+ *
+ * EL AÑO ES LA UNIDAD, y ésa es la idea de todo esto. Esta sección no es una
+ * sucesión de noticias sueltas: es un pleito largo —el agua— que se cuenta
+ * midiendo el tiempo que pasa, y los propios titulares lo dicen («14 años
+ * después de ser inaugurada», «cumple dos años de letargo»). Si el año es lo
+ * que da sentido al archivo, el año tiene que ser lo que ordena la maqueta.
+ *
+ * Por eso cada tramo ABRE CON UNA PIEZA GRANDE: el cambio de año deja de ser
+ * una etiqueta pequeña en el cauce y pasa a ser un acontecimiento visual.
+ *
+ * Salvo en el primer tramo, que sigue el ciclo desde el principio: encima ya
+ * está la apertura de la sección a toda página, y dos piezas grandes seguidas
+ * se leerían como un error de maqueta.
+ *
+ * Y una pieza sin fotografía nunca va en una forma que la pida: quedaría un
+ * hueco gris del tamaño de un titular. Cae a `breve`, que además da respiro.
+ */
+function enTramos(
+  piezas: ArticuloEnPortada[],
+  conFoto: (p: ArticuloEnPortada) => boolean
+): Array<{ anio: number; filas: Fila[] }> {
+  const tramos: Array<{ anio: number; filas: Fila[] }> = [];
+
+  for (const p of piezas) {
+    const anio = anioDe(p.publishedAt);
+    if (tramos.length === 0 || tramos[tramos.length - 1].anio !== anio) {
+      tramos.push({ anio, filas: [] });
+    }
+    /* Se acumulan primero y se reparten después: la forma de una pieza depende
+       de su posición dentro del año, que no se sabe hasta tenerlo entero. */
+    const tramo = tramos[tramos.length - 1];
+    (tramo as { pendientes?: ArticuloEnPortada[] }).pendientes ??= [];
+    (tramo as { pendientes?: ArticuloEnPortada[] }).pendientes!.push(p);
+  }
+
+  return tramos.map((tramo, indiceTramo) => {
+    const cola = [...((tramo as { pendientes?: ArticuloEnPortada[] }).pendientes ?? [])];
+    const filas: Fila[] = [];
+
+    const tomar = (cuantas: number, forma: Forma) => {
+      const trozo = cola.splice(0, cuantas);
+      if (trozo.length === 0) return;
+      /* Sin foto no hay forma con foto. Se parte la fila en las que la tienen
+         y las que no, en vez de descartar la pieza o dejar el hueco. */
+      const conImagen = trozo.filter(conFoto);
+      const sinImagen = trozo.filter((x) => !conFoto(x));
+      if (conImagen.length > 0) filas.push({ forma, piezas: conImagen });
+      if (sinImagen.length > 0) filas.push({ forma: 'breve', piezas: sinImagen });
+    };
+
+    if (indiceTramo > 0 && cola.length > 0) tomar(1, 'destacada');
+
+    let paso = 0;
+    while (cola.length > 0) {
+      const { forma, cuantas } = RITMO[paso % RITMO.length];
+      tomar(cuantas, forma);
+      paso += 1;
+    }
+
+    return { anio: tramo.anio, filas };
+  });
+}
 
 export const SeccionAgricultura: React.FC<Props> = ({
   piezas,
@@ -148,7 +352,40 @@ export const SeccionAgricultura: React.FC<Props> = ({
     marca que se veía era «2025», a media página: parecía que ahí empezaba el
     archivo. Si el cauce se corta por años, el primer tramo también es un año.
   */
-  let anioAnterior = 0;
+  /*
+    La cascada, repartida en tramos de año con su ritmo dentro.
+
+    Se recalcula entera en cada pulsación del botón en lugar de ir añadiendo al
+    final: así el reparto depende SÓLO de la lista y de cuántas hay destapadas,
+    y no puede desincronizarse. Son treinta piezas más por pulsación sobre una
+    lista de sesenta; el coste no se nota.
+  */
+  const tramos = useMemo(() => enTramos(aLaVista, (x) => hayFoto(x.imageUrl)), [aLaVista]);
+
+  /*
+    Los huecos centrales, los mismos que reparte la portada.
+
+    Hasta ahora este archivo sólo llevaba los raíles laterales, así que en
+    escritorio ancho quedaban dos columnas de publicidad y el centro entero sin
+    una sola inserción —y en pantallas estrechas, donde los raíles no caben, la
+    sección no enseñaba ni un anuncio en sesenta piezas—.
+
+    `maximo` es cuántas campañas centrales hay cargadas: si no hay ninguna, no
+    se coloca nada y la cascada baja limpia.
+  */
+  const unidadesCentrales = useUnidadesCentrales();
+  const totalFilas = tramos.reduce((n, t) => n + t.filas.length, 0);
+  const posicionesCentrales = useMemo(
+    () =>
+      calcularPosiciones(totalFilas, {
+        ...REGLAS_CASCADA,
+        maximo: unidadesCentrales.length,
+      }),
+    [totalFilas, unidadesCentrales.length]
+  );
+
+  /* Cuenta las filas al pintarlas, para saber tras cuál va cada anuncio. */
+  let contador = 0;
 
   return (
     <div className="text-zinc-900 dark:text-zinc-100">
@@ -258,75 +495,78 @@ export const SeccionAgricultura: React.FC<Props> = ({
         {/*
           El hilo. La acequia es el borde izquierdo de la lista y cada pieza
           cuelga de ella por su nudo; el año va marcado en el cauce.
+
+          Dentro del cauce, el archivo ya no baja en filas idénticas: cada año
+          abre con una pieza grande y luego alterna formas. El año es la unidad
+          porque el año es lo que esta sección está contando.
         */}
         <ol className="ml-1 border-l-2 border-[#3d5a22]/25 pt-2 pl-5 sm:pl-8 dark:border-lime-200/20">
-          {aLaVista.map((p) => {
-            const anio = anioDe(p.publishedAt);
-            const cambiaAnio = anio !== anioAnterior;
-            anioAnterior = anio;
-            const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
-            const suyos = de(p);
+          {tramos.map((tramo, indiceTramo) => (
+            <React.Fragment key={`${tramo.anio}-${indiceTramo}`}>
+              <li className="relative pt-7 pb-1">
+                {/* Compuerta: el nudo macizo que parte el cauce por años */}
+                <span
+                  className="absolute -left-[calc(1.25rem+5px)] top-[calc(1.75rem+2px)] h-2 w-2 rounded-full bg-[#3d5a22] sm:-left-[calc(2rem+5px)] dark:bg-lime-400"
+                  aria-hidden="true"
+                />
+                <span className="font-mono text-xs font-bold uppercase tracking-[0.22em] tabular-nums text-[#3d5a22] dark:text-lime-400">
+                  {tramo.anio}
+                </span>
+              </li>
 
-            return (
-              <React.Fragment key={p.id}>
-                {cambiaAnio && (
-                  <li className="relative pt-7 pb-1">
-                    {/* Compuerta: el nudo macizo que parte el cauce por años */}
-                    <span
-                      className="absolute -left-[calc(1.25rem+5px)] top-[calc(1.75rem+2px)] h-2 w-2 rounded-full bg-[#3d5a22] sm:-left-[calc(2rem+5px)] dark:bg-lime-400"
-                      aria-hidden="true"
-                    />
-                    <span className="font-mono text-xs font-bold uppercase tracking-[0.22em] tabular-nums text-[#3d5a22] dark:text-lime-400">
-                      {anio}
-                    </span>
-                  </li>
-                )}
+              {tramo.filas.map((fila, indiceFila) => {
+                const numero = contador++;
+                const tocaAnuncio = posicionesCentrales.includes(numero + 1);
 
-                <li className="relative border-b border-[#3d5a22]/12 py-5 last:border-b-0 dark:border-lime-200/8">
-                  {/* Nudo de la pieza: hueco, para que la compuerta del año mande */}
-                  <span
-                    className="absolute -left-[calc(1.25rem+4px)] top-[1.9rem] h-1.5 w-1.5 rounded-full bg-[#eaf0dc] ring-2 ring-[#3d5a22]/40 sm:-left-[calc(2rem+4px)] dark:bg-[#151b0f] dark:ring-lime-200/30"
-                    aria-hidden="true"
-                  />
+                return (
+                  <React.Fragment key={`${indiceTramo}-${indiceFila}`}>
+                    <li className="relative border-b border-[#3d5a22]/12 py-5 last:border-b-0 dark:border-lime-200/8">
+                      {/* Nudo de la pieza: hueco, para que la compuerta del año mande */}
+                      <span
+                        className="absolute -left-[calc(1.25rem+4px)] top-[1.9rem] h-1.5 w-1.5 rounded-full bg-[#eaf0dc] ring-2 ring-[#3d5a22]/40 sm:-left-[calc(2rem+4px)] dark:bg-[#151b0f] dark:ring-lime-200/30"
+                        aria-hidden="true"
+                      />
 
-                  <a href={enlace(p)} className="group flex items-start gap-4">
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline gap-x-2.5">
-                        <span className="font-mono text-[10px] uppercase tracking-wide tabular-nums text-zinc-500">
-                          {fechaCorta(p.publishedAt)}
-                        </span>
-                        {suyos.length > 0 && (
-                          <Rotulo>{suyos.map((m) => m.nombre).join(' · ')}</Rotulo>
-                        )}
-                      </span>
-
-                      <h3 className="mt-1.5 font-serif-title text-lg font-bold leading-snug transition-colors group-hover:text-[#3d5a22] dark:group-hover:text-lime-400 sm:text-xl">
-                        {sinPrefijoMancomunidad(p.title)}
-                      </h3>
-
-                      {entradilla && (
-                        <p className="mt-1.5 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
-                          {entradilla}
-                        </p>
+                      {fila.forma === 'par' ? (
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-7">
+                          {fila.piezas.map((x) => (
+                            <Tarjeta key={x.id} p={x} pueblos={de(x)} href={enlace(x)} />
+                          ))}
+                        </div>
+                      ) : fila.forma === 'breve' ? (
+                        <div className="space-y-3.5">
+                          {fila.piezas.map((x) => (
+                            <Breve key={x.id} p={x} pueblos={de(x)} href={enlace(x)} />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-6">
+                          {fila.piezas.map((x) => {
+                            const comunes = { p: x, pueblos: de(x), href: enlace(x) };
+                            if (fila.forma === 'destacada') return <Destacada key={x.id} {...comunes} />;
+                            if (fila.forma === 'media') return <Media key={x.id} {...comunes} />;
+                            return <Compacta key={x.id} {...comunes} />;
+                          })}
+                        </div>
                       )}
-                    </span>
+                    </li>
 
-                    {/* La foto, pequeña y cuadrada, como en el bloque de portada */}
-                    {hayFoto(p.imageUrl) && (
-                      <span className="block shrink-0 overflow-hidden rounded-md bg-[#3d5a22]/10">
-                        <img
-                          src={p.imageUrl}
-                          alt=""
-                          loading="lazy"
-                          className="h-16 w-16 object-cover transition-transform duration-700 group-hover:scale-[1.06] sm:h-24 sm:w-32"
-                        />
-                      </span>
+                    {/*
+                      La publicidad central va DENTRO del cauce, como un tramo
+                      más. Sacarla fuera obligaría a cortar la acequia y volver
+                      a empezarla debajo, y el hilo partido en cinco trozos deja
+                      de leerse como un hilo.
+                    */}
+                    {tocaAnuncio && (
+                      <li className="py-6">
+                        <AdCentralUnidad indice={posicionesCentrales.indexOf(numero + 1)} />
+                      </li>
                     )}
-                  </a>
-                </li>
-              </React.Fragment>
-            );
-          })}
+                  </React.Fragment>
+                );
+              })}
+            </React.Fragment>
+          ))}
         </ol>
 
         <MostrarMas

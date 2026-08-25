@@ -40,9 +40,25 @@ export const REGLAS_PORTADA: Omit<ReglasColocacion, 'maximo'> = {
 
 /*
   Hubo unas reglas propias para el archivo de sección, cuando tenía su propia
-  rejilla. Ya no: la sección monta la misma maqueta que la portada, y con ella
-  su reparto de publicidad.
+  rejilla. Se retiraron cuando las secciones pasaron a montar la maqueta de la
+  portada, y vuelven ahora porque las secciones con cascada propia —Agricultura
+  la primera— no son ninguna de las dos cosas.
 */
+
+/**
+ * Cascada de una sección: filas de titular, más bajas que un bloque de portada.
+ *
+ * `minimoAntes` sube a tres porque aquí el lector viene de una apertura grande
+ * y de un índice de pueblos: metiéndole un anuncio en la primera fila del
+ * archivo, lo que interrumpe es justo el momento en que empieza a leer la
+ * lista. Y `cada: 3` porque una fila de la cascada mide un tercio que un bloque
+ * de portada: con la separación de allí, los anuncios saldrían encadenados.
+ */
+export const REGLAS_CASCADA: Omit<ReglasColocacion, 'maximo'> = {
+  minimoAntes: 3,
+  cada: 3,
+  minimoDespues: 2,
+};
 
 /**
  * Índices DESPUÉS de los cuales va un anuncio.
