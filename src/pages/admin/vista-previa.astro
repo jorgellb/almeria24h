@@ -1,0 +1,107 @@
+---
+import type { APIContext } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import { MainApp } from '../../components/MainApp';
+import Footer from '../../components/Footer.astro';
+import { getNews } from '../../lib/news';
+import { paraLaPortada } from '../../data/newsData';
+import { seccionesDePortada } from '../../lib/cms/portada';
+import { contenidoDestacados } from '../../lib/cms/destacadosServidor';
+import { leerAjustes } from '../../lib/cms/ajustes';
+import { armarMenu } from '../../lib/cms/menu';
+import { sesionDe } from '../../lib/adminAuth';
+import { estiloValido, definicionDe } from '../../lib/portadaEstilos';
+
+/**
+ * La portada de verdad, en el estilo que se le pida, sin aplicarlo.
+ *
+ * Existe porque el selector del panel enseña miniaturas, y una miniatura dice
+ * cómo se reparte el espacio pero no cómo le sienta el estilo a la portada de
+ * HOY: si el titular del día tiene once palabras y se parte en cuatro líneas
+ * dentro del cartel, o si la foto de apertura es vertical y en el mosaico sale
+ * recortada por el cuello. Eso sólo se ve con el contenido real delante.
+ *
+ * Es la MISMA página que index.astro —los mismos datos, el mismo MainApp, la
+ * misma maqueta— con una sola diferencia: el estilo viene de la barra de
+ * direcciones en vez de los ajustes. Esa igualdad es el punto entero: si la
+ * previsualización montara su propia versión de la portada, tarde o temprano
+ * enseñaría algo que la portada real ya no hace, y una previsualización que
+ * miente es peor que no tener ninguna.
+ *
+ * No se prerenderiza: se pinta en cada visita con lo último publicado. Cuesta
+ * poco porque `getNews` se memoiza un minuto y sólo lee el gestor propio.
+ */
+export const prerender = false;
+
+/*
+  Cerrada con sesión.
+
+  No porque el contenido sea secreto —es la portada, que es pública— sino
+  porque sin esto habría una segunda dirección que sirve la portada entera. Eso
+  es contenido duplicado para los buscadores y una copia del diario que nadie
+  vigila. El `noindex` de abajo tapa lo primero; esto tapa lo segundo.
+
+  Se redirige al panel en vez de responder 401: quien llega aquí es alguien de
+  la casa con la sesión caducada, y lo que necesita es la pantalla de entrada,
+  no un error en JSON.
+*/
+const sesion = await sesionDe(Astro as unknown as APIContext);
+if (typeof sesion === 'string') return Astro.redirect('/admin');
+
+/* Lo pedido, o el clásico si llega vacío o con un estilo que ya no existe. */
+const estilo = estiloValido(Astro.url.searchParams.get('estilo') ?? undefined);
+const ficha = definicionDe(estilo);
+
+const { articles } = await getNews();
+const [secciones, destacados, ajustes, menu] = await Promise.all([
+  seccionesDePortada(),
+  contenidoDestacados(),
+  leerAjustes(),
+  armarMenu(),
+]);
+
+/* El estilo lo manda la dirección; TODO lo demás sale de los ajustes, apertura
+   fijada incluida. Así lo que se ve es la portada real con una sola variable
+   cambiada, que es lo que se está decidiendo. */
+const esElPuesto = ajustes.portadaEstilo === estilo;
+---
+
+<Layout
+  title={`Vista previa · ${ficha.nombre} | Panel`}
+  description="Previsualización de la portada."
+>
+  <Fragment slot="head">
+    {/*
+      Que no se indexe bajo ningún concepto: es la portada servida desde otra
+      dirección, y para un buscador eso es el mismo diario dos veces.
+    */}
+    <meta name="robots" content="noindex, nofollow" />
+  </Fragment>
+
+  {/*
+    Aviso fijo arriba. La página es idéntica a la portada, así que sin él es
+    perfectamente posible creerse que el estilo ya está aplicado —y en vivo—.
+    Va en la propia página y no sólo en el panel porque la dirección se puede
+    abrir en una pestaña suelta, que es justo lo que hace quien quiere verla a
+    pantalla completa.
+  */}
+  <div
+    class="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-400 px-4 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-amber-950"
+  >
+    <span>Vista previa · estilo «{ficha.nombre}»</span>
+    <span class="font-normal normal-case tracking-normal opacity-80">
+      {esElPuesto ? 'Es el que está puesto ahora' : 'Todavía NO aplicado'}
+    </span>
+  </div>
+
+  <MainApp
+    menu={menu ?? undefined}
+    articles={articles.map(paraLaPortada)}
+    secciones={secciones}
+    destacados={destacados}
+    portadaSlug={ajustes.portadaSlug}
+    portadaEstilo={estilo}
+    client:load
+  />
+  <Footer />
+</Layout>

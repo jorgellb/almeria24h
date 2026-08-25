@@ -11,6 +11,8 @@
  * componente de cliente, ni siquiera para leer una constante.
  */
 
+import { ESTILO_POR_DEFECTO, esEstiloPortada } from '../portadaEstilos';
+
 export interface AjustesSitio {
   /** Alto del logo en la cabecera, en píxeles (escritorio). */
   logoAltoEscritorio: number;
@@ -25,6 +27,14 @@ export interface AjustesSitio {
    * Vacío significa automática: manda la más reciente.
    */
   portadaSlug: string;
+  /**
+   * Maqueta del bloque de apertura de la portada.
+   *
+   * Es cosmética pura: cambia cómo se pinta la apertura, nunca qué noticia
+   * abre —eso lo decide `portadaSlug`—. El catálogo vive en
+   * lib/portadaEstilos.ts.
+   */
+  portadaEstilo: string;
 
   /* Los datos de la casa, que salen en el pie de todas las páginas. Estaban
      escritos en el código, así que cambiar el nombre del director o la
@@ -62,6 +72,7 @@ export type AjusteNumerico = 'logoAltoEscritorio' | 'logoAltoMovil' | 'logoAltoP
 export type AjusteTexto =
   | 'aemetMunicipio'
   | 'portadaSlug'
+  | 'portadaEstilo'
   | 'director'
   | 'descripcionDiario'
   | 'radioFrecuencia'
@@ -116,6 +127,22 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
       const limpio = valor.trim();
       if (limpio === '') return '';
       return /^[a-z0-9-]{3,160}$/.test(limpio) ? limpio : null;
+    },
+  },
+
+  portadaEstilo: {
+    clave: 'portada_estilo',
+    porDefecto: ESTILO_POR_DEFECTO,
+    /*
+      Se comprueba contra el catálogo y no contra una expresión regular: así,
+      si un estilo se retira, lo que quedó guardado en la base deja de validar
+      y `leerAjustes` cae solo al clásico. Con una regla de forma —«letras
+      minúsculas»— un identificador retirado seguiría pasando y la portada se
+      quedaría sin apertura que pintar.
+    */
+    validar: (valor) => {
+      const limpio = valor.trim().toLowerCase();
+      return esEstiloPortada(limpio) ? limpio : null;
     },
   },
 

@@ -17,6 +17,8 @@ interface MainAppProps {
   destacados: ContenidoDestacados;
   /** Apertura fijada desde el panel. Vacío = la más reciente. */
   portadaSlug?: string;
+  /** Maqueta de la apertura, elegida en el panel. Vacío = el estilo clásico. */
+  portadaEstilo?: string;
   /** El menú principal, leído de la base. Sin él, la cabecera usa su respaldo. */
   menu?: EntradaDeMenu[];
 }
@@ -26,6 +28,7 @@ export const MainApp: React.FC<MainAppProps> = ({
   secciones,
   destacados,
   portadaSlug,
+  portadaEstilo,
   menu,
 }) => {
   // El teletipo es para la actualidad del día: lo que pertenece a una sección
@@ -62,6 +65,7 @@ export const MainApp: React.FC<MainAppProps> = ({
             secciones={secciones}
             destacados={destacados}
             portadaSlug={portadaSlug}
+            portadaEstilo={portadaEstilo}
             /* Siempre 'todas': el menú de secciones navega a /seccion/<slug>
                en vez de filtrar aquí dentro. */
             selectedCategory="todas"

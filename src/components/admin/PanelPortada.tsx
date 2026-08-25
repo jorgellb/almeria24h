@@ -1,9 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, Loader2, Search, Star, X } from 'lucide-react';
 import type { PiezaElegible } from '../../lib/cms/types';
+import { SelectorEstiloPortada } from './SelectorEstiloPortada';
+import { VistaPreviaPortada } from './VistaPreviaPortada';
+import { ESTILO_POR_DEFECTO, estiloValido, type EstiloPortada } from '../../lib/portadaEstilos';
 
 /**
- * Elección de la apertura de portada.
+ * La pestaña de Portada: el estilo del bloque de apertura y qué noticia abre.
+ *
+ * Las dos cosas viven juntas porque se deciden a la vez —al cerrar la portada—
+ * pero son independientes: el estilo es la maqueta y la apertura es el
+ * contenido. Cada una guarda por su cuenta y lleva su propio aviso de estado,
+ * para que cambiar de estilo no ponga un «Guardado» sobre el selector de
+ * noticia, que es donde el director estaría mirando.
  *
  * Por defecto abre la noticia más reciente. Aquí se puede fijar otra, y la
  * elegida deja de salir en cualquier otro sitio de la portada: ni en los
@@ -20,6 +29,15 @@ export const PanelPortada: React.FC = () => {
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
   const [mensaje, setMensaje] = useState<string | null>(null);
+
+  /* El estilo lleva su propio estado, no comparte el de la apertura. */
+  const [estilo, setEstilo] = useState<string>(ESTILO_POR_DEFECTO);
+  const [estadoEstilo, setEstadoEstilo] =
+    useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
+  const [mensajeEstilo, setMensajeEstilo] = useState<string | null>(null);
+  const [estiloEnCurso, setEstiloEnCurso] = useState<EstiloPortada | null>(null);
+  /* Por qué estilo abrir el visor. Null = cerrado. */
+  const [viendo, setViendo] = useState<EstiloPortada | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -43,6 +61,7 @@ export const PanelPortada: React.FC = () => {
       setNoticias(dNoticias.noticias.filter((n: { tipo?: string }) => n.tipo !== 'entrada'));
       setElegida(dAjustes.ajustes.portadaSlug ?? '');
       setGuardado(dAjustes.ajustes.portadaSlug ?? '');
+      setEstilo(dAjustes.ajustes.portadaEstilo ?? ESTILO_POR_DEFECTO);
     } catch (error) {
       setMensaje((error as Error).message);
       setEstado('error');
@@ -75,6 +94,43 @@ export const PanelPortada: React.FC = () => {
     setEstado('guardado');
   };
 
+  /**
+   * Guardar el estilo.
+   *
+   * Se pinta elegido ANTES de que conteste el servidor y se revierte si falla.
+   * Sin eso, el selector se quedaba muerto los dos segundos que tarda la
+   * llamada —que además lanza un despliegue— y daba la sensación de que la
+   * pulsación no había entrado, así que se pulsaba otra vez.
+   */
+  const guardarEstilo = async (nuevo: EstiloPortada) => {
+    if (nuevo === estilo) return;
+    const previo = estilo;
+
+    setEstilo(nuevo);
+    setEstiloEnCurso(nuevo);
+    setEstadoEstilo('guardando');
+    setMensajeEstilo(null);
+
+    try {
+      const r = await fetch('/api/admin/ajustes', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ portadaEstilo: nuevo }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? 'No se pudo guardar');
+
+      setEstilo(d.ajustes.portadaEstilo ?? previo);
+      setEstadoEstilo('guardado');
+    } catch (error) {
+      setEstilo(previo);
+      setMensajeEstilo((error as Error).message);
+      setEstadoEstilo('error');
+    } finally {
+      setEstiloEnCurso(null);
+    }
+  };
+
   const filtradas = useMemo(() => {
     if (!noticias) return [];
     const q = busqueda.trim().toLowerCase();
@@ -98,6 +154,26 @@ export const PanelPortada: React.FC = () => {
 
   return (
     <div className="max-w-4xl space-y-5">
+      <SelectorEstiloPortada
+        valor={estilo}
+        onElegir={guardarEstilo}
+        estado={estadoEstilo}
+        mensaje={mensajeEstilo}
+        guardando={estiloEnCurso}
+        onVer={setViendo}
+      />
+
+      {viendo && (
+        <VistaPreviaPortada
+          puesto={estiloValido(estilo)}
+          inicial={viendo}
+          onCerrar={() => setViendo(null)}
+          onAplicar={guardarEstilo}
+        />
+      )}
+
+      <hr className="border-zinc-200 dark:border-zinc-800" />
+
       <div>
         <h2 className="font-serif-title text-xl font-black">Apertura de portada</h2>
         <p className="mt-1 text-sm text-zinc-500">

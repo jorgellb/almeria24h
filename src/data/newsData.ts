@@ -99,6 +99,20 @@ export function paraLaPortada(a: Article): ArticuloEnPortada {
   };
 }
 
+/**
+ * Dirección de una pieza.
+ *
+ * Casi siempre es su ficha de noticia. Las entradas escritas en el panel traen
+ * la suya en `href`, porque viven en /entrada/<slug> y no en /noticia/<slug>.
+ *
+ * Vive aquí, junto al tipo, y no en el componente que la usaba: desde que la
+ * apertura tiene siete maquetas, la necesitan tres módulos distintos, y la
+ * alternativa era copiarla o que unos importaran de otros en círculo.
+ */
+export function rutaDe(a: Pick<ArticuloEnPortada, 'href' | 'slug'>): string {
+  return a.href ?? `/noticia/${a.slug}`;
+}
+
 export interface CategoryDefinition {
   id: CategoryId | 'todas';
   label: string;

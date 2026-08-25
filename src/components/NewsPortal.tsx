@@ -1,14 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 // CATEGORIES y RADIO_STATION_INFO ya no se usan aquí: el mapa de etiquetas
 // estaba muerto y la caja de radio del lateral se ha retirado.
-import type { ArticuloEnPortada } from '../data/newsData';
-import { Clock, Plus } from 'lucide-react';
+import { rutaDe, type ArticuloEnPortada } from '../data/newsData';
+import { Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
 import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
+import { PortadaApertura } from './PortadaApertura';
+import { TodasLasNoticias } from './TodasLasNoticias';
+import { estiloValido } from '../lib/portadaEstilos';
 import { TresTarjetas } from './TresTarjetas';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
@@ -27,6 +30,15 @@ interface NewsPortalProps {
   destacados: ContenidoDestacados;
   /** Slug de la apertura fijada en el panel. Vacío = la más reciente. */
   portadaSlug?: string;
+  /**
+   * Maqueta del bloque de apertura, elegida en el panel.
+   *
+   * Sólo se atiende en portada: en el archivo de una sección la apertura es
+   * otra cosa —la pieza más reciente de esa categoría— y aplicarle el estilo
+   * del director cambiaría treinta y nueve páginas por un ajuste pensado para
+   * una. Si llega vacío o con un estilo retirado, manda el clásico.
+   */
+  portadaEstilo?: string;
   selectedCategory: string;
   /**
    * `portada` monta el diario entero —apertura, bloques de sección y bandas
@@ -75,16 +87,6 @@ function esDeBloqueDestacado(article: ArticuloEnPortada): boolean {
   return SLUGS_DESTACADOS.has(article.category) || Boolean(article.isOpinion);
 }
 
-/**
- * Dirección de una pieza.
- *
- * Casi siempre es su ficha de noticia. Las entradas escritas en el panel, que
- * en los archivos de sección se mezclan con las ingeridas, traen la suya.
- */
-function rutaDe(article: ArticuloEnPortada): string {
-  return article.href ?? `/noticia/${article.slug}`;
-}
-
 /** Noticia ingerida con la misma forma que una entrada propia. */
 function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
   return {
@@ -120,18 +122,17 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   secciones,
   destacados,
   portadaSlug,
+  portadaEstilo,
   selectedCategory,
   modo = 'portada',
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   /*
-    En portada, «ver más» despliega de una vez todo lo que queda por enseñar,
-    en orden de fecha. Antes iba sumando cuatro piezas a cada bloque de
-    sección, y con eso una noticia de hace tres días podía no aparecer nunca
-    si su sección tenía poco movimiento: quedaba enterrada sin manera de
-    llegar a ella desde la portada.
+    Aquí había un `mostrarTodas` que destapaba la portada entera de un golpe.
+    Lo ha sustituido el contador por tramos que vive dentro de
+    TodasLasNoticias: es estado de ese bloque y de nadie más, y subirlo hasta
+    aquí obligaba a la portada a rerenderizarse entera en cada pulsación.
   */
-  const [mostrarTodas, setMostrarTodas] = useState(false);
 
   /*
     Aquí hubo además un filtro por texto sobre lo que la portada tuviera
@@ -150,9 +151,16 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     [articles, selectedCategory]
   );
 
+  /*
+    Al cambiar de sección se vuelve a la primera tanda: dejar el contador
+    arriba haría que una sección con tres piezas apareciera «ya desplegada».
+
+    Aquí también se reiniciaba `mostrarTodas`. Ya no hace falta: el bloque de
+    cierre sólo existe en portada —donde `selectedCategory` es siempre
+    'todas'— así que este efecto nunca llegaba a afectarle.
+  */
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-    setMostrarTodas(false);
   }, [selectedCategory]);
 
   const isFrontPage = modo === 'portada' && selectedCategory === 'todas';
@@ -411,11 +419,9 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   }, [articles, isFrontPage, lead, support, sections, bandasDestacadas]);
 
-  /*
-    Queda material por mostrar si sobra alguna noticia sin colocar, o —al
-    filtrar— si la parrilla no ha llegado al final.
-  */
-  const hasMore = isFrontPage ? restantes.length > 0 : rest.length > visibleCount;
+  /* Sólo lo usa la parrilla filtrada: en portada, el botón y su cuenta son
+     asunto del bloque de cierre, que sabe cuántas lleva destapadas. */
+  const hasMore = rest.length > visibleCount;
 
   if (filteredArticles.length === 0) {
     return (
@@ -429,74 +435,22 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   return (
     <main className="max-w-7xl mx-auto px-4 py-5 md:py-6">
       {/*
-        Apertura + columna de apoyo, ya a todo el ancho.
+        LA APERTURA, en la maqueta que diga el panel.
 
-        Se reparte a mitades. Dar más ancho a la apertura era lo primero que
-        salía, pero con 8 de 12 columnas la foto crecía hasta 390px de alto y
-        el bloque se comía la primera pantalla entero. A mitades caben seis
-        titulares más al lado, que es mejor portada.
+        Aquí vivían las cien líneas de la apertura clásica escritas a mano. Se
+        han mudado a PortadaApertura.tsx, que las guarda como estilo «clasico»
+        junto a las otras seis. El clásico se pinta exactamente igual que
+        antes: la mudanza no cambió ni una clase.
       */}
-      <div className="grid grid-cols-1 md:grid-cols-12 md:gap-7 pb-6 border-b-2 border-zinc-900 dark:border-zinc-100">
-        {lead && (
-          <a href={rutaDe(lead)} className="md:col-span-6 group block">
-            <Eyebrow label={lead.categoryLabel} timeAgo={lead.timeAgo} />
-
-            <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-[2.6rem] font-black leading-[1.1] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-              {lead.title}
-            </h2>
-
-            <div className="relative mt-3 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 aspect-16/9">
-              <img
-                src={lead.imageUrl}
-                alt=""
-                loading="eager"
-                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
-              />
-              {lead.category === SLUG_MANCOMUNIDAD && (
-                <SelloMancomunidad className="absolute left-3 bottom-3 shadow-lg" />
-              )}
-            </div>
-
-            {/* En móvil la entradilla se oculta: se come media pantalla. */}
-            <p className="hidden sm:block mt-3 font-news-body text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
-              {lead.subtitle}
-            </p>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
-              <span>
-                Por <strong className="text-zinc-900 dark:text-zinc-100">{lead.author}</strong>
-              </span>
-              {/*
-                Ya no es un enlace dentro de otro —el HTML no lo admite y el
-                navegador rompía la tarjeta—, sino el rótulo de la propia
-                tarjeta, que entera es el enlace.
-              */}
-              <span className="font-semibold text-brand-600 dark:text-brand-500 group-hover:underline">
-                Ver noticia completa
-              </span>
-            </div>
-          </a>
-        )}
-
-        {support.length > 0 && (
-          <div className="md:col-span-6 mt-6 md:mt-0 md:pl-7 md:border-l border-zinc-200 dark:border-zinc-800">
-            {/*
-              Una sola columna, no dos. Repartidos en dos columnas quedaban
-              unos 144px de texto por titular —dieciocho caracteres por
-              línea— y todos salían cortados a media palabra. En una columna
-              hay 400px y se leen enteros; seis piezas alcanzan justo el alto
-              de la apertura.
-            */}
-            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
-              {support.map((article) => (
-                <li key={article.id} className="py-3 first:md:pt-0">
-                  <CompactItem article={article} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      {lead && (
+        <PortadaApertura
+          lead={lead}
+          support={support}
+          /* El estilo es cosa de la portada. En el archivo de una sección se
+             fuerza el clásico, que es la maqueta que esa página espera. */
+          estilo={estiloValido(isFrontPage ? portadaEstilo : undefined)}
+        />
+      )}
 
       {/* Primer anuncio en móvil: justo tras la apertura. */}
       <AdInline slot={nextAd()} />
@@ -567,38 +521,34 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       )}
 
       {/*
-        Todo lo que quedaba, en orden de fecha. Se despliega de una vez: es la
-        red de seguridad que garantiza que ninguna noticia publicada quede
-        inalcanzable desde la portada.
+        EL CIERRE: todo lo que quedaba, por tramos y cambiando de forma.
+
+        Sigue siendo la red de seguridad que garantiza que ninguna noticia
+        publicada quede inalcanzable desde la portada. Lo que cambia es cómo
+        se llega a ella: antes un botón la soltaba entera de golpe, y ahora se
+        destapa de doce en doce con ritmos que se alternan. La garantía se
+        mantiene —pulsando se acaba llegando al final— y de paso el navegador
+        deja de pedir setenta imágenes a la vez.
       */}
-      {isFrontPage && mostrarTodas && restantes.length > 0 && (
-        <section className="mt-9">
-          <SectionTitle title="Todas las noticias" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
-            {restantes.map((article, index) => (
-              <React.Fragment key={article.id}>
-                <ThumbCard article={article} />
-                {index % 4 === 3 && <AdInline slot={nextAd()} />}
-              </React.Fragment>
-            ))}
-          </div>
-        </section>
+      {isFrontPage && (
+        <TodasLasNoticias piezas={restantes} siguienteAnuncio={() => <AdInline slot={nextAd()} />} />
       )}
 
-      {hasMore && !(isFrontPage && mostrarTodas) && (
+      {/*
+        El botón de la parrilla filtrada, que es otro caso: ahí no hay tramos
+        con ritmo, sino una rejilla simple que va creciendo de doce en doce.
+        En portada no se pinta porque «Todas las noticias» trae el suyo.
+      */}
+      {!isFrontPage && hasMore && (
         <div className="mt-8 flex justify-center">
           <button
-            onClick={() =>
-              isFrontPage
-                ? setMostrarTodas(true)
-                : setVisibleCount((prev) => prev + PAGE_SIZE)
-            }
+            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 text-sm font-bold uppercase tracking-wide hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-900 transition-colors"
           >
             <Plus className="w-4 h-4" />
             Ver más noticias
             <span className="font-mono text-xs text-zinc-400">
-              ({isFrontPage ? restantes.length : rest.length - visibleCount})
+              ({rest.length - visibleCount})
             </span>
           </button>
         </div>
@@ -615,34 +565,6 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     </main>
   );
 };
-
-/** Titular con miniatura al lado: el patrón denso de las apps de diario. */
-const CompactItem: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
-  <a href={rutaDe(article)} className="group flex gap-3">
-    <div className="flex-1 min-w-0">
-      <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
-        {article.categoryLabel}
-      </span>
-      <h3 className="mt-0.5 font-serif-title text-[17px] font-bold leading-snug line-clamp-4 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-        {article.title}
-      </h3>
-      <span className="mt-1 block text-[11px] font-mono uppercase text-zinc-500">
-        {article.timeAgo}
-      </span>
-    </div>
-    <div className="relative w-20 h-16 shrink-0 overflow-hidden rounded bg-zinc-100 dark:bg-zinc-900">
-      <img
-        src={article.imageUrl}
-        alt=""
-        loading="lazy"
-        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-      />
-      {article.category === SLUG_MANCOMUNIDAD && (
-        <SelloMancomunidad variante="icono" className="absolute left-1 bottom-1 shadow" />
-      )}
-    </div>
-  </a>
-);
 
 /** Pieza de bloque de sección: foto pequeña arriba y titular. Sin entradilla. */
 const ThumbCard: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
@@ -670,18 +592,6 @@ const ThumbCard: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
       <span className="group-hover:text-brand-600 group-hover:underline">Leer</span>
     </div>
   </a>
-);
-
-const Eyebrow: React.FC<{ label: string; timeAgo: string }> = ({ label, timeAgo }) => (
-  <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
-
-    <span className="text-brand-600 dark:text-brand-500">{label}</span>
-    <span className="text-zinc-300 dark:text-zinc-700">·</span>
-    <span className="flex items-center gap-1 font-medium text-zinc-500 normal-case tracking-normal">
-      <Clock className="w-3 h-3" />
-      {timeAgo}
-    </span>
-  </div>
 );
 
 const SectionTitle: React.FC<{ title: string; note?: string; href?: string }> = ({

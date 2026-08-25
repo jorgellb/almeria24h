@@ -13,7 +13,7 @@ export const prerender = false;
  * la razón social, el NIF, el domicilio, los tamaños del logo— son datos de la
  * empresa editora y de la identidad del medio: eso lo firma quien administra.
  */
-const DE_REDACCION = new Set<keyof AjustesSitio>(['portadaSlug']);
+const DE_REDACCION = new Set<keyof AjustesSitio>(['portadaSlug', 'portadaEstilo']);
 
 function json(cuerpo: unknown, status = 200) {
   return new Response(JSON.stringify(cuerpo), {
@@ -70,6 +70,17 @@ export const PUT: APIRoute = async (context) => {
       await pedirReconstruccion(
         ajustes.portadaSlug ? `apertura fijada en «${ajustes.portadaSlug}»` : 'apertura automática'
       );
+    }
+
+    /*
+      El estilo de la apertura también: la maqueta se elige al armar la
+      portada, que es estática. Va en su propio `if` y no unido al anterior
+      porque son dos cambios independientes —se puede cambiar el estilo sin
+      tocar la apertura— y el motivo que se registra debe decir cuál de los
+      dos ha sido.
+    */
+    if (ajustes.portadaEstilo !== previos.portadaEstilo) {
+      await pedirReconstruccion(`estilo de portada «${ajustes.portadaEstilo}»`);
     }
 
     return json({ ajustes });
