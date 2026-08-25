@@ -30,6 +30,12 @@ try {
 /* DIRECTOR sigue en `data/legal.ts` porque las páginas legales lo citan como
    dato registral; aquí manda el del panel si lo hay. */
 const director = ajustes.director || DIRECTOR;
+
+/* El correo y el teléfono salen del panel y pueden estar vacíos: cada uno se
+   pinta sólo si lo hay. Un pie con un `mailto:` a ninguna parte es peor que un
+   pie sin correo. */
+const correo = ajustes.contactoEmail;
+const telefono = ajustes.contactoTelefono;
 ---
 
 <footer class="bg-zinc-950 text-zinc-300 border-t-4 border-brand-600 font-sans mt-16 pt-12 pb-28">
@@ -110,29 +116,94 @@ const director = ajustes.director || DIRECTOR;
         </ul>
       </div>
 
-      <div class="space-y-3">
+      {/*
+        La columna de contacto atiende ahora a los DOS que llegan, no a uno.
+
+        Decía sólo «¿tienes una noticia o quieres participar en la radio?», o
+        sea que se dirigía al lector y nada más. Este pie sale en TODAS las
+        páginas del diario —es el espacio más visto que tiene la casa— y un
+        medio que se financia con publicidad no puede permitirse que ahí no
+        haya una puerta para quien quiere contratar. La de anunciarse va
+        primero y con fondo propio; la de redacción, debajo y sin adornos.
+
+        Y salen el correo y el teléfono, que antes no estaban en ninguna parte
+        del pie. Es literalmente lo que se busca cuando uno baja hasta aquí.
+      */}
+      <div class="space-y-4">
         <h2 class="text-sm font-extrabold uppercase tracking-widest text-white border-b border-zinc-800 pb-2">
-          Escúchanos y escríbenos
+          Contacto
         </h2>
-        <p class="text-sm text-zinc-400">
-          ¿Tienes una noticia o quieres participar en la radio en directo?
-        </p>
+
+        {(correo || telefono) && (
+          <ul class="space-y-2">
+            {correo && (
+              <li>
+                <a
+                  href={`mailto:${correo}`}
+                  class="group inline-flex items-center gap-2.5 text-sm text-zinc-300 hover:text-white transition-colors"
+                >
+                  <svg viewBox="0 0 20 20" class="w-4 h-4 shrink-0 text-zinc-500 group-hover:text-brand-500 transition-colors" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <rect x="2" y="4" width="16" height="12" rx="2" />
+                    <path d="m2.5 5.5 7.5 5.5 7.5-5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span class="font-mono text-[13px] break-all">{correo}</span>
+                </a>
+              </li>
+            )}
+            {telefono && (
+              <li>
+                <a
+                  href={`tel:${telefono.replace(/[^+0-9]/g, '')}`}
+                  class="group inline-flex items-center gap-2.5 text-sm text-zinc-300 hover:text-white transition-colors"
+                >
+                  <svg viewBox="0 0 20 20" class="w-4 h-4 shrink-0 text-zinc-500 group-hover:text-brand-500 transition-colors" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M6 2.5 8 6 6.3 7.7a10 10 0 0 0 4 4L12 10l3.5 2v3a1.5 1.5 0 0 1-1.7 1.5A13.5 13.5 0 0 1 2.5 4.2 1.5 1.5 0 0 1 4 2.5Z" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span class="font-mono text-[13px]">{telefono}</span>
+                </a>
+              </li>
+            )}
+          </ul>
+        )}
+
+        {/* La puerta comercial. Es la única pieza del pie con fondo propio:
+            en una columna de enlaces todos iguales, lo que no destaca no se
+            pulsa. */}
         <a
-          href={CONTACT_PATH}
-          class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm px-4 py-2.5 rounded-lg transition-colors"
+          href="/contacto#servicios"
+          class="group block rounded-xl border border-brand-600/40 bg-brand-600/10 p-3.5 transition-colors hover:border-brand-600 hover:bg-brand-600/20"
         >
-          Contactar
+          <span class="block text-[15px] font-extrabold text-white">
+            ¿Quieres anunciarte?
+          </span>
+          <span class="mt-0.5 block text-[13px] leading-snug text-zinc-400">
+            Publicidad en el diario, en la radio y contenido de marca.
+          </span>
+          <span class="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-brand-500">
+            Ver formatos
+            <svg viewBox="0 0 12 12" class="w-3 h-3 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
         </a>
-        <p>
-          <a
-            href={DIRECT_STREAM_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-sm text-zinc-400 hover:text-brand-500 transition-colors"
-          >
-            Abrir la emisión en una pestaña nueva
-          </a>
-        </p>
+
+        <ul class="space-y-2 text-sm">
+          <li>
+            <a href={CONTACT_PATH} class="text-zinc-300 hover:text-brand-500 transition-colors font-semibold">
+              Tengo una noticia
+            </a>
+          </li>
+          <li>
+            <a
+              href={DIRECT_STREAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-zinc-400 hover:text-brand-500 transition-colors"
+            >
+              Abrir la emisión en una pestaña
+            </a>
+          </li>
+        </ul>
       </div>
 
     </div>
