@@ -108,8 +108,34 @@ const PieApertura: React.FC<{ article: ArticuloEnPortada; claro?: boolean }> = (
   </div>
 );
 
-/** Titular de apoyo con miniatura al lado: el patrón denso del clásico. */
-const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
+/**
+ * Titular de apoyo con miniatura al lado: el patrón denso del clásico.
+ *
+ * La miniatura viene en tres tallas porque los dos estilos que usan esta pieza
+ * tienen problemas distintos, y no es un capricho de tamaños:
+ *
+ *   · El CLÁSICO reparte a mitades y la columna de apoyos acababa más corta
+ *     que la apertura, dejando un hueco en blanco debajo que no pintaba nada.
+ *     Con la miniatura más alta, las seis filas crecen lo justo para que las
+ *     dos columnas terminen a la par.
+ *   · La REVISTA sólo lleva cuatro apoyos y mucho aire alrededor: ahí la
+ *     miniatura pequeña se veía mezquina al lado de la foto grande.
+ *
+ * La talla va como propiedad y no con clases sueltas en cada sitio para que el
+ * tamaño de la foto y el del hueco no puedan separarse: son la misma decisión.
+ */
+type TallaApoyo = 'normal' | 'media' | 'grande';
+
+const MINIATURA: Record<TallaApoyo, string> = {
+  normal: 'w-20 h-16',
+  media: 'w-24 h-[4.75rem]',
+  grande: 'w-28 h-[5.25rem]',
+};
+
+const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada; talla?: TallaApoyo }> = ({
+  article,
+  talla = 'normal',
+}) => (
   <a href={rutaDe(article)} className="group flex gap-3">
     <div className="flex-1 min-w-0">
       <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
@@ -122,7 +148,9 @@ const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada }> = ({ article }) =>
         {article.timeAgo}
       </span>
     </div>
-    <div className="relative w-20 h-16 shrink-0 overflow-hidden rounded bg-zinc-100 dark:bg-zinc-900">
+    <div
+      className={`relative ${MINIATURA[talla]} shrink-0 overflow-hidden rounded bg-zinc-100 dark:bg-zinc-900`}
+    >
       <img
         src={article.imageUrl}
         alt=""
@@ -193,6 +221,18 @@ const ApoyoTexto: React.FC<{ article: ArticuloEnPortada; numero?: number }> = ({
 /** El filete grueso que cierra la apertura, común a las siete maquetas. */
 const CIERRE = 'pb-6 border-b-2 border-zinc-900 dark:border-zinc-100';
 
+/**
+ * Lo que tarda la cinta en pasar UNA pieza, en segundos.
+ *
+ * La duración total se multiplica por cuántas hay para que la velocidad no
+ * dependa del número de titulares: con un tiempo fijo para toda la vuelta, seis
+ * piezas irían al doble de rápido que tres y unos días se leería y otros no.
+ *
+ * Siete segundos por pieza es ritmo de lectura, no de escaparate: hay que poder
+ * leer un titular entero antes de que se vaya.
+ */
+const SEGUNDOS_POR_PIEZA = 7;
+
 /* ── 0 · Clásico ────────────────────────────────────────────────────────── */
 
 /**
@@ -222,11 +262,19 @@ const Clasico: React.FC<Props> = ({ lead, support }) => (
     </a>
 
     {support.length > 0 && (
-      <div className="md:col-span-6 mt-6 md:mt-0 md:pl-7 md:border-l border-zinc-200 dark:border-zinc-800">
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
+      <div className="md:col-span-6 mt-6 md:mt-0 md:pl-7 md:border-l border-zinc-200 dark:border-zinc-800 flex flex-col">
+        {/*
+          Las seis filas reparten el alto disponible en vez de amontonarse
+          arriba: `justify-between` sobre el alto completo de la columna. Con
+          las filas pegadas y una miniatura pequeña, la columna terminaba antes
+          que la apertura de al lado y quedaba un hueco en blanco debajo que
+          hacía parecer que faltaba algo. Ahora las dos columnas cierran a la
+          misma altura, que es lo que se espera de una portada a mitades.
+        */}
+        <ul className="flex flex-1 flex-col justify-between divide-y divide-zinc-200 dark:divide-zinc-800 border-t md:border-t-0 border-zinc-200 dark:border-zinc-800">
           {support.map((a) => (
-            <li key={a.id} className="py-3 first:md:pt-0">
-              <ApoyoCompacto article={a} />
+            <li key={a.id} className="py-3 first:md:pt-0 last:pb-0">
+              <ApoyoCompacto article={a} talla="grande" />
             </li>
           ))}
         </ul>
@@ -251,7 +299,14 @@ const Clasico: React.FC<Props> = ({ lead, support }) => (
 const Cartel: React.FC<Props> = ({ lead, support }) => (
   <div className={CIERRE}>
     <a href={rutaDe(lead)} className="group block relative overflow-hidden rounded-xl">
-      <div className="relative aspect-4/3 sm:aspect-21/9 max-h-[560px] bg-zinc-900">
+      {/*
+        16/9 y no 21/9: el panorámico dejaba una franja tan baja que el titular
+        a cuerpo 60 se comía la foto entera y no quedaba imagen que mirar, que
+        es justo lo contrario de lo que un cartel debe hacer. El tope en alto
+        sigue puesto para que una foto vertical no empuje el resto del diario
+        fuera de la primera pantalla.
+      */}
+      <div className="relative aspect-4/3 sm:aspect-16/9 max-h-[680px] bg-zinc-900">
         <img
           src={lead.imageUrl}
           alt=""
@@ -366,6 +421,10 @@ const Mosaico: React.FC<Props> = ({ lead, support }) => (
  * La entradilla se ve también en móvil, al revés que en el clásico: aquí es
  * parte del bloque de texto que sostiene la apertura, no un añadido bajo la
  * foto.
+ *
+ * El orden es titular, entradilla y foto panorámica a todo el ancho. La foto
+ * estuvo de medio lado y quedaba pequeña y sin papel; abajo y entera tiene
+ * presencia sin discutirle el sitio al titular, que es quien manda aquí.
  */
 const Tipografico: React.FC<Props> = ({ lead, support }) => (
   <div className={CIERRE}>
@@ -375,16 +434,33 @@ const Tipografico: React.FC<Props> = ({ lead, support }) => (
         {lead.title}
       </h2>
 
-      <div className="mt-5 grid grid-cols-1 sm:grid-cols-12 sm:gap-6 items-start">
-        <p className="sm:col-span-7 font-news-body text-lg sm:text-xl text-zinc-600 dark:text-zinc-300 leading-relaxed">
-          {lead.subtitle}
-        </p>
-        <FotoApertura
-          article={lead}
-          className="sm:col-span-5 mt-4 sm:mt-0 rounded-lg aspect-16/10"
-          selloAbajo="left-2 bottom-2"
-        />
-      </div>
+      {/*
+        La entradilla a una medida cómoda de leer y no a todo el ancho. Con
+        1280px de línea, el ojo pierde el renglón al volver: sesenta o setenta
+        caracteres es lo que aguanta una línea de texto corrido, y por eso los
+        periódicos llevan columnas.
+      */}
+      <p className="mt-5 max-w-3xl font-news-body text-lg sm:text-xl text-zinc-600 dark:text-zinc-300 leading-relaxed">
+        {lead.subtitle}
+      </p>
+
+      {/*
+        Y LA FOTO, entera y a todo el ancho, en banda panorámica.
+
+        Antes iba de medio lado, a cinco de doce columnas, compitiendo con la
+        entradilla por el mismo renglón: salía pequeña, recortada y sin llegar
+        a ser ni ilustración ni protagonista. Debajo y a todo el ancho tiene
+        peso propio sin quitárselo al titular, que es lo que este estilo tiene
+        que seguir haciendo mandar.
+
+        21/9 —y no 16/9— porque a 1280px de ancho una banda 16/9 mide 720 de
+        alto y se lleva la primera pantalla entera. El panorámico da presencia
+        sin sepultar lo que viene después.
+      */}
+      <FotoApertura
+        article={lead}
+        className="mt-6 rounded-xl aspect-16/10 sm:aspect-21/9 max-h-[520px]"
+      />
 
       <PieApertura article={lead} />
     </a>
@@ -441,7 +517,7 @@ const Revista: React.FC<Props> = ({ lead, support }) => (
             key={a.id}
             className="sm:odd:pr-10 sm:odd:border-r border-zinc-200 dark:border-zinc-800"
           >
-            <ApoyoCompacto article={a} />
+            <ApoyoCompacto article={a} talla="media" />
           </div>
         ))}
       </div>
@@ -484,11 +560,37 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
     </a>
 
     {support.length > 0 && (
-      <div className="mt-6 -mx-4 px-4 overflow-x-auto snap-x snap-mandatory">
-        <div className="flex gap-5 pb-2">
-          {support.map((a) => (
-            <div key={a.id} className="snap-start shrink-0 w-56 sm:w-64">
-              <ApoyoTarjeta article={a} />
+      /*
+        La tira se mueve sola, como la marquesina de anunciantes del carril
+        central: se reutiliza esa misma pieza (`.marquesina`, en global.css) en
+        vez de escribir otra. Ya trae resuelto lo que cuesta:
+
+          · El bucle sin costura. La lista va DUPLICADA y la pista se desplaza
+            hasta el -50%, momento en que la segunda copia ocupa exactamente el
+            sitio de la primera. Sin el duplicado, al reiniciarse pega un salto.
+          · Se para al pasar el ratón. Es imprescindible aquí y no en los
+            anuncios: esto son titulares, y un titular que se escapa mientras
+            lo lees o vas a pulsarlo es una tira que estorba en vez de ayudar.
+          · Con movimiento reducido no se anima: queda como tira que se arrastra
+            a mano, que es como estaba antes y sigue llegando a las seis piezas.
+
+        La copia repetida va `aria-hidden`: para quien navega con lector de
+        pantalla los titulares son seis, no doce.
+      */
+      <div
+        className={`mt-6 ${support.length > 1 ? 'marquesina' : 'marquesina marquesina--quieta'}`}
+      >
+        <div
+          className="marquesina__pista"
+          style={{ ['--marquesina-duracion' as string]: `${SEGUNDOS_POR_PIEZA * support.length}s` }}
+        >
+          {[0, 1].map((copia) => (
+            <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1}>
+              {support.map((a) => (
+                <div key={`${copia}-${a.id}`} className="shrink-0 w-56 sm:w-64">
+                  <ApoyoTarjeta article={a} />
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -529,11 +631,16 @@ const Contraste: React.FC<Props> = ({ lead, support }) => (
         </div>
 
         <div className="md:col-span-6 lg:col-span-5 order-1 md:order-2 relative min-h-[240px] md:min-h-[380px]">
+          {/* Sin animación al pasar el ratón, a diferencia del resto de
+              estilos. Este panel ya llama la atención por sí solo —es una
+              mancha oscura que corta la página— y encima de eso una foto que
+              se mueve era demasiado ruido en el sitio donde el lector está
+              intentando leer el titular del día. */}
           <img
             src={lead.imageUrl}
             alt=""
             loading="eager"
-            className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-700"
+            className="absolute inset-0 w-full h-full object-cover"
           />
           {/* Sólo en escritorio: funde la foto con el panel por su borde
               izquierdo. En móvil la foto va arriba y el degradado lateral
