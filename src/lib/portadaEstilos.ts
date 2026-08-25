@@ -137,3 +137,63 @@ export function estiloValido(valor: string | undefined): EstiloPortada {
 export function definicionDe(id: EstiloPortada): DefinicionEstilo {
   return ESTILOS_PORTADA.find((e) => e.id === id) ?? ESTILOS_PORTADA[0];
 }
+
+/* ── El color del estilo «Contraste» ────────────────────────────────────── */
+
+/** El negro de siempre: zinc-950, el mismo del tema oscuro del diario. */
+export const COLOR_CONTRASTE_POR_DEFECTO = '#09090b';
+
+/**
+ * Colores propuestos en el panel.
+ *
+ * No es una lista cerrada —se puede escribir cualquiera— pero sí la que evita
+ * el error más probable: elegir un color a ojo en la rueda y acabar con un
+ * fondo que pelea con el rojo de la marca o que deja el diario con aire de
+ * folleto. Todos éstos son oscuros y sobrios, que es lo que este estilo pide.
+ */
+export const COLORES_CONTRASTE: Array<{ hex: string; nombre: string }> = [
+  { hex: '#09090b', nombre: 'Negro' },
+  { hex: '#1c1917', nombre: 'Tierra' },
+  { hex: '#0c1a2b', nombre: 'Azul noche' },
+  { hex: '#14251c', nombre: 'Verde bosque' },
+  { hex: '#2a1215', nombre: 'Granate' },
+  { hex: '#1e1b3a', nombre: 'Berenjena' },
+];
+
+/** ¿Es un color en forma `#rrggbb`? */
+export function esColorValido(valor: string): boolean {
+  return /^#[0-9a-f]{6}$/i.test(valor.trim());
+}
+
+/** El color guardado, o el negro de siempre si lo guardado no sirve. */
+export function colorValido(valor: string | undefined): string {
+  return valor && esColorValido(valor) ? valor.trim().toLowerCase() : COLOR_CONTRASTE_POR_DEFECTO;
+}
+
+/**
+ * ¿Hace falta escribir en oscuro sobre este fondo?
+ *
+ * El estilo «Contraste» nació con el panel negro y el texto blanco escrito a
+ * mano. Desde que el color lo elige el director, ese blanco es una bomba de
+ * relojería: basta con que alguien elija un beige o un amarillo para que el
+ * titular del día quede ilegible en la portada, y desde el panel —donde la
+ * miniatura es un dibujo— no se vería venir.
+ *
+ * Se calcula la luminancia relativa que define la WCAG: se deshace la curva
+ * de sRGB y se pesa cada canal según lo que aporta a la sensación de brillo
+ * —el verde mucho, el azul poco—. Un simple promedio de R, G y B daría por
+ * oscuro un azul saturado que en realidad admite texto blanco de sobra.
+ *
+ * El umbral en 0,19 sale del contraste mínimo de 4,5:1 que exige la norma para
+ * texto corriente: por encima de ahí, el blanco sobre ese fondo se queda corto
+ * y hay que pasar a tinta oscura.
+ */
+export function pideTextoOscuro(hex: string): boolean {
+  const limpio = colorValido(hex).slice(1);
+  const canal = (desde: number) => {
+    const v = parseInt(limpio.slice(desde, desde + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const luminancia = 0.2126 * canal(0) + 0.7152 * canal(2) + 0.0722 * canal(4);
+  return luminancia > 0.19;
+}

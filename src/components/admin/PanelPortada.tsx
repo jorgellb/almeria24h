@@ -6,7 +6,13 @@ import { VistaPreviaPortada } from './VistaPreviaPortada';
 /* Sólo el tipo: `import type` se borra al compilar, así que el módulo del
    servidor —que lee variables de entorno— no viaja al navegador. */
 import type { ResultadoDespliegue } from '../../lib/cms/reconstruir';
-import { ESTILO_POR_DEFECTO, estiloValido, type EstiloPortada } from '../../lib/portadaEstilos';
+import {
+  COLOR_CONTRASTE_POR_DEFECTO,
+  ESTILO_POR_DEFECTO,
+  colorValido,
+  estiloValido,
+  type EstiloPortada,
+} from '../../lib/portadaEstilos';
 
 /**
  * La pestaña de Portada: el estilo del bloque de apertura y qué noticia abre.
@@ -39,6 +45,7 @@ export const PanelPortada: React.FC = () => {
     useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
   const [mensajeEstilo, setMensajeEstilo] = useState<string | null>(null);
   const [estiloEnCurso, setEstiloEnCurso] = useState<EstiloPortada | null>(null);
+  const [color, setColor] = useState<string>(COLOR_CONTRASTE_POR_DEFECTO);
   /* Por qué estilo abrir el visor. Null = cerrado. */
   const [viendo, setViendo] = useState<EstiloPortada | null>(null);
   /* Qué ha pasado con el último despliegue pedido. Lo comparten las dos
@@ -69,6 +76,7 @@ export const PanelPortada: React.FC = () => {
       setElegida(dAjustes.ajustes.portadaSlug ?? '');
       setGuardado(dAjustes.ajustes.portadaSlug ?? '');
       setEstilo(dAjustes.ajustes.portadaEstilo ?? ESTILO_POR_DEFECTO);
+      setColor(colorValido(dAjustes.ajustes.portadaContrasteColor));
     } catch (error) {
       setMensaje((error as Error).message);
       setEstado('error');
@@ -140,6 +148,42 @@ export const PanelPortada: React.FC = () => {
     }
   };
 
+  /**
+   * Guardar el color del panel de «Contraste».
+   *
+   * Comparte el estado de aviso con el estilo porque son la misma decisión
+   * para quien mira: los dos cambian cómo se ve la apertura y los dos piden un
+   * despliegue. Dos mensajes distintos en la misma pantalla sólo repartirían la
+   * atención.
+   */
+  const guardarColor = async (hex: string) => {
+    const limpio = colorValido(hex);
+    if (limpio === color) return;
+    const previo = color;
+
+    setColor(limpio);
+    setEstadoEstilo('guardando');
+    setMensajeEstilo(null);
+
+    try {
+      const r = await fetch('/api/admin/ajustes', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ portadaContrasteColor: limpio }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? 'No se pudo guardar');
+
+      setColor(colorValido(d.ajustes.portadaContrasteColor));
+      setDespliegue(d.despliegue ?? null);
+      setEstadoEstilo('guardado');
+    } catch (error) {
+      setColor(previo);
+      setMensajeEstilo((error as Error).message);
+      setEstadoEstilo('error');
+    }
+  };
+
   const filtradas = useMemo(() => {
     if (!noticias) return [];
     const q = busqueda.trim().toLowerCase();
@@ -172,6 +216,8 @@ export const PanelPortada: React.FC = () => {
         mensaje={mensajeEstilo}
         guardando={estiloEnCurso}
         onVer={setViendo}
+        color={color}
+        onColor={guardarColor}
       />
 
       {viendo && (
@@ -180,6 +226,7 @@ export const PanelPortada: React.FC = () => {
           inicial={viendo}
           onCerrar={() => setViendo(null)}
           onAplicar={guardarEstilo}
+          color={color}
         />
       )}
 

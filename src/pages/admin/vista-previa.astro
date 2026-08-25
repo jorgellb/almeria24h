@@ -10,7 +10,7 @@ import { contenidoDestacados } from '../../lib/cms/destacadosServidor';
 import { leerAjustes } from '../../lib/cms/ajustes';
 import { armarMenu } from '../../lib/cms/menu';
 import { sesionDe } from '../../lib/adminAuth';
-import { estiloValido, definicionDe } from '../../lib/portadaEstilos';
+import { estiloValido, definicionDe, colorValido } from '../../lib/portadaEstilos';
 
 /**
  * La portada de verdad, en el estilo que se le pida, sin aplicarlo.
@@ -60,9 +60,24 @@ const [secciones, destacados, ajustes, menu] = await Promise.all([
   armarMenu(),
 ]);
 
-/* El estilo lo manda la dirección; TODO lo demás sale de los ajustes, apertura
-   fijada incluida. Así lo que se ve es la portada real con una sola variable
-   cambiada, que es lo que se está decidiendo. */
+/*
+  El color viene de la barra de direcciones para que el visor pueda enseñar el
+  que se acaba de elegir, sin haberlo guardado todavía.
+
+  Se sanea AQUÍ además de donde se usa. Este valor acaba en un `style` en línea,
+  y ahí una cadena cualquiera —«red; background-image: url(...)»— sería una vía
+  para colar declaraciones. `colorValido` sólo deja pasar `#rrggbb` y devuelve
+  el negro por defecto ante cualquier otra cosa. La maqueta ya lo hace por su
+  cuenta; repetirlo en la frontera deja la propiedad a la vista de quien lea
+  esta página, en vez de tener que ir a buscarla tres ficheros más allá.
+*/
+const color = colorValido(
+  Astro.url.searchParams.get('color') ?? ajustes.portadaContrasteColor
+);
+
+/* El estilo y el color los manda la dirección; TODO lo demás sale de los
+   ajustes, apertura fijada incluida. Así lo que se ve es la portada real con
+   sólo las variables que se están decidiendo cambiadas. */
 const esElPuesto = ajustes.portadaEstilo === estilo;
 ---
 
@@ -101,6 +116,7 @@ const esElPuesto = ajustes.portadaEstilo === estilo;
     destacados={destacados}
     portadaSlug={ajustes.portadaSlug}
     portadaEstilo={estilo}
+    portadaContrasteColor={color}
     client:load
   />
   <Footer />

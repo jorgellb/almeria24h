@@ -11,7 +11,12 @@
  * componente de cliente, ni siquiera para leer una constante.
  */
 
-import { ESTILO_POR_DEFECTO, esEstiloPortada } from '../portadaEstilos';
+import {
+  COLOR_CONTRASTE_POR_DEFECTO,
+  ESTILO_POR_DEFECTO,
+  esColorValido,
+  esEstiloPortada,
+} from '../portadaEstilos';
 
 export interface AjustesSitio {
   /** Alto del logo en la cabecera, en píxeles (escritorio). */
@@ -35,6 +40,14 @@ export interface AjustesSitio {
    * lib/portadaEstilos.ts.
    */
   portadaEstilo: string;
+  /**
+   * Color del panel del estilo «Contraste», en forma `#rrggbb`.
+   *
+   * Sólo lo usa ese estilo. Se guarda igual aunque esté puesto otro, para que
+   * el director pueda dejarlo preparado y volver a Contraste sin perder la
+   * elección.
+   */
+  portadaContrasteColor: string;
 
   /* Los datos de la casa, que salen en el pie de todas las páginas. Estaban
      escritos en el código, así que cambiar el nombre del director o la
@@ -73,6 +86,7 @@ export type AjusteTexto =
   | 'aemetMunicipio'
   | 'portadaSlug'
   | 'portadaEstilo'
+  | 'portadaContrasteColor'
   | 'director'
   | 'descripcionDiario'
   | 'radioFrecuencia'
@@ -143,6 +157,22 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
     validar: (valor) => {
       const limpio = valor.trim().toLowerCase();
       return esEstiloPortada(limpio) ? limpio : null;
+    },
+  },
+
+  portadaContrasteColor: {
+    clave: 'portada_contraste_color',
+    porDefecto: COLOR_CONTRASTE_POR_DEFECTO,
+    /*
+      Se exige `#rrggbb` y se guarda en minúsculas. La forma corta `#abc` y los
+      nombres de CSS —«darkblue»— se rechazan a propósito: el valor viaja tal
+      cual a un `style` en línea, y aceptar varias formas obligaría a
+      normalizarlas en los tres sitios que lo leen. Con una sola forma, el
+      selector de color del panel y la portada no pueden discrepar.
+    */
+    validar: (valor) => {
+      const limpio = valor.trim().toLowerCase();
+      return esColorValido(limpio) ? limpio : null;
     },
   },
 

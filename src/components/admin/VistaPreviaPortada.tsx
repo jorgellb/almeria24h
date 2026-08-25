@@ -30,6 +30,14 @@ interface Props {
   onCerrar: () => void;
   /** Aplicar el que se está viendo. Cierra el visor al terminar. */
   onAplicar: (estilo: EstiloPortada) => Promise<void>;
+  /**
+   * Color del panel de «Contraste», tal y como está en el panel ahora mismo.
+   *
+   * Viaja en la dirección para que el marco enseñe el color que se acaba de
+   * elegir. Sin esto, la vista previa leería el guardado en la base y el
+   * director vería el color anterior justo mientras decide el nuevo.
+   */
+  color: string;
 }
 
 type Ancho = 'escritorio' | 'movil';
@@ -42,6 +50,7 @@ export const VistaPreviaPortada: React.FC<Props> = ({
   inicial,
   onCerrar,
   onAplicar,
+  color,
 }) => {
   const [mirando, setMirando] = useState<EstiloPortada>(inicial);
   const [ancho, setAncho] = useState<Ancho>('escritorio');
@@ -72,7 +81,7 @@ export const VistaPreviaPortada: React.FC<Props> = ({
     };
   }, []);
 
-  const direccion = `/admin/vista-previa?estilo=${mirando}`;
+  const direccion = `/admin/vista-previa?estilo=${mirando}&color=${encodeURIComponent(color)}`;
   const ficha = definicionDe(mirando);
   const esElPuesto = mirando === puesto;
 
@@ -93,7 +102,7 @@ export const VistaPreviaPortada: React.FC<Props> = ({
     if (!cargando) return;
     const reloj = setTimeout(() => setAtascado(true), 8000);
     return () => clearTimeout(reloj);
-  }, [cargando, mirando]);
+  }, [cargando, mirando, color]);
 
   const cambiar = (id: EstiloPortada) => {
     if (id === mirando) return;
@@ -235,7 +244,7 @@ export const VistaPreviaPortada: React.FC<Props> = ({
             /* La clave fuerza a rehacer el iframe al cambiar de estilo. Sin
                ella, cambiar sólo el `src` deja al navegador reutilizando el
                documento anterior y el aviso «cargando» no llega a irse. */
-            key={mirando}
+            key={`${mirando}-${color}`}
             src={direccion}
             title={`Portada con el estilo ${ficha.nombre}`}
             onLoad={() => {

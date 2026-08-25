@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, Check, Eye, Loader2 } from 'lucide-react';
 import {
+  COLORES_CONTRASTE,
   ESTILOS_PORTADA,
+  colorValido,
+  esColorValido,
   estiloValido,
+  pideTextoOscuro,
   type EstiloPortada,
 } from '../../lib/portadaEstilos';
 
@@ -32,6 +36,9 @@ interface Props {
   guardando?: EstiloPortada | null;
   /** Abrir el visor con la portada real en ese estilo. */
   onVer: (estilo: EstiloPortada) => void;
+  /** Color guardado del panel de «Contraste». */
+  color: string;
+  onColor: (hex: string) => void;
 }
 
 /* ── Miniaturas ─────────────────────────────────────────────────────────── */
@@ -192,6 +199,8 @@ export const SelectorEstiloPortada: React.FC<Props> = ({
   mensaje,
   guardando,
   onVer,
+  color,
+  onColor,
 }) => {
   const actual = estiloValido(valor);
 
@@ -310,10 +319,140 @@ export const SelectorEstiloPortada: React.FC<Props> = ({
         })}
       </div>
 
+      {/* El color sólo se ofrece cuando está puesto el estilo que lo usa: en
+          los otros seis no pinta nada y sería un mando que no hace nada. */}
+      {actual === 'contraste' && (
+        <ColorDelPanel valor={color} onGuardar={onColor} bloqueado={estado === 'guardando'} />
+      )}
+
       <p className="text-sm text-zinc-500">
         La portada se arma al desplegar, así que al cambiar de estilo se pide un
         despliegue automáticamente. Tarda un par de minutos en verse.
       </p>
+    </div>
+  );
+};
+
+/* ── El color del panel de «Contraste» ──────────────────────────────────── */
+
+/**
+ * Elegir el color del panel.
+ *
+ * Las muestras guardan al pulsar; el selector libre NO. Y no es una
+ * inconsistencia: `<input type="color">` dispara un cambio por cada tic
+ * mientras se arrastra por la rueda, y cada guardado de aquí pide un
+ * despliegue. Guardando al vuelo, mover el cursor tres segundos encadenaría
+ * treinta despliegues. Las muestras son un clic y un color: ésas sí.
+ *
+ * Debajo se pinta cómo va a quedar de verdad, con el mismo cálculo de
+ * luminancia que usa la portada. Es lo que evita el error que este mando hace
+ * posible: elegir un color claro y dejar el titular del día ilegible sin
+ * enterarse hasta verlo publicado.
+ */
+const ColorDelPanel: React.FC<{
+  valor: string;
+  onGuardar: (hex: string) => void;
+  bloqueado?: boolean;
+}> = ({ valor, onGuardar, bloqueado }) => {
+  const guardado = colorValido(valor);
+  const [borrador, setBorrador] = useState(guardado);
+
+  /* Si el guardado cambia por fuera —al recargar, o al guardar una muestra—
+     el borrador lo sigue, o el botón de aplicar se quedaría encendido. */
+  useEffect(() => setBorrador(guardado), [guardado]);
+
+  const valido = esColorValido(borrador);
+  const sinAplicar = valido && borrador.toLowerCase() !== guardado;
+  const oscuro = pideTextoOscuro(valido ? borrador : guardado);
+
+  return (
+    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3.5">
+      <div>
+        <h3 className="font-serif-title text-[15px] font-black">Color del panel</h3>
+        <p className="mt-0.5 text-sm text-zinc-500">
+          El fondo del bloque de «Contraste». Se guarda aunque cambies de
+          estilo, así que puedes dejarlo preparado.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {COLORES_CONTRASTE.map((c) => {
+          const puesto = c.hex === guardado;
+          return (
+            <button
+              key={c.hex}
+              type="button"
+              onClick={() => onGuardar(c.hex)}
+              disabled={bloqueado}
+              title={c.nombre}
+              aria-label={c.nombre}
+              aria-pressed={puesto}
+              className={`h-9 w-9 rounded-full border-2 transition-transform hover:scale-110 disabled:opacity-50 ${
+                puesto ? 'border-brand-600' : 'border-zinc-300 dark:border-zinc-700'
+              }`}
+              style={{ backgroundColor: c.hex }}
+            />
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <label className="inline-flex items-center gap-2 text-sm">
+          <input
+            type="color"
+            value={valido ? borrador : guardado}
+            onChange={(e) => setBorrador(e.target.value.toLowerCase())}
+            disabled={bloqueado}
+            className="h-9 w-12 cursor-pointer rounded border border-zinc-300 dark:border-zinc-700 bg-transparent"
+          />
+          <span className="text-zinc-500">o el que quieras</span>
+        </label>
+
+        <input
+          type="text"
+          value={borrador}
+          onChange={(e) => setBorrador(e.target.value.trim().toLowerCase())}
+          spellCheck={false}
+          className={`w-28 rounded-lg border px-2.5 py-1.5 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 ${
+            valido
+              ? 'border-zinc-300 dark:border-zinc-700'
+              : 'border-red-500 text-red-600'
+          } bg-white dark:bg-zinc-900`}
+        />
+
+        {sinAplicar && (
+          <button
+            type="button"
+            onClick={() => onGuardar(borrador)}
+            disabled={bloqueado}
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-white dark:text-zinc-900"
+          >
+            <Check className="h-3.5 w-3.5" /> Aplicar color
+          </button>
+        )}
+        {!valido && (
+          <span className="text-xs font-bold text-red-600">Debe ser #rrggbb</span>
+        )}
+      </div>
+
+      {/* Cómo queda, con el mismo cálculo que hace la portada. */}
+      <div
+        className="rounded-lg p-3.5"
+        style={{ backgroundColor: valido ? borrador : guardado }}
+      >
+        <p
+          className={`font-serif-title text-lg font-black ${
+            oscuro ? 'text-zinc-950' : 'text-white'
+          }`}
+        >
+          Así se verá el titular
+        </p>
+        <p className={`mt-0.5 text-xs ${oscuro ? 'text-zinc-950/70' : 'text-white/75'}`}>
+          {oscuro
+            ? 'Color claro: el texto pasa solo a tinta oscura para que se lea.'
+            : 'Color oscuro: el texto va en blanco.'}
+        </p>
+      </div>
     </div>
   );
 };

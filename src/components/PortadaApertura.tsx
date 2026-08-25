@@ -3,7 +3,7 @@ import { Clock } from 'lucide-react';
 import { rutaDe, type ArticuloEnPortada } from '../data/newsData';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
-import { definicionDe, type EstiloPortada } from '../lib/portadaEstilos';
+import { colorValido, definicionDe, pideTextoOscuro, type EstiloPortada } from '../lib/portadaEstilos';
 
 /**
  * El bloque de apertura de la portada, en sus siete maquetas.
@@ -31,6 +31,8 @@ interface Props {
   /** Siempre llegan seis; cada maqueta se queda con los que le caben. */
   support: ArticuloEnPortada[];
   estilo: EstiloPortada;
+  /** Color del panel del estilo «Contraste». Los demás lo ignoran. */
+  contrasteColor?: string;
 }
 
 /* ── Piezas compartidas ─────────────────────────────────────────────────── */
@@ -310,15 +312,32 @@ const Clasico: React.FC<Props> = ({ lead, support }) => (
  */
 const Cartel: React.FC<Props> = ({ lead, support }) => (
   <div className={CIERRE}>
-    <a href={rutaDe(lead)} className="group block relative overflow-hidden rounded-xl">
+    <a href={rutaDe(lead)} className="group block">
       {/*
+        TODO va dentro de la misma caja redondeada, y ésa es la que recorta.
+
+        Antes el redondeo y el `overflow-hidden` estaban en el <a> y la caja con
+        proporción era otra distinta, dentro. Con `max-h` recortando la altura,
+        las dos dejaban de medir lo mismo y la foto asomaba por la esquina, sin
+        redondear y dejando ver el fondo de la página por debajo.
+
+        La causa de fondo era el `h-full` de la imagen: un alto en porcentaje se
+        resuelve contra la altura que pide `aspect-ratio`, NO contra la que deja
+        `max-height`. Con 1248px de ancho, el 16/9 pide 702 de alto y el tope
+        deja 680: la imagen salía 22px más alta que su caja y se derramaba.
+
+        Con `absolute inset-0` la foto se ata a los cuatro lados de la caja ya
+        recortada, así que mide exactamente lo que mide la caja pase lo que pase
+        con la proporción. Es lo mismo que hace el mosaico, que por eso no
+        tenía este problema.
+
         16/9 y no 21/9: el panorámico dejaba una franja tan baja que el titular
         a cuerpo 60 se comía la foto entera y no quedaba imagen que mirar, que
         es justo lo contrario de lo que un cartel debe hacer. El tope en alto
         sigue puesto para que una foto vertical no empuje el resto del diario
         fuera de la primera pantalla.
       */}
-      <div className="relative aspect-4/3 sm:aspect-16/9 max-h-[680px] bg-zinc-900">
+      <div className="relative overflow-hidden rounded-xl bg-zinc-900 aspect-4/3 sm:aspect-16/9 max-h-[680px]">
         {/* Sin animación al pasar el ratón: el cartel es una foto a pantalla
             casi completa, y moverla entera al rozarla con el ratón desplaza
             también el titular que lleva encima. */}
@@ -326,26 +345,26 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
           src={lead.imageUrl}
           alt=""
           loading="eager"
-          className="w-full h-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-linear-to-t from-black via-black/55 to-transparent" />
         {lead.category === SLUG_MANCOMUNIDAD && (
           <SelloMancomunidad className="absolute right-4 top-4 shadow-lg" />
         )}
-      </div>
 
-      <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 md:p-10">
-        <Antetitulo article={lead} claro />
-        <h2 className="mt-2 max-w-4xl font-serif-title text-3xl sm:text-5xl md:text-6xl font-black leading-[1.03] text-white drop-shadow-sm">
-          {lead.title}
-        </h2>
-        <p className="hidden sm:block mt-3 max-w-2xl font-news-body text-[17px] leading-relaxed text-white/85">
-          {lead.subtitle}
-        </p>
-        {/* Acotado al ancho del titular y con las dos piezas juntas: así el
-            pie queda debajo del texto y no repartido por el borde de la foto. */}
-        <div className="max-w-4xl">
-          <PieApertura article={lead} claro junto />
+        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 md:p-10">
+          <Antetitulo article={lead} claro />
+          <h2 className="mt-2 max-w-4xl font-serif-title text-3xl sm:text-5xl md:text-6xl font-black leading-[1.03] text-white drop-shadow-sm">
+            {lead.title}
+          </h2>
+          <p className="hidden sm:block mt-3 max-w-2xl font-news-body text-[17px] leading-relaxed text-white/85">
+            {lead.subtitle}
+          </p>
+          {/* Acotado al ancho del titular y con las dos piezas juntas: así el
+              pie queda debajo del texto y no repartido por el borde de la foto. */}
+          <div className="max-w-4xl">
+            <PieApertura article={lead} claro junto />
+          </div>
         </div>
       </div>
     </a>
@@ -370,6 +389,10 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
  * pesaban lo mismo, así que el ojo no encontraba por dónde entrar y el bloque
  * parecía una galería de fotos, no la portada de un diario.
  *
+ * Sólo titulares, sin entradillas: el mosaico entra por la imagen, y dos
+ * párrafos sobre dos fotos convertían la rejilla en un muro de texto sobre
+ * fondo oscuro. Lo que se lee de un vistazo es el titular.
+ *
  * Ahora hay tres pesos —la apertura, una pieza ancha y tres pequeñas— sobre
  * una rejilla de seis columnas:
  *
@@ -391,10 +414,17 @@ const Tesela: React.FC<{
   className?: string;
   /** Cuerpo del titular. Las pequeñas no aguantan el mismo que la ancha. */
   titulo?: string;
-  /** La entradilla sólo cabe en las grandes. */
-  conEntradilla?: boolean;
+  /**
+   * Tesela grande: sello completo en vez de icono, y el titular sin recortar.
+   *
+   * Las teselas no llevan entradilla —se quitaron a propósito: el mosaico
+   * entra por la imagen, y dos párrafos sobre dos fotos convertían la rejilla
+   * en un muro de texto sobre fondo oscuro—, así que lo único que distingue a
+   * las grandes es cuánto titular aguantan y cómo va el sello.
+   */
+  grande?: boolean;
   prioritaria?: boolean;
-}> = ({ article, className = '', titulo = 'text-[15px]', conEntradilla, prioritaria }) => (
+}> = ({ article, className = '', titulo = 'text-[15px]', grande, prioritaria }) => (
   <a
     href={rutaDe(article)}
     className={`group relative block overflow-hidden rounded-xl bg-zinc-900 ${className}`}
@@ -416,7 +446,7 @@ const Tesela: React.FC<{
 
     {article.category === SLUG_MANCOMUNIDAD && (
       <SelloMancomunidad
-        variante={conEntradilla ? undefined : 'icono'}
+        variante={grande ? undefined : 'icono'}
         className="absolute right-3 top-3 shadow-lg"
       />
     )}
@@ -427,16 +457,11 @@ const Tesela: React.FC<{
       </span>
       <h3
         className={`mt-1 font-serif-title font-black leading-[1.12] text-white ${titulo} ${
-          conEntradilla ? '' : 'line-clamp-3'
+          grande ? 'line-clamp-4' : 'line-clamp-3'
         }`}
       >
         {article.title}
       </h3>
-      {conEntradilla && (
-        <p className="mt-2 hidden font-news-body text-[15px] leading-relaxed text-white/80 line-clamp-2 sm:block">
-          {article.subtitle}
-        </p>
-      )}
       <span className="mt-1.5 block text-[10px] font-mono uppercase text-white/60">
         {article.timeAgo}
       </span>
@@ -455,7 +480,7 @@ const Mosaico: React.FC<Props> = ({ lead, support }) => {
         <Tesela
           article={lead}
           prioritaria
-          conEntradilla
+          grande
           titulo="text-2xl sm:text-3xl md:text-4xl"
           className="col-span-2 aspect-4/3 lg:col-span-3 lg:row-span-2 lg:aspect-auto lg:min-h-[440px]"
         />
@@ -463,7 +488,7 @@ const Mosaico: React.FC<Props> = ({ lead, support }) => {
         {ancha && (
           <Tesela
             article={ancha}
-            conEntradilla
+            grande
             titulo="text-lg sm:text-xl"
             className="col-span-2 aspect-16/9 lg:col-span-3 lg:row-span-1 lg:aspect-auto"
           />
@@ -484,57 +509,59 @@ const Mosaico: React.FC<Props> = ({ lead, support }) => {
 /* ── 3 · Tipográfico ────────────────────────────────────────────────────── */
 
 /**
- * Manda el titular, y la foto entra inmediatamente después.
+ * Titular enorme DENTRO de una foto grande, y apoyos numerados debajo.
  *
- * Es el único estilo que funciona cuando la foto del día es mala o no la hay,
- * y por eso existe: en un diario comarcal eso pasa a menudo, y las otras seis
- * maquetas dan por hecho que arriba va una imagen que aguanta el tamaño.
+ * Este estilo ha ido a parar justo al contrario de donde empezó, y con razón.
+ * Empezó con la foto de medio lado y el texto mandando; la foto salía pequeña
+ * y sin papel. Luego se bajó la foto a banda panorámica y el texto de encima
+ * la empujaba fuera de la primera pantalla. Ahora el texto va dentro de la
+ * imagen y la imagen ocupa todo lo que puede.
  *
- * El orden ha cambiado dos veces, y las dos por lo mismo. La foto empezó de
- * medio lado, a cinco de doce columnas, y salía pequeña y sin papel. Se bajó a
- * banda panorámica bajo la entradilla, y entonces el problema fue el contrario:
- * entre el titular a cuerpo 64 y una entradilla larga había tanto texto por
- * delante que la foto quedaba fuera de la primera pantalla.
+ * Diferencia con el CARTEL, que también lleva el titular sobre la foto: lo que
+ * cambia no es dónde va el texto sino qué viene después. El cartel remata con
+ * tres tarjetas con foto; éste, con seis titulares numerados y sin imagen. Uno
+ * es una portada de revista y el otro un sumario de diario, y en la página se
+ * notan como dos cosas distintas aunque la apertura se parezca.
  *
- * Ahora va TITULAR y foto inmediatamente debajo, sin nada en medio. La
- * entradilla pasa detrás de la imagen, recortada a dos líneas y a una sola
- * columna: sigue estando para quien la quiera, pero deja de ser un muro entre
- * el titular y la foto. El titular sigue mandando —es lo que define este
- * estilo— pero ya no hay que bajar para ver de qué va la noticia.
+ * El titular va a cuerpo mayor que en el cartel y la entradilla no se pinta:
+ * lo tipográfico de este estilo es la letra grande y la lista numerada, no la
+ * cantidad de texto.
  */
 const Tipografico: React.FC<Props> = ({ lead, support }) => (
   <div className={CIERRE}>
     <a href={rutaDe(lead)} className="group block">
-      <Antetitulo article={lead} />
-
       {/*
-        Cuerpo algo menor que antes (56px en vez de 64 en pantalla grande) y
-        con la medida acotada. A cuerpo 64 y a todo el ancho, un titular de
-        doce palabras ocupaba tres renglones y 200px de alto él solo, que es
-        parte de por qué la foto acababa tan abajo.
-      */}
-      <h2 className="mt-3 max-w-4xl font-serif-title text-4xl sm:text-5xl md:text-[3.5rem] font-black leading-[1.03] tracking-tight group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-        {lead.title}
-      </h2>
+        Foto a todo el ancho y con altura de sobra: 3/2 en escritorio, que es
+        más alto que el 16/9 del cartel, y tope en 760px para que una vertical
+        no empuje el resto del diario fuera de la pantalla.
 
-      {/* La foto, entera y pegada al titular. 21/9 y no 16/9: a 1280px de
-          ancho una banda 16/9 mide 720 de alto y se lleva la pantalla entera. */}
-      <FotoApertura
-        article={lead}
-        className="mt-5 rounded-xl aspect-16/10 sm:aspect-21/9 max-h-[460px]"
-      />
-
-      {/*
-        La entradilla, detrás de la foto y en una columna estrecha con la firma
-        al lado. Recortada a dos líneas: aquí no es el cuerpo de la noticia,
-        es la línea que dice de qué va antes de decidir si se entra.
+        `absolute inset-0` en la imagen y no `h-full`: con `aspect-ratio` y
+        `max-height` juntos, un alto en porcentaje se resuelve contra la altura
+        que pide la proporción y no contra la que deja el tope, y la foto se
+        derrama por la esquina redondeada. Le pasaba al cartel.
       */}
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 sm:gap-7 sm:items-baseline">
-        <p className="sm:col-span-8 font-news-body text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-2">
-          {lead.subtitle}
-        </p>
-        <div className="sm:col-span-4">
-          <PieApertura article={lead} />
+      <div className="relative overflow-hidden rounded-xl bg-zinc-900 aspect-4/3 sm:aspect-16/9 md:aspect-3/2 max-h-[760px]">
+        <img
+          src={lead.imageUrl}
+          alt=""
+          loading="eager"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        {/* Más opaco abajo que en el cartel: aquí el titular es más grande y
+            ocupa más alto, así que necesita fondo en más superficie. */}
+        <div className="absolute inset-0 bg-linear-to-t from-black via-black/65 to-transparent" />
+        {lead.category === SLUG_MANCOMUNIDAD && (
+          <SelloMancomunidad className="absolute right-4 top-4 shadow-lg" />
+        )}
+
+        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 md:p-12">
+          <Antetitulo article={lead} claro />
+          <h2 className="mt-3 max-w-5xl font-serif-title text-4xl sm:text-6xl md:text-7xl font-black leading-[1.0] tracking-tight text-white">
+            {lead.title}
+          </h2>
+          <div className="max-w-5xl">
+            <PieApertura article={lead} claro junto />
+          </div>
         </div>
       </div>
     </a>
@@ -623,7 +650,10 @@ const Revista: React.FC<Props> = ({ lead, support }) => (
 const Cinta: React.FC<Props> = ({ lead, support }) => (
   <div className={CIERRE}>
     <a href={rutaDe(lead)} className="group block">
-      <FotoApertura article={lead} className="rounded-xl aspect-16/9 sm:aspect-21/9 max-h-[440px]" />
+      {/* Más alta que antes (16/9 en vez de panorámico) porque la tarjeta le
+          come los últimos 80px al montarse encima: con la banda a 21/9, de la
+          foto sólo quedaba a la vista una franja estrecha por arriba. */}
+      <FotoApertura article={lead} className="rounded-xl aspect-4/3 sm:aspect-16/9 max-h-[620px]" />
 
       {/*
         La tarjeta sube sobre la foto con margen negativo, y se estrecha por
@@ -699,56 +729,81 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
  * que hace que el bloque parezca un cartel dentro de la página en vez de una
  * tarjeta más con fondo oscuro.
  */
-const Contraste: React.FC<Props> = ({ lead, support }) => (
-  <div className={CIERRE}>
-    <a
-      href={rutaDe(lead)}
-      className="group block overflow-hidden rounded-2xl bg-zinc-950 text-white"
-    >
-      <div className="grid grid-cols-1 md:grid-cols-12 md:items-stretch">
-        <div className="md:col-span-6 lg:col-span-7 order-2 md:order-1 p-6 sm:p-8 md:p-10 flex flex-col justify-center">
-          <Antetitulo article={lead} claro />
-          <h2 className="mt-3 font-serif-title text-3xl sm:text-4xl md:text-5xl font-black leading-[1.05]">
-            {lead.title}
-          </h2>
-          <p className="mt-4 font-news-body text-[17px] leading-relaxed text-white/75">
-            {lead.subtitle}
-          </p>
-          <PieApertura article={lead} claro />
-        </div>
+const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
+  const fondo = colorValido(contrasteColor);
 
-        <div className="md:col-span-6 lg:col-span-5 order-1 md:order-2 relative min-h-[240px] md:min-h-[380px]">
-          {/* Sin animación al pasar el ratón, a diferencia del resto de
-              estilos. Este panel ya llama la atención por sí solo —es una
-              mancha oscura que corta la página— y encima de eso una foto que
-              se mueve era demasiado ruido en el sitio donde el lector está
-              intentando leer el titular del día. */}
-          <img
-            src={lead.imageUrl}
-            alt=""
-            loading="eager"
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-          {/* Sólo en escritorio: funde la foto con el panel por su borde
-              izquierdo. En móvil la foto va arriba y el degradado lateral
-              cortaría por donde no toca. */}
-          <div className="hidden md:block absolute inset-y-0 left-0 w-24 bg-linear-to-r from-zinc-950 to-transparent" />
-          {lead.category === SLUG_MANCOMUNIDAD && (
-            <SelloMancomunidad className="absolute right-3 bottom-3 shadow-lg" />
-          )}
-        </div>
-      </div>
-    </a>
+  /*
+    La tinta la decide el color, no el gusto.
 
-    {support.length > 0 && (
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
-        {support.map((a) => (
-          <ApoyoTarjeta key={a.id} article={a} />
-        ))}
-      </div>
-    )}
-  </div>
-);
+    El panel era negro y el texto blanco escrito a mano. Desde que el color lo
+    elige el director, ese blanco fijo es una bomba de relojería: basta con un
+    beige o un amarillo para que el titular del día quede ilegible en portada,
+    y desde el panel —donde la miniatura es un dibujo— no se vería venir. Con
+    la luminancia calculada, elija lo que elija, el titular se lee.
+  */
+  const oscuro = pideTextoOscuro(fondo);
+  const tinta = oscuro ? 'text-zinc-950' : 'text-white';
+  const tintaSuave = oscuro ? 'text-zinc-950/70' : 'text-white/75';
+
+  return (
+    <div className={CIERRE}>
+      <a
+        href={rutaDe(lead)}
+        className={`group block overflow-hidden rounded-2xl ${tinta}`}
+        style={{ backgroundColor: fondo }}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-12 md:items-stretch">
+          <div className="md:col-span-6 lg:col-span-7 order-2 md:order-1 p-6 sm:p-8 md:p-10 flex flex-col justify-center">
+            <Antetitulo article={lead} claro={!oscuro} />
+            <h2 className="mt-3 font-serif-title text-3xl sm:text-4xl md:text-5xl font-black leading-[1.05]">
+              {lead.title}
+            </h2>
+            <p className={`mt-4 font-news-body text-[17px] leading-relaxed ${tintaSuave}`}>
+              {lead.subtitle}
+            </p>
+            <PieApertura article={lead} claro={!oscuro} />
+          </div>
+
+          <div className="md:col-span-6 lg:col-span-5 order-1 md:order-2 relative min-h-[240px] md:min-h-[380px]">
+            {/* Sin animación al pasar el ratón, a diferencia del resto de
+                estilos. Este panel ya llama la atención por sí solo —es una
+                mancha de color que corta la página— y encima de eso una foto
+                que se mueve era demasiado ruido en el sitio donde el lector
+                está intentando leer el titular del día. */}
+            <img
+              src={lead.imageUrl}
+              alt=""
+              loading="eager"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            {/*
+              Funde la foto con el panel por su borde izquierdo, y el degradado
+              sale del color ELEGIDO, no de un negro fijo: con un panel azul y
+              una veladura negra, la unión se veía como una banda sucia entre
+              los dos. Se escribe en línea porque el color no se sabe hasta que
+              se pinta y Tailwind no puede generar una clase por color.
+            */}
+            <div
+              className="hidden md:block absolute inset-y-0 left-0 w-24"
+              style={{ backgroundImage: `linear-gradient(to right, ${fondo}, transparent)` }}
+            />
+            {lead.category === SLUG_MANCOMUNIDAD && (
+              <SelloMancomunidad className="absolute right-3 bottom-3 shadow-lg" />
+            )}
+          </div>
+        </div>
+      </a>
+
+      {support.length > 0 && (
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
+          {support.map((a) => (
+            <ApoyoTarjeta key={a.id} article={a} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 /* ── Reparto ────────────────────────────────────────────────────────────── */
 
@@ -770,8 +825,20 @@ const MAQUETAS: Record<EstiloPortada, React.FC<Props>> = {
  * un solo sitio, el número que el panel le promete al director —«usa 3 de 6»—
  * es el mismo que se pinta, y no puede desviarse al tocar una maqueta.
  */
-export const PortadaApertura: React.FC<Props> = ({ lead, support, estilo }) => {
+export const PortadaApertura: React.FC<Props> = ({
+  lead,
+  support,
+  estilo,
+  contrasteColor,
+}) => {
   const Maqueta = MAQUETAS[estilo] ?? Clasico;
   const cuantos = definicionDe(estilo).apoyos;
-  return <Maqueta lead={lead} support={support.slice(0, cuantos)} estilo={estilo} />;
+  return (
+    <Maqueta
+      lead={lead}
+      support={support.slice(0, cuantos)}
+      estilo={estilo}
+      contrasteColor={contrasteColor}
+    />
+  );
 };

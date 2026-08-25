@@ -39,6 +39,8 @@ interface NewsPortalProps {
    * una. Si llega vacío o con un estilo retirado, manda el clásico.
    */
   portadaEstilo?: string;
+  /** Color del panel del estilo «Contraste». Sólo lo usa ese estilo. */
+  portadaContrasteColor?: string;
   selectedCategory: string;
   /**
    * `portada` monta el diario entero —apertura, bloques de sección y bandas
@@ -123,6 +125,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   destacados,
   portadaSlug,
   portadaEstilo,
+  portadaContrasteColor,
   selectedCategory,
   modo = 'portada',
 }) => {
@@ -449,6 +452,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           /* El estilo es cosa de la portada. En el archivo de una sección se
              fuerza el clásico, que es la maqueta que esa página espera. */
           estilo={estiloValido(isFrontPage ? portadaEstilo : undefined)}
+          contrasteColor={portadaContrasteColor}
         />
       )}
 

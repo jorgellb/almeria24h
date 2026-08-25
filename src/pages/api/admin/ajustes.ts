@@ -13,7 +13,11 @@ export const prerender = false;
  * la razón social, el NIF, el domicilio, los tamaños del logo— son datos de la
  * empresa editora y de la identidad del medio: eso lo firma quien administra.
  */
-const DE_REDACCION = new Set<keyof AjustesSitio>(['portadaSlug', 'portadaEstilo']);
+const DE_REDACCION = new Set<keyof AjustesSitio>([
+  'portadaSlug',
+  'portadaEstilo',
+  'portadaContrasteColor',
+]);
 
 function json(cuerpo: unknown, status = 200) {
   return new Response(JSON.stringify(cuerpo), {
@@ -92,6 +96,13 @@ export const PUT: APIRoute = async (context) => {
     */
     if (ajustes.portadaEstilo !== previos.portadaEstilo) {
       despliegue = await pedirReconstruccion(`estilo de portada «${ajustes.portadaEstilo}»`);
+    }
+
+    /* El color del panel de Contraste también se congela en el build. */
+    if (ajustes.portadaContrasteColor !== previos.portadaContrasteColor) {
+      despliegue = await pedirReconstruccion(
+        `color de portada «${ajustes.portadaContrasteColor}»`
+      );
     }
 
     return json({ ajustes, despliegue });
