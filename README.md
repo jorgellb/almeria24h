@@ -85,8 +85,19 @@ una entrada nueva no aparecería en su banda de portada hasta el siguiente
 despliegue.
 
 De eso se encarga el propio panel: al publicar, editar o borrar una entrada
-llama a `pedirReconstruccion` (`src/lib/cms/reconstruir.ts`), que pide el
-despliegue a Coolify con `DEPLOY_HOOK_URL`. Hay un minuto de espera entre
+—y al cambiar el estilo o el color de la portada— llama a `pedirReconstruccion`
+(`src/lib/cms/reconstruir.ts`), que hace un POST a `DEPLOY_HOOK_URL` con
+`DEPLOY_HOOK_TOKEN` como Bearer.
+
+La URL sale de la aplicación en Coolify, sección «Webhooks»
+(`.../api/v1/deploy?uuid=<uuid>&force=false`), y el token de «Keys & Tokens» →
+«API tokens». **Las dos van como variables de ejecución, no como «Build
+Variable»**: al revés que `SITE_URL`, porque éstas se usan en caliente y una
+`DEPLOY_HOOK_URL` presente al construir puede quedarse incrustada en el paquete.
+
+Sin `DEPLOY_HOOK_URL` no se pide nada, y el panel lo dice en ámbar en vez de
+callarse: antes anunciaba «Guardado» y prometía un despliegue que nunca ocurría,
+que desde el panel es indistinguible de que la función esté rota. Hay un minuto de espera entre
 peticiones, así que guardar tres veces seguidas no encadena tres builds: la
 última queda en cola y sale al vencer la espera. **Aplaza, no descarta** —antes
 las descartaba, y la segunda pieza de una ráfaga podía quedarse fuera de portada
