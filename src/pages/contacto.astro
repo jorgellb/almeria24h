@@ -2,17 +2,27 @@
 import Layout from '../layouts/Layout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
+import { ContactoApp } from '../components/contacto/ContactoApp';
 import { leerAjustes } from '../lib/cms/ajustes';
 import { AJUSTES_POR_DEFECTO } from '../lib/cms/ajustesTipos';
 
-/*
-  Página de contacto.
-
-  El correo estaba escrito en el código y ESTABA VACÍO, así que la única página
-  de contacto del periódico no ofrecía ninguna forma de contactar: enseñaba un
-  «estamos preparando la vía» y remitía a las dos cabeceras viejas. Ahora sale
-  del panel, y mientras esté vacío la página lo dice en vez de fingir.
-*/
+/**
+ * Contacto y captación.
+ *
+ * Esta página era un enlace `mailto:` y nada más. Para un medio que se financia
+ * con publicidad, eso es el punto más permeable del negocio entero: quien
+ * llegaba con intención de contratar tenía que abrir su cliente de correo
+ * —que en un móvil muchas veces ni está configurado—, escribir de cero sin
+ * saber qué se ofrece y esperar. Los que no lo hacían no dejaban ni rastro,
+ * porque un contacto perdido no deja hueco: no se sabe que existió.
+ *
+ * Ahora atiende a los tres desconocidos que llegan aquí, que no tienen nada en
+ * común salvo la dirección: el anunciante, el lector con un aviso y la
+ * institución con una nota de prensa. Un formulario único no sirve a ninguno.
+ *
+ * Va por servidor y no estática porque el correo, el teléfono y la frecuencia
+ * salen del panel: escritos en el build, cambiarlos exigiría un despliegue.
+ */
 export const prerender = false;
 
 let ajustes = AJUSTES_POR_DEFECTO;
@@ -27,56 +37,71 @@ const telefono = ajustes.contactoTelefono;
 ---
 
 <Layout
-  title="Contacto | Actualidad Almanzora"
-  description="Ponte en contacto con la redacción de Actualidad Almanzora y Radio Actualidad."
+  title="Publicidad y contacto | Actualidad Almanzora"
+  description="Publicidad en el diario y en Radio Actualidad, contenido de marca y cobertura de eventos en el Levante almeriense. Y la vía directa con la redacción."
 >
   <SiteHeader />
 
-  <div class="max-w-3xl mx-auto px-4 py-12">
-    <h1 class="font-serif-title text-[2rem] md:text-[3rem] font-black leading-[1.1]">
-      Contacto
-    </h1>
+  <div class="mx-auto max-w-5xl px-4 py-12">
+    <header>
+      <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-500">
+        Publicidad y contacto
+      </p>
+      <h1 class="mt-2 font-serif-title text-[2rem] font-black leading-[1.1] md:text-[3rem]">
+        Que te vean donde se informa la comarca
+      </h1>
+      <p class="mt-4 max-w-2xl font-news-body text-lg leading-relaxed text-zinc-600 md:text-xl dark:text-zinc-300">
+        Somos el diario y la emisora del Levante almeriense. Si tienes un
+        negocio en la comarca, aquí está tu gente: leyendo lo que pasa en su
+        pueblo todos los días.
+      </p>
+    </header>
 
-    <p class="mt-4 font-news-body text-lg md:text-xl text-zinc-600 dark:text-zinc-300 leading-relaxed">
-      ¿Tienes una noticia, una corrección o quieres participar en la radio en
-      directo? Escríbenos a la redacción.
-    </p>
+    {/*
+      Las vías directas van ARRIBA, antes del catálogo y del formulario.
 
-    <div class="mt-8 rounded-xl border border-zinc-200 dark:border-zinc-800 p-6">
-      {correo ? (
+      Es contraintuitivo para una página de captación —lo natural sería empujar
+      al formulario—, pero quien ya ha decidido llamar y no encuentra el
+      teléfono no rellena un formulario: se va. El formulario está para quien
+      aún está mirando, no para poner un peaje a quien ya viene decidido.
+    */}
+    <div class="mt-8 flex flex-wrap items-center gap-3">
+      {correo && (
         <a
           href={`mailto:${correo}`}
-          class="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-brand-600 text-white font-extrabold uppercase tracking-wide text-sm hover:bg-brand-700 transition-colors"
+          class="inline-flex items-center gap-2 rounded-full border border-zinc-300 px-4 py-2.5 text-sm font-bold transition-colors hover:border-brand-600 hover:text-brand-600 dark:border-zinc-700"
         >
-          Escribir a la redacción
+          {correo}
         </a>
-      ) : (
-        <p class="text-base text-zinc-600 dark:text-zinc-400">
-          Todavía no hay un correo publicado. Se pone desde el panel, en
-          Ajustes, y aparece aquí al momento.
-        </p>
       )}
-
-      {correo && (
-        <p class="mt-4 font-mono text-sm text-zinc-500">{correo}</p>
-      )}
-
       {telefono && (
-        <p class="mt-4 text-base">
-          <span class="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">Teléfono</span>
-          <a
-            href={`tel:${telefono.replace(/[^+0-9]/g, '')}`}
-            class="ml-3 font-semibold text-brand-600 dark:text-brand-500 hover:underline"
-          >
-            {telefono}
-          </a>
-        </p>
+        <a
+          href={`tel:${telefono.replace(/[^+0-9]/g, '')}`}
+          class="inline-flex items-center gap-2 rounded-full border border-zinc-300 px-4 py-2.5 text-sm font-bold transition-colors hover:border-brand-600 hover:text-brand-600 dark:border-zinc-700"
+        >
+          {telefono}
+        </a>
       )}
+      <span class="text-sm text-zinc-500">
+        Radio Actualidad · {ajustes.radioFrecuencia}
+      </span>
     </div>
 
-    <p class="mt-8 text-sm text-zinc-500">
-      Radio Actualidad emite en el {ajustes.radioFrecuencia} y en directo desde esta web.
-    </p>
+    {!correo && !telefono && (
+      <p class="mt-8 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
+        Todavía no hay correo ni teléfono publicados —se ponen en el panel, en
+        Ajustes—. El formulario de abajo funciona igual y llega a la redacción.
+      </p>
+    )}
+
+    {/*
+      `client:load` y no `client:idle` ni `client:visible`: el catálogo entero
+      sale en el HTML servido —esta página tiene que encontrarla quien busca
+      «publicidad periódico Almería»— y el formulario tiene que responder al
+      primer clic. En una página de captación, un botón que tarda en despertar
+      es un contacto menos.
+    */}
+    <ContactoApp client:load />
   </div>
 
   <Footer />

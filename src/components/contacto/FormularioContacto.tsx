@@ -1,0 +1,299 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, Check, Loader2, Send } from 'lucide-react';
+import {
+  INTENCIONES,
+  PRESUPUESTOS,
+  SERVICIOS,
+  FAMILIAS,
+  type Intencion,
+} from '../../lib/comercial/servicios';
+
+/**
+ * El formulario, que cambia según a qué se venga.
+ *
+ * Es un solo formulario con tres caras y no tres formularios, y la diferencia
+ * importa: quien llega con una noticia y quien llega a comprar no comparten ni
+ * los campos ni el tono, pero sí el mecanismo —validación, envío, error,
+ * gracias—. Con tres implementaciones, el día que se arregle un fallo de envío
+ * se arregla en una y sigue roto en las otras dos.
+ *
+ * Los campos comerciales —empresa, servicio, presupuesto— sólo aparecen para
+ * quien viene a anunciarse. Pedirle la empresa a un vecino que avisa de un
+ * socavón es la forma más rápida de que cierre la página.
+ */
+
+interface Props {
+  intencion: Intencion;
+  onIntencion: (i: Intencion) => void;
+  /** Servicio preseleccionado, desde el catálogo o desde el agente. */
+  servicio: string;
+  onServicio: (id: string) => void;
+}
+
+type Estado = 'escribiendo' | 'enviando' | 'enviado' | 'error';
+
+export const FormularioContacto: React.FC<Props> = ({
+  intencion,
+  onIntencion,
+  servicio,
+  onServicio,
+}) => {
+  const [estado, setEstado] = useState<Estado>('escribiendo');
+  const [error, setError] = useState<string | null>(null);
+  const [presupuesto, setPresupuesto] = useState('');
+  const caja = useRef<HTMLFormElement | null>(null);
+
+  const comercial = intencion === 'anunciarse';
+  const ficha = INTENCIONES.find((i) => i.id === intencion) ?? INTENCIONES[0];
+
+  /* Al cambiar de intención se limpia el error: el que había se refería a un
+     formulario que ya no está en pantalla. */
+  useEffect(() => {
+    setError(null);
+    if (estado === 'error') setEstado('escribiendo');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intencion]);
+
+  const enviar = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (estado === 'enviando') return;
+
+    const datos = new FormData(e.currentTarget);
+    setEstado('enviando');
+    setError(null);
+
+    try {
+      const r = await fetch('/api/contacto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          intencion,
+          nombre: datos.get('nombre'),
+          email: datos.get('email'),
+          telefono: datos.get('telefono'),
+          empresa: comercial ? datos.get('empresa') : '',
+          servicio: comercial ? servicio : '',
+          presupuesto: comercial ? presupuesto : '',
+          mensaje: datos.get('mensaje'),
+          /* De dónde venía. Dice qué contenido trae clientes, que es
+             información que hoy no tiene nadie. */
+          origen: typeof document !== 'undefined' ? document.referrer.slice(0, 200) : '',
+          web: datos.get('web'),
+        }),
+      });
+
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? 'No se ha podido enviar.');
+
+      setEstado('enviado');
+    } catch (err) {
+      setError((err as Error).message);
+      setEstado('error');
+    }
+  };
+
+  if (estado === 'enviado') {
+    return (
+      <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/5 p-8 text-center">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-600 text-white">
+          <Check className="h-6 w-6" />
+        </div>
+        <h3 className="mt-4 font-serif-title text-2xl font-black">Recibido</h3>
+        <p className="mx-auto mt-2 max-w-md font-news-body text-[17px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+          {ficha.respuesta}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            caja.current?.reset();
+            setPresupuesto('');
+            setEstado('escribiendo');
+          }}
+          className="mt-5 text-sm font-bold uppercase tracking-wide text-brand-600 hover:underline"
+        >
+          Enviar otro mensaje
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form ref={caja} onSubmit={enviar} className="space-y-5">
+      {/* ── A qué vienes ── */}
+      <fieldset>
+        <legend className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+          ¿De qué se trata?
+        </legend>
+        <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {INTENCIONES.map((i) => {
+            const puesta = i.id === intencion;
+            return (
+              <button
+                key={i.id}
+                type="button"
+                onClick={() => onIntencion(i.id)}
+                aria-pressed={puesta}
+                className={`rounded-xl border-2 p-3.5 text-left transition-colors ${
+                  puesta
+                    ? 'border-brand-600 bg-brand-600/5'
+                    : 'border-zinc-200 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600'
+                }`}
+              >
+                <span className="block font-serif-title text-[15px] font-black">{i.titulo}</span>
+                <span className="mt-1 block text-[12px] leading-snug text-zinc-500">
+                  {i.gancho}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {/* ── Comercial ── */}
+      {comercial && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+              Qué te interesa
+            </span>
+            <select
+              value={servicio}
+              onChange={(e) => onServicio(e.target.value)}
+              className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+            >
+              <option value="">Aún no lo sé — asesoradme</option>
+              {FAMILIAS.map((f) => (
+                <optgroup key={f.id} label={f.titulo}>
+                  {SERVICIOS.filter((s) => s.familia === f.id).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nombre}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+              Presupuesto orientativo
+            </span>
+            <select
+              value={presupuesto}
+              onChange={(e) => setPresupuesto(e.target.value)}
+              className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+            >
+              <option value="">Sin indicar</option>
+              {PRESUPUESTOS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.etiqueta}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
+      {/* ── Quién eres ── */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Campo nombre="nombre" rotulo="Nombre" requerido autoComplete="name" />
+        <Campo
+          nombre="email"
+          rotulo="Correo"
+          tipo="email"
+          requerido
+          autoComplete="email"
+          ayuda="Es por donde te contestamos."
+        />
+        <Campo nombre="telefono" rotulo="Teléfono (opcional)" tipo="tel" autoComplete="tel" />
+        {comercial && (
+          <Campo nombre="empresa" rotulo="Empresa o negocio" autoComplete="organization" />
+        )}
+      </div>
+
+      <label className="block">
+        <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+          {comercial ? 'Cuéntanos qué necesitas' : 'Tu mensaje'}
+        </span>
+        <textarea
+          name="mensaje"
+          required
+          rows={5}
+          maxLength={3000}
+          placeholder={
+            comercial
+              ? 'A qué te dedicas, a quién quieres llegar y si tienes alguna fecha en mente.'
+              : 'Cuéntanoslo con tus palabras. Si tienes fotos o documentos, dilo y te decimos cómo enviarlos.'
+          }
+          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-news-body text-[15px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+        />
+      </label>
+
+      {/*
+        El señuelo. Va oculto para las personas y visible para los robots, que
+        rellenan todo lo que encuentran en el HTML.
+
+        `aria-hidden` y `tabIndex={-1}` para que un lector de pantalla ni lo
+        anuncie ni lo alcance con el tabulador: sin eso, la trampa la pisaría
+        exactamente quien navega sin ver, y su mensaje se descartaría en
+        silencio. Se oculta con posición y no con `display:none` porque algunos
+        robots saltan lo que está oculto del todo.
+      */}
+      <div className="absolute left-[-9999px] top-0" aria-hidden="true">
+        <label>
+          Si ves este campo, déjalo vacío
+          <input type="text" name="web" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
+
+      {error && (
+        <p className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="submit"
+          disabled={estado === 'enviando'}
+          className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-brand-700 disabled:opacity-60"
+        >
+          {estado === 'enviando' ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Enviando…
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" /> Enviar
+            </>
+          )}
+        </button>
+        <p className="text-xs text-zinc-500">{ficha.respuesta}</p>
+      </div>
+    </form>
+  );
+};
+
+const Campo: React.FC<{
+  nombre: string;
+  rotulo: string;
+  tipo?: string;
+  requerido?: boolean;
+  autoComplete?: string;
+  ayuda?: string;
+}> = ({ nombre, rotulo, tipo = 'text', requerido, autoComplete, ayuda }) => (
+  <label className="block">
+    <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+      {rotulo}
+    </span>
+    <input
+      type={tipo}
+      name={nombre}
+      required={requerido}
+      autoComplete={autoComplete}
+      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+    />
+    {ayuda && <span className="mt-1 block text-[11px] text-zinc-500">{ayuda}</span>}
+  </label>
+);
