@@ -100,18 +100,30 @@ const PieApertura: React.FC<{
   article: ArticuloEnPortada;
   claro?: boolean;
   junto?: boolean;
-}> = ({ article, claro, junto }) => (
+  /**
+   * Sin la firma: sólo el reclamo.
+   *
+   * En este diario casi todas las piezas las firma la cuenta genérica del
+   * medio, así que «Por Editor Actualidad Almanzora» sobre la apertura no dice
+   * nada de quién la ha escrito y ocupa una línea entera en la primera
+   * pantalla. Donde la maqueta va justa —el cartel, con el texto sobre la
+   * foto— esa línea es la primera que sobra.
+   */
+  soloEnlace?: boolean;
+}> = ({ article, claro, junto, soloEnlace }) => (
   <div
     className={`mt-3 flex flex-wrap items-center gap-2 text-[11px] ${
-      junto ? 'justify-start gap-x-4' : 'justify-between'
+      junto || soloEnlace ? 'justify-start gap-x-4' : 'justify-between'
     } ${claro ? 'text-white/70' : 'text-zinc-500'}`}
   >
-    <span>
-      Por{' '}
-      <strong className={claro ? 'text-white' : 'text-zinc-900 dark:text-zinc-100'}>
-        {article.author}
-      </strong>
-    </span>
+    {!soloEnlace && (
+      <span>
+        Por{' '}
+        <strong className={claro ? 'text-white' : 'text-zinc-900 dark:text-zinc-100'}>
+          {article.author}
+        </strong>
+      </span>
+    )}
     <span
       className={`font-semibold group-hover:underline ${
         claro ? 'text-white' : 'text-brand-600 dark:text-brand-500'
@@ -143,7 +155,14 @@ type TallaApoyo = 'normal' | 'media' | 'grande';
 const MINIATURA: Record<TallaApoyo, string> = {
   normal: 'w-20 h-16',
   media: 'w-24 h-[4.75rem]',
-  grande: 'w-28 h-[5.25rem]',
+  /*
+    144 × 112. Se subió dos veces —de 80×64 a 112×84 y de ahí a esto— porque la
+    columna de apoyos seguía terminando antes que la apertura y dejaba un hueco
+    en blanco debajo. Seis filas a esta altura ya alcanzan a la foto de al lado.
+    Es el tope razonable: más ancha, el titular se queda sin sitio y empieza a
+    partirse en cinco líneas.
+  */
+  grande: 'w-36 h-28',
 };
 
 const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada; talla?: TallaApoyo }> = ({
@@ -178,10 +197,23 @@ const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada; talla?: TallaApoyo }
   </a>
 );
 
-/** Apoyo con la foto arriba y el titular debajo. */
-const ApoyoTarjeta: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
+/**
+ * Apoyo con la foto arriba y el titular debajo.
+ *
+ * `grande` añade entradilla y sube el cuerpo del titular. Lo usa el contraste
+ * para las dos piezas que van en paralelo bajo el panel: a tamaño normal, dos
+ * tarjetas ocupando media portada cada una se veían vacías.
+ */
+const ApoyoTarjeta: React.FC<{ article: ArticuloEnPortada; grande?: boolean }> = ({
+  article,
+  grande,
+}) => (
   <a href={rutaDe(article)} className="group block">
-    <div className="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900">
+    <div
+      className={`relative overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900 ${
+        grande ? 'aspect-16/9' : 'aspect-16/10'
+      }`}
+    >
       <img
         src={article.imageUrl}
         alt=""
@@ -195,9 +227,18 @@ const ApoyoTarjeta: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => 
     <span className="mt-2 block text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
       {article.categoryLabel}
     </span>
-    <h3 className="mt-0.5 font-serif-title text-[16px] font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+    <h3
+      className={`mt-0.5 font-serif-title font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors ${
+        grande ? 'text-xl sm:text-2xl' : 'text-[16px]'
+      }`}
+    >
       {article.title}
     </h3>
+    {grande && (
+      <p className="mt-1.5 font-news-body text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300 line-clamp-2">
+        {article.subtitle}
+      </p>
+    )}
   </a>
 );
 
@@ -357,20 +398,22 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
           <h2 className="mt-2 max-w-4xl font-serif-title text-3xl sm:text-5xl md:text-6xl font-black leading-[1.03] text-white drop-shadow-sm">
             {lead.title}
           </h2>
-          <p className="hidden sm:block mt-3 max-w-2xl font-news-body text-[17px] leading-relaxed text-white/85">
+          {/* Dos líneas de entradilla, no las que salgan. Sobre la foto, un
+              párrafo largo tapa la imagen y compite con el titular, que es
+              quien tiene que mandar en un cartel. */}
+          <p className="hidden sm:block mt-3 max-w-2xl font-news-body text-[16px] leading-relaxed text-white/85 line-clamp-2">
             {lead.subtitle}
           </p>
-          {/* Acotado al ancho del titular y con las dos piezas juntas: así el
-              pie queda debajo del texto y no repartido por el borde de la foto. */}
-          <div className="max-w-4xl">
-            <PieApertura article={lead} claro junto />
-          </div>
+          <PieApertura article={lead} claro soloEnlace />
         </div>
       </div>
     </a>
 
+    {/* Seis en dos filas de tres. La rejilla las reparte sola: no hace falta
+        partir la lista, y con cinco o menos la última fila queda incompleta sin
+        romper nada. */}
     {support.length > 0 && (
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-6">
+      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-7">
         {support.map((a) => (
           <ApoyoTarjeta key={a.id} article={a} />
         ))}
@@ -382,52 +425,45 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
 /* ── 2 · Mosaico ────────────────────────────────────────────────────────── */
 
 /**
- * Mosaico editorial: seis columnas y teselas de tres tamaños distintos.
+ * Retícula tipo bento: la apertura grande y las seis alrededor, todas con el
+ * titular sobre la foto.
  *
- * Antes eran cuatro teselas iguales alrededor de la apertura, y esa igualdad
- * era el problema: una rejilla regular no jerarquiza nada. Las cuatro piezas
- * pesaban lo mismo, así que el ojo no encontraba por dónde entrar y el bloque
- * parecía una galería de fotos, no la portada de un diario.
+ *     ┌──────────────────┬────────────┐
+ *     │                  │     A      │
+ *     │     APERTURA     ├────────────┤
+ *     │      (7 × 2)     │     B      │
+ *     ├──────┬──────┬────┴───┬────────┤
+ *     │  C   │  D   │   E    │   F    │
+ *     └──────┴──────┴────────┴────────┘
  *
- * Sólo titulares, sin entradillas: el mosaico entra por la imagen, y dos
- * párrafos sobre dos fotos convertían la rejilla en un muro de texto sobre
- * fondo oscuro. Lo que se lee de un vistazo es el titular.
+ * Ha pasado por dos versiones antes de ésta. La primera eran cuatro teselas
+ * iguales y no jerarquizaba nada: cuatro piezas del mismo peso no le dicen al
+ * ojo por dónde entrar. La segunda metió tres tamaños pero se dejaba dos
+ * titulares fuera. Ésta reparte los seis en tres alturas —apertura, dos altas
+ * y cuatro pequeñas— sin perder ninguno.
  *
- * Ahora hay tres pesos —la apertura, una pieza ancha y tres pequeñas— sobre
- * una rejilla de seis columnas:
+ * En móvil la retícula se deshace a dos columnas con la apertura cruzada
+ * arriba. Mantener el bento en 380px dejaría las teselas en noventa píxeles de
+ * alto con el titular encima, que no se lee.
  *
- *     ┌─────────────┬───────────────┐
- *     │             │    ANCHA      │
- *     │  APERTURA   ├─────┬────┬────┤
- *     │             │  ·  │ ·  │ ·  │
- *     └─────────────┴─────┴────┴────┘
- *
- * En móvil la rejilla se deshace: la apertura arriba y las cuatro debajo a dos
- * columnas. Mantener el mosaico en 380px dejaba las teselas en 90px de alto
- * con el titular encima, que no se lee. Es una maqueta de escritorio, y en
- * móvil se comporta como una lista de tarjetas, que es lo honesto.
+ * Sobre el acabado: el anillo y el brillo son sutiles a propósito. Un mosaico
+ * de fotos de actualidad ya es visualmente denso, y cargarlo de efectos lo
+ * convierte en un escaparate de tecnología en vez de en una portada. El
+ * anillo se enciende sólo al pasar por encima, que es cuando aporta —dice qué
+ * tesela vas a pulsar— en vez de competir con las fotos todo el rato.
  */
 
-/** Tesela: foto, degradado y titular encima. El tamaño lo pone quien la usa. */
 const Tesela: React.FC<{
   article: ArticuloEnPortada;
   className?: string;
-  /** Cuerpo del titular. Las pequeñas no aguantan el mismo que la ancha. */
   titulo?: string;
-  /**
-   * Tesela grande: sello completo en vez de icono, y el titular sin recortar.
-   *
-   * Las teselas no llevan entradilla —se quitaron a propósito: el mosaico
-   * entra por la imagen, y dos párrafos sobre dos fotos convertían la rejilla
-   * en un muro de texto sobre fondo oscuro—, así que lo único que distingue a
-   * las grandes es cuánto titular aguantan y cómo va el sello.
-   */
+  /** Sello completo en vez de icono, y titular con más margen. */
   grande?: boolean;
   prioritaria?: boolean;
 }> = ({ article, className = '', titulo = 'text-[15px]', grande, prioritaria }) => (
   <a
     href={rutaDe(article)}
-    className={`group relative block overflow-hidden rounded-xl bg-zinc-900 ${className}`}
+    className={`group relative block overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-white/10 transition-shadow duration-500 hover:ring-2 hover:ring-brand-500/60 ${className}`}
   >
     <img
       src={article.imageUrl}
@@ -435,11 +471,13 @@ const Tesela: React.FC<{
       loading={prioritaria ? 'eager' : 'lazy'}
       className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
     />
+
     {/*
-      Dos capas y no una. La vertical da fondo al texto de abajo; la plana
-      oscurece el conjunto lo justo para que una foto muy clara no deje el
-      titular flotando sin contraste. Juntas aguantan cualquier foto, que es lo
-      que un mosaico necesita: aquí no se puede elegir la imagen.
+      Dos capas de oscurecido, y las dos hacen falta. La vertical da fondo al
+      texto de abajo; la plana rebaja el conjunto lo justo para que una foto
+      muy clara —una fachada encalada, una playa a mediodía— no deje el titular
+      flotando sin contraste. Aquí no se puede elegir la imagen, así que la
+      maqueta tiene que aguantar cualquiera.
     */}
     <div className="absolute inset-0 bg-linear-to-t from-black via-black/45 to-transparent" />
     <div className="absolute inset-0 bg-black/10 transition-colors duration-500 group-hover:bg-black/25" />
@@ -451,8 +489,12 @@ const Tesela: React.FC<{
       />
     )}
 
-    <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-      <span className="block text-[10px] font-bold uppercase tracking-wider text-white/85">
+    <div className={`absolute inset-x-0 bottom-0 ${grande ? 'p-5 sm:p-6' : 'p-4'}`}>
+      {/* Un filete corto de marca sobre el antetítulo. Es lo único «de más»
+          que lleva la tesela, y sirve para anclar el texto a la foto: sin él,
+          el bloque de letra blanca flota sin apoyarse en nada. */}
+      <span className="mb-2 block h-0.5 w-8 rounded-full bg-brand-500" />
+      <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-white/85">
         {article.categoryLabel}
       </span>
       <h3
@@ -462,7 +504,7 @@ const Tesela: React.FC<{
       >
         {article.title}
       </h3>
-      <span className="mt-1.5 block text-[10px] font-mono uppercase text-white/60">
+      <span className="mt-1.5 block font-mono text-[10px] uppercase tracking-wide text-white/60">
         {article.timeAgo}
       </span>
     </div>
@@ -470,35 +512,36 @@ const Tesela: React.FC<{
 );
 
 const Mosaico: React.FC<Props> = ({ lead, support }) => {
-  /* La ancha y las tres pequeñas. Se reparten aquí y no dentro del JSX para
-     que la maqueta se lea de un vistazo. */
-  const [ancha, ...pequenas] = support;
+  /* Las dos altas de la derecha y las cuatro de abajo. Se reparten aquí y no
+     dentro del JSX para que la retícula se lea de un vistazo. */
+  const altas = support.slice(0, 2);
+  const bajas = support.slice(2, 6);
 
   return (
     <div className={CIERRE}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6 lg:grid-rows-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
         <Tesela
           article={lead}
           prioritaria
           grande
           titulo="text-2xl sm:text-3xl md:text-4xl"
-          className="col-span-2 aspect-4/3 lg:col-span-3 lg:row-span-2 lg:aspect-auto lg:min-h-[440px]"
+          className="col-span-2 aspect-4/3 lg:col-span-7 lg:row-span-2 lg:aspect-auto lg:min-h-[420px]"
         />
 
-        {ancha && (
-          <Tesela
-            article={ancha}
-            grande
-            titulo="text-lg sm:text-xl"
-            className="col-span-2 aspect-16/9 lg:col-span-3 lg:row-span-1 lg:aspect-auto"
-          />
-        )}
-
-        {pequenas.map((a) => (
+        {altas.map((a) => (
           <Tesela
             key={a.id}
             article={a}
-            className="aspect-4/3 lg:col-span-1 lg:row-span-1 lg:aspect-auto"
+            titulo="text-[17px] sm:text-lg"
+            className="aspect-4/3 lg:col-span-5 lg:row-span-1 lg:aspect-auto"
+          />
+        ))}
+
+        {bajas.map((a) => (
+          <Tesela
+            key={a.id}
+            article={a}
+            className="aspect-4/3 lg:col-span-3 lg:row-span-1 lg:aspect-auto lg:min-h-[180px]"
           />
         ))}
       </div>
@@ -556,12 +599,19 @@ const Tipografico: React.FC<Props> = ({ lead, support }) => (
 
         <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 md:p-12">
           <Antetitulo article={lead} claro />
-          <h2 className="mt-3 max-w-5xl font-serif-title text-4xl sm:text-6xl md:text-7xl font-black leading-[1.0] tracking-tight text-white">
+          {/*
+            `font-bold` y no `font-black`. A cuerpo 72 el peso máximo cierra los
+            contraataques de la letra y el titular se lee como una mancha negra
+            en vez de como texto: cuanto mayor es el cuerpo, menos peso hace
+            falta. Es la regla de siempre de la tipografía de titulares.
+
+            Y sin pie: ni firma ni «ver noticia completa». La foto entera es el
+            enlace, y en un estilo que se llama tipográfico lo que tiene que
+            quedar sobre la imagen es el titular y nada más.
+          */}
+          <h2 className="mt-3 max-w-5xl font-serif-title text-4xl sm:text-6xl md:text-7xl font-bold leading-[1.0] tracking-tight text-white">
             {lead.title}
           </h2>
-          <div className="max-w-5xl">
-            <PieApertura article={lead} claro junto />
-          </div>
         </div>
       </div>
     </a>
@@ -611,8 +661,15 @@ const Revista: React.FC<Props> = ({ lead, support }) => (
       </div>
     </a>
 
+    {/*
+      Seis a dos columnas: tres filas. El filete vertical va en las impares,
+      que en una rejilla de dos columnas son siempre las de la izquierda, así
+      que separa las columnas sin quedar colgando al final de una fila
+      incompleta. `gap-y` sube un poco respecto a antes: con tres filas, el
+      aire entre ellas es lo que evita que se lean como un bloque macizo.
+    */}
     {support.length > 0 && (
-      <div className="mt-8 pt-6 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-5">
+      <div className="mt-8 pt-6 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-7">
         {support.map((a) => (
           <div
             key={a.id}
@@ -666,13 +723,16 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
       */}
       <div className="relative z-10 -mt-10 sm:-mt-14 md:-mt-20 mx-3 sm:mx-8 md:mx-14 rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 md:p-8 shadow-xl shadow-zinc-900/10 dark:shadow-black/40">
         <Antetitulo article={lead} />
+        {/*
+          Sólo el titular. Fuera la entradilla, la firma y el «ver noticia
+          completa»: la tarjeta entera es el enlace, así que ese reclamo no
+          añadía una vía nueva, sólo una línea más. Y sin los tres, la tarjeta
+          encoge y deja ver bastante más de la foto que lleva detrás, que es de
+          lo que va este estilo.
+        */}
         <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-5xl font-black leading-[1.05] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
           {lead.title}
         </h2>
-        <p className="mt-3 max-w-3xl font-news-body text-[16px] sm:text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-3">
-          {lead.subtitle}
-        </p>
-        <PieApertura article={lead} />
       </div>
     </a>
 
@@ -731,6 +791,10 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
  */
 const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
   const fondo = colorValido(contrasteColor);
+
+  /* Las dos primeras van grandes; las otras cuatro, como estaban. */
+  const destacadas = support.slice(0, 2);
+  const resto = support.slice(2);
 
   /*
     La tinta la decide el color, no el gusto.
@@ -794,9 +858,26 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
         </div>
       </a>
 
-      {support.length > 0 && (
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
-          {support.map((a) => (
+      {/*
+        Dos grandes en paralelo y las otras cuatro debajo, en su tamaño de
+        siempre.
+
+        Tras el panel oscuro hacía falta un escalón intermedio: pasar de una
+        mancha de color a cuatro tarjetas pequeñas dejaba un salto de jerarquía
+        que hacía parecer que la portada se acababa ahí. Con dos piezas grandes
+        en medio, la vista baja por tres alturas en vez de dos.
+      */}
+      {destacadas.length > 0 && (
+        <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-x-7 gap-y-7">
+          {destacadas.map((a) => (
+            <ApoyoTarjeta key={a.id} article={a} grande />
+          ))}
+        </div>
+      )}
+
+      {resto.length > 0 && (
+        <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
+          {resto.map((a) => (
             <ApoyoTarjeta key={a.id} article={a} />
           ))}
         </div>

@@ -43,6 +43,11 @@ export interface DefinicionEstilo {
    * romperse, y el sobrante se descarta en el propio componente. Se declara
    * aquí para que el panel pueda avisar —«usa 3 de 6»— en vez de que el
    * director descubra en producción que tres titulares desaparecieron.
+   *
+   * HOY LAS SIETE USAN LAS SEIS, así que ese aviso no aparece en ninguna. Se
+   * mantiene el mecanismo a propósito: llegaron aquí porque cuatro maquetas se
+   * dejaban titulares por el camino sin decirlo, y quitarlo ahora significa que
+   * el próximo estilo que no quepa volvería a perderlos en silencio.
    */
   apoyos: number;
 }
@@ -65,23 +70,23 @@ export const ESTILOS_PORTADA: DefinicionEstilo[] = [
     id: 'cartel',
     nombre: 'Cartel',
     descripcion:
-      'Foto a sangre ocupando el ancho, con el titular encima sobre un degradado. Tres apoyos debajo.',
+      'Foto a sangre ocupando el ancho, con el titular encima sobre un degradado. Seis apoyos en dos filas.',
     cuando: 'Para un día de una sola noticia grande. Necesita una foto que aguante texto encima.',
-    apoyos: 3,
+    apoyos: 6,
   },
   {
     id: 'mosaico',
     nombre: 'Mosaico',
     descripcion:
-      'Mosaico de tres tamaños: apertura grande, una pieza ancha y tres teselas, con el titular sobre cada foto.',
+      'Retícula tipo bento: apertura grande, dos piezas altas al lado y cuatro teselas debajo. Todo con el titular sobre la foto.',
     cuando: 'Cuando hay buenas fotos. Todo entra por la imagen.',
-    apoyos: 4,
+    apoyos: 6,
   },
   {
     id: 'tipografico',
     nombre: 'Tipográfico',
     descripcion:
-      'Manda el titular, enorme, con la foto panorámica justo debajo. Entradilla breve y apoyos numerados.',
+      'Titular enorme sobre una foto grande, sin más texto. Los seis apoyos van numerados debajo.',
     cuando: 'Diario de referencia. Sobrio y serio; funciona sin foto buena.',
     apoyos: 6,
   },
@@ -91,13 +96,13 @@ export const ESTILOS_PORTADA: DefinicionEstilo[] = [
     descripcion:
       'Foto a un lado y el texto centrado al otro, con mucho aire. Los apoyos, a dos columnas.',
     cuando: 'Reportaje y tema propio. Respira; es el menos denso de los siete.',
-    apoyos: 4,
+    apoyos: 6,
   },
   {
     id: 'cinta',
     nombre: 'Cinta',
     descripcion:
-      'Foto panorámica con el titular en una tarjeta que monta sobre ella, y los apoyos en una tira que se mueve sola.',
+      'Foto panorámica con el titular solo, en una tarjeta que monta sobre ella. Los apoyos, en una tira que se mueve sola.',
     cuando: 'Moderno. El texto va sobre fondo sólido: no necesita una foto que aguante letras encima.',
     apoyos: 6,
   },
@@ -107,7 +112,7 @@ export const ESTILOS_PORTADA: DefinicionEstilo[] = [
     descripcion:
       'La apertura dentro de un panel oscuro que corta la página, con la foto sangrando por un lado.',
     cuando: 'Día de portada fuerte. Rompe la lectura y obliga a mirar.',
-    apoyos: 4,
+    apoyos: 6,
   },
 ];
 
