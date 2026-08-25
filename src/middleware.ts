@@ -25,12 +25,62 @@ import { defineMiddleware } from 'astro:middleware';
  * bien: ninguna de ellas es el panel.
  */
 
-/** El permiso mínimo para compilar WebAssembly. NO es `'unsafe-eval'`. */
-const PERMISO_WASM = "'wasm-unsafe-eval'";
+/**
+ * Lo que el panel necesita y el diario no.
+ *
+ * Cada entrada es una directiva y el permiso que se le AÑADE, nunca la
+ * política entera: así, el día que alguien toque `astro.config` para el
+ * diario, el panel hereda el cambio en vez de quedarse con una copia vieja.
+ *
+ *   · `script-src 'wasm-unsafe-eval'` — el gestor de medios compila
+ *     WebAssembly: detección de caras, reconocimiento de texto y vídeo.
+ *     NO es `'unsafe-eval'`.
+ *
+ *   · `frame-src 'self'` — la vista previa de la portada va en un <iframe> de
+ *     esta misma casa. La política del diario abre `frame-src` sólo a YouTube,
+ *     porque en una noticia lo único que se incrusta es un vídeo; un marco
+ *     propio no tenía por qué caber ahí. Sin esto el navegador tira el marco y
+ *     enseña «Este contenido está bloqueado», que es lo que hacía.
+ *
+ *     `frame-ancestors 'self'` no valía: ésa dice quién puede enmarcarnos a
+ *     NOSOTROS, y la que decide qué podemos enmarcar es `frame-src`. Son dos
+ *     preguntas distintas y se confunden con facilidad.
+ */
+const PERMISOS_DEL_PANEL: Array<{ directiva: string; permiso: string }> = [
+  { directiva: 'script-src', permiso: "'wasm-unsafe-eval'" },
+  { directiva: 'frame-src', permiso: "'self'" },
+];
 
 /** Qué rutas lo reciben. El panel y su API, y nada más. */
 function esDelPanel(ruta: string): boolean {
   return ruta === '/admin' || ruta.startsWith('/admin/') || ruta.startsWith('/api/admin/');
+}
+
+/**
+ * Añade un permiso a una directiva de la política, si no lo tenía ya.
+ *
+ * Trabaja sobre el trozo de la directiva y no sobre la cadena entera, que es
+ * la diferencia entre comprobar bien y creer que se comprueba: `'self'` sale
+ * media docena de veces en cualquier política, así que preguntar si la cadena
+ * lo contiene diría que sí siempre y `frame-src` no llegaría a recibirlo nunca.
+ *
+ * Devuelve la política intacta si la directiva no existe o si el permiso ya
+ * estaba, para que quien llama pueda comparar y no tocar la cabecera en vano.
+ */
+function conPermiso(politica: string, directiva: string, permiso: string): string {
+  const partes = politica.split(';');
+
+  const indice = partes.findIndex((parte) => parte.trim().startsWith(`${directiva} `));
+  if (indice === -1) return politica;
+
+  /* Se comparan piezas completas: sin esto, `'self'` daría por bueno un
+     `'self-something'` y `script-src` daría por bueno el `'wasm-unsafe-eval'`
+     que en realidad vive en otra directiva. */
+  const piezas = partes[indice].trim().split(/\s+/);
+  if (piezas.includes(permiso)) return politica;
+
+  partes[indice] = ` ${directiva} ${permiso} ${piezas.slice(1).join(' ')}`;
+  return partes.join(';');
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -42,17 +92,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
   /* Sin política que ampliar no se inventa una: significaría que Astro no la
      ha puesto, y escribir aquí una a medias sería peor que no tocar nada. */
   if (!politica) return respuesta;
-  if (politica.includes(PERMISO_WASM)) return respuesta;
 
   /*
-    Se inserta en `script-src`, que es la directiva que gobierna WebAssembly.
-    Si no la hubiera —no debería pasar— se deja como está en vez de añadirla al
-    final, donde no haría nada y daría la falsa impresión de estar puesto.
+    Se van insertando uno a uno, cada permiso dentro de SU directiva.
+
+    Si una directiva no está en la política, se deja como está en vez de
+    añadirla al final: escribirla entera aquí significaría mantener dos
+    políticas en paralelo, y un permiso suelto al final no gobierna nada pero
+    da la falsa impresión de estar puesto.
   */
-  const ampliada = politica.replace(
-    /(^|;)(\s*script-src\s)/,
-    (todo) => `${todo}${PERMISO_WASM} `
-  );
+  let ampliada = politica;
+  for (const { directiva, permiso } of PERMISOS_DEL_PANEL) {
+    ampliada = conPermiso(ampliada, directiva, permiso);
+  }
 
   if (ampliada === politica) return respuesta;
 

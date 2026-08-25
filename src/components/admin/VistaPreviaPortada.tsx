@@ -46,6 +46,8 @@ export const VistaPreviaPortada: React.FC<Props> = ({
   const [mirando, setMirando] = useState<EstiloPortada>(inicial);
   const [ancho, setAncho] = useState<Ancho>('escritorio');
   const [cargando, setCargando] = useState(true);
+  /* El marco no ha llegado a cargar en un tiempo razonable. */
+  const [atascado, setAtascado] = useState(false);
   const [aplicando, setAplicando] = useState(false);
   const marco = useRef<HTMLIFrameElement | null>(null);
 
@@ -74,9 +76,29 @@ export const VistaPreviaPortada: React.FC<Props> = ({
   const ficha = definicionDe(mirando);
   const esElPuesto = mirando === puesto;
 
+  /*
+    Red de seguridad para el marco que no carga.
+
+    Un <iframe> bloqueado por la política de contenido NO dispara `onLoad`: el
+    navegador pinta dentro su propio «Este contenido está bloqueado» y desde
+    fuera no hay forma de enterarse —el mismo origen se puede leer, pero una
+    página de error del navegador no—. Sin esto, el aviso de «Montando la
+    portada» se queda girando para siempre y parece que el panel se ha colgado.
+    Pasado el plazo se ofrece la pestaña aparte, que no depende de `frame-src`.
+
+    Ocho segundos: la portada monta setenta piezas y en un servidor recién
+    despertado tarda lo suyo. Menos, y el aviso saltaría en cargas legítimas.
+  */
+  useEffect(() => {
+    if (!cargando) return;
+    const reloj = setTimeout(() => setAtascado(true), 8000);
+    return () => clearTimeout(reloj);
+  }, [cargando, mirando]);
+
   const cambiar = (id: EstiloPortada) => {
     if (id === mirando) return;
     setCargando(true);
+    setAtascado(false);
     setMirando(id);
   };
 
@@ -178,11 +200,32 @@ export const VistaPreviaPortada: React.FC<Props> = ({
 
       {/* ── La portada ── */}
       <div className="relative flex-1 overflow-hidden bg-zinc-900 p-2 sm:p-3">
-        {cargando && (
+        {cargando && !atascado && (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
             <span className="inline-flex items-center gap-2 rounded-full bg-zinc-950/80 px-4 py-2 text-xs font-bold text-white">
               <Loader2 className="h-4 w-4 animate-spin" /> Montando la portada…
             </span>
+          </div>
+        )}
+
+        {cargando && atascado && (
+          <div className="absolute inset-0 z-10 grid place-items-center p-6">
+            <div className="max-w-sm rounded-xl bg-zinc-950/95 p-5 text-center">
+              <p className="text-sm font-bold text-white">El marco no ha cargado</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-white/70">
+                Puede que la política de contenido del servidor esté bloqueando
+                el marco. La vista previa sigue funcionando en una pestaña
+                aparte, que no depende de eso.
+              </p>
+              <a
+                href={direccion}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold uppercase tracking-wide text-zinc-900 hover:bg-zinc-200"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Abrir en una pestaña
+              </a>
+            </div>
           </div>
         )}
 
@@ -195,7 +238,10 @@ export const VistaPreviaPortada: React.FC<Props> = ({
             key={mirando}
             src={direccion}
             title={`Portada con el estilo ${ficha.nombre}`}
-            onLoad={() => setCargando(false)}
+            onLoad={() => {
+              setCargando(false);
+              setAtascado(false);
+            }}
             className="h-full w-full rounded-lg border-0 bg-white dark:bg-zinc-950"
           />
         </div>
