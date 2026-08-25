@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
 import { ContactoApp } from '../components/contacto/ContactoApp';
+import { TramaPuntos } from '../components/contacto/Ilustraciones';
 import { leerAjustes } from '../lib/cms/ajustes';
 import { AJUSTES_POR_DEFECTO } from '../lib/cms/ajustesTipos';
 
@@ -43,11 +44,20 @@ const telefono = ajustes.contactoTelefono;
   <SiteHeader />
 
   <div class="mx-auto max-w-5xl px-4 py-12">
-    <header>
+    {/*
+      La cabecera va sobre una trama de semitono: el punto de la impresión en
+      hueco. Es el guiño de imprenta que ancla la página al oficio —un degradado
+      de moda habría quedado igual de vistoso en cualquier web de agencia, y
+      ésta es la página de un periódico—. Va detrás del texto, muy tenue y
+      desvaneciéndose hacia la derecha, para dar profundidad sin robar atención.
+    */}
+    <header class="relative isolate">
+      <TramaPuntos className="pointer-events-none absolute -inset-x-6 -top-8 -z-10 h-56 text-brand-600 opacity-[0.13] dark:text-brand-500 dark:opacity-20" />
+
       <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-600 dark:text-brand-500">
         Publicidad y contacto
       </p>
-      <h1 class="mt-2 font-serif-title text-[2rem] font-black leading-[1.1] md:text-[3rem]">
+      <h1 class="mt-2 max-w-3xl font-serif-title text-[2rem] font-black leading-[1.05] md:text-[3.25rem]">
         Que te vean donde se informa la comarca
       </h1>
       <p class="mt-4 max-w-2xl font-news-body text-lg leading-relaxed text-zinc-600 md:text-xl dark:text-zinc-300">
