@@ -66,14 +66,14 @@ export const ESTILOS_PORTADA: DefinicionEstilo[] = [
     nombre: 'Cartel',
     descripcion:
       'Foto a sangre ocupando el ancho, con el titular encima sobre un degradado. Tres apoyos debajo.',
-    cuando: 'Para un día de una sola noticia grande. Impacta, pero cuesta pantalla.',
+    cuando: 'Para un día de una sola noticia grande. Necesita una foto que aguante texto encima.',
     apoyos: 3,
   },
   {
     id: 'mosaico',
     nombre: 'Mosaico',
     descripcion:
-      'Rejilla asimétrica: la apertura ocupa cuatro celdas y cuatro teselas llevan el titular sobre la foto.',
+      'Mosaico de tres tamaños: apertura grande, una pieza ancha y tres teselas, con el titular sobre cada foto.',
     cuando: 'Cuando hay buenas fotos. Todo entra por la imagen.',
     apoyos: 4,
   },
@@ -81,7 +81,7 @@ export const ESTILOS_PORTADA: DefinicionEstilo[] = [
     id: 'tipografico',
     nombre: 'Tipográfico',
     descripcion:
-      'Manda el titular, enorme y sin foto arriba. La imagen baja a un lado y los apoyos van numerados.',
+      'Manda el titular, enorme, con la foto panorámica justo debajo. Entradilla breve y apoyos numerados.',
     cuando: 'Diario de referencia. Sobrio y serio; funciona sin foto buena.',
     apoyos: 6,
   },
@@ -97,8 +97,8 @@ export const ESTILOS_PORTADA: DefinicionEstilo[] = [
     id: 'cinta',
     nombre: 'Cinta',
     descripcion:
-      'Apertura ancha con el texto en tres columnas, y los apoyos en una tira que se desliza en horizontal.',
-    cuando: 'Moderno y muy cómodo en móvil, donde la tira se arrastra con el dedo.',
+      'Foto panorámica con el titular en una tarjeta que monta sobre ella, y los apoyos en una tira que se mueve sola.',
+    cuando: 'Moderno. El texto va sobre fondo sólido: no necesita una foto que aguante letras encima.',
     apoyos: 6,
   },
   {

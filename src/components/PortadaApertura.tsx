@@ -83,14 +83,26 @@ const FotoApertura: React.FC<{
 );
 
 /** Firma y reclamo al pie de la apertura. */
-const PieApertura: React.FC<{ article: ArticuloEnPortada; claro?: boolean }> = ({
-  article,
-  claro,
-}) => (
+/**
+ * Firma y reclamo al pie de la apertura.
+ *
+ * `junto` los pega uno al lado del otro en vez de mandarlos a los extremos.
+ * Hace falta donde el contenedor es MUCHO más ancho que el texto que lleva
+ * encima: en el cartel, el pie ocupa el ancho entero de la foto mientras el
+ * titular está acotado, así que con los extremos separados el «Ver noticia
+ * completa» acababa solo en la esquina inferior derecha, a mil doscientos
+ * píxeles de la firma y sin nada alrededor. Parecía un trozo suelto de otra
+ * página, no el pie de la apertura.
+ */
+const PieApertura: React.FC<{
+  article: ArticuloEnPortada;
+  claro?: boolean;
+  junto?: boolean;
+}> = ({ article, claro, junto }) => (
   <div
-    className={`mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] ${
-      claro ? 'text-white/70' : 'text-zinc-500'
-    }`}
+    className={`mt-3 flex flex-wrap items-center gap-2 text-[11px] ${
+      junto ? 'justify-start gap-x-4' : 'justify-between'
+    } ${claro ? 'text-white/70' : 'text-zinc-500'}`}
   >
     <span>
       Por{' '}
@@ -307,11 +319,14 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
         fuera de la primera pantalla.
       */}
       <div className="relative aspect-4/3 sm:aspect-16/9 max-h-[680px] bg-zinc-900">
+        {/* Sin animación al pasar el ratón: el cartel es una foto a pantalla
+            casi completa, y moverla entera al rozarla con el ratón desplaza
+            también el titular que lleva encima. */}
         <img
           src={lead.imageUrl}
           alt=""
           loading="eager"
-          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
+          className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-linear-to-t from-black via-black/55 to-transparent" />
         {lead.category === SLUG_MANCOMUNIDAD && (
@@ -327,7 +342,11 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
         <p className="hidden sm:block mt-3 max-w-2xl font-news-body text-[17px] leading-relaxed text-white/85">
           {lead.subtitle}
         </p>
-        <PieApertura article={lead} claro />
+        {/* Acotado al ancho del titular y con las dos piezas juntas: así el
+            pie queda debajo del texto y no repartido por el borde de la foto. */}
+        <div className="max-w-4xl">
+          <PieApertura article={lead} claro junto />
+        </div>
       </div>
     </a>
 
@@ -344,125 +363,180 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
 /* ── 2 · Mosaico ────────────────────────────────────────────────────────── */
 
 /**
- * Rejilla asimétrica de seis celdas: la apertura ocupa cuatro y cada apoyo una.
+ * Mosaico editorial: seis columnas y teselas de tres tamaños distintos.
  *
- * En móvil la rejilla se deshace y las teselas pasan a dos columnas. Mantener
- * el mosaico en 380px de ancho dejaba cada tesela en 90px de alto con el
- * titular encima, que no se lee: el mosaico es una maqueta de escritorio y en
+ * Antes eran cuatro teselas iguales alrededor de la apertura, y esa igualdad
+ * era el problema: una rejilla regular no jerarquiza nada. Las cuatro piezas
+ * pesaban lo mismo, así que el ojo no encontraba por dónde entrar y el bloque
+ * parecía una galería de fotos, no la portada de un diario.
+ *
+ * Ahora hay tres pesos —la apertura, una pieza ancha y tres pequeñas— sobre
+ * una rejilla de seis columnas:
+ *
+ *     ┌─────────────┬───────────────┐
+ *     │             │    ANCHA      │
+ *     │  APERTURA   ├─────┬────┬────┤
+ *     │             │  ·  │ ·  │ ·  │
+ *     └─────────────┴─────┴────┴────┘
+ *
+ * En móvil la rejilla se deshace: la apertura arriba y las cuatro debajo a dos
+ * columnas. Mantener el mosaico en 380px dejaba las teselas en 90px de alto
+ * con el titular encima, que no se lee. Es una maqueta de escritorio, y en
  * móvil se comporta como una lista de tarjetas, que es lo honesto.
  */
-const Mosaico: React.FC<Props> = ({ lead, support }) => (
-  <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${CIERRE}`}>
-    <a
-      href={rutaDe(lead)}
-      className="group col-span-2 lg:col-span-2 lg:row-span-2 relative block overflow-hidden rounded-xl bg-zinc-900"
-    >
-      <div className="aspect-4/3 lg:aspect-auto lg:h-full lg:min-h-[420px]">
-        <img
-          src={lead.imageUrl}
-          alt=""
-          loading="eager"
-          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-        />
-      </div>
-      <div className="absolute inset-0 bg-linear-to-t from-black via-black/50 to-transparent" />
-      {lead.category === SLUG_MANCOMUNIDAD && (
-        <SelloMancomunidad className="absolute right-3 top-3 shadow-lg" />
-      )}
-      <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-        <Antetitulo article={lead} claro />
-        <h2 className="mt-2 font-serif-title text-2xl sm:text-3xl md:text-4xl font-black leading-[1.08] text-white">
-          {lead.title}
-        </h2>
-        <p className="hidden sm:block mt-2 font-news-body text-[15px] leading-relaxed text-white/85 line-clamp-2">
-          {lead.subtitle}
-        </p>
-      </div>
-    </a>
 
-    {support.map((a) => (
-      <a
-        key={a.id}
-        href={rutaDe(a)}
-        className="group relative block overflow-hidden rounded-xl bg-zinc-900 aspect-4/3 lg:aspect-auto lg:min-h-[204px]"
+/** Tesela: foto, degradado y titular encima. El tamaño lo pone quien la usa. */
+const Tesela: React.FC<{
+  article: ArticuloEnPortada;
+  className?: string;
+  /** Cuerpo del titular. Las pequeñas no aguantan el mismo que la ancha. */
+  titulo?: string;
+  /** La entradilla sólo cabe en las grandes. */
+  conEntradilla?: boolean;
+  prioritaria?: boolean;
+}> = ({ article, className = '', titulo = 'text-[15px]', conEntradilla, prioritaria }) => (
+  <a
+    href={rutaDe(article)}
+    className={`group relative block overflow-hidden rounded-xl bg-zinc-900 ${className}`}
+  >
+    <img
+      src={article.imageUrl}
+      alt=""
+      loading={prioritaria ? 'eager' : 'lazy'}
+      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
+    />
+    {/*
+      Dos capas y no una. La vertical da fondo al texto de abajo; la plana
+      oscurece el conjunto lo justo para que una foto muy clara no deje el
+      titular flotando sin contraste. Juntas aguantan cualquier foto, que es lo
+      que un mosaico necesita: aquí no se puede elegir la imagen.
+    */}
+    <div className="absolute inset-0 bg-linear-to-t from-black via-black/45 to-transparent" />
+    <div className="absolute inset-0 bg-black/10 transition-colors duration-500 group-hover:bg-black/25" />
+
+    {article.category === SLUG_MANCOMUNIDAD && (
+      <SelloMancomunidad
+        variante={conEntradilla ? undefined : 'icono'}
+        className="absolute right-3 top-3 shadow-lg"
+      />
+    )}
+
+    <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
+      <span className="block text-[10px] font-bold uppercase tracking-wider text-white/85">
+        {article.categoryLabel}
+      </span>
+      <h3
+        className={`mt-1 font-serif-title font-black leading-[1.12] text-white ${titulo} ${
+          conEntradilla ? '' : 'line-clamp-3'
+        }`}
       >
-        <img
-          src={a.imageUrl}
-          alt=""
-          loading="lazy"
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
-        <div className="absolute inset-0 bg-linear-to-t from-black via-black/40 to-transparent" />
-        {a.category === SLUG_MANCOMUNIDAD && (
-          <SelloMancomunidad variante="icono" className="absolute right-2 top-2 shadow" />
-        )}
-        <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-white/80">
-            {a.categoryLabel}
-          </span>
-          <h3 className="mt-0.5 font-serif-title text-[15px] sm:text-base font-bold leading-snug text-white line-clamp-3">
-            {a.title}
-          </h3>
-        </div>
-      </a>
-    ))}
-  </div>
+        {article.title}
+      </h3>
+      {conEntradilla && (
+        <p className="mt-2 hidden font-news-body text-[15px] leading-relaxed text-white/80 line-clamp-2 sm:block">
+          {article.subtitle}
+        </p>
+      )}
+      <span className="mt-1.5 block text-[10px] font-mono uppercase text-white/60">
+        {article.timeAgo}
+      </span>
+    </div>
+  </a>
 );
+
+const Mosaico: React.FC<Props> = ({ lead, support }) => {
+  /* La ancha y las tres pequeñas. Se reparten aquí y no dentro del JSX para
+     que la maqueta se lea de un vistazo. */
+  const [ancha, ...pequenas] = support;
+
+  return (
+    <div className={CIERRE}>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6 lg:grid-rows-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Tesela
+          article={lead}
+          prioritaria
+          conEntradilla
+          titulo="text-2xl sm:text-3xl md:text-4xl"
+          className="col-span-2 aspect-4/3 lg:col-span-3 lg:row-span-2 lg:aspect-auto lg:min-h-[440px]"
+        />
+
+        {ancha && (
+          <Tesela
+            article={ancha}
+            conEntradilla
+            titulo="text-lg sm:text-xl"
+            className="col-span-2 aspect-16/9 lg:col-span-3 lg:row-span-1 lg:aspect-auto"
+          />
+        )}
+
+        {pequenas.map((a) => (
+          <Tesela
+            key={a.id}
+            article={a}
+            className="aspect-4/3 lg:col-span-1 lg:row-span-1 lg:aspect-auto"
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
 
 /* ── 3 · Tipográfico ────────────────────────────────────────────────────── */
 
 /**
- * Manda el titular. La foto baja y se hace pequeña.
+ * Manda el titular, y la foto entra inmediatamente después.
  *
  * Es el único estilo que funciona cuando la foto del día es mala o no la hay,
  * y por eso existe: en un diario comarcal eso pasa a menudo, y las otras seis
  * maquetas dan por hecho que arriba va una imagen que aguanta el tamaño.
  *
- * La entradilla se ve también en móvil, al revés que en el clásico: aquí es
- * parte del bloque de texto que sostiene la apertura, no un añadido bajo la
- * foto.
+ * El orden ha cambiado dos veces, y las dos por lo mismo. La foto empezó de
+ * medio lado, a cinco de doce columnas, y salía pequeña y sin papel. Se bajó a
+ * banda panorámica bajo la entradilla, y entonces el problema fue el contrario:
+ * entre el titular a cuerpo 64 y una entradilla larga había tanto texto por
+ * delante que la foto quedaba fuera de la primera pantalla.
  *
- * El orden es titular, entradilla y foto panorámica a todo el ancho. La foto
- * estuvo de medio lado y quedaba pequeña y sin papel; abajo y entera tiene
- * presencia sin discutirle el sitio al titular, que es quien manda aquí.
+ * Ahora va TITULAR y foto inmediatamente debajo, sin nada en medio. La
+ * entradilla pasa detrás de la imagen, recortada a dos líneas y a una sola
+ * columna: sigue estando para quien la quiera, pero deja de ser un muro entre
+ * el titular y la foto. El titular sigue mandando —es lo que define este
+ * estilo— pero ya no hay que bajar para ver de qué va la noticia.
  */
 const Tipografico: React.FC<Props> = ({ lead, support }) => (
   <div className={CIERRE}>
     <a href={rutaDe(lead)} className="group block">
       <Antetitulo article={lead} />
-      <h2 className="mt-3 max-w-5xl font-serif-title text-4xl sm:text-5xl md:text-[4rem] font-black leading-[1.02] tracking-tight group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+
+      {/*
+        Cuerpo algo menor que antes (56px en vez de 64 en pantalla grande) y
+        con la medida acotada. A cuerpo 64 y a todo el ancho, un titular de
+        doce palabras ocupaba tres renglones y 200px de alto él solo, que es
+        parte de por qué la foto acababa tan abajo.
+      */}
+      <h2 className="mt-3 max-w-4xl font-serif-title text-4xl sm:text-5xl md:text-[3.5rem] font-black leading-[1.03] tracking-tight group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
         {lead.title}
       </h2>
 
-      {/*
-        La entradilla a una medida cómoda de leer y no a todo el ancho. Con
-        1280px de línea, el ojo pierde el renglón al volver: sesenta o setenta
-        caracteres es lo que aguanta una línea de texto corrido, y por eso los
-        periódicos llevan columnas.
-      */}
-      <p className="mt-5 max-w-3xl font-news-body text-lg sm:text-xl text-zinc-600 dark:text-zinc-300 leading-relaxed">
-        {lead.subtitle}
-      </p>
-
-      {/*
-        Y LA FOTO, entera y a todo el ancho, en banda panorámica.
-
-        Antes iba de medio lado, a cinco de doce columnas, compitiendo con la
-        entradilla por el mismo renglón: salía pequeña, recortada y sin llegar
-        a ser ni ilustración ni protagonista. Debajo y a todo el ancho tiene
-        peso propio sin quitárselo al titular, que es lo que este estilo tiene
-        que seguir haciendo mandar.
-
-        21/9 —y no 16/9— porque a 1280px de ancho una banda 16/9 mide 720 de
-        alto y se lleva la primera pantalla entera. El panorámico da presencia
-        sin sepultar lo que viene después.
-      */}
+      {/* La foto, entera y pegada al titular. 21/9 y no 16/9: a 1280px de
+          ancho una banda 16/9 mide 720 de alto y se lleva la pantalla entera. */}
       <FotoApertura
         article={lead}
-        className="mt-6 rounded-xl aspect-16/10 sm:aspect-21/9 max-h-[520px]"
+        className="mt-5 rounded-xl aspect-16/10 sm:aspect-21/9 max-h-[460px]"
       />
 
-      <PieApertura article={lead} />
+      {/*
+        La entradilla, detrás de la foto y en una columna estrecha con la firma
+        al lado. Recortada a dos líneas: aquí no es el cuerpo de la noticia,
+        es la línea que dice de qué va antes de decidir si se entra.
+      */}
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 sm:gap-7 sm:items-baseline">
+        <p className="sm:col-span-8 font-news-body text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-2">
+          {lead.subtitle}
+        </p>
+        <div className="sm:col-span-4">
+          <PieApertura article={lead} />
+        </div>
+      </div>
     </a>
 
     {support.length > 0 && (
@@ -528,34 +602,47 @@ const Revista: React.FC<Props> = ({ lead, support }) => (
 /* ── 5 · Cinta ──────────────────────────────────────────────────────────── */
 
 /**
- * Apertura ancha, y los apoyos en una tira que se arrastra en horizontal.
+ * Foto panorámica con el titular en una tarjeta que sube sobre ella, y los
+ * apoyos en una tira que se mueve sola.
  *
- * La tira sale de los márgenes a propósito (`-mx-4 px-4`): que la última
- * tarjeta se vea cortada por el borde es lo que le dice al lector que aquello
- * se desliza. Recortada limpia dentro del ancho parece una fila que acaba ahí
- * y nadie la arrastra.
+ * La apertura estuvo repartida en dos columnas bajo la foto —titular a la
+ * izquierda, entradilla a la derecha tras un filete— y no funcionaba: eran
+ * tres piezas sueltas, foto arriba y dos bloques de texto debajo mirando cada
+ * uno para su lado, sin nada que dijera que las tres son la misma noticia.
  *
- * `snap-x` para que pare en cada tarjeta en vez de quedarse a medias, y
- * `scrollbar-none` no se usa: la barra es la segunda pista de que hay más a la
- * derecha, y en escritorio es la única.
+ * La tarjeta las cose. Al montar sobre el borde inferior de la foto, imagen y
+ * texto pasan a ser un solo objeto: se lee como una pieza, no como una foto
+ * seguida de un pie. Es además lo que le da nombre al estilo —una cinta de
+ * película con su rótulo— y lo distingue del cartel, donde el texto va DENTRO
+ * de la foto y depende de que el degradado lo salve.
+ *
+ * Aquí el texto va sobre fondo sólido, así que se lee igual de bien con
+ * cualquier foto. Es la diferencia práctica entre los dos estilos: el cartel
+ * necesita una imagen que aguante texto encima; la cinta, no.
  */
 const Cinta: React.FC<Props> = ({ lead, support }) => (
   <div className={CIERRE}>
     <a href={rutaDe(lead)} className="group block">
-      <FotoApertura article={lead} className="rounded-xl aspect-16/9 sm:aspect-21/9" />
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-12 md:gap-7">
-        <div className="md:col-span-8">
-          <Antetitulo article={lead} />
-          <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-5xl font-black leading-[1.05] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-            {lead.title}
-          </h2>
-        </div>
-        <div className="md:col-span-4 mt-3 md:mt-0 md:border-l md:pl-7 border-zinc-200 dark:border-zinc-800">
-          <p className="font-news-body text-[16px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            {lead.subtitle}
-          </p>
-          <PieApertura article={lead} />
-        </div>
+      <FotoApertura article={lead} className="rounded-xl aspect-16/9 sm:aspect-21/9 max-h-[440px]" />
+
+      {/*
+        La tarjeta sube sobre la foto con margen negativo, y se estrecha por
+        los lados para que la imagen asome por debajo y a ambos lados: si
+        ocupara todo el ancho parecería un pie pegado, no una tarjeta encima.
+
+        Fondo sólido y no translúcido —el borde y la sombra la despegan— porque
+        translúcida volvería a depender de lo que haya en esa zona de la foto,
+        que es justo el problema que esta maqueta evita.
+      */}
+      <div className="relative z-10 -mt-10 sm:-mt-14 md:-mt-20 mx-3 sm:mx-8 md:mx-14 rounded-xl border border-zinc-200/70 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-7 md:p-8 shadow-xl shadow-zinc-900/10 dark:shadow-black/40">
+        <Antetitulo article={lead} />
+        <h2 className="mt-2 font-serif-title text-3xl sm:text-4xl md:text-5xl font-black leading-[1.05] group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+          {lead.title}
+        </h2>
+        <p className="mt-3 max-w-3xl font-news-body text-[16px] sm:text-[17px] text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-3">
+          {lead.subtitle}
+        </p>
+        <PieApertura article={lead} />
       </div>
     </a>
 
@@ -578,7 +665,7 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
         pantalla los titulares son seis, no doce.
       */
       <div
-        className={`mt-6 ${support.length > 1 ? 'marquesina' : 'marquesina marquesina--quieta'}`}
+        className={`mt-7 ${support.length > 1 ? 'marquesina' : 'marquesina marquesina--quieta'}`}
       >
         <div
           className="marquesina__pista"
