@@ -29,15 +29,29 @@ __pycache__/
 *.pyc
 
 # ---------------------------------------------------------------------------
-# graphify: fuera los artefactos regenerables, dentro la caché que ahorra tokens
+# graphify: fuera los artefactos regenerables, dentro la caché semántica
 # ---------------------------------------------------------------------------
 # graph.json y graph.html son 2,8 MB que el hook post-commit reescribe en CADA
 # commit: conflictos garantizados y ruido en cada diff. La caché AST tampoco va
 # porque se regenera sola y gratis (es determinista, sin LLM).
 #
-# Se SALVA graphify-out/cache/semantic/ (77 KB, 13 ficheros): es lo único que
-# cuesta tokens de LLM al construir. Commiteada, un clon nuevo —tuyo o de un
-# agente— arranca con extracción a coste cero en vez de volver a pagarla.
+# Se SALVA graphify-out/cache/semantic/ (77 KB, 13 entradas), que es la parte
+# que sí se paga con tokens de LLM. Ahora bien, lo que de verdad hace que
+# reconstruir cueste cero es OTRA cosa, y conviene no confundirlas:
+#
+#   - El coste recurrente ya era cero por sí solo. Lo que el hook ejecuta en
+#     cada commit es extracción AST, determinista y sin LLM: unos segundos y
+#     ni un token. La caché no interviene.
+#   - El corpus no tiene ni una imagen. Las de marca eran lo único que gastaba
+#     tokens de visión, y se excluyeron. Un clon nuevo arranca barato porque no
+#     hay nada que mirar, no porque encuentre esta caché.
+#
+# Conservarla cubre los pocos ficheros NO código que sí pasan por el LLM
+# (README.md, robots.txt, diseno/asistente-dial.html). De sus 13 entradas, 10
+# son de las imágenes ya excluidas y hoy no las consulta nadie: son 77 KB
+# muertos que se dejan porque volverían a servir si alguna vez entran imágenes
+# al corpus. Si el corpus se queda sin ficheros de documentación, esta regla
+# deja de tener sentido y toca borrarla entera.
 graphify-out/*
 !graphify-out/cache/
 graphify-out/cache/*

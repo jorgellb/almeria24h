@@ -1,1 +1,11 @@
 graphify-out/graph.json merge=graphify
+
+# Los hooks son scripts de shell y SIEMPRE van con finales de línea LF.
+#
+# core.autocrlf=true los convertiría a CRLF al registrarlos, y un script con
+# CRLF no arranca en Linux ni en macOS: el intérprete se encuentra un \r pegado
+# a la ruta del shebang y responde «bad interpreter». Se activaría exactamente
+# donde estos ficheros existen para servir —un clon en otra máquina— y el
+# síntoma sería un hook que nunca corre.
+.githooks/post-commit text eol=lf
+.githooks/post-checkout text eol=lf

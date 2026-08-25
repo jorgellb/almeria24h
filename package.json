@@ -6,6 +6,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "prepare": "node -e \"try{require('node:child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",
     "dev": "astro dev",
     "build": "astro build && node ./scripts/comprobar-csp.mjs",
     "start": "node ./servidor.mjs",
