@@ -3,6 +3,9 @@ import { AlertCircle, Check, Loader2, Search, Star, X } from 'lucide-react';
 import type { PiezaElegible } from '../../lib/cms/types';
 import { SelectorEstiloPortada } from './SelectorEstiloPortada';
 import { VistaPreviaPortada } from './VistaPreviaPortada';
+/* Sólo el tipo: `import type` se borra al compilar, así que el módulo del
+   servidor —que lee variables de entorno— no viaja al navegador. */
+import type { ResultadoDespliegue } from '../../lib/cms/reconstruir';
 import { ESTILO_POR_DEFECTO, estiloValido, type EstiloPortada } from '../../lib/portadaEstilos';
 
 /**
@@ -38,6 +41,10 @@ export const PanelPortada: React.FC = () => {
   const [estiloEnCurso, setEstiloEnCurso] = useState<EstiloPortada | null>(null);
   /* Por qué estilo abrir el visor. Null = cerrado. */
   const [viendo, setViendo] = useState<EstiloPortada | null>(null);
+  /* Qué ha pasado con el último despliegue pedido. Lo comparten las dos
+     mitades de la pestaña: da igual si se cambió el estilo o la apertura, lo
+     que hay que contar es si eso va a llegar a verse. */
+  const [despliegue, setDespliegue] = useState<ResultadoDespliegue | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -91,6 +98,7 @@ export const PanelPortada: React.FC = () => {
     }
     setElegida(d.ajustes.portadaSlug ?? '');
     setGuardado(d.ajustes.portadaSlug ?? '');
+    setDespliegue(d.despliegue ?? null);
     setEstado('guardado');
   };
 
@@ -121,6 +129,7 @@ export const PanelPortada: React.FC = () => {
       if (!r.ok) throw new Error(d.error ?? 'No se pudo guardar');
 
       setEstilo(d.ajustes.portadaEstilo ?? previo);
+      setDespliegue(d.despliegue ?? null);
       setEstadoEstilo('guardado');
     } catch (error) {
       setEstilo(previo);
@@ -154,6 +163,8 @@ export const PanelPortada: React.FC = () => {
 
   return (
     <div className="max-w-4xl space-y-5">
+      <AvisoDespliegue resultado={despliegue} />
+
       <SelectorEstiloPortada
         valor={estilo}
         onElegir={guardarEstilo}
@@ -298,6 +309,61 @@ export const PanelPortada: React.FC = () => {
         un despliegue automáticamente. Tarda un par de minutos en verse.
       </p>
     </div>
+  );
+};
+
+/**
+ * Qué ha pasado con el despliegue, dicho en pantalla.
+ *
+ * Existe porque el modo de fallo de esta pestaña es SILENCIOSO. Todo lo que se
+ * elige aquí —el estilo y la apertura— sólo se ve cuando la portada se vuelve
+ * a armar, y la portada es estática. Si el servidor no tiene DEPLOY_HOOK_URL,
+ * guardar funciona, el panel dice «Guardado» y la portada no cambia nunca.
+ * Desde el panel eso es indistinguible de que la función esté rota, y lo que
+ * de verdad falta es una variable de entorno en Coolify.
+ *
+ * Los dos casos malos se pintan en ámbar y con la causa delante, para que
+ * quien lo lea sepa dónde ir a arreglarlo. Los buenos van discretos: son lo
+ * que se espera, y un cartel verde en cada guardado deja de leerse.
+ */
+const AvisoDespliegue: React.FC<{ resultado: ResultadoDespliegue | null }> = ({ resultado }) => {
+  if (!resultado) return null;
+
+  if (resultado.estado === 'sin-configurar') {
+    return (
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-sm">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <p className="text-amber-900 dark:text-amber-200">
+          <strong>Guardado, pero la portada no va a cambiar.</strong> El servidor
+          no tiene configurada <code className="font-mono text-[12px]">DEPLOY_HOOK_URL</code>,
+          así que no se ha podido pedir el despliegue. La portada se arma al
+          desplegar, de modo que esto no se verá hasta el próximo. Hay que
+          añadir esa variable en Coolify.
+        </p>
+      </div>
+    );
+  }
+
+  if (resultado.estado === 'fallo') {
+    return (
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-sm">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <p className="text-amber-900 dark:text-amber-200">
+          <strong>Guardado, pero el despliegue no salió.</strong> El webhook
+          respondió: {resultado.detalle}. La portada seguirá como estaba hasta
+          que se despliegue.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <p className="flex items-center gap-2 text-sm text-zinc-500">
+      <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+      {resultado.estado === 'lanzado'
+        ? 'Despliegue pedido. La portada tarda un par de minutos en cambiar.'
+        : `Despliegue en cola: sale en ${resultado.segundos}s y la portada cambia poco después.`}
+    </p>
   );
 };
 

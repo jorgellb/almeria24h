@@ -18,7 +18,23 @@ import { env, envSecreto } from '../env';
  *
  * Sin la variable configurada no hace nada y lo dice por consola: es preferible
  * a reventar el guardado de una entrada por un despliegue que no se pudo pedir.
+ *
+ * PERO LO DEVUELVE, y eso importa tanto como no reventar. Callar por consola
+ * deja al panel anunciando «Guardado» y prometiendo un despliegue que nunca se
+ * pidió: el director cambia el estilo de la portada, el panel le dice que sí,
+ * y la portada no cambia nunca. Nadie relaciona eso con una variable de
+ * entorno que falta en el servidor, porque en pantalla no hay ningún síntoma.
+ * Quien llama puede ahora contarlo.
  */
+
+/** Qué ha pasado de verdad con la petición de despliegue. */
+export type ResultadoDespliegue =
+  | { estado: 'lanzado' }
+  /** Había otro reciente; éste sale solo al vencer la espera. */
+  | { estado: 'en-cola'; segundos: number }
+  /** Falta DEPLOY_HOOK_URL: no se ha pedido nada y no se va a pedir. */
+  | { estado: 'sin-configurar' }
+  | { estado: 'fallo'; detalle: string };
 
 /**
  * Anti-repetición: publicar tres entradas seguidas no debe lanzar tres builds.
@@ -40,13 +56,13 @@ let ultimaPeticion = 0;
 /** Lo que quedó pendiente durante la espera, si es que quedó algo. */
 let aplazado: { motivo: string; temporizador: NodeJS.Timeout } | null = null;
 
-export async function pedirReconstruccion(motivo: string): Promise<void> {
+export async function pedirReconstruccion(motivo: string): Promise<ResultadoDespliegue> {
   const url = env('DEPLOY_HOOK_URL');
   if (!url) {
     console.info(
       `[reconstruir] Sin DEPLOY_HOOK_URL: ${motivo} no se verá en portada hasta el siguiente despliegue.`
     );
-    return;
+    return { estado: 'sin-configurar' };
   }
 
   const ahora = Date.now();
@@ -62,7 +78,7 @@ export async function pedirReconstruccion(motivo: string): Promise<void> {
     if (aplazado) {
       aplazado.motivo = motivo;
       console.info(`[reconstruir] Ya hay uno en cola; se suma (${motivo}).`);
-      return;
+      return { estado: 'en-cola', segundos: Math.ceil(falta / 1000) };
     }
 
     console.info(`[reconstruir] Se pidió hace poco; queda en cola (${motivo}).`);
@@ -78,14 +94,14 @@ export async function pedirReconstruccion(motivo: string): Promise<void> {
        Node ya no tiene nada más que hacer. */
     pendiente.temporizador.unref?.();
     aplazado = pendiente;
-    return;
+    return { estado: 'en-cola', segundos: Math.ceil(falta / 1000) };
   }
 
   ultimaPeticion = ahora;
-  await lanzar(url, motivo);
+  return lanzar(url, motivo);
 }
 
-async function lanzar(url: string, motivo: string): Promise<void> {
+async function lanzar(url: string, motivo: string): Promise<ResultadoDespliegue> {
   // El API de Coolify pide Bearer; un webhook sin autenticar no lo necesita.
   const token = envSecreto('DEPLOY_HOOK_TOKEN');
 
@@ -97,8 +113,11 @@ async function lanzar(url: string, motivo: string): Promise<void> {
     });
     if (!respuesta.ok) throw new Error(`el servidor respondió ${respuesta.status}`);
     console.info(`[reconstruir] Despliegue solicitado: ${motivo}`);
+    return { estado: 'lanzado' };
   } catch (error) {
     // Nunca se propaga: la entrada ya está guardada y eso es lo que importa.
-    console.warn('[reconstruir] No se pudo pedir el despliegue:', (error as Error).message);
+    const detalle = (error as Error).message;
+    console.warn('[reconstruir] No se pudo pedir el despliegue:', detalle);
+    return { estado: 'fallo', detalle };
   }
 }

@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin, requireRol } from '../../../lib/adminAuth';
 import { guardarAjustes, leerAjustes, type AjustesSitio } from '../../../lib/cms/ajustes';
-import { pedirReconstruccion } from '../../../lib/cms/reconstruir';
+import { pedirReconstruccion, type ResultadoDespliegue } from '../../../lib/cms/reconstruir';
 
 export const prerender = false;
 
@@ -66,8 +66,19 @@ export const PUT: APIRoute = async (context) => {
       caliente, así que lanzar un despliegue por mover un deslizador sería
       gastar un build por nada.
     */
+    /*
+      El resultado del despliegue viaja al panel.
+
+      Antes se pedía y se olvidaba. Si el servidor no tiene DEPLOY_HOOK_URL
+      —o el webhook contesta con un error— no pasa nada y no se entera nadie:
+      el panel dice «Guardado», el director se queda tranquilo y la portada,
+      que es estática, sigue exactamente igual. Devolviéndolo, el panel puede
+      distinguir «guardado y en camino» de «guardado, pero esto no se va a ver».
+    */
+    let despliegue: ResultadoDespliegue | null = null;
+
     if (ajustes.portadaSlug !== previos.portadaSlug) {
-      await pedirReconstruccion(
+      despliegue = await pedirReconstruccion(
         ajustes.portadaSlug ? `apertura fijada en «${ajustes.portadaSlug}»` : 'apertura automática'
       );
     }
@@ -80,10 +91,10 @@ export const PUT: APIRoute = async (context) => {
       dos ha sido.
     */
     if (ajustes.portadaEstilo !== previos.portadaEstilo) {
-      await pedirReconstruccion(`estilo de portada «${ajustes.portadaEstilo}»`);
+      despliegue = await pedirReconstruccion(`estilo de portada «${ajustes.portadaEstilo}»`);
     }
 
-    return json({ ajustes });
+    return json({ ajustes, despliegue });
   } catch (error) {
     return json({ error: (error as Error).message }, 500);
   }
