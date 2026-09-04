@@ -5,6 +5,7 @@ import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
 import { tintaDe } from '../lib/paletaSeccion';
+import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 
 /**
  * Noticias: la hemeroteca y el índice del diario.
@@ -131,6 +132,11 @@ export const SeccionNoticias: React.FC<Props> = ({
 
   const [abre, ...resto] = todas;
 
+  /* La hemeroteca es la única lista larga de esta sección, así que es donde
+     va la publicidad central. Sin ella, Noticias —el 83% del periódico— no
+     enseñaba ni un banner del carril central a ninguna anchura. */
+  const posicionesCentrales = useAnunciosDeSeccion(resto.length);
+
   /* La sección de una pieza: la que resolvió la página y, si no la trae —las
      ingeridas no están en la tabla de entradas—, la que ya venía puesta. */
   const temaDe = (p: ArticuloEnPortada): TemaDePieza | null => {
@@ -239,10 +245,12 @@ export const SeccionNoticias: React.FC<Props> = ({
 
         {/* La hemeroteca: seguida y en orden */}
         <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-9">
-          {resto.map((p) => {
+          {resto.map((p, indice) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+            const tocaAnuncio = posicionesCentrales.includes(indice + 1);
             return (
-              <li key={p.id} className="border-b border-zinc-400/20 dark:border-zinc-600/25">
+              <React.Fragment key={p.id}>
+              <li className="border-b border-zinc-400/20 dark:border-zinc-600/25">
                 <a href={enlace(p)} className="group flex items-start gap-4 py-4">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-2.5">
@@ -273,6 +281,15 @@ export const SeccionNoticias: React.FC<Props> = ({
                   )}
                 </a>
               </li>
+
+              {/* Cruza las dos columnas: media fila dejaría la rejilla
+                  descuadrada de ahí para abajo. */}
+              {tocaAnuncio && (
+                <li className="py-2 lg:col-span-2">
+                  <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
+                </li>
+              )}
+              </React.Fragment>
             );
           })}
         </ul>

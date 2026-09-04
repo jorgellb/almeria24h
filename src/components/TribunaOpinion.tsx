@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { AdCentralUnidad } from './AdCentral';
 import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 
 /**
@@ -301,6 +302,16 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           `-mx-7`, los bordes cuadran con el contenedor sin una sola excepción,
           y deja de depender de cuántas columnas haya.
         */}
+        {/*
+          LA PUBLICIDAD VA FUERA DE LA REJILLA, igual que en Mancomunidad. Los
+          filetes de estas celdas se deciden por posición en la fila, así que
+          meter un anuncio en medio correría las cuentas y descuadraría la
+          lista de ahí para abajo.
+        */}
+        <div className="pb-8">
+          <AdCentralUnidad indice={0} />
+        </div>
+
         <ul className="grid grid-cols-1 sm:-mx-4 sm:grid-cols-2 lg:grid-cols-3">
           {aLaVista.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);

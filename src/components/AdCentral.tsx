@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   AD_CENTRAL_ANCHO,
   AD_CENTRAL_PEQUENO,
@@ -7,6 +7,7 @@ import {
   type AdSlot,
 } from '../data/ads';
 import { useAdSlots } from '../lib/adsClient';
+import { calcularPosiciones, REGLAS_CASCADA } from '../lib/adPlacement';
 import { AdCreative } from './AdCreative';
 
 /**
@@ -46,6 +47,37 @@ export function useUnidadesCentrales(): UnidadCentral[] {
       tipo: slot.formato === 'pequeno' ? ('marquesina' as const) : ('ancho' as const),
       slot,
     }));
+}
+
+/**
+ * Dónde caen los anuncios dentro de la lista de una sección.
+ *
+ * Existe porque NUEVE secciones se quedaron sin publicidad central. El
+ * intercalado vivía dentro de `NewsPortal`, y al darle maqueta propia a
+ * Noticias, Sucesos, Cultura, Turismo, Mancomunidad, Opinión, Serie,
+ * Actividades y Entrevistas, ninguna volvió a pasar por ahí. Sólo Agricultura
+ * se montó el reparto por su cuenta; el resto llevaba el carril central a cero
+ * a cualquier anchura, con las campañas contratadas y sin salir.
+ *
+ * Se reparte con las reglas de cascada —una fila de titular mide un tercio que
+ * un bloque de portada— y con tope en las campañas cargadas: si no hay
+ * ninguna, no se coloca nada y la lista baja limpia.
+ *
+ * Devuelve las posiciones tal cual para que quien pinta use `includes` al
+ * decidir y `indexOf` al numerar la unidad, que es como ya lo hacía
+ * Agricultura.
+ */
+export function useAnunciosDeSeccion(totalCeldas: number): number[] {
+  const unidades = useUnidadesCentrales();
+
+  return useMemo(
+    () =>
+      calcularPosiciones(totalCeldas, {
+        ...REGLAS_CASCADA,
+        maximo: unidades.length,
+      }),
+    [totalCeldas, unidades.length]
+  );
 }
 
 /**

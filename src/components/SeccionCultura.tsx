@@ -3,6 +3,7 @@ import { Amphora } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
 
 /**
@@ -100,6 +101,11 @@ export const SeccionCultura: React.FC<Props> = ({
   const [abre, ...resto] = todas;
   const destacadas = resto.slice(0, DESTACADAS);
   const archivo = resto.slice(DESTACADAS);
+
+  /* El archivo es la lista larga: ahí va la publicidad central. Las
+     destacadas son cuatro y llevan foto grande; un banner entre ellas
+     rompería la banda de apertura. */
+  const posicionesCentrales = useAnunciosDeSeccion(archivo.length);
 
   return (
     <div className="text-zinc-900 dark:text-zinc-100">
@@ -200,8 +206,11 @@ export const SeccionCultura: React.FC<Props> = ({
               El archivo
             </h2>
             <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-9">
-              {archivo.map((p) => (
-                <li key={p.id} className="border-t border-[#8a3d2a]/15 dark:border-orange-200/10">
+              {archivo.map((p, indice) => {
+                const tocaAnuncio = posicionesCentrales.includes(indice + 1);
+                return (
+                <React.Fragment key={p.id}>
+                <li className="border-t border-[#8a3d2a]/15 dark:border-orange-200/10">
                   <a href={enlace(p)} className="group flex items-start gap-3.5 py-3.5">
                     <span className="min-w-0 flex-1">
                       <span className="block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
@@ -223,7 +232,16 @@ export const SeccionCultura: React.FC<Props> = ({
                     )}
                   </a>
                 </li>
-              ))}
+
+                {/* Cruza las dos columnas: media fila descuadraría el resto. */}
+                {tocaAnuncio && (
+                  <li className="py-2 sm:col-span-2">
+                    <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
+                  </li>
+                )}
+                </React.Fragment>
+                );
+              })}
             </ul>
           </section>
         )}

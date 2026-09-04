@@ -4,6 +4,7 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { AdCentralUnidad } from './AdCentral';
 
 /**
  * La Mancomunidad: el archivo de la sección con maqueta propia.
@@ -220,6 +221,20 @@ export const SeccionMancomunidad: React.FC<Props> = ({
             </ul>
           </nav>
         )}
+
+        {/*
+          LA PUBLICIDAD VA FUERA DE LA REJILLA, y no intercalada como en las
+          demás secciones. Los bordes de estas celdas se dibujan con reglas por
+          posición —`nth-child(2n)`, `nth-child(3n+1)`…— así que meter un
+          anuncio en medio correría todas las cuentas y descuadraría el archivo
+          de ahí para abajo. Es exactamente lo que avisa el comentario de aquí
+          debajo que pasó en Opinión.
+
+          Una unidad delante del archivo recupera el hueco sin tocar nada.
+        */}
+        <div className="pb-8">
+          <AdCentralUnidad indice={0} />
+        </div>
 
         {/*
           El archivo. Relleno uniforme y margen negativo en la lista: nada de

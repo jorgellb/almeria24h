@@ -4,6 +4,7 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { MostrarMas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 
 /**
  * Turismo: el archivo montado como una guía de destinos.
@@ -157,6 +158,21 @@ export const SeccionTurismo: React.FC<Props> = ({
   */
   const POR_DESTINO = 9;
   const [porDestino, setPorDestino] = useState(POR_DESTINO);
+
+  /* Se cuenta sobre todas las fichas a la vista, no destino a destino: por
+     destinos, uno con dos piezas se llevaría un anuncio igual que otro con
+     veinte, y la publicidad saldría a rachas.
+
+     VA DESPUÉS DE `porDestino` Y NO ANTES. Puesto arriba, el componente
+     reventaba al renderizar —se usa una constante de bloque antes de su
+     declaración—, y la sección salía en blanco: cero fichas y la respuesta
+     cortada a la mitad. El comprobador de tipos no dijo nada. */
+  const posicionesCentrales = useAnunciosDeSeccion(
+    destinos.reduce((n, d) => n + Math.min(d.piezas.length, porDestino), 0)
+  );
+
+  /* Se cuenta al pintar, para saber tras qué ficha va cada anuncio. */
+  let celda = 0;
   const restantes = useMemo(
     () => destinos.reduce((n, d) => n + Math.max(0, d.piezas.length - porDestino), 0),
     [destinos, porDestino]
@@ -278,9 +294,22 @@ export const SeccionTurismo: React.FC<Props> = ({
             </header>
 
             <ul className="grid grid-cols-1 gap-x-7 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-              {d.piezas.slice(0, porDestino).map((p) => (
-                <Ficha key={`${d.slug}-${p.id}`} pieza={p} />
-              ))}
+              {d.piezas.slice(0, porDestino).map((p) => {
+                const numero = celda++;
+                const tocaAnuncio = posicionesCentrales.includes(numero + 1);
+                return (
+                  <React.Fragment key={`${d.slug}-${p.id}`}>
+                    <Ficha pieza={p} />
+                    {/* Cruza las tres columnas: una ficha de ancho suelto
+                        dejaría la rejilla descuadrada hacia abajo. */}
+                    {tocaAnuncio && (
+                      <li className="py-2 sm:col-span-2 lg:col-span-3">
+                        <AdCentralUnidad indice={posicionesCentrales.indexOf(numero + 1)} />
+                      </li>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </ul>
           </section>
         ))}

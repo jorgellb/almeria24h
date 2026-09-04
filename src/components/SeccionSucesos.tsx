@@ -3,6 +3,7 @@ import { ClipboardList } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
+import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
 
 /**
@@ -103,6 +104,16 @@ export const SeccionSucesos: React.FC<Props> = ({
     return grupos;
   }, [todas]);
 
+  /* El reparto se cuenta sobre TODAS las piezas del registro, no mes a mes:
+     por meses, uno con tres piezas se llevaría un anuncio y otro con treinta
+     también, y la publicidad saldría a rachas. */
+  const posicionesCentrales = useAnunciosDeSeccion(
+    meses.reduce((n, m) => n + m.piezas.length, 0)
+  );
+
+  /* Se cuenta al pintar, para saber tras qué celda va cada anuncio. */
+  let celda = 0;
+
   if (todas.length === 0) {
     return (
       <p className="py-16 text-center font-serif-title text-2xl">
@@ -185,8 +196,12 @@ export const SeccionSucesos: React.FC<Props> = ({
             </h2>
 
             <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-9">
-              {mes.piezas.map((p) => (
-                <li key={p.id} className="border-b border-[#3a4452]/12 dark:border-slate-300/8">
+              {mes.piezas.map((p) => {
+                const numero = celda++;
+                const tocaAnuncio = posicionesCentrales.includes(numero + 1);
+                return (
+                <React.Fragment key={p.id}>
+                <li className="border-b border-[#3a4452]/12 dark:border-slate-300/8">
                   <a href={enlace(p)} className="group flex items-start gap-3 py-3">
                     {/* La fecha, en columna fija: es lo que alinea el registro. */}
                     <span className="w-14 shrink-0 pt-0.5 font-mono text-[10px] tabular-nums tracking-wide text-zinc-500">
@@ -209,7 +224,16 @@ export const SeccionSucesos: React.FC<Props> = ({
                     )}
                   </a>
                 </li>
-              ))}
+
+                {/* Cruza las dos columnas, para no descuadrar la rejilla. */}
+                {tocaAnuncio && (
+                  <li className="py-2 lg:col-span-2">
+                    <AdCentralUnidad indice={posicionesCentrales.indexOf(numero + 1)} />
+                  </li>
+                )}
+                </React.Fragment>
+                );
+              })}
             </ul>
           </section>
         ))}
