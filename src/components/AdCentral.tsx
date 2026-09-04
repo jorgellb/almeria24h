@@ -12,35 +12,40 @@ import { AdCreative } from './AdCreative';
 /**
  * Carril central: publicidad intercalada en el cuerpo del diario.
  *
- * El carril se reparte en UNIDADES colocables:
- *   - cada banner ancho (970×250) es una unidad,
- *   - todos los pequeños (300×250) juntos forman una sola: la marquesina.
+ * CADA HUECO ES UN BLOQUE INDEPENDIENTE. `centro-1`, `centro-2`… son unidades
+ * separadas y se colocan por separado, en su orden.
  *
- * Se reparte así porque quien coloca —la portada entre secciones, la ficha
- * entre párrafos— necesita saber cuántas piezas puede repartir, no cuántas
- * campañas hay. Cinco anunciantes pequeños ocupan un hueco, no cinco.
+ * Antes no era así: todos los huecos con formato pequeño se fundían en UNA
+ * marquesina, de modo que dos anunciantes distintos acababan desfilando en la
+ * misma tira. Eso rompía lo que el panel promete —un hueco, un anunciante— y
+ * ocupaba un solo sitio del artículo con lo que se había contratado como dos.
+ *
+ * El formato dice cómo se pinta el bloque, no con quién se junta:
+ *   - `ancho`   → un banner que cruza el carril.
+ *   - `pequeno` → una tira con LAS IMÁGENES DE ESE HUECO en fila, moviéndose.
+ *
+ * Un hueco pequeño con seis fotos es un carrusel de seis; dos huecos pequeños
+ * son dos carruseles, cada uno con lo suyo y en su sitio del texto.
  */
 
 export type UnidadCentral =
   | { tipo: 'ancho'; slot: AdSlot }
-  | { tipo: 'marquesina'; slots: AdSlot[] };
+  | { tipo: 'marquesina'; slot: AdSlot };
 
 export function useUnidadesCentrales(): UnidadCentral[] {
   const { slots } = useAdSlots();
 
-  const centrales = slots.filter((s) => s.id.startsWith('centro') && isFilled(s));
-  if (centrales.length === 0) return [];
-
-  const unidades: UnidadCentral[] = centrales
-    .filter((s) => s.formato !== 'pequeno')
-    .map((slot) => ({ tipo: 'ancho' as const, slot }));
-
-  const pequenos = centrales.filter((s) => s.formato === 'pequeno');
-  if (pequenos.length > 0) {
-    unidades.push({ tipo: 'marquesina', slots: pequenos });
-  }
-
-  return unidades;
+  /*
+    Se respeta el orden de los huecos —centro-1, centro-2…— porque es el que se
+    ve en el panel y el que espera quien vendió la campaña. Antes los anchos se
+    adelantaban y los pequeños caían todos al final.
+  */
+  return slots
+    .filter((s) => s.id.startsWith('centro') && isFilled(s))
+    .map((slot) => ({
+      tipo: slot.formato === 'pequeno' ? ('marquesina' as const) : ('ancho' as const),
+      slot,
+    }));
 }
 
 /**
@@ -62,7 +67,7 @@ export const AdCentralUnidad: React.FC<{ indice: number }> = ({ indice }) => {
       {unidad.tipo === 'ancho' ? (
         <BannerAncho slot={unidad.slot} />
       ) : (
-        <Marquesina slots={unidad.slots} />
+        <Marquesina slot={unidad.slot} />
       )}
     </div>
   );
@@ -99,15 +104,34 @@ const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
   </div>
 );
 
-const Marquesina: React.FC<{ slots: AdSlot[] }> = ({ slots }) => {
+/**
+ * Tira con las imágenes de UN hueco, desfilando.
+ *
+ * Las piezas son las de este hueco y de ningún otro: es lo que se contrata al
+ * comprar un bloque pequeño —varias creatividades en fila, moviéndose— y lo
+ * que el panel deja configurar subiendo varias imágenes al mismo hueco.
+ *
+ * Cada pieza se pinta con `AdCreative` pasándole el hueco con una sola imagen.
+ * Así hereda el enlace, el vídeo, el texto alternativo y el resto sin duplicar
+ * nada, y de paso no rota: aquí el movimiento lo pone la tira.
+ */
+const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
+  const piezas = slot.media;
+
   // Con una sola pieza no hay nada que desplazar.
-  const animar = slots.length > 1;
+  const animar = piezas.length > 1;
   const duracion = marquesinaSegundos(
-    slots[0].rotationMs ? Math.round(slots[0].rotationMs / 1000) : undefined
+    slot.rotationMs ? Math.round(slot.rotationMs / 1000) : undefined
   );
 
   return (
-    <div data-ad-formato="pequeno">
+    /*
+      El marcador va AQUÍ y una sola vez, no en cada imagen. Analitica.astro
+      observa todo `[data-ad-slot]` para contar impresiones: repartido por las
+      piezas, un bloque de seis fotos apuntaría seis pases con un solo lector
+      delante y las cuentas del anunciante saldrían infladas.
+    */
+    <div data-ad-slot={slot.id} data-anunciante={slot.advertiser} data-ad-formato="pequeno">
       <Etiqueta />
 
       {/*
@@ -122,15 +146,13 @@ const Marquesina: React.FC<{ slots: AdSlot[] }> = ({ slots }) => {
         >
           {[0, 1].map((copia) => (
             <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1}>
-              {slots.map((slot) => (
+              {piezas.map((pieza, i) => (
                 <div
-                  key={`${copia}-${slot.id}`}
+                  key={`${copia}-${i}-${pieza.url}`}
                   className="shrink-0 overflow-hidden rounded-lg"
                   style={{ width: AD_CENTRAL_PEQUENO.width, height: AD_CENTRAL_PEQUENO.height }}
-                  data-ad-slot={copia === 0 ? slot.id : undefined}
-                  data-anunciante={copia === 0 ? slot.advertiser : undefined}
                 >
-                  <AdCreative slot={slot} />
+                  <AdCreative slot={{ ...slot, media: [pieza] }} />
                 </div>
               ))}
             </div>
