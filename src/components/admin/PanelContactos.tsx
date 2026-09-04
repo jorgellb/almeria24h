@@ -224,7 +224,7 @@ const Ficha: React.FC<{
         <select
           value={c.estado}
           onChange={(e) => onGuardar(c.id, { estado: e.target.value as EstadoContacto })}
-          className="shrink-0 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-bold dark:border-zinc-700 dark:bg-zinc-900"
+          className="selector-panel selector-panel--compacto shrink-0 text-xs font-bold"
         >
           <option value="nuevo">Nuevo</option>
           <option value="en-curso">En curso</option>

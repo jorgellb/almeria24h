@@ -138,7 +138,7 @@ export const PanelUsuarios: React.FC = () => {
                   value={u.rol}
                   disabled={guardando}
                   onChange={(e) => pedir('PUT', { id: u.id, datos: { rol: e.target.value } })}
-                  className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
+                  className="selector-panel selector-panel--compacto text-xs"
                 >
                   <option value="editor">Editor</option>
                   <option value="admin">Administrador</option>

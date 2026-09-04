@@ -371,7 +371,7 @@ const PiezaEditor: React.FC<{
           <select
             value={pieza.type}
             onChange={(e) => onChange({ ...pieza, type: e.target.value as AdMediaType })}
-            className="text-xs font-semibold rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5"
+            className="selector-panel selector-panel--compacto text-xs font-semibold"
           >
             {TIPOS.map((t) => (
               <option key={t.value} value={t.value}>{t.label}</option>

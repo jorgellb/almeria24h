@@ -372,6 +372,97 @@
   que la segunda copia ocupa la posición de la primera: el bucle no da tirón.
 */
 @layer components {
+  /*
+    DESPLEGABLES DEL PANEL DE GESTIÓN.
+
+    Los del filtro de entradas llevaban `bg-transparent`, y eso los rompía al
+    pulsarlos. El fondo transparente no anula sólo el del control: anula
+    también el de la lista que despliega el navegador. Con el tema oscuro, las
+    opciones heredaban el color de texto de la página —casi blanco— y se
+    pintaban sobre la superficie clara que pone el sistema. Blanco sobre
+    blanco: el desplegable se abría vacío.
+
+    Medido en el navegador antes de tocar nada:
+        select bg=rgba(0,0,0,0)  color=oklch(0.967 …)
+        option bg=rgba(0,0,0,0)  color=oklch(0.967 …)
+        cursor=default
+
+    Ese `cursor: default` es la otra mitad del problema: el puntero ni siquiera
+    decía que aquello se pudiera pulsar.
+
+    La casa ya tenía el patrón bueno —`bg-white dark:bg-zinc-900`— en ocho de
+    los once desplegables del panel; los del filtro se quedaron sin él. En vez
+    de repetirlo por enésima vez, se pone aquí una sola clase para todos: así
+    dejan de poder divergir, y el que se escriba mañana nace ya correcto.
+
+    La flecha se dibuja aquí en vez de dejar la del sistema. La nativa cambia
+    de forma y de color según el escritorio, y con `appearance: none` el
+    control se pinta igual en todas partes y a juego con el resto del panel.
+  */
+  .selector-panel {
+    appearance: none;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-zinc-300);
+    background-color: #fff;
+    color: var(--color-zinc-900);
+    /* El hueco de la derecha es para la flecha; sin él, el texto la pisa. */
+    padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1.05em;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  /*
+    Variante baja, para los desplegables que van dentro de una fila apretada.
+    Se recorta el alto pero NO el hueco de la derecha: quitarlo dejaría el
+    texto de la opción debajo de la flecha.
+  */
+  .selector-panel--compacto {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  }
+
+  .selector-panel:hover {
+    border-color: var(--color-zinc-400);
+  }
+
+  .selector-panel:focus-visible {
+    outline: none;
+    border-color: var(--color-brand-600);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-brand-600) 25%, transparent);
+  }
+
+  /*
+    Las opciones se pintan aparte y con color explícito. Es el arreglo de
+    verdad: sin esto, la lista desplegada sigue heredando el color del texto
+    de la página, que es lo que la dejaba ilegible.
+  */
+  .selector-panel option {
+    background-color: #fff;
+    color: var(--color-zinc-900);
+  }
+
+  html.dark .selector-panel {
+    border-color: var(--color-zinc-700);
+    background-color: var(--color-zinc-900);
+    color: var(--color-zinc-100);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
+  html.dark .selector-panel:hover {
+    border-color: var(--color-zinc-600);
+  }
+
+  html.dark .selector-panel option {
+    background-color: var(--color-zinc-900);
+    color: var(--color-zinc-100);
+  }
+
   .marquesina {
     overflow: hidden;
     /* Los bordes se difuminan para que las piezas no aparezcan de golpe. */

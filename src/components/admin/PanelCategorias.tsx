@@ -181,7 +181,7 @@ const Ficha: React.FC<{
               onChange={(e) =>
                 cambiar({ padreId: e.target.value ? Number(e.target.value) : null })
               }
-              className="w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600"
+              className="selector-panel w-full"
             >
               <option value="">Ninguna (es una sección principal)</option>
               {todas

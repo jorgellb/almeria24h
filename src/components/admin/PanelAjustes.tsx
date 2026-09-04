@@ -254,7 +254,7 @@ export const PanelAjustes: React.FC = () => {
             onChange={(e) => {
               if (e.target.value !== 'otro') cambiar({ aemetMunicipio: e.target.value });
             }}
-            className="w-full max-w-xs px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-600"
+            className="selector-panel w-full max-w-xs"
           >
             {MUNICIPIOS_AEMET.map((m) => (
               <option key={m.codigo} value={m.codigo}>

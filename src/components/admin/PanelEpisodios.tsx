@@ -615,7 +615,7 @@ const FichaEpisodio: React.FC<{
               <select
                 value={tipo}
                 onChange={(e) => setTipo(e.target.value as Tipo)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+                className="selector-panel w-full"
               >
                 <option value="informativo">Informativo</option>
                 <option value="agenda">Agenda</option>
@@ -630,7 +630,7 @@ const FichaEpisodio: React.FC<{
               <select
                 value={estado}
                 onChange={(e) => setEstado(e.target.value as Estado)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+                className="selector-panel w-full"
               >
                 <option value="borrador">Borrador</option>
                 <option value="publicado">Publicado</option>

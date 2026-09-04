@@ -2054,7 +2054,7 @@ const CamposDeCredito: React.FC<{ medio: Medio; onGuardado: () => void }> = ({
             setCaduca(nuevaFecha);
             void guardar({ licencia: nueva, licenciaCaduca: nuevaFecha });
           }}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="selector-panel"
         >
           <option value="">Sin especificar</option>
           {Object.entries(LICENCIAS).map(([id, l]) => (
@@ -2435,7 +2435,7 @@ const AccionesEnTanda: React.FC<{
           <select
             value={licencia}
             onChange={(e) => setLicencia(e.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="selector-panel"
           >
             <option value="">Sin cambiar licencia</option>
             {Object.entries(LICENCIAS).map(([id, l]) => (
