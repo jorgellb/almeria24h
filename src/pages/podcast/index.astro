@@ -2,7 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
-import { AdRail } from '../../components/AdRail';
+import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { episodiosPublicos } from '../../lib/cms/episodios';
 import { duracionItunes } from '../../lib/podcastFeed';
 
@@ -265,6 +265,23 @@ Astro.response.headers.set(
     </div>
 
     <AdRail side="right" client:idle />
+  </div>
+
+  {/*
+    Repliegue para pantallas estrechas.
+
+    Por debajo de 1.400 px no cabe ningún raíl, así que los huecos laterales se
+    quedaban sin sitio donde salir. Medido en esta página: CERO anuncios visibles en un portátil de 1.366 —de los más comunes—
+    frente a los catorce de una pantalla ancha. El
+    anunciante pagaba por unas impresiones que ese lector no llegaba a ver.
+
+    `AdInlineTodos` los intercala y se esconde solo a partir de 1.400. Es CSS y
+    no una medida tomada en JavaScript, así que ningún anuncio sale dos veces ni
+    parpadea al hidratar. Es el mismo repliegue que ya usaban las secciones con
+    maqueta propia; sólo faltaba ponerlo aquí.
+  */}
+  <div class="max-w-7xl mx-auto px-4">
+    <AdInlineTodos client:idle />
   </div>
 
   <Footer />

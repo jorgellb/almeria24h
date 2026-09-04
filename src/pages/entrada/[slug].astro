@@ -3,7 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import { aJsonLd } from '../../lib/jsonLd';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
-import { AdRail } from '../../components/AdRail';
+import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { ModoServicio } from '../../components/ModoServicio';
 import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
@@ -313,6 +313,24 @@ Astro.response.headers.set(
 
   {/* El mismo asistente que en la ficha de noticia. */}
   <ModoServicio slug={entrada.slug} titulo={entrada.titulo} tipo="entrada" client:idle />
+
+  {/*
+    Repliegue para pantallas estrechas.
+
+    Por debajo de 1.400 px no cabe ningún raíl, así que los huecos laterales se
+    quedaban sin sitio donde salir. Medido en esta página: dieciséis anuncios visibles a 1.366 frente a treinta en pantalla ancha:
+    sobrevivían los del carril central del cuerpo y se perdían los catorce de
+    los raíles. Y ésta es la página donde más gente entra. El
+    anunciante pagaba por unas impresiones que ese lector no llegaba a ver.
+
+    `AdInlineTodos` los intercala y se esconde solo a partir de 1.400. Es CSS y
+    no una medida tomada en JavaScript, así que ningún anuncio sale dos veces ni
+    parpadea al hidratar. Es el mismo repliegue que ya usaban las secciones con
+    maqueta propia; sólo faltaba ponerlo aquí.
+  */}
+  <div class="max-w-7xl mx-auto px-4">
+    <AdInlineTodos client:idle />
+  </div>
 
   <Footer />
 </Layout>
