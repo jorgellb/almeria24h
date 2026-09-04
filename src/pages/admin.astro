@@ -1,7 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { AdminPanel } from '../components/AdminPanel';
-import { Logo } from '../components/Logo';
 
 /*
   Panel de gestión. Necesita servidor (lee y escribe en la base de datos),
@@ -16,12 +15,17 @@ export const prerender = false;
     <meta name="robots" content="noindex, nofollow" />
   </Fragment>
 
-  <div class="max-w-6xl mx-auto px-4 py-8">
-    <header class="mb-8">
-      <a href="/" class="inline-block"><Logo variante="compacto" /></a>
-      <h1 class="mt-2 font-serif-title text-3xl md:text-4xl font-black">Panel de gestión</h1>
-    </header>
+  {/*
+    Sin caja centrada y sin cabecera propia.
 
-    <AdminPanel client:only="react" />
-  </div>
+    Antes había un `max-w-6xl mx-auto` que dejaba el panel en una columna de
+    1.150 píxeles con dos márgenes vacíos a los lados: en una pantalla de
+    trabajo se desaprovechaba media mesa, y la lista de entradas y el archivo
+    de medios son justamente lo que agradece el ancho.
+
+    El logotipo y el título también vivían aquí y se repetían con lo que ahora
+    pinta el propio panel: el logotipo encabeza el raíl y el título dice en qué
+    sección estás. Tenerlos dos veces sólo gastaba altura.
+  */}
+  <AdminPanel client:only="react" />
 </Layout>

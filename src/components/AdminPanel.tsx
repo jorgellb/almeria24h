@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import {
-  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users, Radio , Inbox, Clapperboard } from 'lucide-react';
+  LogOut, Loader2, AlertCircle, Megaphone, FileText, FolderTree, Settings, Star, BarChart3, Images, Users, Radio , Inbox, Clapperboard, ExternalLink } from 'lucide-react';
 import { PanelPublicidad } from './admin/PanelPublicidad';
 import { PanelEntradas } from './admin/PanelEntradas';
 import { PanelCategorias } from './admin/PanelCategorias';
@@ -12,6 +12,7 @@ import { PanelVideos } from './admin/PanelVideos';
 import { PanelEstadisticas } from './admin/PanelEstadisticas';
 import { PanelEpisodios } from './admin/PanelEpisodios';
 import { ArchivoMedios } from './admin/ArchivoMedios';
+import { Logo } from './Logo';
 import type { Categoria } from '../lib/cms/types';
 
 /**
@@ -125,71 +126,172 @@ export const AdminPanel: React.FC = () => {
 
   if (!autenticado) return <Login onEntrar={cargarCategorias} />;
 
+  /*
+    Cerrar sesión.
+
+    El Content-Type no es adorno. Sin él, el chequeo de origen de Astro trata
+    la petición como el envío de un formulario y la rechaza con 403; con JSON
+    se salta ese chequeo porque es el propio navegador quien exige preflight a
+    lo que venga de otro sitio.
+
+    Y se mira la respuesta antes de dar por cerrada la sesión: antes se cambiaba
+    la pantalla sin comprobar nada, así que un 403 dejaba la cookie viva ocho
+    horas mientras el panel decía que habías salido. En un ordenador compartido
+    eso no es un detalle.
+  */
+  const salir = async () => {
+    const r = await fetch('/api/admin/login', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    if (!r.ok) {
+      setError('No se ha podido cerrar la sesión. Recarga la página e inténtalo de nuevo.');
+      return;
+    }
+
+    setSesion(null);
+    setAutenticado(false);
+  };
+
+  const seccionActual = PESTANAS.find((p) => p.id === pestana);
+
+  /*
+    EL MENÚ SE PARTE POR DONDE SE PARTEN LOS PERMISOS.
+
+    No hace falta un campo nuevo: `soloAdmin` ya marca lo que un editor no
+    puede tocar, y esa es exactamente la frontera que el rótulo dibuja. Así el
+    separador dice algo cierto en vez de repartir once enlaces por gusto, y el
+    día que una pestaña cambie de bando el menú se entera solo.
+  */
+  const grupos: { titulo: string; pestanas: typeof visibles }[] = [
+    { titulo: 'Redacción', pestanas: visibles.filter((p) => !p.soloAdmin) },
+    { titulo: 'Dirección', pestanas: visibles.filter((p) => p.soloAdmin) },
+  ].filter((g) => g.pestanas.length > 0);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800">
-        <nav className="flex items-end gap-1" role="tablist">
-          {visibles.map((p) => (
-            <button
-              key={p.id}
-              role="tab"
-              aria-selected={pestana === p.id}
-              onClick={() => setPestana(p.id)}
-              className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-bold uppercase tracking-wide border-b-2 -mb-px transition-colors ${
-                pestana === p.id
-                  ? 'border-brand-600 text-zinc-900 dark:text-white'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-              }`}
-            >
-              {p.icono}
-              {p.label}
-            </button>
+    /*
+      El panel ocupa todo el ancho y se parte en dos: raíl y papel.
+
+      El raíl va en tinta oscura en los dos temas, a propósito. El diario ya
+      distingue el papel del aparato: el cuerpo es papel color hueso y la barra
+      de la radio es un equipo negro anclado abajo. El menú es mando, no
+      contenido, así que pertenece al aparato; y de paso deja de competir con
+      lo que se está editando, que es lo único que debe pedir la vista.
+    */
+    <div className="lg:flex lg:items-start">
+      <aside
+        className="
+          lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto
+          flex flex-col bg-zinc-950 text-zinc-300 border-b lg:border-b-0 lg:border-r border-zinc-800
+        "
+      >
+        <div className="px-5 pt-5 pb-4">
+          {/* `logo-pie` y no la inversión del tema oscuro: el raíl es oscuro
+              en los DOS temas, igual que el pie del diario, así que el
+              logotipo tiene que ir invertido siempre. Sin esto salía tinta
+              negra sobre tinta negra y no se leía. */}
+          <a href="/" className="inline-block" title="Ir al diario">
+            <Logo variante="compacto" className="logo-pie" />
+          </a>
+        </div>
+
+        {/* En pantalla estrecha el raíl se tumba y se recorre de lado: un menú
+            vertical de once entradas se comería la primera pantalla entera. */}
+        <nav
+          role="tablist"
+          className="flex-1 flex flex-row gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-x-visible lg:pb-6"
+        >
+          {grupos.map((g) => (
+            <React.Fragment key={g.titulo}>
+              <p className="hidden lg:block px-3 pt-4 pb-1.5 font-util text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-600">
+                {g.titulo}
+              </p>
+              {g.pestanas.map((p) => {
+                const activa = pestana === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    role="tab"
+                    aria-selected={activa}
+                    onClick={() => setPestana(p.id)}
+                    className={`
+                      relative shrink-0 inline-flex items-center gap-2.5 rounded-lg
+                      px-3 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors
+                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500
+                      ${activa
+                        ? 'bg-white/10 text-white'
+                        : 'text-zinc-400 hover:bg-white/5 hover:text-white'}
+                    `}
+                  >
+                    {/* El filete azul sólo aparece en el raíl vertical: tumbado
+                        marcaría el borde izquierdo de una pestaña cualquiera y
+                        no se leería como «estás aquí». */}
+                    {activa && (
+                      <span
+                        aria-hidden="true"
+                        className="hidden lg:block absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-brand-500"
+                      />
+                    )}
+                    {p.icono}
+                    {p.label}
+                  </button>
+                );
+              })}
+            </React.Fragment>
           ))}
         </nav>
 
-        <div className="flex items-center gap-3 pb-3">
-          {/* Quién firma lo que se guarde. En una redacción donde antes había
-              una contraseña compartida, verlo escrito evita el «creía que
-              estaba con mi usuario». */}
+        {/* Quién firma lo que se guarde. En una redacción donde antes había una
+            contraseña compartida, verlo escrito evita el «creía que estaba con
+            mi usuario». El hueco de abajo deja sitio a la barra de la radio,
+            que va fija y taparía el botón de salir. */}
+        <div className="hidden lg:block border-t border-zinc-800 px-5 py-4 pb-28">
           {sesion && (
-            <span className="text-sm text-zinc-500">
+            <p className="text-sm font-semibold text-zinc-200">
               {sesion.nombre}
-              {sesion.rol === 'admin' && !sesion.esMaestra && ' · administra'}
-            </span>
+              {sesion.rol === 'admin' && !sesion.esMaestra && (
+                <span className="block font-util text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                  administra
+                </span>
+              )}
+            </p>
           )}
           <button
-          onClick={async () => {
-            /*
-              El Content-Type no es adorno. Sin él, el chequeo de origen de
-              Astro trata la petición como el envío de un formulario y la
-              rechaza con 403; con JSON se salta ese chequeo porque es el propio
-              navegador quien exige preflight a lo que venga de otro sitio.
-
-              Y se mira la respuesta antes de dar por cerrada la sesión: antes
-              se cambiaba la pantalla sin comprobar nada, así que un 403 dejaba
-              la cookie viva ocho horas mientras el panel decía que habías
-              salido. En un ordenador compartido eso no es un detalle.
-            */
-            const r = await fetch('/api/admin/login', {
-              method: 'DELETE',
-              headers: { 'Content-Type': 'application/json' },
-            });
-
-            if (!r.ok) {
-              setError('No se ha podido cerrar la sesión. Recarga la página e inténtalo de nuevo.');
-              return;
-            }
-
-            setSesion(null);
-            setAutenticado(false);
-          }}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-brand-600"
-        >
-          <LogOut className="w-4 h-4" /> Salir
+            onClick={salir}
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-400 hover:text-white"
+          >
+            <LogOut className="w-4 h-4" /> Salir
           </button>
         </div>
-      </div>
+      </aside>
 
+      <main className="flex-1 min-w-0">
+        {/* La barra se queda arriba al desplazar: con mil quinientas entradas,
+            saber en qué sección estás no puede depender de volver al principio. */}
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-zinc-200 bg-[#FAF8F5]/90 px-5 py-4 backdrop-blur-sm lg:px-8 dark:border-zinc-800 dark:bg-zinc-950/90">
+          <h1 className="font-serif-title text-2xl font-black lg:text-3xl">
+            {seccionActual?.label ?? 'Panel'}
+          </h1>
+
+          <div className="flex items-center gap-4">
+            <a
+              href="/"
+              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-brand-600"
+            >
+              Ver el diario <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            {/* En estrecho el raíl no enseña el pie, así que salir vive aquí. */}
+            <button
+              onClick={salir}
+              className="lg:hidden inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-500 hover:text-brand-600"
+            >
+              <LogOut className="w-4 h-4" /> Salir
+            </button>
+          </div>
+        </header>
+
+        <div className="space-y-6 px-5 py-6 lg:px-8">
       {error && (
         <p className="flex items-start gap-2 text-sm rounded-lg bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 px-3 py-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -214,6 +316,8 @@ export const AdminPanel: React.FC = () => {
       {pestana === 'podcast' && <PanelEpisodios />}
       {pestana === 'usuarios' && sesion?.rol === 'admin' && <PanelUsuarios />}
       {pestana === 'ajustes' && sesion?.rol === 'admin' && <PanelAjustes />}
+        </div>
+      </main>
     </div>
   );
 };
