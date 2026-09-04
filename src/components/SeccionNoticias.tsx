@@ -70,11 +70,155 @@ const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
 
 const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
-const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
-
 const fechaLarga = (iso: string) =>
   new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+
+const diaSemana = (iso: string) =>
+  new Date(iso).toLocaleDateString('es-ES', { weekday: 'long' });
+
+/**
+ * EL SISTEMA GRÁFICO DE LA HEMEROTECA: cada día es una plana.
+ *
+ * El archivo iba en una lista de dos columnas donde las treinta filas pesaban
+ * exactamente lo mismo —distintivo, titular, entradilla y miniatura cuadrada,
+ * repetido—. Leído seguido no parecía un periódico sino un volcado: nada
+ * indicaba qué era importante y nada rompía la textura.
+ *
+ * La variedad NO se reparte con un contador que va alternando maquetas, que es
+ * lo que se nota en cuanto se mira dos veces. Sale del contenido: las piezas se
+ * agrupan por jornada y la composición de cada plana depende de cuántas trae
+ * ese día. Midiendo diez días publicados salen entre una y seis piezas por
+ * jornada —dos días de una, tres de dos, uno de tres, tres de cuatro y uno de
+ * seis—, así que la página cambia de forma sola y por un motivo verdadero.
+ *
+ * Y el orden NO se toca. El comentario de arriba defendía el listado seguido
+ * porque quien entra en Noticias viene a ver qué hay de nuevo, en orden; eso
+ * sigue siendo cierto. Una plana es un tramo consecutivo, nunca una selección:
+ * cambia el ritmo, no la secuencia.
+ */
+
+/** La marca de sección, con la tinta de su parte del diario. */
+const Marca: React.FC<{ tema: TemaDePieza | null }> = ({ tema }) =>
+  tema ? (
+    <span className={`font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${tintaDe(tema.slug)}`}>
+      {tema.nombre}
+    </span>
+  ) : null;
+
+/**
+ * El cabecillo de la plana: la fecha de la jornada, con su filete grueso.
+ *
+ * Es lo que convierte el desplazamiento en un paso de ediciones en vez de un
+ * muro. Lleva el día de la semana porque es lo que lleva la cabecera de un
+ * diario, y porque en un archivo ayuda a situarse más que la cifra sola.
+ */
+const Cabecillo: React.FC<{ iso: string }> = ({ iso }) => (
+  <p className="mt-10 flex items-baseline gap-2 border-b-2 border-zinc-900/75 pb-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.24em] dark:border-zinc-100/60">
+    <span>{diaSemana(iso)}</span>
+    <span className="text-zinc-500">{fechaLarga(iso)}</span>
+  </p>
+);
+
+/**
+ * Pieza de apertura de plana: banda apaisada, foto a un lado y texto al otro.
+ *
+ * Se distingue a propósito de la apertura de la página, que pone la foto
+ * ARRIBA y el titular debajo. Repetir aquella forma cada pocas planas la
+ * gastaría y le quitaría jerarquía a la de verdad.
+ */
+const Banda: React.FC<{ p: ArticuloEnPortada; tema: TemaDePieza | null }> = ({ p, tema }) => (
+  <article className="py-6">
+    {/*
+      EL TEXTO VA CENTRADO CONTRA LA FOTO, no alineado arriba.
+
+      Un titular con dos líneas de entradilla nunca va a igualar el alto de
+      una fotografía, así que alineándolo arriba quedaba un hueco al pie que
+      parecía un fallo de maqueta. Centrado, el blanco se reparte y el bloque
+      se lee como una composición, que es lo que hace el papel con un faldón.
+
+      El recorte baja a 16:9 y la imagen pesa un 20% más que el texto: manda
+      la fotografía, pero sin dejar la columna de al lado en nada.
+    */}
+    <a href={enlace(p)} className="group grid items-center gap-7 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      {hayFoto(p.imageUrl) && (
+        <span className="block overflow-hidden rounded-lg bg-zinc-900/10 dark:bg-zinc-100/10">
+          <img
+            src={p.imageUrl}
+            alt=""
+            loading="lazy"
+            className="aspect-[16/9] w-full object-cover object-[center_38%] transition-transform duration-700 group-hover:scale-[1.03]"
+          />
+        </span>
+      )}
+      <span className="min-w-0">
+        <Marca tema={tema} />
+        <h3 className="mt-1.5 font-serif-title text-2xl font-black leading-[1.12] transition-colors group-hover:text-brand-600 lg:text-[28px]">
+          {sinPrefijoMancomunidad(p.title)}
+        </h3>
+        {sinFirmaDuplicada(p.subtitle, p.author) && (
+          <p className="mt-2.5 font-news-body text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-400">
+            {sinFirmaDuplicada(p.subtitle, p.author)}
+          </p>
+        )}
+      </span>
+    </a>
+  </article>
+);
+
+/** Pieza media: foto encima, titular debajo. La forma de columna de siempre. */
+const Media: React.FC<{ p: ArticuloEnPortada; tema: TemaDePieza | null; grande?: boolean }> = ({
+  p,
+  tema,
+  grande = false,
+}) => (
+  <article className="py-6">
+    <a href={enlace(p)} className="group block">
+      {hayFoto(p.imageUrl) && (
+        <span className="mb-3.5 block overflow-hidden rounded-lg bg-zinc-900/10 dark:bg-zinc-100/10">
+          <img
+            src={p.imageUrl}
+            alt=""
+            loading="lazy"
+            className={`w-full object-cover object-[center_38%] transition-transform duration-700 group-hover:scale-[1.03] ${
+              grande ? 'aspect-[16/9]' : 'aspect-[4/3]'
+            }`}
+          />
+        </span>
+      )}
+      <Marca tema={tema} />
+      <h3
+        className={`mt-1.5 font-serif-title font-black leading-[1.15] transition-colors group-hover:text-brand-600 ${
+          grande ? 'text-2xl lg:text-[26px]' : 'text-lg'
+        }`}
+      >
+        {sinPrefijoMancomunidad(p.title)}
+      </h3>
+      {sinFirmaDuplicada(p.subtitle, p.author) && (
+        <p className="mt-2 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-3 dark:text-zinc-400">
+          {sinFirmaDuplicada(p.subtitle, p.author)}
+        </p>
+      )}
+    </a>
+  </article>
+);
+
+/**
+ * Breve: sin fotografía, a propósito.
+ *
+ * Es lo que crea el contraste. Si todas las piezas llevan imagen, ninguna
+ * destaca; quitándola de las cortas, la fotografía vuelve a significar «esto
+ * es lo importante de hoy», que es como funciona una plana de papel.
+ */
+const Breve: React.FC<{ p: ArticuloEnPortada; tema: TemaDePieza | null }> = ({ p, tema }) => (
+  <article className="border-t border-zinc-400/25 py-3.5 dark:border-zinc-600/30">
+    <a href={enlace(p)} className="group block">
+      <Marca tema={tema} />
+      <h3 className="mt-1 font-serif-title text-[15px] font-bold leading-snug transition-colors group-hover:text-brand-600">
+        {sinPrefijoMancomunidad(p.title)}
+      </h3>
+    </a>
+  </article>
+);
 
 /** Un bloque del índice: nombre, recuento y enlace a su archivo completo. */
 const Indice: React.FC<{ titulo: string; entradas: EntradaDeIndice[] }> = ({ titulo, entradas }) =>
@@ -122,6 +266,37 @@ export const SeccionNoticias: React.FC<Props> = ({
     [cargadas]
   );
 
+  /*
+    LAS PLANAS: lo que va detrás de la apertura, agrupado por jornada.
+
+    Es un agrupado, no una selección: se recorre en orden y se corta cuando
+    cambia el día, así que ninguna pieza se adelanta ni se retrasa. De ahí sale
+    la variedad de la página, porque un día trae una pieza y otro seis.
+  */
+  const planas = useMemo(() => {
+    const grupos: { clave: string; iso: string; piezas: ArticuloEnPortada[] }[] = [];
+    for (const p of todas.slice(1)) {
+      const clave = p.publishedAt.slice(0, 10);
+      const ultima = grupos[grupos.length - 1];
+      if (ultima && ultima.clave === clave) ultima.piezas.push(p);
+      else grupos.push({ clave, iso: p.publishedAt, piezas: [p] });
+    }
+    return grupos;
+  }, [todas]);
+
+  /*
+    La publicidad va ENTRE planas, no dentro de una.
+
+    Antes se metía cada tantas filas de la lista, y con las planas eso partiría
+    una composición por la mitad. Entre ediciones cae donde el papel deja el
+    corte, y de paso ninguna rejilla se descuadra.
+
+    ESTE GANCHO VA ANTES DEL `return` DE LISTA VACÍA. Puesto debajo era una
+    llamada condicional: con la sección a cero no se ejecutaba, y al llegar la
+    primera pieza React se encontraba con más hooks que en el render anterior.
+  */
+  const posicionesCentrales = useAnunciosDeSeccion(planas.length);
+
   if (todas.length === 0) {
     return (
       <p className="py-16 text-center font-serif-title text-2xl">
@@ -130,12 +305,7 @@ export const SeccionNoticias: React.FC<Props> = ({
     );
   }
 
-  const [abre, ...resto] = todas;
-
-  /* La hemeroteca es la única lista larga de esta sección, así que es donde
-     va la publicidad central. Sin ella, Noticias —el 83% del periódico— no
-     enseñaba ni un banner del carril central a ninguna anchura. */
-  const posicionesCentrales = useAnunciosDeSeccion(resto.length);
+  const [abre] = todas;
 
   /* La sección de una pieza: la que resolvió la página y, si no la trae —las
      ingeridas no están en la tabla de entradas—, la que ya venía puesta. */
@@ -175,6 +345,17 @@ export const SeccionNoticias: React.FC<Props> = ({
             </p>
           )}
         </header>
+
+        {/*
+          El cabecillo abre también la apertura.
+
+          Sin esto, la fecha del día salía DOS veces: una en la apertura, al
+          pie del titular, y otra cuatro centímetros más abajo como cabecillo
+          de su propia plana, que es la misma jornada. Poniéndolo arriba, la
+          página entera se lee como ediciones sucesivas desde el primer
+          renglón, y la plana de ese día ya no lo repite.
+        */}
+        <Cabecillo iso={abre.publishedAt} />
 
         {/*
           La apertura, a toda página.
@@ -243,56 +424,75 @@ export const SeccionNoticias: React.FC<Props> = ({
           <Indice titulo="Pueblos" entradas={pueblos} />
         </nav>
 
-        {/* La hemeroteca: seguida y en orden */}
-        <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-9">
-          {resto.map((p, indice) => {
-            const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
-            const tocaAnuncio = posicionesCentrales.includes(indice + 1);
-            return (
-              <React.Fragment key={p.id}>
-              <li className="border-b border-zinc-400/20 dark:border-zinc-600/25">
-                <a href={enlace(p)} className="group flex items-start gap-4 py-4">
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline gap-x-2.5">
-                      <Distintivo pieza={p} />
-                      <span className="font-mono text-[10px] uppercase tracking-wide text-zinc-500">
-                        {fechaCorta(p.publishedAt)}
-                      </span>
-                    </span>
-                    <h3 className="mt-1.5 font-serif-title text-base font-bold leading-snug transition-colors group-hover:text-brand-600">
-                      {sinPrefijoMancomunidad(p.title)}
-                    </h3>
-                    {entradilla && (
-                      <p className="mt-1.5 font-news-body text-sm leading-relaxed text-zinc-700 line-clamp-2 dark:text-zinc-400">
-                        {entradilla}
-                      </p>
-                    )}
-                  </span>
+        {/*
+          LA HEMEROTECA, PLANA A PLANA.
 
-                  {hayFoto(p.imageUrl) && (
-                    <span className="block shrink-0 overflow-hidden rounded-md bg-zinc-900/10 dark:bg-zinc-100/10">
-                      <img
-                        src={p.imageUrl}
-                        alt=""
-                        loading="lazy"
-                        className="h-16 w-16 object-cover transition-transform duration-700 group-hover:scale-[1.06] sm:h-20 sm:w-28"
-                      />
-                    </span>
-                  )}
-                </a>
-              </li>
+          Cuatro composiciones, y la que toca la decide cuántas piezas trae la
+          jornada. No hay contador que vaya alternando maquetas: eso se nota a
+          la segunda pasada y además mentiría, porque haría parecer importante
+          a la pieza que le tocó el hueco grande.
 
-              {/* Cruza las dos columnas: media fila dejaría la rejilla
-                  descuadrada de ahí para abajo. */}
-              {tocaAnuncio && (
-                <li className="py-2 lg:col-span-2">
-                  <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
-                </li>
+            una pieza     → banda apaisada, foto a un lado
+            dos           → dos columnas a la par
+            tres          → una destacada y dos breves al costado
+            cuatro o más  → destacada arriba y faldón de breves debajo
+
+          Los breves van SIN fotografía a propósito. Es lo que devuelve
+          significado a la imagen: si la lleva todo, no destaca nada.
+        */}
+        {planas.map((plana, indice) => {
+          const [primera, ...siguen] = plana.piezas;
+          const tocaAnuncio = posicionesCentrales.includes(indice + 1);
+
+          return (
+            <React.Fragment key={plana.clave}>
+              {/* El del primer día ya lo puso la apertura. */}
+              {plana.clave !== abre.publishedAt.slice(0, 10) && <Cabecillo iso={plana.iso} />}
+
+              {plana.piezas.length === 1 && (
+                <Banda p={primera} tema={temaDe(primera)} />
               )}
-              </React.Fragment>
-            );
-          })}
-        </ul>
+
+              {plana.piezas.length === 2 && (
+                <div className="grid gap-x-9 sm:grid-cols-2">
+                  {plana.piezas.map((p) => (
+                    <Media key={p.id} p={p} tema={temaDe(p)} />
+                  ))}
+                </div>
+              )}
+
+              {plana.piezas.length === 3 && (
+                <div className="grid gap-x-9 lg:grid-cols-3">
+                  <div className="lg:col-span-2">
+                    <Media p={primera} tema={temaDe(primera)} grande />
+                  </div>
+                  <div className="lg:pt-6">
+                    {siguen.map((p) => (
+                      <Breve key={p.id} p={p} tema={temaDe(p)} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {plana.piezas.length >= 4 && (
+                <>
+                  <Banda p={primera} tema={temaDe(primera)} />
+                  <div className="grid gap-x-9 sm:grid-cols-2 lg:grid-cols-3">
+                    {siguen.map((p) => (
+                      <Breve key={p.id} p={p} tema={temaDe(p)} />
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {tocaAnuncio && (
+                <div className="py-7">
+                  <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
+                </div>
+              )}
+            </React.Fragment>
+          );
+        })}
 
         <MostrarMas
           restantes={0}
