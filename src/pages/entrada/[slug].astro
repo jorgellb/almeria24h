@@ -103,7 +103,26 @@ const descripcion =
   publicidad sin partir por dentro de una lista o una cita.
 */
 const bloques = dividirEnBloques(entrada.cuerpoHtml);
-const posicionesAnuncio = calcularPosiciones(bloques.length, { ...REGLAS_ARTICULO, maximo: 3 });
+
+/*
+  SIN TOPE DE ANUNCIOS. Estaba en tres, y con un anuncio por bloque ese tope
+  volvería a repartirlos: `calcularPosiciones` deja de devolver las posiciones
+  seguidas en cuanto hay más huecos que tope, y espacia. Poniendo el tope en el
+  número de bloques nunca se activa ese reparto y el ritmo queda 1 a 1.
+*/
+const posicionesAnuncio = calcularPosiciones(bloques.length, {
+  ...REGLAS_ARTICULO,
+  maximo: bloques.length,
+})
+  /*
+    Detrás de un ladillo no. Un anuncio entre el subtítulo y el párrafo que
+    encabeza lo deja huérfano: el lector ve el rótulo, un banner, y tiene que
+    reconstruir de qué hablaba. Un ladillo tampoco es un párrafo, así que
+    saltárselo respeta lo pedido en vez de contradecirlo.
+
+    La posición N va DETRÁS del bloque N-1, de ahí el índice.
+  */
+  .filter((posicion) => !/^<h[2-4][\s>]/i.test(bloques[posicion - 1] ?? ''));
 
 const fecha = entrada.publicadaEn ? new Date(entrada.publicadaEn) : null;
 const fechaLegible = fecha

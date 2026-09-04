@@ -9,8 +9,11 @@
  *  - Nunca al final. Un anuncio tras el último párrafo queda fuera de la
  *    lectura y encima empuja al pie.
  *  - Separación mínima entre anuncios, para no encadenarlos.
- *  - Si el texto es corto, no se mete ninguno: en una nota de cuatro párrafos
- *    cualquier inserción parte la lectura por la mitad.
+ *
+ * Las dos primeras siguen valiendo en todas partes. Las otras dos NO rigen ya
+ * en el cuerpo de una noticia: ahí va un anuncio por bloque, y el motivo está
+ * escrito junto a `REGLAS_ARTICULO`. Siguen valiendo en la portada y en la
+ * cascada de sección, donde cada bloque es mucho más alto que un párrafo.
  */
 
 export interface ReglasColocacion {
@@ -24,11 +27,32 @@ export interface ReglasColocacion {
   maximo: number;
 }
 
-/** Cuerpo de una noticia: párrafos seguidos. */
+/**
+ * Cuerpo de una noticia: un anuncio detrás de cada bloque.
+ *
+ * ESTAS REGLAS ERAN OTRAS, y las de antes dejaban media portada sin vender.
+ * Estaban pensadas para reportajes largos —`minimoAntes: 3`, `cada: 4`,
+ * `minimoDespues: 2`— y la noticia de este diario no lo es. Midiendo ocho
+ * piezas publicadas salió una media de CUATRO párrafos, entre tres y siete, y
+ * con aquellos números eso significaba esto:
+ *
+ *     3 párrafos → ningún anuncio      6 párrafos → uno
+ *     4 párrafos → ningún anuncio      7 párrafos → uno
+ *     5 párrafos → uno
+ *
+ * O sea que una noticia corriente de tres o cuatro párrafos no llevaba ni un
+ * anuncio central. En la muestra, cuatro de ocho piezas no enseñaban ninguno:
+ * la guarda de «si el texto es corto, no se mete ninguno» se estaba tragando
+ * el caso normal en vez de la excepción.
+ *
+ * Ahora va uno por bloque. `minimoDespues: 1` es lo único que se conserva de
+ * las guardas, y por un motivo concreto: sin él, el último anuncio queda tras
+ * el punto final, fuera de la lectura y empujando al pie.
+ */
 export const REGLAS_ARTICULO: Omit<ReglasColocacion, 'maximo'> = {
-  minimoAntes: 3,
-  cada: 4,
-  minimoDespues: 2,
+  minimoAntes: 1,
+  cada: 1,
+  minimoDespues: 1,
 };
 
 /** Portada: bloques de sección, que son mucho más altos que un párrafo. */
