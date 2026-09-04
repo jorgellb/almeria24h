@@ -65,6 +65,54 @@ const VACIA: Partial<Entrada> = {
   noindex: false,
 };
 
+/**
+ * La foto de portada de la entrada, en pequeño.
+ *
+ * El dato ya viajaba: `listarEntradas` devuelve `imagen_url` incluso pidiendo
+ * la lista sin cuerpo, así que enseñarla no cuesta ni una consulta más.
+ *
+ * SE CARGA EN DIFERIDO Y CON MEDIDAS FIJAS. La lista del panel no está
+ * paginada —salen las mil y pico entradas de golpe—, y el archivo no tiene
+ * versiones reducidas: cada `src` es la foto original. Con `loading="lazy"` el
+ * navegador sólo pide las que entran en pantalla, y con el alto y el ancho
+ * escritos no hay salto de maquetación al ir llegando.
+ *
+ * La que no tiene foto no deja un hueco mudo: enseña el marco vacío. En un
+ * periódico eso es información, no decoración; una pieza sin imagen se ve de
+ * un vistazo y se puede arreglar antes de publicarla.
+ */
+const Miniatura: React.FC<{ url?: string | null }> = ({ url }) => {
+  /* Una foto borrada del archivo deja la URL apuntando a nada. Sin esto
+     saldría el icono de imagen rota del navegador, que no dice qué pasa. */
+  const [rota, setRota] = useState(false);
+
+  if (!url || rota) {
+    return (
+      <span
+        title={url ? 'La foto ya no está en el archivo' : 'Sin foto'}
+        className="shrink-0 grid place-items-center w-16 h-12 rounded-md bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-600"
+      >
+        <Images className="w-4 h-4" />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={url}
+      /* Vacío a propósito: el titular va al lado y dice lo mismo. Repetirlo
+         obligaría a oírlo dos veces con un lector de pantalla. */
+      alt=""
+      width={64}
+      height={48}
+      loading="lazy"
+      decoding="async"
+      onError={() => setRota(true)}
+      className="shrink-0 w-16 h-12 rounded-md object-cover bg-zinc-100 dark:bg-zinc-800"
+    />
+  );
+};
+
 export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
   const [entradas, setEntradas] = useState<Entrada[] | null>(null);
   const [editando, setEditando] = useState<Partial<Entrada> | null>(null);
@@ -259,7 +307,7 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
         <select
           value={seccion}
           onChange={(e) => setSeccion(e.target.value)}
-          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-2 text-sm"
+          className="selector-panel"
         >
           <option value="">Todas las secciones</option>
           {categorias.map((c) => (
@@ -272,7 +320,7 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
         <select
           value={autor}
           onChange={(e) => setAutor(e.target.value)}
-          className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-2 text-sm"
+          className="selector-panel"
         >
           <option value="">Cualquier firma</option>
           {autores.map((a) => (
@@ -325,6 +373,7 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
           {filtradas.map((entrada) =>
             vista === 'papelera' ? (
               <li key={entrada.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <Miniatura url={entrada.imagenUrl} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-serif-title text-base font-bold text-zinc-500">
                     {entrada.titulo}
@@ -357,6 +406,8 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
                 disabled={abriendo !== null}
                 className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
               >
+                <Miniatura url={entrada.imagenUrl} />
+
                 {/*
                   Tres estados y no dos. Una entrada «publicada» con la fecha
                   por delante NO se ve en la web —las páginas piden
@@ -364,7 +415,12 @@ export const PanelEntradas: React.FC<Props> = ({ categorias, onCambio }) => {
                   decirle al editor que ya está fuera cuando no lo está.
                 */}
                 <span
-                  className={`shrink-0 text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded ${
+                  /* Ancho fijo a propósito: «Programada» es más larga que
+                     «Borrador», y con el distintivo ajustado al texto cada
+                     titular arrancaba en una x distinta. En una lista que se
+                     recorre de arriba abajo, ese borde irregular obliga a
+                     buscar el principio de cada línea. */
+                  className={`shrink-0 w-[5.5rem] text-center text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded ${
                     estadoDe(entrada) === 'publicada'
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                       : estadoDe(entrada) === 'programada'
