@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { DIRECT_STREAM_URL } from '../../../lib/radioStream';
+import { BASE_AZURACAST } from '../../../lib/radioStream';
 
 export const prerender = false;
 
@@ -41,11 +41,6 @@ function fechaIcecast(texto: string): string | null {
   return new Date(sinZona - desfase).toISOString();
 }
 
-const laBase = () => {
-  const u = new URL(DIRECT_STREAM_URL);
-  return `${u.protocol}//${u.host}`;
-};
-
 const vacio = () =>
   new Response(JSON.stringify({ enAntenaDesde: null, bitrate: null, oyentes: null }), {
     status: 200,
@@ -57,7 +52,7 @@ export const GET: APIRoute = async () => {
     /* Un segundo y medio de tope. Si la emisora tarda más, la portada no espera
        por ella: esto es un adorno informativo, no contenido. */
     const corta = AbortSignal.timeout(1500);
-    const r = await fetch(`${laBase()}/status.xsl`, { signal: corta });
+    const r = await fetch(`${BASE_AZURACAST}/status.xsl`, { signal: corta });
     if (!r.ok) return vacio();
 
     const html = await r.text();

@@ -19,6 +19,21 @@
 /** URL cruda del Icecast. Sirve de destino del proxy y del enlace de rescate. */
 export const DIRECT_STREAM_URL = 'http://94.177.245.40:8000/actualidadalmanzora';
 
+/**
+ * La MISMA emisión, servida por el nginx de AzuraCast en el puerto 80.
+ *
+ * La emisora corre AzuraCast, que expone su Icecast por dos puertas: el 8000 en
+ * crudo y su propio nginx por el 80, que hace de proxy hacia ese mismo Icecast.
+ * Suena y responde exactamente igual por las dos.
+ *
+ * Existe aquí porque el servidor del diario dejó de alcanzar el 8000 —las
+ * conexiones se quedaban colgadas hasta agotar el plazo, que es lo que hace un
+ * cortafuegos cuando descarta paquetes en vez de contestar— mientras el 80
+ * seguía respondiendo al instante. Todo lo que este servidor le pide a la
+ * emisora pasa por aquí; el 8000 queda de relevo.
+ */
+export const BASE_AZURACAST = 'http://94.177.245.40/radio/8000';
+
 /** Ruta del proxy que sirve el propio portal. */
 export const PROXY_STREAM_PATH = '/radio/stream';
 

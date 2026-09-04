@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { BASE_AZURACAST, DIRECT_STREAM_URL } from '../../lib/radioStream';
 
 export const prerender = false;
 
@@ -32,10 +33,7 @@ export const prerender = false;
   nginx de AzuraCast, la radio sigue sonando por el camino de siempre sin que
   nadie tenga que tocar nada.
 */
-const ORIGENES = [
-  'http://94.177.245.40/radio/8000/actualidadalmanzora',
-  'http://94.177.245.40:8000/actualidadalmanzora',
-];
+const ORIGENES = [`${BASE_AZURACAST}/actualidadalmanzora`, DIRECT_STREAM_URL];
 
 /*
   Cuatro segundos para dar la cara. El plazo que traía Node por defecto era de
