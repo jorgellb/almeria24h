@@ -113,7 +113,11 @@ const Marca: React.FC<{ tema: TemaDePieza | null }> = ({ tema }) =>
  * diario, y porque en un archivo ayuda a situarse más que la cifra sola.
  */
 const Cabecillo: React.FC<{ iso: string }> = ({ iso }) => (
-  <p className="mt-10 flex items-baseline gap-2 border-b-2 border-zinc-900/75 pb-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.24em] dark:border-zinc-100/60">
+  /* `data-corte` lo lee el botón de «mostrar más» para reanudar la lectura en
+     la cabecera de una edición y no a mitad de una plana. */
+  <p
+    data-corte=""
+    className="mt-10 flex items-baseline gap-2 border-b-2 border-zinc-900/75 pb-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.24em] dark:border-zinc-100/60">
     <span>{diaSemana(iso)}</span>
     <span className="text-zinc-500">{fechaLarga(iso)}</span>
   </p>
