@@ -45,13 +45,29 @@ export interface ReglasColocacion {
  * la guarda de «si el texto es corto, no se mete ninguno» se estaba tragando
  * el caso normal en vez de la excepción.
  *
- * Ahora va uno por bloque. `minimoDespues: 1` es lo único que se conserva de
- * las guardas, y por un motivo concreto: sin él, el último anuncio queda tras
- * el punto final, fuera de la lectura y empujando al pie.
+ * Se probó uno por bloque, y de la lectura salió que era demasiado: la ficha
+ * quedaba con más superficie de publicidad que de texto. Ahora va uno cada dos,
+ * y el primero después del segundo bloque, no del primero. Eso último recupera
+ * la regla de arriba —nunca antes de haber leído algo— que la versión de uno
+ * por bloque se saltaba: un banner pegado a la entradilla interrumpe justo
+ * cuando el lector decide si la noticia le interesa.
+ *
+ * Con los tamaños reales de este diario:
+ *
+ *     3 bloques → 1 anuncio       7 bloques → 3
+ *     4 bloques → 1               8 bloques → 3
+ *     5 bloques → 2              10 bloques → 4
+ *     6 bloques → 2              14 bloques → 6
+ *
+ * La noticia de cuatro bloques, que es la más común, se queda en uno. Es el
+ * efecto de la guarda del final: la segunda posición caería detrás del último
+ * bloque, y ahí el anuncio queda fuera de la lectura empujando al pie.
+ *
+ * `minimoDespues: 1` es esa guarda, y se conserva por lo dicho.
  */
 export const REGLAS_ARTICULO: Omit<ReglasColocacion, 'maximo'> = {
-  minimoAntes: 1,
-  cada: 1,
+  minimoAntes: 2,
+  cada: 2,
   minimoDespues: 1,
 };
 
