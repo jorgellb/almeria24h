@@ -5,6 +5,7 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
+import { EscucharEntrada } from '../../components/EscucharEntrada';
 import { ModoServicio } from '../../components/ModoServicio';
 import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { ensureCmsSchema } from '../../lib/cms/schema';
@@ -220,6 +221,18 @@ Astro.response.headers.set(
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
             {entrada.autor && <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>}
             {fecha && <time datetime={entrada.publicadaEn}>{fechaLegible}</time>}
+
+            {/*
+              Escuchar la noticia, justo al lado de la fecha.
+
+              Va aquí y no en una barra aparte porque es donde el lector mira
+              antes de decidir si se pone a leer: si en ese momento ve que
+              puede escucharla, la escucha; abajo del todo ya no serviría.
+
+              `client:idle` y no `client:load`: es una comodidad, no el
+              contenido, y no debe competir por la carga con el artículo.
+            */}
+            <EscucharEntrada titulo={entrada.titulo} client:idle />
           </div>
         </header>
 

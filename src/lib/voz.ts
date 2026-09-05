@@ -54,6 +54,11 @@ export function elegirVoz(
     if (v.lang.toLowerCase() === preferida[prefijo]) puntos += 25;
     // «Desktop» marca a las viejas voces SAPI de Windows.
     if (/desktop/i.test(v.name)) puntos -= 40;
+    /* «Compact» marca en iOS y macOS a la versión reducida de una voz: la que
+       viene instalada de fábrica y suena peor que la descargable del mismo
+       nombre. Sin esto, en un iPhone salía elegida «Mónica (compact)» teniendo
+       al lado la buena. */
+    if (/compact/i.test(v.name)) puntos -= 35;
     return puntos;
   };
 

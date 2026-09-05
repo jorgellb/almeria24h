@@ -373,6 +373,38 @@
 */
 @layer components {
   /*
+    EL PÁRRAFO QUE SUENA, mientras se escucha la noticia.
+
+    `voz.ts` lleva desde siempre poniendo la clase `leyendo-ahora` al elemento
+    que está locutando, pero el estilo no existía: se perdió con la barra de
+    lectura que la ficha tuvo y dejó de tener. Sin él, quien escucha no sabe
+    por dónde va, y si aparta la vista un momento no encuentra el hilo.
+
+    El resaltado se hace con `box-shadow` y no con relleno: así se sale del
+    renglón sin empujar nada, y el texto no se mueve ni un píxel al pasar de
+    un párrafo al siguiente. Con `padding` la noticia entera daría un salto en
+    cada frase.
+  */
+  .leyendo-ahora {
+    background-color: color-mix(in oklab, var(--color-brand-600) 9%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-brand-600) 9%, transparent);
+    border-radius: 2px;
+    transition: background-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  html.dark .leyendo-ahora {
+    background-color: color-mix(in oklab, var(--color-brand-500) 16%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-brand-500) 16%, transparent);
+  }
+
+  /* Con movimiento reducido, el resaltado aparece sin transición. */
+  @media (prefers-reduced-motion: reduce) {
+    .leyendo-ahora {
+      transition: none;
+    }
+  }
+
+  /*
     DESPLEGABLES DEL PANEL DE GESTIÓN.
 
     Los del filtro de entradas llevaban `bg-transparent`, y eso los rompía al
