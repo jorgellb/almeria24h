@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
-import { AdCentralUnidad } from './AdCentral';
+import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 
 /**
@@ -185,6 +185,26 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
   /* Al cambiar de filtro se vuelve a la primera tanda. */
   React.useEffect(reiniciar, [firmaActiva, reiniciar]);
 
+  const posicionesCentrales = useAnunciosDeSeccion(aLaVista.length);
+
+  /* Los tramos en que se parte la lista: uno por cada anuncio que toca, y el
+     resto al final. Cada uno se pinta como una rejilla independiente. */
+  const tramos = useMemo(() => {
+    const grupos: { piezas: typeof aLaVista; anuncio: number | null }[] = [];
+    let actual: typeof aLaVista = [];
+
+    aLaVista.forEach((p, i) => {
+      actual.push(p);
+      if (posicionesCentrales.includes(i + 1)) {
+        grupos.push({ piezas: actual, anuncio: posicionesCentrales.indexOf(i + 1) });
+        actual = [];
+      }
+    });
+
+    if (actual.length > 0) grupos.push({ piezas: actual, anuncio: null });
+    return grupos;
+  }, [aLaVista, posicionesCentrales]);
+
   if (ordenadas.length === 0) {
     return (
       <p className="py-16 text-center font-serif-title text-2xl italic">
@@ -303,17 +323,16 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           y deja de depender de cuántas columnas haya.
         */}
         {/*
-          LA PUBLICIDAD VA FUERA DE LA REJILLA, igual que en Mancomunidad. Los
-          filetes de estas celdas se deciden por posición en la fila, así que
-          meter un anuncio en medio correría las cuentas y descuadraría la
-          lista de ahí para abajo.
+          LA LISTA SE PARTE EN TRAMOS, igual que en Mancomunidad, y cada tramo
+          es su propia rejilla. Los filetes de estas celdas se deciden por
+          posición en la fila, así que un anuncio como celda más correría las
+          cuentas y descuadraría la lista de ahí para abajo. Cerrando la rejilla
+          y abriendo otra, el contador vuelve a empezar.
         */}
-        <div className="pb-8">
-          <AdCentralUnidad indice={0} />
-        </div>
-
+        {tramos.map((tramo, iTramo) => (
+        <React.Fragment key={iTramo}>
         <ul className="grid grid-cols-1 sm:-mx-4 sm:grid-cols-2 lg:grid-cols-3">
-          {aLaVista.map((p) => {
+          {tramo.piezas.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
             return (
               <li
@@ -341,6 +360,14 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
             );
           })}
         </ul>
+
+        {tramo.anuncio !== null && (
+          <div className="py-7">
+            <AdCentralUnidad indice={tramo.anuncio} />
+          </div>
+        )}
+        </React.Fragment>
+        ))}
 
         <MostrarMas
           restantes={restantes}

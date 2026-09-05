@@ -2,6 +2,9 @@
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import type { ArticuloEnPortada } from '../data/newsData';
+import { AdCentralUnidad } from './AdCentral';
+import { calcularPosiciones, REGLAS_CASCADA } from '../lib/adPlacement';
+import { contarUnidadesCentrales } from '../lib/adsServidor';
 
 /*
   Entrevistas: la cita manda.
@@ -54,6 +57,19 @@ const fechaCorta = (iso: string) =>
 const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
 const [abre, ...resto] = ordenadas;
+
+/*
+  La publicidad, repartida por la rejilla de entrevistas.
+
+  Esta sección se quedó sin ella cuando dejó de usar `NewsPortal`, que es quien
+  lleva dentro el intercalado. Al ser una página `.astro` no puede usar el
+  gancho de React, así que el número de campañas se cuenta en el servidor.
+*/
+const unidadesCentrales = await contarUnidadesCentrales();
+const posicionesCentrales = calcularPosiciones(resto.length, {
+  ...REGLAS_CASCADA,
+  maximo: unidadesCentrales,
+});
 ---
 
 <div class="text-zinc-900 dark:text-zinc-100">
@@ -117,9 +133,11 @@ const [abre, ...resto] = ordenadas;
 
     {resto.length > 0 && (
       <ul class="grid grid-cols-1 gap-x-8 gap-y-10 pt-8 sm:grid-cols-2 lg:grid-cols-3">
-        {resto.map((p) => {
+        {resto.map((p, indice) => {
           const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
+          const tocaAnuncio = posicionesCentrales.includes(indice + 1);
           return (
+            <Fragment>
             <li>
               <a href={enlace(p)} class="group block">
                 {hayFoto(p.imageUrl) ? (
@@ -152,6 +170,15 @@ const [abre, ...resto] = ordenadas;
                 )}
               </a>
             </li>
+
+            {/* Cruza las tres columnas: media celda dejaría la rejilla
+                descuadrada de ahí para abajo. */}
+            {tocaAnuncio && (
+              <li class="py-2 sm:col-span-2 lg:col-span-3">
+                <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} client:idle />
+              </li>
+            )}
+            </Fragment>
           );
         })}
       </ul>

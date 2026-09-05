@@ -5,6 +5,8 @@ import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../components/AdRail';
 import { AdCentralUnidad } from '../components/AdCentral';
+import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
+import { contarUnidadesCentrales } from '../lib/adsServidor';
 import CabeceraAgenda from '../components/agenda/CabeceraAgenda.astro';
 import RejillaMes from '../components/agenda/RejillaMes.astro';
 import Icono from '../components/agenda/IconosAgenda.astro';
@@ -72,6 +74,25 @@ Astro.response.headers.set(
 );
 
 /** Ficha de evento para el buscador: puede salir en los resultados de Google. */
+/*
+  La publicidad, repartida entre los meses.
+
+  Antes salía UNA sola unidad y siempre detrás del primer mes. Con una agenda
+  de varios meses eso dejaba el resto de la página sin nada, y con las campañas
+  contratadas fuera.
+
+  Se reparte con las reglas de portada porque un bloque de mes es alto —lleva
+  su calendario y su listado de días—, igual que un bloque de sección: metiendo
+  uno cada tres meses no saldría ninguno en casi ninguna agenda.
+
+  El tope son las campañas que hay cargadas de verdad, contadas en el servidor.
+*/
+const unidadesCentrales = await contarUnidadesCentrales();
+const posicionesCentrales = calcularPosiciones(meses.length, {
+  ...REGLAS_PORTADA,
+  maximo: unidadesCentrales,
+});
+
 const jsonLd = filtrados.slice(0, 20).map((e) => ({
   '@context': 'https://schema.org',
   '@type': 'Event',
@@ -308,7 +329,9 @@ const jsonLd = filtrados.slice(0, 20).map((e) => ({
           </div>
 
           {/* Publicidad entre meses, donde no parte ningún listado. */}
-          {indice === 0 && meses.length > 1 && <AdCentralUnidad indice={0} client:idle />}
+          {posicionesCentrales.includes(indice + 1) && (
+            <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} client:idle />
+          )}
 
           {/* El mes no acaba en seco: cierra con el filete del sol. */}
           {indice < meses.length - 1 && <FileteSol class="mt-12" />}

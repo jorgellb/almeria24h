@@ -4,7 +4,7 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
-import { AdCentralUnidad } from './AdCentral';
+import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 
 /**
  * La Mancomunidad: el archivo de la sección con maqueta propia.
@@ -115,6 +115,26 @@ export const SeccionMancomunidad: React.FC<Props> = ({
   /* Al cambiar de filtro se vuelve a la primera tanda. */
   React.useEffect(reiniciar, [pueblo, reiniciar]);
 
+  const posicionesCentrales = useAnunciosDeSeccion(aLaVista.length);
+
+  /* Los tramos en que se parte el archivo: uno por cada anuncio que toca, y el
+     resto al final. Cada uno se pinta como una rejilla independiente. */
+  const tramos = useMemo(() => {
+    const grupos: { piezas: typeof aLaVista; anuncio: number | null }[] = [];
+    let actual: typeof aLaVista = [];
+
+    aLaVista.forEach((p, i) => {
+      actual.push(p);
+      if (posicionesCentrales.includes(i + 1)) {
+        grupos.push({ piezas: actual, anuncio: posicionesCentrales.indexOf(i + 1) });
+        actual = [];
+      }
+    });
+
+    if (actual.length > 0) grupos.push({ piezas: actual, anuncio: null });
+    return grupos;
+  }, [aLaVista, posicionesCentrales]);
+
   if (visibles.length === 0) {
     return (
       <p className="py-16 text-center font-serif-title text-2xl">
@@ -223,25 +243,26 @@ export const SeccionMancomunidad: React.FC<Props> = ({
         )}
 
         {/*
-          LA PUBLICIDAD VA FUERA DE LA REJILLA, y no intercalada como en las
-          demás secciones. Los bordes de estas celdas se dibujan con reglas por
-          posición —`nth-child(2n)`, `nth-child(3n+1)`…— así que meter un
-          anuncio en medio correría todas las cuentas y descuadraría el archivo
-          de ahí para abajo. Es exactamente lo que avisa el comentario de aquí
-          debajo que pasó en Opinión.
-
-          Una unidad delante del archivo recupera el hueco sin tocar nada.
-        */}
-        <div className="pb-8">
-          <AdCentralUnidad indice={0} />
-        </div>
-
-        {/*
           El archivo. Relleno uniforme y margen negativo en la lista: nada de
           excepciones por índice, que fue lo que descuadró la rejilla de Opinión.
         */}
+        {/*
+          LA LISTA SE PARTE EN TRAMOS, y cada tramo es su propia rejilla.
+
+          Los bordes de estas celdas se dibujan con reglas por posición
+          —`nth-child(2n)`, `nth-child(3n+1)`…—, así que meter un anuncio como
+          una celda más correría todas las cuentas y descuadraría el archivo de
+          ahí para abajo. Es lo que avisa el comentario de arriba que ya pasó
+          una vez en Opinión.
+
+          Cerrando la rejilla y abriendo otra, el contador vuelve a empezar y
+          cada tramo cuadra por su cuenta. El anuncio va entre las dos, que es
+          además donde no parte ninguna fila.
+        */}
+        {tramos.map((tramo, iTramo) => (
+        <React.Fragment key={iTramo}>
         <ul className="grid grid-cols-1 sm:-mx-4 sm:grid-cols-2 lg:grid-cols-3">
-          {aLaVista.map((p) => {
+          {tramo.piezas.map((p) => {
             const entradilla = sinFirmaDuplicada(p.subtitle, p.author);
             return (
               <li
@@ -280,6 +301,14 @@ export const SeccionMancomunidad: React.FC<Props> = ({
             );
           })}
         </ul>
+
+        {tramo.anuncio !== null && (
+          <div className="py-7">
+            <AdCentralUnidad indice={tramo.anuncio} />
+          </div>
+        )}
+        </React.Fragment>
+        ))}
 
         <MostrarMas
           restantes={restantes}
