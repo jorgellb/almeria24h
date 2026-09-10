@@ -205,7 +205,7 @@ export function useLocutor() {
     controles es un fallo, no una comodidad. La barra de la radio persiste a
     propósito, pero persiste CON su botón.
 
-    Tres redes, porque cada una cubre un caso que las otras no:
+    Cuatro redes, porque cada una cubre un caso que las otras no:
 
       · La limpieza del efecto, al desmontarse el componente. Es la que actúa
         hoy en escritorio y funciona: comprobado en producción saliendo a otra
@@ -214,11 +214,18 @@ export function useLocutor() {
       · `pagehide`, para cuando el documento se descarga de verdad —cerrar la
         pestaña, ir a otro sitio—, donde no hay desmontaje que valga.
 
-      · `astro:before-swap`, que es el evento propio del enrutador de Astro y
-        salta ANTES de cambiar el DOM. Esta web navega por cliente, así que
-        depender de que React desmonte a tiempo durante el intercambio es
-        apoyarse en un orden que nadie garantiza. Cancelar en el evento de
-        Astro no depende de ese orden y llega antes.
+      · `astro:before-preparation`, que es el evento propio del enrutador de
+        Astro y salta AL EMPEZAR la navegación, antes de ir a buscar la página
+        nueva. Es el momento correcto, y no `astro:before-swap`: ése no salta
+        hasta que la página siguiente está descargada y lista para entrar, y
+        en ese hueco —cientos de milisegundos de red— la página vieja sigue
+        viva y sigue locutando.
+
+        Se midió en producción, que es donde hay latencia: cancelando en
+        `before-swap` seguían colándose una o dos frases después de pulsar el
+        enlace. En local no se veía, porque ahí la navegación es instantánea y
+        el hueco no existe. `before-swap` se conserva de segunda red, por si
+        alguna navegación llegara sin preparación.
 
     Cancelar de más no rompe nada: si no había nada sonando, `cancel` no hace
     nada. Y ningún componente que use esto sobrevive a la navegación —el Modo
@@ -229,10 +236,12 @@ export function useLocutor() {
     const callar = () => window.speechSynthesis?.cancel();
 
     window.addEventListener('pagehide', callar);
+    document.addEventListener('astro:before-preparation', callar);
     document.addEventListener('astro:before-swap', callar);
 
     return () => {
       window.removeEventListener('pagehide', callar);
+      document.removeEventListener('astro:before-preparation', callar);
       document.removeEventListener('astro:before-swap', callar);
       callar();
     };
