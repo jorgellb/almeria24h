@@ -198,13 +198,43 @@ export function useLocutor() {
     setProgreso({ actual: 0, total: 0 });
   }, [limpiarResaltado]);
 
-  // Al salir de la página la locución seguiría sonando sobre la siguiente.
+  /*
+    Al salir de la noticia la locución seguiría sonando sobre la siguiente, y
+    sin mandos: el botón se va con la página, así que quien escucha se queda
+    sin manera de pararlo salvo cerrando la pestaña. Audio que sobrevive a sus
+    controles es un fallo, no una comodidad. La barra de la radio persiste a
+    propósito, pero persiste CON su botón.
+
+    Tres redes, porque cada una cubre un caso que las otras no:
+
+      · La limpieza del efecto, al desmontarse el componente. Es la que actúa
+        hoy en escritorio y funciona: comprobado en producción saliendo a otra
+        noticia, a una sección y con el botón atrás, cancela en las tres.
+
+      · `pagehide`, para cuando el documento se descarga de verdad —cerrar la
+        pestaña, ir a otro sitio—, donde no hay desmontaje que valga.
+
+      · `astro:before-swap`, que es el evento propio del enrutador de Astro y
+        salta ANTES de cambiar el DOM. Esta web navega por cliente, así que
+        depender de que React desmonte a tiempo durante el intercambio es
+        apoyarse en un orden que nadie garantiza. Cancelar en el evento de
+        Astro no depende de ese orden y llega antes.
+
+    Cancelar de más no rompe nada: si no había nada sonando, `cancel` no hace
+    nada. Y ningún componente que use esto sobrevive a la navegación —el Modo
+    Servicio se monta por noticia y tampoco persiste—, así que no hay locución
+    legítima que se pueda cortar por error.
+  */
   useEffect(() => {
-    const alSalir = () => window.speechSynthesis?.cancel();
-    window.addEventListener('pagehide', alSalir);
+    const callar = () => window.speechSynthesis?.cancel();
+
+    window.addEventListener('pagehide', callar);
+    document.addEventListener('astro:before-swap', callar);
+
     return () => {
-      window.removeEventListener('pagehide', alSalir);
-      alSalir();
+      window.removeEventListener('pagehide', callar);
+      document.removeEventListener('astro:before-swap', callar);
+      callar();
     };
   }, []);
 
