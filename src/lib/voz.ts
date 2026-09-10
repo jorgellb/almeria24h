@@ -233,7 +233,24 @@ export function useLocutor() {
     legítima que se pueda cortar por error.
   */
   useEffect(() => {
-    const callar = () => window.speechSynthesis?.cancel();
+    /*
+      LEVANTAR LA BANDERA ANTES DE CANCELAR. No es un detalle: es lo que
+      diferencia callar de encadenar la noticia entera.
+
+      Las frases van en cadena —cada una arranca la siguiente en su `onend`—, y
+      Chrome DISPARA ESE MISMO `onend` al cancelar. Así que un `cancel` a secas
+      no calla nada: corta la frase en curso, el navegador anuncia que terminó,
+      y `decirSiguiente` la toma por acabada y arranca la de después. Al salir
+      de una noticia se oía parar el titular y empezar el cuerpo, encima ya de
+      la página siguiente, y seguir hasta el final.
+
+      `decirSiguiente` sí mira `detenido`, así que poniéndola antes la cadena
+      se para de verdad. `hablar` la baja al empezar una lectura nueva.
+    */
+    const callar = () => {
+      detenido.current = true;
+      window.speechSynthesis?.cancel();
+    };
 
     window.addEventListener('pagehide', callar);
     document.addEventListener('astro:before-preparation', callar);
