@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { env } from './env';
+import { wordpress } from './wordpress/cliente';
+import { anunciosWP } from './wordpress/portal';
 import { ALL_SLOTS, type AdMedia, type AdSlot, type FormatoCentral , type DestinoEnlace } from '../data/ads';
 
 /**
@@ -139,6 +141,7 @@ interface AdSlotRow {
 let esquemaListo = false;
 
 export async function ensureSchema(): Promise<void> {
+  if (wordpress) return;
   if (esquemaListo) return;
 
   const client = await getPool().connect();
@@ -219,6 +222,7 @@ function olvidarSlotsCacheados(): void {
 }
 
 export async function readSlots(opciones?: { frescos?: boolean }): Promise<AdSlot[]> {
+  if (wordpress) return anunciosWP();
   /* El panel pide `frescos`: quien está editando una campaña tiene que ver lo
      que hay de verdad, también si acaba de tocarlo otra persona. */
   if (!opciones?.frescos && cacheSlots && cacheSlots.caduca > Date.now()) return cacheSlots.valor;

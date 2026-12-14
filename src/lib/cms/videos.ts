@@ -1,4 +1,6 @@
 import { getPool } from '../db';
+import { wordpress } from '../wordpress/cliente';
+import { videosWP } from '../wordpress/portal';
 import { CANAL_FEED, type Video } from '../video/youtube';
 
 /**
@@ -50,6 +52,7 @@ export function olvidarVideosCacheados(): void {
 }
 
 export async function videosPublicados(): Promise<Video[]> {
+  if (wordpress) return videosWP();
   if (cache && cache.caduca > Date.now()) return cache.valor;
 
   try {

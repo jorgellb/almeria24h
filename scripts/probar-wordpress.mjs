@@ -1,0 +1,119 @@
+/** Prueba de integración sobre el build de Astro y un WordPress simulado, sin tráfico externo. */
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+
+async function local(t, atender) {
+  const servidor = createServer(atender);
+  servidor.listen(0, '127.0.0.1');
+  await once(servidor, 'listening');
+  t.after(() => servidor.close());
+  return 'http://127.0.0.1:' + servidor.address().port;
+}
+
+test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
+  const noticia = {
+    id: 8, slug: 'ensayo', status: 'publish', categories: [25, 26],
+    date_gmt: '2025-01-05T12:00:00', modified_gmt: '2025-02-01T10:00:00',
+    title: { rendered: 'Mar y sol &#8212; Mojácar' },
+    excerpt: { rendered: '<p>La entradilla … <a href="/">Leer más</a></p>' },
+    content: { rendered: '<p>Contenido de la redacción.</p><audio controls src="https://example.org/corte.ogg"></audio>' },
+    authors: [{ display_name: 'Firma de prueba' }],
+    _embedded: { 'wp:featuredmedia': [{ source_url: 'https://example.org/foto.jpg' }] },
+  };
+  const principal = { ...noticia, id: 9, slug: 'fijada', title: { rendered: 'Apertura manual' }, date_gmt: '2023-02-01T12:00:00' };
+  const ocultas = [
+    { ...noticia, slug: 'oculta', status: 'draft' },
+    { ...noticia, slug: 'protegida', excerpt: { protected: true } },
+    { ...noticia, slug: 'programada', date_gmt: '2099-01-01T00:00:00' },
+  ];
+  const wp = await local(t, (req, res) => {
+    const { pathname, searchParams: q } = new URL(req.url, 'http://localhost');
+    res.setHeader('content-type', 'application/json');
+    const json = (v) => res.end(JSON.stringify(v));
+    if (pathname === '/wp-json/almanzora/v1/portal') return json({
+      ajustes: { director: 'Dirección local', portadaEstilo: 'mosaico' },
+      videos: [{ titulo: 'Vídeo de ensayo', url: 'https://youtu.be/pruebaLocal' }],
+      anuncios: { 'izq-1': { anunciante: 'Campaña', medios: ['https://example.org/cartel.jpg'] } },
+    });
+    if (pathname.endsWith('/categories')) return json([
+      { id: 25, name: 'Noticias', slug: 'noticias-cat', parent: 0, count: 2 },
+      { id: 26, name: 'Turismo', slug: 'turismo-cat', parent: 0, count: 2 },
+      { id: 34, name: 'Pueblos', slug: 'pueblos-cat', parent: 0, count: 1 },
+      { id: 38, name: 'Vera', slug: 'vera', parent: 34, count: 1 },
+    ]);
+    if (pathname.endsWith('/podcast')) return json([
+      { ...noticia, meta: { audio_file: 'https://example.org/episodio.mp3', duration: '01:03' } },
+      { ...noticia, id: 77, meta: { audio_file: '' } },
+    ]);
+    if (pathname.endsWith('/posts')) {
+      if (q.get('sticky')) return json([principal]);
+      if (q.get('slug') === 'vera') return json([{ ...noticia, slug: 'vera' }]);
+      if (q.get('offset') === '420') return json([noticia]);
+      const filas = [noticia, principal, ...ocultas];
+      return json(filas.filter(p => !q.get('slug') || p.slug === q.get('slug')));
+    }
+    res.writeHead(404).end();
+  });
+
+  process.env.WORDPRESS_URL = wp;
+  process.env.WORDPRESS_PORTAL = '1';
+  process.env.ASTRO_NODE_AUTOSTART = 'disabled';
+  delete process.env.DATABASE_URL;
+  const { handler } = await import('../dist/server/entry.mjs');
+  const origen = await local(t, handler);
+  const pedir = (ruta) => fetch(origen + ruta, { redirect: 'manual' });
+  const html = async (ruta) => {
+    const respuesta = await pedir(ruta);
+    assert.equal(respuesta.status, 200, ruta);
+    const cuerpo = await respuesta.text();
+    // Estas páginas son SSR, así que el verificador de HTML estático no las ve.
+    if (respuesta.headers.get('content-type')?.includes('text/html')) {
+      const politica = respuesta.headers.get('content-security-policy');
+      for (const [, atributos, codigo] of cuerpo.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) {
+        if (!codigo.trim() || atributos.includes('application/ld+json')) continue;
+        const firma = createHash('sha256').update(codigo.replace(/\r\n?/g, '\n')).digest('base64');
+        assert.ok(politica?.includes(firma), 'Falta la firma de un script en ' + ruta);
+      }
+    }
+    return cuerpo;
+  };
+
+  const portada = await html('/');
+  assert.match(portada, /Apertura manual · Últimas noticias/);
+  assert.match(portada, /Dirección local/);
+  assert.match(portada, /pruebaLocal/);
+  assert.doesNotMatch(portada, /La entradilla … Leer más/);
+  assert.equal((await pedir('/admin')).headers.get('location'), wp + '/wp-admin/');
+  assert.equal((await pedir('/api/admin/entradas')).status, 404);
+  assert.equal((await pedir('/entrada/ensayo')).headers.get('location'), '/ensayo/');
+  assert.equal((await pedir('/turismo-cat/')).headers.get('location'), '/seccion/turismo');
+  assert.equal((await pedir('/pueblos-cat/vera/')).headers.get('location'), '/seccion/vera');
+  assert.match(await html('/vera/'), /Contenido de la redacción/);
+  const articulo = await html('/ensayo/');
+  assert.match(articulo, /<h1[^>]*>[\s\S]*?Mar y sol — Mojácar/);
+  assert.match(articulo, /Firma de prueba/);
+  assert.match(articulo, /https:\/\/example.org\/foto.jpg/);
+  assert.match(articulo, /<audio[^>]+corte\.ogg/);
+  assert.match(articulo, /rel="canonical" href="https?:\/\/[^/]+\/ensayo\/"/);
+  for (const p of ocultas) assert.equal((await pedir('/' + p.slug + '/')).status, 404, p.slug);
+  assert.equal((await pedir('/no-existe/')).status, 404);
+  const noticias = JSON.parse(await html('/api/seccion/noticias.json?desde=420'));
+  assert.equal(noticias.piezas.length, 1);
+  assert.equal(noticias.piezas[0].href, '/ensayo/');
+  const busqueda = JSON.parse(await html('/api/buscar.json?q=mojacar'));
+  assert.equal(busqueda.resultados.length, 2);
+  assert.equal(busqueda.resultados[0].seccion, 'Turismo');
+  const podcast = JSON.parse(await html('/api/podcast/recientes.json'));
+  assert.equal(podcast.total, 1);
+  assert.equal(podcast.episodios[0].duracionS, 63);
+  assert.equal((await pedir(podcast.episodios[0].audio)).headers.get('location'), 'https://example.org/episodio.mp3');
+  const anuncios = JSON.parse(await html('/api/ads.json'));
+  assert.equal(anuncios.slots[0].media[0].url, 'https://example.org/cartel.jpg');
+  assert.match(await html('/rss.xml'), /\/ensayo\//);
+  const mapa = await html('/sitemap.xml');
+  assert.match(mapa, /\/ensayo\//);
+  assert.doesNotMatch(mapa, /\/(oculta|protegida|programada)\//);
+});

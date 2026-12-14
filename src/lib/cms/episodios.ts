@@ -1,4 +1,6 @@
 import { getPool } from '../db';
+import { wordpress, coleccion, fechaUTC, esPublico, urlHttp } from '../wordpress/cliente';
+import { textoWP } from '../wordpress/noticias';
 import semilla from '../../data/podcast.json';
 
 /**
@@ -250,12 +252,14 @@ export async function listarEpisodios(): Promise<Episodio[]> {
 }
 
 export async function obtenerEpisodio(id: number): Promise<EpisodioCompleto | null> {
+  if (wordpress) return (await episodiosWP()).find(e => e.id === id) ?? null;
   await ensureEpisodiosSchema();
   const { rows } = await getPool().query<Fila>('select * from episodios where id = $1', [id]);
   return rows[0] ? aEpisodio(rows[0]) : null;
 }
 
 export async function episodioPorSlug(slug: string): Promise<EpisodioCompleto | null> {
+  if (wordpress) return (await episodiosWP()).find(e => e.slug === slug) ?? null;
   await ensureEpisodiosSchema();
   const { rows } = await getPool().query<Fila>('select * from episodios where slug = $1', [slug]);
   return rows[0] ? aEpisodio(rows[0]) : null;
@@ -263,6 +267,7 @@ export async function episodioPorSlug(slug: string): Promise<EpisodioCompleto | 
 
 /** Para el feed y el archivo público: sólo lo publicado y con audio. */
 export async function episodiosPublicos(): Promise<EpisodioCompleto[]> {
+  if (wordpress) return episodiosWP();
   await ensureEpisodiosSchema();
   const { rows } = await getPool().query<Fila>(
     `select * from episodios
@@ -271,6 +276,37 @@ export async function episodiosPublicos(): Promise<EpisodioCompleto[]> {
       order by publicado_en desc nulls last`
   );
   return rows.map(aEpisodio);
+}
+
+interface EmisionWP {
+  id: number;
+  slug: string;
+  title: { rendered: string };
+  excerpt: { rendered: string; protected?: boolean };
+  status: string;
+  date_gmt: string;
+  modified_gmt: string;
+  ssp_episode_guid?: string;
+  meta?: { audio_file?: string; duration?: string; filesize_raw?: string };
+}
+
+function episodiosWP() {
+  return coleccion<EmisionWP, EpisodioCompleto>('podcast', {
+    status: 'publish',
+    _fields: 'id,slug,title,excerpt,status,date_gmt,modified_gmt,meta,ssp_episode_guid',
+  }, Infinity, (ep) => {
+    const ruta = urlHttp(ep.meta?.audio_file);
+    if (!esPublico(ep) || !ruta) return null;
+    const titulo = textoWP(ep.title.rendered);
+    const fecha = fechaUTC(ep.date_gmt)!;
+    return {
+      id: ep.id, titulo, slug: ep.slug, tipo: tipoDelTitulo(titulo), estado: 'publicado',
+      descripcion: textoWP(ep.excerpt?.rendered) || null, ruta,
+      bytes: Number(ep.meta?.filesize_raw) || null, duracionS: segundosDe(ep.meta?.duration),
+      publicadoEn: fecha, creadoEn: fecha, editadoEn: fechaUTC(ep.modified_gmt) ?? fecha,
+      guid: textoWP(ep.ssp_episode_guid) || null,
+    };
+  }, 300);
 }
 
 /** Un hueco por si el slug ya existe: nunca dos episodios con la misma URL. */

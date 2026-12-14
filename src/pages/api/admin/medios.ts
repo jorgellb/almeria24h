@@ -14,7 +14,6 @@ import {
   sinMedir,
   cuantasSinMedir,
   guardarMedidas,
-  contarUsos,
   usosDe,
   listarPapelera,
   restaurarDePapelera,

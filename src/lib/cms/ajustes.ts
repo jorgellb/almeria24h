@@ -1,4 +1,6 @@
 import { getPool } from '../db';
+import { wordpress } from '../wordpress/cliente';
+import { ajustesWP } from '../wordpress/portal';
 import {
   AJUSTES_POR_DEFECTO,
   LIMITES_AJUSTES,
@@ -67,6 +69,7 @@ export function olvidarAjustesCacheados(): void {
 }
 
 export async function leerAjustes(): Promise<AjustesSitio> {
+  if (wordpress) return ajustesWP();
   if (cacheAjustes && cacheAjustes.caduca > Date.now()) return cacheAjustes.valor;
 
   try {

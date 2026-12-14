@@ -2,12 +2,16 @@ import type { Article } from '../data/newsData';
 import { listarEntradas } from './cms/entradas';
 import { listarCategorias } from './cms/categorias';
 import { entradaAArticulo, deduplicar } from './cms/aArticulo';
+import { wordpress } from './wordpress/cliente';
+import { entradasWP } from './wordpress/noticias';
+import { SLUGS_DESTACADOS } from './destacados';
 
 export interface NewsBundle {
   articles: Article[];
   /** Fuentes que fallaron en este build, para dejar rastro en el log. */
   failedSources: string[];
   generatedAt: string;
+  fijada?: string;
 }
 
 /**
@@ -29,6 +33,8 @@ const FRESCURA_MS = 60_000;
 let cached: { datos: Promise<NewsBundle>; caduca: number } | null = null;
 
 export function getNews(): Promise<NewsBundle> {
+  // El cliente REST ya guarda las respuestas. Sumar dos cachés retrasaría la portada.
+  if (wordpress) return loadNews();
   if (cached && cached.caduca > Date.now()) return cached.datos;
 
   const datos = loadNews();
@@ -54,19 +60,13 @@ export function getNews(): Promise<NewsBundle> {
 const PIEZAS_EN_PORTADA = 120;
 
 async function loadNews(): Promise<NewsBundle> {
-  /*
-    El diario ya no ingiere de nadie: lo que publica sale de su propio gestor.
-    Actualidad Almanzora se volcó entero aquí y Almería Hoy quedó fuera, así que
-    esto pasó de ser un agregador de dos cabeceras a leer la casa.
-
-    Se mantiene la forma `Article` y la memoización porque las consumen la
-    portada, las secciones, el RSS, el sitemap, el buscador del asistente y el
-    panel. Cambiar el origen sin cambiar la forma deja intactos esos seis.
-  */
-  const [entradas, categorias] = await Promise.all([
-    listarEntradas({ soloPublicadas: true, limite: PIEZAS_EN_PORTADA }),
+  // La apertura fijada puede ser más antigua que las últimas noticias.
+  const [entradas, categorias, fijas] = await Promise.all([
+    listarEntradas({ soloPublicadas: true, limite: PIEZAS_EN_PORTADA, sinCuerpo: true }),
     listarCategorias().catch(() => []),
+    wordpress ? entradasWP({ fijadas: true, limite: 10, sinCuerpo: true }).catch(() => []) : [],
   ]);
+  const fijada = [...fijas].sort((a, b) => Date.parse(b.publicadaEn!) - Date.parse(a.publicadaEn!))[0];
 
   /*
     La sección de cada pieza se resuelve con la primera categoría que tenga.
@@ -74,7 +74,7 @@ async function loadNews(): Promise<NewsBundle> {
     antetítulo de la tarjeta hace falta una sola.
   */
   const porId = new Map(categorias.map((c) => [c.id, c]));
-  const articles = entradas.map((entrada) => {
+  const articles = (fijada ? [fijada, ...entradas] : entradas).map((entrada) => {
     const primera = entrada.categorias?.[0];
     const categoria = primera != null ? porId.get(primera) : undefined;
     return entradaAArticulo(
@@ -83,10 +83,9 @@ async function loadNews(): Promise<NewsBundle> {
     );
   });
 
-  console.log(`[news] ${articles.length} piezas del gestor`);
-
   return {
     articles: markFrontPage(sortByDate(deduplicar(articles))),
+    fijada: fijada?.slug,
     // Ya no hay fuentes externas que puedan caerse.
     failedSources: [],
     generatedAt: new Date().toISOString(),
@@ -109,7 +108,7 @@ function sortByDate(articles: Article[]): Article[] {
  * es donde tiene que decidirse.
  */
 function markFrontPage(articles: Article[]): Article[] {
-  const lead = articles.find((article) => !article.isOpinion) ?? articles[0];
+  const lead = articles.find((article) => !SLUGS_DESTACADOS.has(article.category)) ?? articles[0];
 
   return articles.map((article, index) => ({
     ...article,

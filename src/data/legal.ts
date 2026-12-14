@@ -33,7 +33,7 @@ export const TITULAR = {
 } as const;
 
 /** Dominio de ESTE portal, que no es el de las cabeceras que lo alimentan. */
-export const DOMINIO = 'almerianoticias24h.es';
+export const DOMINIO = 'actualidadalmanzora.es';
 
 /**
  * Quien dirige el medio. Va aquí y no escrito en el pie porque es un dato de

@@ -26,6 +26,7 @@ import { Search, X } from 'lucide-react';
  */
 
 interface Resultado {
+  href?: string;
   slug: string;
   titulo: string;
   entradilla: string | null;
@@ -212,7 +213,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
                 {resultados.map((r) => (
                   <li key={r.slug}>
                     <a
-                      href={`/entrada/${r.slug}`}
+                      href={r.href ?? `/entrada/${r.slug}`}
                       className="group flex items-start gap-4 px-5 py-3.5 transition-colors hover:bg-zinc-50 sm:px-6 dark:hover:bg-zinc-800/60"
                     >
                       <span className="min-w-0 flex-1">

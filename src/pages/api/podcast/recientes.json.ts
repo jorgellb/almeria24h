@@ -15,7 +15,7 @@ export const prerender = false;
  * y cacheada.
  */
 export const GET: APIRoute = async ({ url }) => {
-  const pedidos = Number(url.searchParams.get('n'));
+  const pedidos = Number(url.searchParams.get('n') ?? 8);
   const cuantos = Number.isFinite(pedidos) ? Math.min(Math.max(pedidos, 1), 20) : 8;
 
   try {

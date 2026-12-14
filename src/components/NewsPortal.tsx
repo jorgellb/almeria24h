@@ -249,7 +249,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       const vistas = new Set<string>();
       const piezas = [...propias, ...ingeridas]
         .filter((p) => {
-          if (!p.href || vistas.has(p.href)) return false;
+          if (!p.href || p.href === lead?.href || vistas.has(p.href)) return false;
           vistas.add(p.href);
           return true;
         })

@@ -1,5 +1,7 @@
 import { getNews } from '../news';
 import { listarEntradas } from '../cms/entradas';
+import { rutaDeEntrada } from '../cms/aArticulo';
+import { wordpress } from '../wordpress/cliente';
 import { toPlainText } from '../cms/sanitize';
 
 /**
@@ -63,7 +65,7 @@ export async function reunirArchivo(): Promise<Pieza[]> {
     getNews()
       .then(({ articles }) => articles)
       .catch(() => []),
-    listarEntradas({ soloPublicadas: true, limite: 200 }).catch(() => []),
+    wordpress ? [] : listarEntradas({ soloPublicadas: true, limite: 200 }).catch(() => []),
   ]);
 
   const piezas: Pieza[] = noticias.map((n) => ({
@@ -78,7 +80,7 @@ export async function reunirArchivo(): Promise<Pieza[]> {
   for (const e of entradas) {
     piezas.push({
       titulo: e.titulo,
-      href: `/entrada/${e.slug}`,
+      href: rutaDeEntrada(e.slug),
       fecha: e.publicadaEn ?? '',
       seccion: 'Actualidad Almanzora',
       texto: [e.entradilla ?? '', toPlainText(e.cuerpoHtml)].filter(Boolean).join(' '),

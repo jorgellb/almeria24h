@@ -1,0 +1,102 @@
+import { envSecreto } from '../env';
+
+// El origen es de servidor. En pruebas puede apuntar al WordPress público.
+// Un despliegue antiguo con DATABASE_URL sigue usando su gestor hasta optar por WP.
+export const wordpress = (envSecreto('WORDPRESS_URL') ||
+  (envSecreto('DATABASE_URL') ? '' : 'https://www.actualidadalmanzora.es')).replace(/\/+$/, '');
+
+type Parametros = Record<string, string | number>;
+type Pagina<T> = { filas: T[]; paginas: number };
+type Cache = { datos: Promise<unknown>; hasta: number; caducidad: number };
+const respuestas = new Map<string, Cache>();
+
+// Compartir las peticiones simultáneas evita que cada lector consulte PHP.
+// Límite también para consultas distintas del buscador y URL inexistentes.
+export function recordar<T>(clave: string, segundos: number, cargar: () => Promise<T>, margen = 0): Promise<T> {
+  const ahora = Date.now();
+  const previo = respuestas.get(clave);
+  if (previo && previo.hasta > ahora) return previo.datos as Promise<T>;
+  if (previo) respuestas.delete(clave);
+  if (respuestas.size >= 250) respuestas.delete(respuestas.keys().next().value!);
+  const hasta = ahora + segundos * 1000;
+  const datos = cargar();
+  const entrada = { datos, hasta, caducidad: hasta + margen * 1000 };
+  respuestas.set(clave, entrada);
+  datos.catch(() => {
+    if (respuestas.get(clave) !== entrada) return;
+    if (previo && previo.caducidad > Date.now()) {
+      respuestas.set(clave, { ...previo, hasta: Math.min(previo.caducidad, Date.now() + 5000) });
+    } else respuestas.delete(clave);
+  });
+  // En listados ya visitados, el primer lector tras el vencimiento recibe
+  // la última edición mientras se prepara la nueva. Las fichas esperan al CMS.
+  if (previo && previo.caducidad > ahora) return previo.datos as Promise<T>;
+  return datos;
+}
+
+export async function leerWP<T>(ruta: string, params: Parametros = {}) {
+  const url = new URL(wordpress + '/wp-json/' + ruta);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+  const respuesta = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!respuesta.ok) throw new Error('WordPress ' + ruta + ' HTTP ' + respuesta.status);
+  const datos = (await respuesta.json()) as T;
+  return { datos, paginas: Number(respuesta.headers.get('x-wp-totalpages')) || 1 };
+}
+
+/** REST limita las colecciones a 100 por página. Se cachea el resultado transformado. */
+export function coleccion<T, R>(
+  recurso: string,
+  params: Parametros,
+  limite: number,
+  transformar: (fila: T) => R | null,
+  segundos = 30,
+): Promise<R[]> {
+  const cantidad = Math.max(1, Math.min(100, limite));
+  const clave = JSON.stringify([recurso, params, cantidad, limite]);
+  return recordar(clave, segundos, async () => {
+    async function pagina(page: number): Promise<Pagina<R>> {
+      const { datos, paginas } = await leerWP<T[]>('wp/v2/' + recurso, {
+        ...params, per_page: cantidad, page,
+      });
+      if (!Array.isArray(datos)) throw new Error('Respuesta inesperada de WordPress en ' + recurso);
+      const filas: R[] = [];
+      for (const fila of datos) {
+        const valor = transformar(fila);
+        if (valor !== null) filas.push(valor);
+      }
+      return { filas, paginas };
+    }
+
+    const { filas, paginas } = await pagina(1);
+    const tope = Math.min(paginas, Math.ceil(limite / cantidad));
+    // Dos lecturas en paralelo como máximo para el histórico.
+    for (let i = 2; i <= tope; i += 2) {
+      const siguientes = await Promise.all(i < tope ? [pagina(i), pagina(i + 1)] : [pagina(i)]);
+      for (const tanda of siguientes) filas.push(...tanda.filas);
+    }
+    return filas.slice(0, limite);
+  }, params.slug || params.search || params.offset ? 0 : 90);
+}
+
+export function fechaUTC(fecha?: string | null): string | undefined {
+  if (!fecha) return;
+  const ms = Date.parse(fecha.endsWith('Z') ? fecha : fecha + 'Z');
+  if (Number.isFinite(ms)) return new Date(ms).toISOString();
+}
+
+export function esPublico(item: { status: string; date_gmt: string; content?: { protected?: boolean }; excerpt?: { protected?: boolean } }) {
+  const fecha = fechaUTC(item.date_gmt);
+  return item.status === 'publish' && !!fecha && Date.parse(fecha) <= Date.now() &&
+    !item.content?.protected && !item.excerpt?.protected;
+}
+
+export function urlHttp(valor?: string): string | undefined {
+  if (!valor) return;
+  try {
+    const url = new URL(valor);
+    if (['https:', 'http:'].includes(url.protocol)) return url.href;
+  } catch { /* Se omiten medios sin una URL válida. */ }
+}

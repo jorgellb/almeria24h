@@ -1,3 +1,4 @@
+import { wordpress } from '../wordpress/cliente';
 import { getPool } from '../db';
 import { CATEGORIAS } from '../../data/categorias';
 
@@ -94,6 +95,7 @@ create index if not exists entrada_categoria_categoria_idx
 let listo: Promise<void> | null = null;
 
 export function ensureCmsSchema(): Promise<void> {
+  if (wordpress) return Promise.resolve();
   listo ??= construirEsquema().catch((error) => {
     console.error('[cms/schema] No se pudo asegurar el esquema:', (error as Error).message);
     // Se olvida el intento fallido para que el siguiente arranque reintente.

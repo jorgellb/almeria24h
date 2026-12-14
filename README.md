@@ -1,4 +1,23 @@
-# Almería 24h Noticias
+# Actualidad Almanzora · Astro y WordPress
+
+La redacción publica desde WordPress. El servidor de Astro convierte las
+entradas y los podcasts públicos en las páginas del rediseño. Para probarlo
+con Node.js 24 basta ejecutar `npm ci` y `npm run dev -- --background`.
+Sin variables locales se usa la API pública de Actualidad Almanzora.
+
+**[Guía de redacción, pruebas y despliegue en Plesk](WORDPRESS.md)** ·
+[Complemento opcional para el escritorio](wordpress/almanzora-astro/)
+
+## Referencia histórica del gestor PostgreSQL
+
+La documentación que sigue corresponde a la versión anterior de Almería 24h.
+El panel anterior queda disponible al configurar exclusivamente `DATABASE_URL`
+y omitir `WORDPRESS_URL`. La portada, el RSS y el sitemap ahora se sirven bajo
+demanda con ambos gestores. Los pasos de Coolify y los webhooks que se
+describen a continuación no son necesarios para WordPress.
+
+<details>
+<summary>Documentación del proyecto original</summary>
 
 Portal de noticias y radio online de Almería. **El diario escribe lo suyo**: el
 contenido sale de su propio gestor, en `/admin`, sobre una base de Postgres.
@@ -214,3 +233,5 @@ Para probar la colocación rápido hay una creatividad de ejemplo en
 | `npm run build` | Build de producción a `./dist/` (necesita la base: congela la portada) |
 | `npm run preview` | Previsualiza el build |
 | `npm run check` | Comprueba tipos en todo el proyecto |
+
+</details>

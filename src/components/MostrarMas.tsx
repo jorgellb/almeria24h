@@ -113,7 +113,7 @@ function irDondeSeQuedo(y: number): void {
   const dondeAterrizar = (): Element | null => {
     let mejor: Element | null = null;
     let mejorY = Infinity;
-    for (const el of document.querySelectorAll('[data-corte], a[href^="/entrada/"]')) {
+    for (const el of document.querySelectorAll('[data-corte], article a[href], a[href^="/entrada/"]')) {
       const caja = (el.closest('article, li') ?? el).getBoundingClientRect();
       const arriba = caja.top + window.scrollY;
       if (arriba >= y - 4 && arriba < mejorY) {

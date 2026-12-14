@@ -1,5 +1,6 @@
 import type { Article, CategoryId } from '../../data/newsData';
 import type { Entrada } from './types';
+import { wordpress } from '../wordpress/cliente';
 import { formatDate, formatTimeAgo, estimateReadTime } from '../format';
 import { toPlainText } from './sanitize';
 
@@ -30,8 +31,9 @@ import { toPlainText } from './sanitize';
  */
 const IMAGEN_DE_RESPALDO = '/img/placeholder-almeria.svg';
 
-/** Ruta pública de una entrada. Viven en /entrada/, no en /noticia/. */
+/** En WordPress conservamos los enlaces publicados a lo largo de los años. */
 export function rutaDeEntrada(slug: string): string {
+  if (wordpress) return '/' + slug + '/';
   return `/entrada/${slug}`;
 }
 
@@ -55,6 +57,7 @@ export function entradaAArticulo(
     subtitle: entrada.entradilla ?? '',
     category: (seccion?.slug ?? 'noticias') as CategoryId,
     categoryLabel: seccion?.nombre ?? 'Noticias',
+    isOpinion: seccion?.slug === 'opinion',
     author: entrada.autor ?? 'Actualidad Almanzora',
     authorRole: '',
     date: formatDate(fecha),

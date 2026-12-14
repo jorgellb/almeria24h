@@ -333,7 +333,7 @@ servidor.listen(puerto, anfitrion, () => {
  * intentarlo cuando llegue el primer lector de verdad.
  */
 function precalentar() {
-  const rutas = ['/seccion/noticias', '/agenda'];
+  const rutas = ['/', '/agenda'];
 
   for (const ruta of rutas) {
     fetch(`http://127.0.0.1:${puerto}${ruta}`, {

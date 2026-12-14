@@ -73,7 +73,8 @@ function hashesDeScriptsEnLinea() {
   const hashes = new Set();
 
   for (const fichero of ficherosAstro(DIR_SRC)) {
-    const fuente = readFileSync(fichero, 'utf8').replace(RE_AUTOCERRADO, '');
+    // El compilador y el navegador normalizan los saltos de línea del HTML.
+    const fuente = readFileSync(fichero, 'utf8').replace(/\r\n?/g, '\n').replace(RE_AUTOCERRADO, '');
 
     for (const [, atributos, cuerpo] of fuente.matchAll(RE_SCRIPT)) {
       if (!atributos.includes('is:inline')) continue; // lo empaqueta Astro: ya lo firma él
@@ -107,17 +108,8 @@ const dominio = new URL(site).hostname;
 export default defineConfig({
   site,
 
-  /*
-    La portada sigue siendo estática: se congela en cada despliegue. Quien pide
-    el siguiente es el propio panel al publicar (lib/cms/reconstruir.ts), que es
-    lo único que sabe cuándo hay algo nuevo desde que el diario dejó de ingerir
-    de fuentes ajenas.
-
-    El adaptador está para las rutas que sí necesitan servidor —el panel y su
-    API—, que se marcan una a una con `export const prerender = false`. Los
-    anuncios se leen así en tiempo de ejecución: cambiarlos no exige un build.
-  */
-  output: 'static',
+  // El contenido y los índices se actualizan desde WordPress en ejecución.
+  output: 'server',
   /*
     Servidor de Node en contenedor, en lugar del adaptador de Vercel. `standalone`
     genera un servidor que arranca solo con `node ./dist/server/entry.mjs`, que es

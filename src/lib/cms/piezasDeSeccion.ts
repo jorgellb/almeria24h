@@ -1,5 +1,7 @@
 import { obtenerCategoriaPorSlug, slugsConDescendientes } from './categorias';
 import { listarEntradas } from './entradas';
+import { wordpress } from '../wordpress/cliente';
+import { entradasWP } from '../wordpress/noticias';
 import { getNews } from '../news';
 import { SLUGS_GENERALES } from '../../data/categorias';
 import { entradaAArticulo, deduplicar } from './aArticulo';
@@ -46,10 +48,20 @@ export async function armarPiezas(
   hasta: number,
   /* La página ya la ha buscado para su cabecera y su SEO; pasándola se ahorra
      repetir la consulta en cada visita. */
-  categoriaYa?: Categoria | null
+  categoriaYa?: Categoria | null,
+  desde = 0,
 ): Promise<PiezasDeSeccion> {
   const categoria =
     categoriaYa !== undefined ? categoriaYa : await obtenerCategoriaPorSlug(slug).catch(() => null);
+
+  // WordPress ya filtra todas las categorías de cada entrada, también las secundarias.
+  // Mezclar la portada aquí rompería la continuidad entre tandas.
+  if (wordpress) {
+    if (!categoria) return { categoria, entradas: [], piezas: [] };
+    const entradas = await entradasWP({ categoriaId: categoria.id, limite: hasta, desde, sinCuerpo: true });
+    const piezas = deduplicar(entradas.map(e => entradaAArticulo(e, categoria)));
+    return { categoria, entradas, piezas };
+  }
 
   const slugsDeLaSeccion = new Set(
     categoria

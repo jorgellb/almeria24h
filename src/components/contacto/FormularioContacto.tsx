@@ -23,6 +23,7 @@ import {
  */
 
 interface Props {
+  correo?: string;
   intencion: Intencion;
   onIntencion: (i: Intencion) => void;
   /** Servicio preseleccionado, desde el catálogo o desde el agente. */
@@ -33,6 +34,7 @@ interface Props {
 type Estado = 'escribiendo' | 'enviando' | 'enviado' | 'error';
 
 export const FormularioContacto: React.FC<Props> = ({
+  correo,
   intencion,
   onIntencion,
   servicio,
@@ -54,11 +56,20 @@ export const FormularioContacto: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intencion]);
 
-  const enviar = async (e: React.FormEvent<HTMLFormElement>) => {
+  const enviar = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (estado === 'enviando') return;
 
     const datos = new FormData(e.currentTarget);
+    if (correo) {
+      const asunto = encodeURIComponent(ficha.titulo + (comercial && servicio ? ' · ' + servicio : ''));
+      const mensaje = ['nombre', 'empresa', 'email', 'telefono', 'mensaje']
+        .map(campo => datos.get(campo)).filter(Boolean);
+      if (comercial && presupuesto) mensaje.push(presupuesto);
+      window.location.href = 'mailto:' + correo + '?subject=' + asunto + '&body=' +
+        encodeURIComponent(mensaje.join('\n'));
+      return;
+    }
     setEstado('enviando');
     setError(null);
 
@@ -265,11 +276,11 @@ export const FormularioContacto: React.FC<Props> = ({
             </>
           ) : (
             <>
-              <Send className="h-4 w-4" /> Enviar
+              <Send className="h-4 w-4" /> {correo ? 'Abrir correo' : 'Enviar'}
             </>
           )}
         </button>
-        <p className="text-xs text-zinc-500">{ficha.respuesta}</p>
+        <p className="text-xs text-zinc-500">{correo ? 'Completa el envío en tu aplicación de correo.' : ficha.respuesta}</p>
       </div>
     </form>
   );

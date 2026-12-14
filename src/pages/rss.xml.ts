@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { getNews } from '../lib/news';
 
+export const prerender = false;
+
 const escapeXml = (value: string) =>
   value
     .replace(/&/g, '&amp;')

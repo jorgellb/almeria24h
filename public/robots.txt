@@ -7,4 +7,4 @@ Disallow: /api/
 
 # La directiva Sitemap exige URL absoluta: con una ruta relativa —como estaba—
 # los buscadores la descartan en silencio y el sitemap no llega a leerse.
-Sitemap: https://almerianoticias24h.es/sitemap.xml
+Sitemap: https://www.actualidadalmanzora.es/sitemap.xml

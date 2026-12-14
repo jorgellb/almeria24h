@@ -1,5 +1,6 @@
 import { listarCategorias } from './categorias';
 import { listarEntradas } from './entradas';
+import { rutaDeEntrada } from './aArticulo';
 import { ensureCmsSchema } from './schema';
 import { BLOQUES_DESTACADOS, type ContenidoDestacados, type PiezaDestacada } from '../destacados';
 
@@ -9,9 +10,7 @@ import { BLOQUES_DESTACADOS, type ContenidoDestacados, type PiezaDestacada } fro
  * Módulo de SERVIDOR: arrastra `pg` a través de las consultas. Los tipos y la
  * configuración viven en lib/destacados.ts, que sí es seguro para el navegador.
  *
- * Se lee en el build, como el resto de la portada. Una entrada nueva aparece
- * en su bloque en el siguiente despliegue, que es lo que ya dispara el panel al
- * publicar.
+ * La portada de Astro lo consulta en el servidor con la caché del gestor.
  */
 
 /** Piezas que se cargan por bloque. De sobra para cualquiera de los diseños. */
@@ -38,12 +37,13 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
         const entradas = await listarEntradas({
           soloPublicadas: true,
           categoriaId,
+          sinCuerpo: true,
           limite: POR_BLOQUE,
         });
 
         const piezas: PiezaDestacada[] = entradas.map((e) => ({
           id: `entrada-${e.id}`,
-          href: `/entrada/${e.slug}`,
+          href: rutaDeEntrada(e.slug),
           titulo: e.titulo,
           entradilla: e.entradilla,
           imagen: e.imagenUrl,

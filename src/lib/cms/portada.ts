@@ -14,7 +14,7 @@ export type { SeccionPortada };
  * ordenaban por cuántas noticias tenía cada una, de modo que el orden
  * cambiaba cada día según lo que hubieran publicado las fuentes.
  *
- * Se leen en el BUILD y no en el navegador a propósito: la estructura de la
+ * Se leen en el servidor y no en el navegador a propósito: la estructura de la
  * portada debe estar en el HTML que ve Google, y además así no baila el
  * orden de los bloques al hidratar.
  */

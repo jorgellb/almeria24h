@@ -11,6 +11,8 @@ import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib
 import { ensureCmsSchema } from '../../lib/cms/schema';
 import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
 import { listarCategorias } from '../../lib/cms/categorias';
+import { rutaDeEntrada } from '../../lib/cms/aArticulo';
+import { wordpress } from '../../lib/wordpress/cliente';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
@@ -47,7 +49,7 @@ if (!entrada || entrada.estado !== 'publicada' || !yaTocaba) {
 
 const [categorias, recientes] = await Promise.all([
   listarCategorias(),
-  listarEntradas({ soloPublicadas: true, limite: 6 }),
+  listarEntradas({ soloPublicadas: true, limite: 6, sinCuerpo: true }),
 ]);
 
 const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
@@ -68,9 +70,9 @@ const esDeMancomunidad = suyas.some((c) => c.slug === SLUG_MANCOMUNIDAD);
   cae a la publicación original en vez de a un 404.
 */
 const slugsVivos = new Set(
-  await getNews()
+  entrada.relacionadas.length ? await getNews()
     .then(({ articles }) => articles.map((a) => a.slug))
-    .catch(() => [] as string[])
+    .catch(() => [] as string[]) : []
 );
 
 const relacionadas =
@@ -80,7 +82,7 @@ const relacionadas =
         imagen: r.imagen ?? null,
         href:
           r.tipo === 'entrada'
-            ? `/entrada/${r.slug}`
+            ? rutaDeEntrada(r.slug)
             : slugsVivos.has(r.slug)
               ? `/noticia/${r.slug}`
               : (r.urlOrigen ?? `/noticia/${r.slug}`),
@@ -92,7 +94,7 @@ const relacionadas =
         .map((e) => ({
           titulo: e.titulo,
           imagen: e.imagenUrl ?? null,
-          href: `/entrada/${e.slug}`,
+          href: rutaDeEntrada(e.slug),
           externa: false,
         }));
 
@@ -152,10 +154,13 @@ Astro.response.headers.set(
 ---
 
 <Layout
+  tipoOg="article"
   title={entrada.metaTitulo ?? `${entrada.titulo} | Actualidad Almanzora`}
   description={descripcion}
   image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
-  canonicalOverride={entrada.canonical ?? undefined}
+  canonicalOverride={wordpress
+    ? new URL(rutaDeEntrada(entrada.slug), Astro.site ?? Astro.url).href
+    : entrada.canonical ?? undefined}
 >
   <Fragment slot="head">
     {entrada.noindex && <meta name="robots" content="noindex, follow" />}

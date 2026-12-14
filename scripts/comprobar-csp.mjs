@@ -101,6 +101,7 @@ if (problemas.length > 0) {
   process.exit(1);
 }
 
-console.log(
-  `[csp] ${paginasVistas} páginas revisadas, ${bloquesComprobados} bloques en línea, todos firmados.`
+console.log(paginasVistas
+  ? `[csp] ${paginasVistas} páginas revisadas, ${bloquesComprobados} bloques en línea, todos firmados.`
+  : '[csp] Sin páginas estáticas. Para validar el HTML de servidor utiliza npm run test:wordpress.'
 );

@@ -1,4 +1,6 @@
 import { getPool } from '../db';
+import { wordpress } from '../wordpress/cliente';
+import { categoriasWP, ramaWP } from '../wordpress/noticias';
 import { uniqueSlug } from './slug';
 import type { Categoria, CategoriaInput } from './types';
 
@@ -37,6 +39,7 @@ function aCategoria(fila: Fila): Categoria {
 }
 
 export async function listarCategorias(soloVisibles = false): Promise<Categoria[]> {
+  if (wordpress) return (await categoriasWP()).filter((c) => !soloVisibles || c.visible);
   const { rows } = await getPool().query<Fila>(
     `select c.*,
             (select count(*) from entrada_categoria ec
@@ -60,6 +63,10 @@ export async function listarCategorias(soloVisibles = false): Promise<Categoria[
  * cuelga una pedanía de un municipio, sigue funcionando sin tocar nada.
  */
 export async function slugsConDescendientes(slug: string): Promise<string[]> {
+  if (wordpress) {
+    const categoria = await obtenerCategoriaPorSlug(slug);
+    return categoria ? (await ramaWP(categoria.id)).map(c => c.slug) : [];
+  }
   const { rows } = await getPool().query<{ slug: string }>(
     `with recursive rama as (
        select id, slug from categorias where slug = $1
@@ -73,6 +80,7 @@ export async function slugsConDescendientes(slug: string): Promise<string[]> {
 }
 
 export async function obtenerCategoriaPorSlug(slug: string): Promise<Categoria | null> {
+  if (wordpress) return (await categoriasWP()).find((c) => c.slug === slug) ?? null;
   const { rows } = await getPool().query<Fila>('select * from categorias where slug = $1', [slug]);
   return rows[0] ? aCategoria(rows[0]) : null;
 }

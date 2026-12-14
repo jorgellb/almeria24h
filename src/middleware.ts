@@ -1,4 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
+import { wordpress } from './lib/wordpress/cliente';
 
 /**
  * Política de contenido ampliada SÓLO para el panel.
@@ -84,6 +85,18 @@ function conPermiso(politica: string, directiva: string, permiso: string): strin
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
+  if (wordpress) {
+    const ruta = context.url.pathname;
+    if (ruta === '/admin' || ruta === '/admin/') return context.redirect(wordpress + '/wp-admin/', 302);
+    if (esDelPanel(ruta) || ruta === '/api/admin') return new Response(null, { status: 404 });
+    if (ruta === '/api/stats/registro') return new Response(null, { status: 204 });
+    if (ruta === '/api/contacto') return new Response(null, { status: 404 });
+    if (/^\/podcasts\/actualidad-almanzora\/?$/.test(ruta)) return context.redirect('/podcast', 301);
+    if (context.originPathname.startsWith('/entrada/') && /^\/entrada\/[a-z\d_%-]+\/?$/i.test(ruta)) {
+      return context.redirect('/' + ruta.split('/')[2] + '/' + context.url.search, 301);
+    }
+    return next();
+  }
   const respuesta = await next();
 
   if (!esDelPanel(context.url.pathname)) return respuesta;

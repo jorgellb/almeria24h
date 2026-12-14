@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { ficheroDe } from '../../../lib/podcast';
 import { obtenerEpisodio } from '../../../lib/cms/episodios';
+import { wordpress } from '../../../lib/wordpress/cliente';
 
 export const prerender = false;
 
@@ -37,6 +38,7 @@ export const GET: APIRoute = async ({ params, request }) => {
   */
   const episodio = await obtenerEpisodio(id);
   if (!episodio) return new Response('No encontrado', { status: 404 });
+  if (wordpress && episodio.ruta) return Response.redirect(episodio.ruta, 307);
 
   const fichero = ficheroDe(episodio);
   if (!fichero) return new Response('No encontrado', { status: 404 });

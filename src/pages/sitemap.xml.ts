@@ -5,6 +5,11 @@ import { listarEntradas } from '../lib/cms/entradas';
 import { episodiosPublicos } from '../lib/cms/episodios';
 import { ensureCmsSchema } from '../lib/cms/schema';
 import { PAGINAS_LEGALES } from '../data/legal';
+import { wordpress } from '../lib/wordpress/cliente';
+import { indiceWP } from '../lib/wordpress/noticias';
+import { rutaDeEntrada } from '../lib/cms/aArticulo';
+
+export const prerender = false;
 
 /**
  * Mapa del sitio.
@@ -28,7 +33,7 @@ export const GET: APIRoute = async ({ site }) => {
   const base = site?.href ?? 'http://localhost:4321/';
   const ahora = new Date().toISOString();
 
-  const { articles } = await getNews().catch(() => ({ articles: [] as never[] }));
+  const articles = wordpress ? [] : (await getNews().catch(() => ({ articles: [] as never[] }))).articles;
 
   /*
     Las secciones y las entradas salen de la base. Si falla, el sitemap se
@@ -41,12 +46,13 @@ export const GET: APIRoute = async ({ site }) => {
   try {
     await ensureCmsSchema();
     [secciones, entradas, episodios] = await Promise.all([
-      listarCategorias(true),
-      listarEntradas({ soloPublicadas: true, limite: 200 }),
+      listarCategorias(!wordpress),
+      wordpress ? indiceWP() : listarEntradas({ soloPublicadas: true, limite: 200 }),
       episodiosPublicos(),
     ]);
   } catch (error) {
     console.warn('[sitemap] Sin datos del gestor:', (error as Error).message);
+    if (wordpress) return new Response('Datos no disponibles', { status: 503, headers: { 'Retry-After': '60' } });
   }
 
   const urls: Entrada[] = [
@@ -61,7 +67,7 @@ export const GET: APIRoute = async ({ site }) => {
     })),
 
     ...entradas.map((entrada) => ({
-      loc: new URL(`/entrada/${entrada.slug}`, base).href,
+      loc: new URL(rutaDeEntrada(entrada.slug), base).href,
       lastmod: entrada.editadaEn ?? entrada.publicadaEn ?? ahora,
       changefreq: 'weekly',
       priority: '0.8',

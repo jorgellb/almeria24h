@@ -1,4 +1,5 @@
 import { getPool } from '../db';
+import { wordpress } from '../wordpress/cliente';
 
 /**
  * Guarda lo que el modelo ya ha escrito, para no volver a pagarlo.
@@ -43,6 +44,7 @@ export function clave(
 }
 
 export async function leer(clave: string): Promise<string | null> {
+  if (wordpress) return null;
   try {
     await asegurar();
     const { rows } = await getPool().query<{ texto: string }>(
@@ -62,6 +64,7 @@ export async function leer(clave: string): Promise<string | null> {
 }
 
 export async function guardar(clave: string, texto: string): Promise<void> {
+  if (wordpress) return;
   try {
     await asegurar();
     await getPool().query(

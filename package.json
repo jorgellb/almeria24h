@@ -11,6 +11,7 @@
     "build": "astro build && node ./scripts/comprobar-csp.mjs",
     "start": "node ./servidor.mjs",
     "preview": "astro preview",
+    "test:wordpress": "node --test scripts/probar-wordpress.mjs",
     "astro": "astro",
     "check": "astro check"
   },
@@ -32,6 +33,7 @@
     "@tiptap/react": "^3.29.2",
     "@tiptap/starter-kit": "^3.29.2",
     "astro": "^7.2.0",
+    "entities": "^8.0.0",
     "lucide-react": "^1.30.0",
     "pg": "^8.22.0",
     "react": "^19.2.8",

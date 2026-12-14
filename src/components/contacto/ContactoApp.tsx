@@ -31,7 +31,7 @@ import { ILUSTRACIONES } from './Ilustraciones';
  * que se ejecute JavaScript.
  */
 
-export const ContactoApp: React.FC = () => {
+export const ContactoApp: React.FC<{ correo?: string }> = ({ correo }) => {
   const [intencion, setIntencion] = useState<Intencion>('anunciarse');
   const [servicio, setServicio] = useState('');
   const formulario = useRef<HTMLDivElement | null>(null);
@@ -87,6 +87,7 @@ export const ContactoApp: React.FC = () => {
         <Rotulo id="escribenos" titulo="Escríbenos" />
         <div className="mt-7">
           <FormularioContacto
+            correo={correo}
             intencion={intencion}
             onIntencion={setIntencion}
             servicio={servicio}

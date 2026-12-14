@@ -1,0 +1,24 @@
+---
+import { wordpress } from '../lib/wordpress/cliente';
+import { categoriasWP } from '../lib/wordpress/noticias';
+
+export const prerender = false;
+const slug = Astro.params.slug ?? '';
+if (!wordpress || !/^[a-z0-9_%\-]+$/i.test(slug)) return Astro.rewrite('/404');
+
+const legales = new Map([
+  ['aviso-legal', 'aviso-legal'],
+  ['politica-de-privacidad', 'politica-privacidad'],
+  ['politica-privacidad', 'politica-privacidad'],
+  ['politica-de-cookies', 'politica-de-cookies'],
+]);
+if (legales.has(slug)) return Astro.redirect('/legal/' + legales.get(slug) + '/', 301);
+if (slug === 'feed') return Astro.redirect('/rss.xml', 301);
+
+// El menú de Elementor y los archivos de categoría usaban direcciones diferentes.
+// Los municipios son subcategorías de /pueblos-cat/. En la raíz hay entradas
+// históricas con esos mismos nombres que deben seguir abriendo como noticias.
+const seccion = (await categoriasWP()).find(c => !c.padreId && ((c.visible && c.slug === slug) || c.slugWP === slug));
+if (seccion) return Astro.redirect('/seccion/' + seccion.slug + Astro.url.search, 301);
+return Astro.rewrite('/entrada/' + slug + Astro.url.search);
+---

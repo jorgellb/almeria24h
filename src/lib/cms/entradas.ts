@@ -1,3 +1,5 @@
+import { wordpress } from '../wordpress/cliente';
+import { entradasWP } from '../wordpress/noticias';
 import { getPool } from '../db';
 import { sanitizeBody, toPlainText } from './sanitize';
 import { uniqueSlug } from './slug';
@@ -102,6 +104,7 @@ export async function listarEntradas(opciones: {
    */
   sinCuerpo?: boolean;
 } = {}): Promise<Entrada[]> {
+  if (wordpress) return opciones.enPapelera ? [] : entradasWP(opciones);
   const condiciones: string[] = [];
   const valores: unknown[] = [];
 
@@ -139,6 +142,10 @@ export async function listarEntradas(opciones: {
 }
 
 export async function obtenerEntradaPorSlug(slug: string): Promise<Entrada | null> {
+  if (wordpress) {
+    if (!slug) return null;
+    return (await entradasWP({ slug, limite: 1 }))[0] ?? null;
+  }
   const { rows } = await getPool().query<Fila>(
     `${SELECT_BASE} where e.slug = $1 and e.borrada_en is null`,
     [slug]

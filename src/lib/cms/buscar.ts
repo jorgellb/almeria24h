@@ -1,3 +1,6 @@
+import { wordpress } from '../wordpress/cliente';
+import { categoriasWP, entradasWP } from '../wordpress/noticias';
+import { rutaDeEntrada } from './aArticulo';
 import { getPool } from '../db';
 
 /**
@@ -38,6 +41,7 @@ export function sinTildes(texto: string): string {
 }
 
 export interface ResultadoBusqueda {
+  href?: string;
   slug: string;
   titulo: string;
   entradilla: string | null;
@@ -95,6 +99,15 @@ export async function buscarEnElArchivo(
     .slice(0, 6); // Más de seis palabras no afinan: alargan la consulta.
 
   if (terminos.length === 0) return [];
+  if (wordpress) {
+    const categorias = await categoriasWP();
+    const entradas = await entradasWP({ buscar: consulta.trim().slice(0, 160), limite, sinCuerpo: true });
+    return entradas.map(e => ({
+      slug: e.slug, href: rutaDeEntrada(e.slug), titulo: e.titulo, entradilla: e.entradilla ?? null,
+      imagen: e.imagenUrl ?? null, fecha: e.publicadaEn ?? null,
+      seccion: categorias.find(c => c.id === e.categorias[0])?.nombre ?? null,
+    }));
+  }
 
   const plegado = (columna: string) =>
     `lower(translate(coalesce(${columna}, ''), '${CON_TILDE}', '${SIN_TILDE}'))`;
