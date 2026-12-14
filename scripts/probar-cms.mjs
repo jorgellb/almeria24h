@@ -80,7 +80,8 @@ test('destino_redireccion', { skip: !SSH }, () => {
 test('cada noticia lleva el campo almanzora', async () => {
   const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=100&_fields=id,almanzora')).cuerpo);
   for (const { almanzora: a } of filas) {
-    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'firma', 'relacionadas', 'seo']);
+    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'firma', 'fotoCredito', 'relacionadas', 'seo']);
+    assert.ok(a.fotoCredito === null || typeof a.fotoCredito === 'string');
     assert.ok(a.relacionadas.every(Number.isInteger) && a.relacionadas.length <= 12);
     assert.equal(typeof a.seo.noindex, 'boolean');
   }

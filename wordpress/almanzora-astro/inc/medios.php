@@ -6,9 +6,9 @@
  * Al subir un JPEG o un WebP se gira según la orientación de la cámara y se
  * vuelve a codificar con GD, que no copia EXIF, XMP ni IPTC (el IPTC también
  * puede llevar la ciudad y el lugar). Del JPEG se conserva el perfil de color.
- * GD y no Imagick: en cms Imagick está instalado pero sin ningún formato, y
- * WordPress también usa GD. Si una foto con GPS no se puede limpiar, se rechaza:
- * es preferible a publicar dónde vive alguien.
+ * GD y no Imagick: GD está en el contenedor de la web y en el de wp-cli, y en
+ * este último Imagick no lee ningún formato. Si una foto con GPS no se puede
+ * limpiar, se rechaza: es preferible a publicar dónde vive alguien.
  */
 
 namespace Almanzora\Astro;
