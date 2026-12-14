@@ -42,9 +42,11 @@ Jorge quiere un solo gestor. La redacción y la dirección trabajan en WordPress
 - **galeon:** 8 GB de memoria y 4 núcleos, compartido con la tienda, que va primero. La copia de WordPress con su MariaDB usa unos 600 MB.
 - **Disco:** 34 GB de medios, de los que 31 son 788 MP3. galeon tiene 118 GB libres.
 - **Versiones** (las mismas que en producción): WordPress 7.2, PHP 8.5, MariaDB 12.3.
-- **Licencias Pro:** WP Rocket, Rank Math Pro, Solid/iThemes Security Pro, Code Snippets Pro, Independent Analytics Pro y WP Mail SMTP Pro van ligadas al dominio.
+- **Licencias Pro:** WP Rocket, Rank Math Pro, Solid/iThemes Security Pro, Code Snippets Pro, Independent Analytics Pro y WP Mail SMTP Pro van ligadas al dominio. El diseño no depende de ninguna (decisión mía): el soporte «sin cabeza» de Rank Math está en la versión gratuita, Astro genera sus propios mapas del sitio (también el de noticias) y el envío por Gmail está en la versión gratuita de WP Mail SMTP. Si una licencia se puede pasar a cms, mejor, pero no hace falta.
 - **El cambio necesita una pasada final**, porque la redacción publica todos los días.
-- **El DNS de `actualidadalmanzora.es` está en IONOS**, y el de `almerianoticias24h.es` en GoDaddy. Ninguno de los dos pasa por Cloudflare.
+- **El DNS de `actualidadalmanzora.es` está en IONOS**, y el de `almerianoticias24h.es` en GoDaddy. Ninguno de los dos pasa por Cloudflare (ver D11).
+- **Lo que hace el Plesk, comprobado el 14-dic:** solo sirve este sitio. No guarda correo: los buzones están en IONOS (MX `mx00/mx01.ionos.de`, SPF de IONOS), y WordPress envía por una cuenta de Gmail (WP Mail SMTP, envío «Gmail» con OAuth). Los MP3 de los informativos los sube la redacción desde el escritorio (`async-upload.php`); no hay FTP ni procesos automáticos. Al cambiar el DNS hay que conservar los registros MX y TXT.
+- **Estadísticas de descargas del podcast:** Seriously Simple Stats está en uso (11.969 descargas registradas, 939 en los últimos 30 días) y se conservan.
 
 ## Estado de partida (14-dic)
 
@@ -98,7 +100,7 @@ Un tema mínimo propio sustituye a GeneratePress. Hace tres cosas:
 
 1. Registra las ubicaciones de menú.
 2. Cualquier visita a una página pública de cms (`/<slug>/`, `/category/...`, la portada) recibe un 301 a su equivalente en www.
-3. No toca `wp-admin`, `wp-login.php`, `wp-json`, `wp-content`, `wp-cron.php`, `/feed/podcast/` ni las vistas previas.
+3. No toca `wp-admin`, `wp-login.php`, `wp-json`, `wp-content`, `wp-cron.php`, `/feed/podcast/`, `/podcast-download/` ni las vistas previas.
 
 Así no hay contenido duplicado y todo enlace que comparta WordPress acaba en Astro.
 
@@ -164,6 +166,7 @@ El botón «Vista previa» de WordPress lleva a una ruta de Astro (`/vista-previ
 
 - **El feed público sigue siendo el de Astro** (`www.../feed/podcast/`), que hoy ya lo genera, y conserva el `guid` de cada episodio para que las aplicaciones no repitan episodios.
 - **El feed de cms** (`/feed/podcast/` de Seriously Simple Podcasting) redirige con un 301 al de www.
+- **Las descargas se siguen contando** (decisión mía): la ruta de Astro `/podcast-download/<id>/<nombre>` redirige a la misma ruta en cms, que es la de Seriously Simple Podcasting. Esa ruta apunta la descarga en sus estadísticas y luego entrega el MP3. El tema sin cabeza no redirige esa ruta.
 - **«Podcast automático»** (el informativo del día dentro de cada noticia) pasa a la plantilla de noticia de Astro.
 
 ### Páginas de Elementor
@@ -188,7 +191,17 @@ El botón «Vista previa» de WordPress lleva a una ruta de Astro (`/vista-previ
 ### Cron y correo en producción
 
 - **Cron:** cuando la copia pase a ser el gestor real, se quita `DISABLE_WP_CRON`. Lo lanza una tarea programada de Coolify cada 5 minutos, porque el cron de WordPress depende de visitas y el gestor apenas las tendrá.
-- **Correo:** se quita `WPMS_DO_NOT_SEND`.
+- **Correo:** se quita `WPMS_DO_NOT_SEND`. La autorización de Gmail (OAuth) va ligada a la dirección del escritorio, así que hay que volver a autorizarla con la cuenta de Gmail desde cms; se prueba con un correo de prueba.
+
+### Configuración como código (decisión mía)
+
+El volcado nuevo del día D sobrescribe la base de cms. Todo lo que se configure antes en cms tiene que poder volver a aplicarse con un guion versionado en el repo, que se ejecuta después de importar:
+
+- plugins y tema activados o retirados;
+- campos ACF en REST, menú y ajustes de Rank Math;
+- ajustes iniciales del plugin «Almanzora».
+
+Las tablas propias del plugin (estadísticas, mensajes) se crean al activarlo. Las páginas especiales convertidas (D7) se convierten con un guion o después del día D, nunca a mano antes.
 
 ### El cambio (día D)
 
@@ -200,7 +213,7 @@ El botón «Vista previa» de WordPress lleva a una ruta de Astro (`/vista-previ
    - importación;
    - el mismo cambio de direcciones que el 14-dic (`cms-wpcli.sh`).
 4. Comprobación con una lista: la última noticia, el último podcast, fotos, audios, PDF, el feed y el acceso de la redacción.
-5. Se cambia el DNS de `www` y del apex en IONOS a galeon.
+5. Se cambia el DNS de `www` y del apex a galeon (en IONOS o en Cloudflare, según D11), conservando los registros MX y TXT del correo.
 6. Astro pasa a `www.actualidadalmanzora.es`.
 7. Se redirigen los enlaces que hoy existen y Astro no tenga.
 8. El Plesk se queda apagado pero intacto unas semanas como vuelta atrás. Luego se retiran el Plesk, la base Postgres y el código de Postgres de Astro.
@@ -215,10 +228,12 @@ El botón «Vista previa» de WordPress lleva a una ruta de Astro (`/vista-previ
 | D4 | Asistente de IA de los lectores | Se mantiene, con caché en WordPress. |
 | D5 | Transcripción de audios y texto alternativo con IA | Se mantienen como botones en la biblioteca de medios. |
 | D6 | Herramientas de medios | Se queda quitar el GPS y el EXIF al subir, más crédito y licencia. Fuera la marca de agua, las caras, el OCR y los duplicados. |
-| D7 | Páginas especiales de Elementor | Las de eventos ya pasados se convierten en páginas de bloques con galería. Las futuras se hacen con bloques. Elementor se retira después. |
+| D7 | Páginas especiales de Elementor, cuadernillos y flipbooks | Las de eventos ya pasados se convierten en páginas de bloques con galería. Las futuras se hacen con bloques. Elementor se retira después. Cuadernillos y flipbooks no tienen dirección propia: solo aparecen dentro de 7 de esas páginas. En Astro se muestran como tarjetas con portada y un botón que abre el PDF; el visor de pasar páginas no se rehace al principio. |
 | D8 | `almerianoticias24h.es` | Sirve de frente de pruebas leyendo de cms mientras se construye, con `noindex`. Después del día D, 301 a www. |
 | D9 | Aviso de cookies | Solo hace falta si se activa código de redes publicitarias que ponga cookies. Sería un aviso propio y ligero en Astro, que solo aparece en ese caso. |
 | D10 | Fecha del día D y ventana sin publicar | La pone Jorge cuando las fases 1 a 3 estén probadas. |
+| D11 | Poner `actualidadalmanzora.es` detrás de Cloudflare | Sí, antes del día D, como la tienda: el periódico comparte galeon con la tienda y la caída del 7-dic fue por una avalancha. Jorge añade el dominio a su cuenta de Cloudflare y cambia los servidores de nombres en IONOS; se copian antes todos los registros (correo incluido). Caché de páginas como en la tienda, `wp-login` con límite de peticiones y el país de las estadísticas sacado de `CF-IPCountry`. |
+| D12 | Copias de seguridad fuera de galeon | Antes de retirar el Plesk: copia diaria cifrada de la base y de `uploads` de cms (y de paso de la tienda, que tampoco la tiene) a un almacenamiento externo de pago que elija Jorge. Se prueba una restauración antes del día D. |
 
 ## Fases (para el plan)
 
@@ -238,7 +253,7 @@ El botón «Vista previa» de WordPress lleva a una ruta de Astro (`/vista-previ
    - medios (D5 y D6);
    - páginas especiales (D7);
    - retirada de los plugins que sobran.
-4. **Día D:** pasada final, DNS, comprobación y retirada del Plesk y de Postgres.
+4. **Día D:** Cloudflare (D11) y copias (D12) funcionando antes; pasada final, guion de configuración, DNS, comprobación y retirada del Plesk y de Postgres.
 
 ## Lo que queda en manos del constructor
 
