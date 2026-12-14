@@ -41,6 +41,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   // Sin SEO propio: la descripción para Google sale de la entradilla de ACF.
   const soloAcf = { ...completa, id: 12, slug: 'solo-acf',
     almanzora: { ...completa.almanzora, seo: { titulo: null, descripcion: null, noindex: false } } };
+  let menuRoto = true; // Al principio el menú del gestor falla: la cabecera usa el de categorías.
   const wp = await local(t, (req, res) => {
     const { pathname, searchParams: q } = new URL(req.url, 'http://localhost');
     res.setHeader('content-type', 'application/json');
@@ -50,6 +51,14 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       videos: [{ titulo: 'Vídeo de ensayo', url: 'https://youtu.be/pruebaLocal' }],
       anuncios: { 'izq-1': { anunciante: 'Campaña', medios: ['https://example.org/cartel.jpg'] } },
     });
+    if (pathname === '/wp-json/almanzora/v1/menu') {
+      if (menuRoto) return res.writeHead(500).end('{}');
+      return json({ elementos: [
+        { titulo: 'Turismo', tipo: 'page', objetoId: 2397, slug: 'turismo', url: '' },
+        { titulo: 'Noticias', tipo: 'category', objetoId: 25, slug: 'noticias-cat', url: '' },
+        { titulo: 'Fuera', tipo: 'custom', objetoId: 0, slug: null, url: 'https://otro.example/' },
+      ] });
+    }
     if (pathname.endsWith('/categories')) return json([
       { id: 25, name: 'Noticias', slug: 'noticias-cat', parent: 0, count: 2 },
       { id: 26, name: 'Turismo', slug: 'turismo-cat', parent: 0, count: 2 },
@@ -104,6 +113,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(portada, /Dirección local/);
   assert.match(portada, /pruebaLocal/);
   assert.doesNotMatch(portada, /La entradilla … Leer más/);
+  assert.match(portada, /href="\/seccion\/noticias"/); // con el menú roto: respaldo desde las categorías
+  menuRoto = false;
+  const conMenu = await html('/ensayo/');
+  assert.ok(conMenu.indexOf('/seccion/turismo') < conMenu.indexOf('/seccion/noticias'), 'orden del menú del gestor');
+  assert.doesNotMatch(conMenu, /otro\.example/);
+  assert.match(conMenu, /AGENDA/);
   assert.equal((await pedir('/admin')).headers.get('location'), wp + '/wp-admin/');
   assert.equal((await pedir('/api/admin/entradas')).status, 404);
   assert.equal((await pedir('/entrada/ensayo')).headers.get('location'), '/ensayo/');

@@ -1,5 +1,21 @@
 import { listarCategorias } from './categorias';
 import { ENLACES_FIJOS, type EntradaDeMenu } from '../../data/newsData';
+import { wordpress } from '../wordpress/cliente';
+import { categoriasWP } from '../wordpress/noticias';
+import { menuWP, seccionesDelMenu } from '../wordpress/menu';
+
+/** Con WordPress, el menú que se ordena en el gestor. `null` si no hay o falla. */
+async function menuDelGestor(): Promise<EntradaDeMenu[] | null> {
+  try {
+    const elementos = await menuWP();
+    if (!elementos.length) return null;
+    const secciones = seccionesDelMenu(elementos, await categoriasWP());
+    return secciones.length ? [...secciones, ...ENLACES_FIJOS] : null;
+  } catch (error) {
+    console.error('[menú] No se pudo leer el menú del gestor:', (error as Error).message);
+    return null;
+  }
+}
 
 /**
  * El menú principal, leído de la tabla de categorías.
@@ -18,6 +34,10 @@ import { ENLACES_FIJOS, type EntradaDeMenu } from '../../data/newsData';
  * de respaldo: más vale un menú de ayer que una cabecera sin secciones.
  */
 export async function armarMenu(): Promise<EntradaDeMenu[] | null> {
+  if (wordpress) {
+    const delGestor = await menuDelGestor();
+    if (delGestor) return delGestor;
+  }
   try {
     const categorias = await listarCategorias(true);
 
