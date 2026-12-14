@@ -344,3 +344,42 @@ function pantalla_ajustes(): void
     </div>
     <?php
 }
+
+/* ---------- Exportar e importar ---------- */
+
+/** Todo el portal tal como está guardado: ajustes, vídeos y campañas sin evaluar. */
+function exportar_portal(): array
+{
+    return [
+        'ajustes' => (array) get_option('aa_astro_ajustes', []),
+        'videos' => array_values((array) get_option('aa_astro_videos', [])),
+        'anuncios' => (array) get_option('aa_astro_anuncios', []),
+    ];
+}
+
+/**
+ * Guarda un portal exportado (o traído de Postgres). Los ajustes se mezclan
+ * con los que haya; los vídeos y las campañas sustituyen a los anteriores.
+ *
+ * @return array{ajustes: int, videos: int, campanas: int, errores: string[]}
+ */
+function importar_portal(array $datos): array
+{
+    $resumen = ['ajustes' => 0, 'videos' => 0, 'campanas' => 0, 'errores' => []];
+    if (is_array($datos['ajustes'] ?? null)) {
+        $resultado = guardar_ajustes($datos['ajustes']);
+        $resumen['errores'] = $resultado['errores'];
+        foreach ($datos['ajustes'] as $clave => $valor) {
+            $resumen['ajustes'] += isset(CLAVES_AJUSTES[$clave]) && is_scalar($valor)
+                && trim((string) $valor) !== '' && validar_ajuste((string) $clave, (string) $valor) !== null ? 1 : 0;
+        }
+    }
+    if (is_array($datos['videos'] ?? null)) {
+        $resumen['videos'] = count(guardar_videos($datos['videos']));
+    }
+    if (is_array($datos['anuncios'] ?? null)) {
+        $resumen['errores'] = array_merge($resumen['errores'], guardar_anuncios($datos['anuncios'], true));
+        $resumen['campanas'] = count((array) get_option('aa_astro_anuncios', []));
+    }
+    return $resumen;
+}

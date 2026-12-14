@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { request } from 'node:https';
 import test from 'node:test';
 
@@ -292,4 +293,28 @@ test('publicidad: fechas, html, medios y rotación', { skip: !SSH }, () => {
       anuncio_vigente($a, '2026-12-09'), anuncio_vigente($a, '2026-12-10'), anuncio_vigente($a, '2026-12-20'), anuncio_vigente($a, '2026-12-21'),
       anuncio_vigente(['activo' => false] + $a, '2026-12-15'), $b['html'] !== '', $c['html'], normalizar_anuncio(['anunciante' => 'Sin nada'], true)]);`);
   assert.deepEqual(JSON.parse(salida), [['image', 'youtube', 'video'], '', 2000, false, true, true, false, false, true, '<i>guardado</i>', null]);
+});
+
+test('portal: importar y exportar', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{importar_portal, exportar_portal};
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    $r = importar_portal(['ajustes' => ['director' => 'Dirección B', 'titularNif' => 'mal'],
+      'videos' => [['titulo' => 'V', 'url' => 'https://youtu.be/dQw4w9WgXcQ']],
+      'anuncios' => ['izq-2' => ['anunciante' => 'C', 'medios' => [['tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/a.jpg']], 'activo' => true],
+                     'falso-9' => ['anunciante' => 'X', 'html' => '<i></i>']]]);
+    $e = exportar_portal(); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$r['ajustes'], $r['videos'], $r['campanas'], count($r['errores']), $e['ajustes']['director'], $e['anuncios']['izq-2']['anunciante'], isset($e['anuncios']['falso-9'])]);`);
+  assert.deepEqual(JSON.parse(salida), [1, 1, 1, 2, 'Dirección B', 'C', false]);
+});
+
+test('lo de Postgres sale en la forma del portal', { skip: !SSH }, () => {
+  const sql = readFileSync(new URL('../wordpress/cms/portal-desde-postgres.sql', import.meta.url), 'utf8');
+  const json = execFileSync('ssh', [SSH, `docker exec -i vodcs07vf0l4suoriusvgjis sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'`],
+    { input: sql, encoding: 'utf8' });
+  const p = JSON.parse(json);
+  assert.equal(Object.keys(p.ajustes).length, 15);
+  assert.equal(p.videos.length, 11);
+  assert.equal(Object.keys(p.anuncios).length, 13);
+  const urls = Object.values(p.anuncios).flatMap(a => a.medios.map(m => m.url));
+  assert.ok(urls.length === 19 && urls.every(u => u.startsWith('https://cms.actualidadalmanzora.es/wp-content/uploads/')));
 });

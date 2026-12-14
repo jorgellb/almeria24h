@@ -16,3 +16,6 @@ require_once __DIR__ . '/inc/ediciones.php';
 require_once __DIR__ . '/inc/vista-previa.php';
 require_once __DIR__ . '/inc/portal.php';
 require_once __DIR__ . '/inc/publicidad.php';
+if (defined('WP_CLI') && WP_CLI) {
+    require_once __DIR__ . '/inc/portal-cli.php';
+}
