@@ -105,11 +105,11 @@ test('la publicidad del gestor sale en el frente', async () => {
 });
 
 test('una visita al frente llega a las estadísticas del gestor', { skip: !SSH }, async (t) => {
-  // wp-cli del gestor; las comillas dobles van escapadas para el PHP de dentro de las simples.
+  // wp-cli del gestor. El gestor guarda la sesión cifrada con la sal del día: $s es «humo-frente» de hoy.
   const php = (codigo) => execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.sh', 'eval',
-    `'global $wpdb; $p = $wpdb->prefix . "almanzora_"; ${codigo}'`], { encoding: 'utf8' }).trim();
-  const contar = () => Number(php('echo $wpdb->get_var("select count(*) from {$p}visitas where sesion_id = \\"humo-frente\\"");'));
-  t.after(() => php('$wpdb->query("delete from {$p}visitas where sesion_id = \\"humo-frente\\""); $wpdb->query("delete from {$p}sesiones where id = \\"humo-frente\\"");'));
+    `'global $wpdb; $p = $wpdb->prefix . "almanzora_"; $s = Almanzora\\Astro\\sesion_del_dia("humo-frente", Almanzora\\Astro\\fecha_local(time())); ${codigo}'`], { encoding: 'utf8' }).trim();
+  const contar = () => Number(php('echo $wpdb->get_var($wpdb->prepare("select count(*) from {$p}visitas where sesion_id = %s", $s));'));
+  t.after(() => php('$wpdb->query($wpdb->prepare("delete from {$p}visitas where sesion_id = %s", $s)); $wpdb->query($wpdb->prepare("delete from {$p}sesiones where id = %s", $s));'));
   const antes = contar();
   // Como sendBeacon: texto plano, con Origin y con un navegador de verdad (los robots no cuentan).
   const respuesta = await fetch(FRENTE + '/api/stats/registro', {
