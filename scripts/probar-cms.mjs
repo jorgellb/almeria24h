@@ -132,3 +132,27 @@ test('ni el oEmbed ni los mapas del sitio dejan ver los nombres de usuario', asy
   const mapa = await pedir('/author-sitemap.xml');
   assert.ok(mapa.status !== 200 || !mapa.cuerpo.includes('/author/'), 'el mapa de autores no lista autores');
 });
+
+test('menú principal', async () => {
+  const r = await pedir('/wp-json/almanzora/v1/menu');
+  assert.equal(r.status, 200);
+  assert.match(r.headers['cache-control'] ?? '', /public, max-age=60/);
+  const { elementos } = JSON.parse(r.cuerpo);
+  assert.ok(elementos.some(e => e.slug === 'noticias'));
+  for (const e of elementos) {
+    assert.ok(['page', 'category', 'custom'].includes(e.tipo));
+    assert.doesNotMatch(e.titulo, /[<&]/);
+  }
+});
+
+test('cuadernillos y flipbooks', async () => {
+  const cuadernillos = JSON.parse((await pedir('/wp-json/almanzora/v1/cuadernillos')).cuerpo);
+  assert.ok(cuadernillos.length >= 1 && cuadernillos.some(c => c.colecciones.includes('2026')));
+  for (const c of cuadernillos) {
+    assert.match(c.url, /^https:\/\//);
+    assert.equal(typeof c.nuevaPestana, 'boolean');
+    assert.doesNotMatch(c.titulo, /[<]/);
+  }
+  const flipbooks = JSON.parse((await pedir('/wp-json/almanzora/v1/flipbooks')).cuerpo);
+  assert.ok(flipbooks.length >= 1 && flipbooks.every(f => f.pdf === null || /\.pdf$/i.test(f.pdf)));
+});
