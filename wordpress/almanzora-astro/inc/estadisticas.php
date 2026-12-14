@@ -7,8 +7,13 @@
  * lectores y los manda en lotes a POST /almanzora/v1/estadisticas con la clave
  * compartida. Ni la IP ni el navegador llegan aquí: Astro manda una huella
  * sha256(ip|ua), y el visitante se guarda como sha256(sal del día|huella)
- * recortado. La sal cambia cada día de Madrid y se borra a los 7 días, así
- * que nadie puede seguir a un lector de un día a otro.
+ * recortado. La sesión del navegador tampoco se guarda tal cual: se cifra con
+ * la misma sal, así que se corta a medianoche. La sal cambia cada día de
+ * Madrid y se borra a los 7 días, así que nadie puede seguir a un lector de un
+ * día a otro.
+ *
+ * El anunciante de cada impresión no lo dice el navegador: sale de la campaña
+ * guardada en ese hueco, y un hueco sin campaña no cuenta.
  *
  * Retención: 400 días visitas y sesiones; 800 la publicidad, que se factura.
  */
@@ -17,7 +22,7 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const VERSION_BD = '1';
+const VERSION_BD = '2';
 const DIAS_VISITAS = 400;
 const DIAS_ANUNCIOS = 800;
 const DIAS_SALES = 7;
@@ -74,6 +79,7 @@ function crear_tablas_estadisticas(): void
   fecha date NOT NULL,
   PRIMARY KEY  (id),
   KEY fecha (fecha),
+  KEY fecha_visitante (fecha,visitante),
   KEY sesion_ruta (sesion_id,ruta(191))
 ) $juego;",
         'CREATE TABLE ' . tabla('anuncios') . " (
@@ -116,6 +122,18 @@ function sal_del_dia(string $fecha): string
     return (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $nombre));
 }
 
+/** La sesión del navegador, cifrada con la sal del día: no une un día con otro. */
+function id_de_sesion(string $sesion, string $sal): string
+{
+    return substr(hash('sha256', $sal . '|sesion|' . $sesion), 0, 40);
+}
+
+/** Cómo queda guardada una sesión del navegador un día dado. */
+function sesion_del_dia(string $sesion, string $fecha): string
+{
+    return id_de_sesion($sesion, sal_del_dia($fecha));
+}
+
 /** Texto sin caracteres de control y recortado, o null si queda vacío. */
 function texto_suceso($valor, int $largo): ?string
 {
@@ -140,7 +158,14 @@ function entero_suceso($valor, int $minimo, int $maximo): int
 function guardar_lote(array $sucesos, int $ahora): array
 {
     $sucesos = array_values($sucesos);
-    $contexto = ['fecha' => fecha_local($ahora), 'momento' => gmdate('Y-m-d H:i:s', $ahora), 'huecos' => huecos()];
+    $fecha = fecha_local($ahora);
+    $contexto = [
+        'fecha' => $fecha,
+        'momento' => gmdate('Y-m-d H:i:s', $ahora),
+        'huecos' => huecos(),
+        'sal' => sal_del_dia($fecha),
+        'campanas' => (array) get_option('aa_astro_anuncios', []),
+    ];
     $guardados = 0;
     foreach (array_slice($sucesos, 0, MAX_SUCESOS) as $suceso) {
         $guardados += is_array($suceso) && guardar_suceso($suceso, $contexto) ? 1 : 0;
@@ -170,7 +195,8 @@ function guardar_vista(array $s, array $contexto): bool
     if ($sesion === null || $ruta === null || !is_string($huella) || !preg_match('/^[a-f0-9]{64}$/', $huella)) {
         return false;
     }
-    $visitante = substr(hash('sha256', sal_del_dia($contexto['fecha']) . '|' . $huella), 0, 32);
+    $visitante = substr(hash('sha256', $contexto['sal'] . '|' . $huella), 0, 32);
+    $sesion = id_de_sesion($sesion, $contexto['sal']);
     $momento = $contexto['momento'];
 
     // La procedencia y el dispositivo se quedan los de la primera página de la sesión.
@@ -218,6 +244,7 @@ function guardar_salida(array $s, array $contexto): bool
     if ($sesion === null || $ruta === null) {
         return false;
     }
+    $sesion = id_de_sesion($sesion, $contexto['sal']);
     $segundos = entero_suceso($s['segundos'] ?? 0, 0, 1800);
     $profundidad = entero_suceso($s['profundidad'] ?? 0, 0, 100);
     $visita = $wpdb->get_var($wpdb->prepare(
@@ -245,7 +272,8 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
     }
     foreach (array_slice($s['a'], 0, 40) as $elemento) {
         $hueco = is_array($elemento) && is_string($elemento['slot'] ?? null) ? $elemento['slot'] : '';
-        if (!isset($contexto['huecos'][$hueco])) {
+        $campana = $contexto['campanas'][$hueco] ?? null;
+        if (!isset($contexto['huecos'][$hueco]) || !is_array($campana)) {
             continue;
         }
         $impresiones = entero_suceso($elemento['impresiones'] ?? 0, 0, 20);
@@ -257,7 +285,7 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
             'INSERT INTO ' . tabla('anuncios') . ' (fecha, hueco, anunciante, impresiones, clics) VALUES (%s, %s, %s, %d, %d)
              ON DUPLICATE KEY UPDATE impresiones = impresiones + VALUES(impresiones), clics = clics + VALUES(clics),
              anunciante = IF(VALUES(anunciante) = \'\', anunciante, VALUES(anunciante))',
-            $contexto['fecha'], $hueco, texto_suceso($elemento['anunciante'] ?? '', 120) ?? '', $impresiones, $clics
+            $contexto['fecha'], $hueco, texto_suceso($campana['anunciante'] ?? '', 120) ?? '', $impresiones, $clics
         ));
     }
     return true;
@@ -275,6 +303,12 @@ function limpiar_estadisticas(string $hoy): void
         "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
         $wpdb->esc_like('almanzora_sal_') . '%', 'almanzora_sal_' . $antes(DIAS_SALES)
     ));
+}
+
+/** La clave que comparten el gestor y Astro para que Astro escriba aquí. */
+function clave_compartida(): string
+{
+    return (string) getenv('ALMANZORA_CLAVE');
 }
 
 /** Solo Astro, con la clave compartida. Sin clave en el gestor, nadie. */

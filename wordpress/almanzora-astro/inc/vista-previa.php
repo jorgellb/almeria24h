@@ -8,9 +8,11 @@
  * comprueba que quien la generó puede editar la noticia y devuelve la noticia
  * como la daría la API, con el último autoguardado si es más reciente.
  *
- * La firma es un HMAC con ALMANZORA_CLAVE, que solo conoce el gestor: firma
- * el enlace y lo comprueba cuando Astro pide el borrador. Sin clave o sin
- * frente no hay vista previa propia, y la de WordPress acaba en el frente.
+ * La firma es un HMAC con un secreto que solo tiene el gestor: sale de las
+ * sales de wp-config (wp_salt). No es ALMANZORA_CLAVE, que también tiene
+ * Astro para escribir estadísticas: con ella, quien leyera el entorno del
+ * frente podría fabricar enlaces y leer borradores. Sin frente no hay vista
+ * previa propia, y la de WordPress acaba en el frente.
  */
 
 namespace Almanzora\Astro;
@@ -19,20 +21,21 @@ defined('ABSPATH') || exit;
 
 const VIDA_VISTA_PREVIA = 3600;
 
-function clave_compartida(): string
+/** El secreto de la vista previa: solo del gestor, nunca vacío. */
+function clave_vista_previa(): string
 {
-    return (string) getenv('ALMANZORA_CLAVE');
+    return hash_hmac('sha256', 'almanzora-vista-previa', wp_salt('auth'));
 }
 
 function firma_vista_previa(int $id, int $usuario, int $caduca): string
 {
-    return hash_hmac('sha256', "$id|$usuario|$caduca", clave_compartida());
+    return hash_hmac('sha256', "$id|$usuario|$caduca", clave_vista_previa());
 }
 
 function enlace_vista_previa(int $id, int $usuario): ?string
 {
     $frente = function_exists('almanzora_frente') ? almanzora_frente() : '';
-    if (clave_compartida() === '' || $frente === '' || $usuario <= 0) {
+    if ($frente === '' || $usuario <= 0) {
         return null;
     }
     $caduca = time() + VIDA_VISTA_PREVIA;
@@ -106,8 +109,7 @@ function responder_vista_previa(\WP_REST_Request $peticion)
     $firma = (string) $peticion->get_param('firma');
     $prohibido = new \WP_Error('almanzora_vista_previa', 'Enlace de vista previa no válido o caducado.', ['status' => 403]);
 
-    if (clave_compartida() === ''
-        || !hash_equals(firma_vista_previa($id, $usuario, $caduca), $firma)
+    if (!hash_equals(firma_vista_previa($id, $usuario, $caduca), $firma)
         || $caduca < time() || $caduca > time() + VIDA_VISTA_PREVIA + 60
         || !get_userdata($usuario) || !user_can($usuario, 'edit_post', $id)) {
         return $prohibido;

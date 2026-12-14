@@ -55,7 +55,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       req.setEncoding('utf8');
       req.on('data', (trozo) => { cuerpo += trozo; });
       req.on('end', () => {
-        lotes.push({ clave: req.headers['x-almanzora-clave'], cuerpo });
+        lotes.push({ clave: req.headers['x-almanzora-clave'], cuerpo, llegada: Date.now() });
         if (lotesRotos) return res.writeHead(500).end('{}');
         json({ guardados: 1, descartados: 0 });
       });
@@ -227,12 +227,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const navegador = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' };
   // Como sendBeacon: texto plano y con Origin, que Astro exige en los POST de formulario.
   const enviar = (cuerpo, cabeceras = navegador) => fetch(origen + '/api/stats/registro', { method: 'POST', headers: { origin: origen, ...cabeceras }, body: JSON.stringify(cuerpo) });
-  const esperarA = async (condicion) => { const hasta = Date.now() + 5000; while (!condicion() && Date.now() < hasta) await new Promise(r => setTimeout(r, 100)); };
+  const esperarA = async (condicion, ms = 5000) => { const hasta = Date.now() + ms; while (!condicion() && Date.now() < hasta) await new Promise(r => setTimeout(r, 100)); };
   assert.match(await html('/ensayo/'), /\/api\/stats\/registro/); // la analítica se pinta en modo WordPress
   assert.doesNotMatch(await html('/vista-previa/?id=11&u=3&exp=9999999999&firma=' + 'a'.repeat(64)), /\/api\/stats\/registro/);
   assert.equal((await enviar({ s: 'ses-1', r: '/ensayo/', ti: 'Mar y sol', rf: 'https://www.google.com/' })).status, 204);
   await enviar({ t: 'salida', s: 'ses-1', r: '/ensayo/', sec: 42, p: 80 });
-  await enviar({ t: 'anuncios', s: 'ses-1', r: '/ensayo/', a: [{ slot: 'izq-1', anunciante: 'Campaña', impresiones: 1 }] });
+  await enviar({ t: 'anuncios', s: 'ses-1', r: '/ensayo/', a: [{ slot: 'izq-1', anunciante: 'Campaña', impresiones: 1 }, { slot: 'izq-1', impresiones: 5 }, { slot: 'falso-1', impresiones: 1 }] });
   await enviar({ s: 'bot-1', r: '/ensayo/' }, { 'user-agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' });
   await esperarA(() => lotes.length > 0);
   assert.equal(lotes.length, 1, 'un solo lote para los tres sucesos');
@@ -242,6 +242,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(sucesos[0].huella, /^[a-f0-9]{64}$/);
   assert.equal(sucesos[0].referenteTipo, 'Buscador');
   assert.deepEqual([sucesos[1].segundos, sucesos[1].profundidad], [42, 80]);
+  // Solo huecos que existen, sin repetir y sin el anunciante, que el gestor toma de la campaña.
+  assert.deepEqual(sucesos[2].a, [{ slot: 'izq-1', impresiones: 1, clics: 0 }]);
   assert.doesNotMatch(lotes[0].cuerpo, /Chrome\/140|Mozilla|127\.0\.0\.1|::1/);
   // Con cms caído, el lector no espera, el lote no se reintenta y la cola no se atasca.
   lotesRotos = true;
@@ -249,10 +251,22 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal((await enviar({ s: 'ses-2', r: '/ensayo/' })).status, 204);
   assert.ok(Date.now() - antes < 1000);
   await esperarA(() => lotes.length === 2);
-  await new Promise(r => setTimeout(r, 2500));
-  assert.equal(lotes.length, 2, 'un lote fallido no se reintenta');
   lotesRotos = false;
   await enviar({ s: 'ses-3', r: '/ensayo/' });
-  await esperarA(() => lotes.length === 3);
-  assert.deepEqual(JSON.parse(lotes[2].cuerpo).sucesos.map(s => s.sesion), ['ses-3']);
+  await esperarA(() => lotes.length === 3, 10_000);
+  assert.deepEqual(JSON.parse(lotes[2].cuerpo).sucesos.map(s => s.sesion), ['ses-3'], 'un lote fallido no se reintenta');
+  // Tras un fallo se espera más que el ritmo normal, para no cargar a un gestor que va mal.
+  assert.ok(lotes[2].llegada - lotes[1].llegada >= 3500, `tras un fallo solo esperó ${lotes[2].llegada - lotes[1].llegada} ms`);
+
+  // Sucesos grandes: los lotes se cortan por tamaño, muy por debajo del tope del gestor, y nada se pierde.
+  const largo = (n) => '€'.repeat(n);
+  for (let i = 0; i < 90; i++) {
+    await enviar({ s: `grande-${i}`, r: '/' + largo(299), ti: largo(300), se: largo(60), us: largo(80), um: largo(80), uc: largo(80) });
+  }
+  const grandes = () => lotes.slice(3).flatMap(l => JSON.parse(l.cuerpo).sucesos).filter(x => x.sesion.startsWith('grande-')).length;
+  await esperarA(() => grandes() === 90, 20_000);
+  assert.equal(grandes(), 90);
+  assert.ok(lotes.length >= 5, 'más de un lote');
+  for (const l of lotes.slice(3)) assert.ok(Buffer.byteLength(l.cuerpo) <= 200_000, `lote de ${Buffer.byteLength(l.cuerpo)} bytes`);
+  for (let i = 4; i < lotes.length; i++) assert.ok(lotes[i].llegada - lotes[i - 1].llegada >= 1900, 'un lote cada dos segundos como mucho');
 });

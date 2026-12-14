@@ -87,7 +87,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 | Publicidad | administradores | Una campaña por hueco (22): anunciante, enlace, cómo se abre, imágenes o vídeos, rotación, fechas y apagado. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
 | Estadísticas | editores | Visitas, lo más leído, procedencia y publicidad por anunciante y hueco, con descarga en CSV |
 
-Las estadísticas no usan cookies. Astro junta las visitas y las manda en lotes cada dos segundos. El gestor guarda un visitante cifrado con una sal que cambia cada día y se borra a la semana, así que una persona no se puede seguir de un día a otro. Visitas y sesiones se borran a los 400 días; la publicidad, a los 800.
+Las estadísticas no usan cookies. Astro junta las visitas y las manda en lotes, como mucho uno cada dos segundos y más espaciados si el gestor falla. El gestor guarda un visitante cifrado con una sal que cambia cada día y se borra a la semana; la sesión del navegador se cifra con la misma sal y se corta a medianoche. Así una persona no se puede seguir de un día a otro. El anunciante de cada impresión sale de la campaña del hueco, no de lo que diga el navegador. Visitas y sesiones se borran a los 400 días; la publicidad, a los 800.
 
 **Portada, ajustes y publicidad entre gestores.** `wp almanzora portal exportar > portal.json` saca las tres cosas en JSON. `wp almanzora portal importar portal.json` (o `-` para leerlo de la entrada) las escribe. Los ajustes se mezclan con los que haya; los vídeos y las campañas se sustituyen. Para traerlos de la base Postgres antigua:
 
@@ -96,7 +96,7 @@ ssh galeon 'docker exec -i vodcs07vf0l4suoriusvgjis sh -c '\''psql -U "$POSTGRES
   | ssh galeon '/root/migracion-almanzora/wp.sh almanzora portal importar -'
 ```
 
-El botón «Vista previa» del editor lleva a `{frente}/vista-previa/` con un enlace firmado que vale una hora. Funciona con los borradores y con los cambios de una noticia ya publicada. El gestor firma el enlace con `ALMANZORA_CLAVE` y lo comprueba cuando Astro le pide el borrador.
+El botón «Vista previa» del editor lleva a `{frente}/vista-previa/` con un enlace firmado que vale una hora. Funciona con los borradores y con los cambios de una noticia ya publicada. El gestor firma el enlace con un secreto propio, sacado de las sales de wp-config, y lo comprueba cuando Astro le pide el borrador. Astro no conoce ese secreto: su `ALMANZORA_CLAVE` solo le sirve para escribir estadísticas.
 
 **Desplegar el plugin, el tema y la configuración.** Desde la raíz del repo:
 

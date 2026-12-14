@@ -6,10 +6,11 @@ import { wordpress } from './cliente';
 
   Los lectores nunca hablan con cms: `/api/stats/registro` prepara cada suceso
   y lo deja en esta cola, que sale en lotes. galeon comparte máquina con la
-  tienda, así que hay como mucho una petición en vuelo por proceso, y una nueva
-  cada `LOTE_MS` salvo que la cola ya tenga un lote lleno. Si cms falla, el
-  lote se pierde con un aviso: reintentar sería cargar más a un gestor que ya
-  va mal, y unas pocas visitas sin contar no rompen nada.
+  tienda, así que hay como mucho una petición en vuelo por proceso y, entre el
+  final de un envío y el siguiente, al menos `LOTE_MS`. Si cms falla, el lote
+  se pierde con un aviso y la pausa se dobla, hasta `PAUSA_MAXIMA_MS`:
+  reintentar o insistir sería cargar más a un gestor que ya va mal, y unas
+  pocas visitas sin contar no rompen nada. Lo que no quepa en la cola se tira.
 */
 
 export type SucesoWP =
@@ -39,17 +40,24 @@ export type SucesoWP =
       t: 'anuncios';
       sesion: string;
       ruta: string;
-      a: { slot: string; anunciante?: string; impresiones?: number; clics?: number }[];
+      a: { slot: string; impresiones: number; clics: number }[];
     };
 
 export const LOTE_MS = 2000;
 export const LOTE_MAXIMO = 200;
 export const COLA_MAXIMA = 2000;
+export const PAUSA_MAXIMA_MS = 30_000;
+/** Tope de un lote en bytes, muy por debajo de los 256 KB que admite el gestor. */
+export const LOTE_BYTES = 200_000;
 
 let cola: SucesoWP[] = [];
 let temporizador: ReturnType<typeof setTimeout> | undefined;
 let enVuelo = false;
 let ultimoAviso = 0;
+/** Pausa tras el último envío: `LOTE_MS` si fue bien, el doble de la anterior si falló. */
+let pausa = LOTE_MS;
+/** Antes de este momento no sale ningún lote. */
+let libreDesde = 0;
 
 /** Con WordPress, el portal activado y la clave compartida. */
 export function estadisticasWPActivas(): boolean {
@@ -68,29 +76,44 @@ export function encolarSuceso(suceso: SucesoWP): void {
   programar();
 }
 
+/*
+  Un lote lleno sale en cuanto pasa la pausa; uno a medias espera además
+  `LOTE_MS` a que se le junten más sucesos.
+*/
 function programar(): void {
   if (enVuelo || cola.length === 0) return;
-  if (cola.length >= LOTE_MAXIMO) {
-    clearTimeout(temporizador);
+  const lleno = cola.length >= LOTE_MAXIMO;
+  if (temporizador && !lleno) return;
+  clearTimeout(temporizador);
+  const espera = Math.max(libreDesde - Date.now(), lleno ? 0 : LOTE_MS);
+  temporizador = setTimeout(() => {
     temporizador = undefined;
     void enviar();
-    return;
+  }, espera);
+  // El temporizador no retiene el proceso al apagarse.
+  temporizador.unref?.();
+}
+
+/** Saca de la cola el siguiente lote: hasta `LOTE_MAXIMO` sucesos y `LOTE_BYTES`. */
+function siguienteLote(): SucesoWP[] {
+  let bytes = 0;
+  let n = 0;
+  while (n < cola.length && n < LOTE_MAXIMO) {
+    const tamano = Buffer.byteLength(JSON.stringify(cola[n])) + 1;
+    // El primero sale siempre: preparar.ts acota cada suceso a unos pocos KB.
+    if (n > 0 && bytes + tamano > LOTE_BYTES) break;
+    bytes += tamano;
+    n++;
   }
-  if (!temporizador) {
-    temporizador = setTimeout(() => {
-      temporizador = undefined;
-      void enviar();
-    }, LOTE_MS);
-    // El temporizador no retiene el proceso al apagarse.
-    temporizador.unref?.();
-  }
+  return cola.splice(0, n);
 }
 
 async function enviar(): Promise<void> {
   if (enVuelo) return;
-  const sucesos = cola.splice(0, LOTE_MAXIMO);
+  const sucesos = siguienteLote();
   if (sucesos.length === 0) return;
   enVuelo = true;
+  let bien = false;
   try {
     const respuesta = await fetch(wordpress + '/wp-json/almanzora/v1/estadisticas', {
       method: 'POST',
@@ -98,12 +121,15 @@ async function enviar(): Promise<void> {
       body: JSON.stringify({ sucesos }),
       signal: AbortSignal.timeout(10_000),
     });
+    bien = respuesta.ok;
     if (!respuesta.ok) {
       console.warn(`[estadisticas] El gestor respondió ${respuesta.status}: se pierden ${sucesos.length} sucesos`);
     }
   } catch (error) {
     console.warn(`[estadisticas] No se pudo enviar un lote de ${sucesos.length} sucesos:`, (error as Error).message);
   } finally {
+    pausa = bien ? LOTE_MS : Math.min(pausa * 2, PAUSA_MAXIMA_MS);
+    libreDesde = Date.now() + pausa;
     enVuelo = false;
     programar();
   }

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { geoDe, leerAgente, leerProcedencia } from './agente';
+import { isKnownSlotId } from '../../data/ads';
 import { origenDe } from '../limitador';
 import type { SucesoWP } from '../wordpress/estadisticas';
 
@@ -23,11 +24,18 @@ const numero = (valor: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/*
+  Solo huecos que existen y cada uno una vez. El anunciante no se manda: lo
+  escribiría el navegador del lector, y el gestor lo toma de la campaña.
+*/
 function anuncios(valor: unknown): Extract<SucesoWP, { t: 'anuncios' }>['a'] {
   if (!Array.isArray(valor)) return [];
+  const vistos = new Set<string>();
   return valor.slice(0, 40).flatMap((e) => {
     if (!e || typeof e !== 'object' || typeof e.slot !== 'string') return [];
-    return [{ slot: e.slot.slice(0, 40), anunciante: texto(e.anunciante, 120), impresiones: numero(e.impresiones), clics: numero(e.clics) }];
+    if (!isKnownSlotId(e.slot) || vistos.has(e.slot)) return [];
+    vistos.add(e.slot);
+    return [{ slot: e.slot, impresiones: numero(e.impresiones), clics: numero(e.clics) }];
   });
 }
 

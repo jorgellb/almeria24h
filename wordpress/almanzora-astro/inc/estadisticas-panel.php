@@ -49,16 +49,22 @@ function informe_estadisticas(int $dias, string $hoy): array
         ];
     }
 
+    // El título de cada página es el de su última visita: se busca solo para estas 25.
+    $mas_leidas = $wpdb->get_results($rango("SELECT ruta, COUNT(*) AS visitas, AVG(NULLIF(segundos, 0)) AS segundos,
+        AVG(NULLIF(profundidad, 0)) AS profundidad, MAX(id) AS ultima
+        FROM $v WHERE fecha BETWEEN %s AND %s GROUP BY ruta ORDER BY visitas DESC, ruta LIMIT 25"), ARRAY_A);
+    $titulos = [];
+    $ultimas = array_map('intval', array_column($mas_leidas, 'ultima'));
+    if ($ultimas) {
+        $titulos = $wpdb->get_results('SELECT id, titulo FROM ' . $v . ' WHERE id IN (' . implode(',', $ultimas) . ')', OBJECT_K);
+    }
     $paginas = array_map(fn ($f) => [
         'ruta' => $f['ruta'],
-        'titulo' => $f['titulo'] === null || $f['titulo'] === '' ? null : $f['titulo'],
+        'titulo' => ($titulos[$f['ultima']]->titulo ?? '') === '' ? null : $titulos[$f['ultima']]->titulo,
         'visitas' => (int) $f['visitas'],
         'segundosMedia' => (int) round((float) $f['segundos']),
         'profundidadMedia' => (int) round((float) $f['profundidad']),
-    ], $wpdb->get_results($rango("SELECT ruta, COUNT(*) AS visitas, AVG(NULLIF(segundos, 0)) AS segundos,
-        AVG(NULLIF(profundidad, 0)) AS profundidad,
-        SUBSTRING_INDEX(GROUP_CONCAT(titulo ORDER BY id DESC SEPARATOR '\n'), '\n', 1) AS titulo
-        FROM $v WHERE fecha BETWEEN %s AND %s GROUP BY ruta ORDER BY visitas DESC, ruta LIMIT 25"), ARRAY_A));
+    ], $mas_leidas);
 
     $recuento = fn (string $sql) => array_map(fn ($f) => ['etiqueta' => $f['etiqueta'], 'valor' => (int) $f['valor']],
         $wpdb->get_results($rango($sql), ARRAY_A));
@@ -97,6 +103,21 @@ function informe_estadisticas(int $dias, string $hoy): array
         'anunciantes' => $anunciantes,
         'huecos' => $huecos,
     ];
+}
+
+/**
+ * El informe de la pantalla, guardado diez minutos: con un año de visitas son
+ * varios recorridos de la tabla, y galeon lo comparte con la tienda.
+ */
+function informe_guardado(int $dias, string $hoy): array
+{
+    $clave = 'almanzora_informe_' . $dias . '_' . $hoy;
+    $informe = get_transient($clave);
+    if (!is_array($informe)) {
+        $informe = informe_estadisticas($dias, $hoy);
+        set_transient($clave, $informe, 10 * MINUTE_IN_SECONDS);
+    }
+    return $informe;
 }
 
 /** Un valor que Excel no tome por fórmula: el anunciante llega del navegador del lector. */
@@ -198,13 +219,13 @@ function pantalla_estadisticas(): void
 {
     $dias = (int) ($_GET['dias'] ?? 30);
     $hoy = wp_date('Y-m-d');
-    $informe = informe_estadisticas($dias, $hoy);
+    $informe = informe_guardado($dias, $hoy);
     $resumen = $informe['resumen'];
     $maximo = max(1, max(array_column($informe['serie'], 'visitas') ?: [0]));
     ?>
     <div class="wrap">
         <h1>Estadísticas</h1>
-        <p>Sin cookies: los visitantes se cuentan por día, porque la web no puede reconocer a nadie de un día para otro.</p>
+        <p>Sin cookies: los visitantes se cuentan por día, porque la web no puede reconocer a nadie de un día para otro. Las cifras se calculan cada diez minutos.</p>
         <form method="get">
             <input type="hidden" name="page" value="almanzora-estadisticas">
             <label>Periodo <select name="dias" onchange="this.form.submit()">

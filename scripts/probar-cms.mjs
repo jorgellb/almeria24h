@@ -207,7 +207,12 @@ test('vista previa firmada', { skip: !SSH }, async () => {
   const caducada = Math.floor(Date.now() / 1000) - 10;
   const firmaVieja = wpcli('eval', `echo \\Almanzora\\Astro\\firma_vista_previa(${id}, ${admin}, ${caducada});`).trim();
   assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/${id}?u=${admin}&exp=${caducada}&firma=${firmaVieja}`)).status, 403);
-  assert.equal(wpcli('eval', `putenv('ALMANZORA_CLAVE='); var_export(\\Almanzora\\Astro\\enlace_vista_previa(${id}, ${admin}));`).trim(), 'NULL');
+  // Astro tiene ALMANZORA_CLAVE para escribir estadísticas: con ella no se puede firmar una vista previa.
+  const conClave = Math.floor(Date.now() / 1000) + 600;
+  const firmaDeAstro = wpcli('eval', `echo hash_hmac('sha256', '${id}|${admin}|${conClave}', getenv('ALMANZORA_CLAVE'));`).trim();
+  assert.match(firmaDeAstro, /^[a-f0-9]{64}$/);
+  assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/${id}?u=${admin}&exp=${conClave}&firma=${firmaDeAstro}`)).status, 403);
+  assert.match(wpcli('eval', `putenv('ALMANZORA_CLAVE='); echo \\Almanzora\\Astro\\enlace_vista_previa(${id}, ${admin});`).trim(), /\/vista-previa\/\?/);
   const sinPermiso = Math.floor(Date.now() / 1000) + 600;
   const firmaAjena = wpcli('eval', `echo \\Almanzora\\Astro\\firma_vista_previa(${id}, 999999, ${sinPermiso});`).trim();
   assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/${id}?u=999999&exp=${sinPermiso}&firma=${firmaAjena}`)).status, 403);
@@ -244,7 +249,7 @@ test('el botón Vista previa de un borrador lleva a la vista previa de Astro', {
   assert.equal(prioridad, 0, 'antes que la redirección del tema');
 });
 
-test('la vista previa responde 403 sin clave o a quien no puede editar la noticia', { skip: !SSH }, () => {
+test('la vista previa responde 403 a quien no puede editar la noticia, con o sin la clave de Astro', { skip: !SSH }, () => {
   const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
   const salida = wpcli('eval', `
     $autor = get_users(['role' => 'author', 'number' => 1, 'fields' => 'ID'])[0];
@@ -256,11 +261,11 @@ test('la vista previa responde 403 sin clave o a quien no puede editar la notici
       return rest_do_request($r)->get_status();
     };
     $res = [$pedir($ajena, ${admin}), $pedir($ajena, $autor), (bool) get_userdata($autor), user_can($autor, 'edit_post', $ajena)];
-    // Sin clave, la firma se calcularía con la clave vacía y coincidiría: solo la frena la comprobación de la clave.
+    // La firma es solo del gestor: quitar la clave de Astro no cambia nada.
     putenv('ALMANZORA_CLAVE=');
     $res[] = $pedir($ajena, ${admin});
     echo wp_json_encode($res);`);
-  assert.deepEqual(JSON.parse(salida), [200, 403, true, false, 403]);
+  assert.deepEqual(JSON.parse(salida), [200, 403, true, false, 200]);
 });
 
 test('validar_ajuste sigue las reglas de Astro', { skip: !SSH }, () => {
@@ -329,6 +334,7 @@ test('estadísticas: sin clave no se escribe', async () => {
 test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SSH }, () => {
   const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
     $h = str_repeat('a', 64); $ahora = time();
+    update_option('aa_astro_anuncios', ['izq-1' => ['anunciante' => 'Marca de prueba']]);
     $r = new WP_REST_Request('POST', '/almanzora/v1/estadisticas');
     $r->set_header('X-Almanzora-Clave', getenv('ALMANZORA_CLAVE')); $r->set_header('Content-Type', 'application/json');
     $r->set_body(wp_json_encode(['sucesos' => [
@@ -341,7 +347,7 @@ test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SS
       ['t' => 'anuncios', 'a' => 'no'], ['t' => 'otro'],
     ]]));
     $res = rest_do_request($r); $p = $wpdb->prefix;
-    $v = $wpdb->get_row("select segundos, profundidad, visitante from {$p}almanzora_visitas where sesion_id = 'prueba-1'", ARRAY_A);
+    $v = $wpdb->get_row($wpdb->prepare("select segundos, profundidad, visitante from {$p}almanzora_visitas where sesion_id = %s", \\Almanzora\\Astro\\sesion_del_dia('prueba-1', \\Almanzora\\Astro\\fecha_local($ahora))), ARRAY_A);
     $a = $wpdb->get_row("select impresiones, clics from {$p}almanzora_anuncios where hueco = 'izq-1' and fecha = '" . \\Almanzora\\Astro\\fecha_local($ahora) . "'", ARRAY_A);
     $falso = (int) $wpdb->get_var("select count(*) from {$p}almanzora_anuncios where hueco = 'falso-9'");
     $wpdb->query('ROLLBACK');
@@ -369,11 +375,12 @@ test('informe y CSV de estadísticas', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas, csv_publicidad, fecha_local};
     global $wpdb; $wpdb->query('START TRANSACTION');
     $ahora = time(); $hoy = fecha_local($ahora); $h = str_repeat('b', 64);
+    update_option('aa_astro_anuncios', ['der-2' => ['anunciante' => 'Anunciante "uno"; S.L.']]);
     guardar_lote([
       ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/una/', 'huella' => $h, 'titulo' => 'Una', 'referenteTipo' => 'Redes', 'referente' => 'facebook.com'],
       ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/dos/', 'huella' => $h, 'titulo' => 'Dos'],
       ['t' => 'salida', 'sesion' => 'inf-1', 'ruta' => '/una/', 'segundos' => 30, 'profundidad' => 50],
-      ['t' => 'anuncios', 'a' => [['slot' => 'der-2', 'anunciante' => 'Anunciante "uno"; S.L.', 'impresiones' => 10, 'clics' => 1]]],
+      ['t' => 'anuncios', 'a' => [['slot' => 'der-2', 'impresiones' => 10, 'clics' => 1]]],
     ], $ahora);
     $i = informe_estadisticas(7, $hoy); $csv = csv_publicidad($hoy, $hoy); $wpdb->query('ROLLBACK');
     $u = array_values(array_filter($i['paginas'], fn ($p) => $p['ruta'] === '/una/'))[0];
@@ -382,4 +389,47 @@ test('informe y CSV de estadísticas', { skip: !SSH }, () => {
       in_array('Redes', array_column($i['procedencias'], 'etiqueta'), true), substr($csv, 0, 3) === "\\xEF\\xBB\\xBF", explode("\\n", substr($csv, 3))[0],
       str_contains($csv, '"Anunciante ""uno""; S.L."')]);`);
   assert.deepEqual(JSON.parse(salida), [7, true, 30, 0.1, true, true, 'fecha;hueco;anunciante;impresiones;clics', true]);
+});
+
+test('estadísticas: el anunciante sale de la campaña, no del lector', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\guardar_lote;
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    $dia = gmmktime(10, 0, 0, 6, 15, 2030);
+    update_option('aa_astro_anuncios', ['der-3' => ['anunciante' => 'Marca']]);
+    guardar_lote([['t' => 'anuncios', 'a' => [
+      ['slot' => 'der-3', 'anunciante' => 'Intruso', 'impresiones' => 2],
+      ['slot' => 'der-4', 'anunciante' => 'Otro', 'impresiones' => 3],
+    ]]], $dia);
+    $filas = $wpdb->get_results("select hueco, anunciante, impresiones from {$wpdb->prefix}almanzora_anuncios where fecha = '2030-06-15' order by hueco", ARRAY_N);
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($filas);`);
+  assert.deepEqual(JSON.parse(salida), [['der-3', 'Marca', '2']]);
+});
+
+test('estadísticas: la sesión se corta a medianoche y no se guarda tal cual', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, sesion_del_dia};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix;
+    $d1 = gmmktime(10, 0, 0, 6, 15, 2030); $h = str_repeat('c', 64);
+    guardar_lote([['t' => 'vista', 'sesion' => 'corte-1', 'ruta' => '/a/', 'huella' => $h],
+      ['t' => 'salida', 'sesion' => 'corte-1', 'ruta' => '/a/', 'segundos' => 30]], $d1);
+    guardar_lote([['t' => 'vista', 'sesion' => 'corte-1', 'ruta' => '/b/', 'huella' => $h]], $d1 + 86400);
+    $v = $wpdb->get_results("select sesion_id, ruta, segundos from {$p}almanzora_visitas where fecha in ('2030-06-15', '2030-06-16') order by id", ARRAY_A);
+    $crudas = (int) $wpdb->get_var("select count(*) from {$p}almanzora_sesiones where id = 'corte-1'")
+      + (int) $wpdb->get_var("select count(*) from {$p}almanzora_visitas where sesion_id = 'corte-1'");
+    $r = [count($v), $v[0]['sesion_id'] !== $v[1]['sesion_id'], $v[0]['sesion_id'] === sesion_del_dia('corte-1', '2030-06-15'), (int) $v[0]['segundos'], $crudas];
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($r);`);
+  assert.deepEqual(JSON.parse(salida), [2, true, true, 30, 0]);
+});
+
+test('informe: se guarda diez minutos, lleva el último título y tiene su índice', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas, informe_guardado};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix;
+    $dia = gmmktime(10, 0, 0, 6, 15, 2030); $h = str_repeat('d', 64);
+    guardar_lote([['t' => 'vista', 'sesion' => 'tit-1', 'ruta' => '/t/', 'huella' => $h, 'titulo' => 'Viejo'],
+      ['t' => 'vista', 'sesion' => 'tit-2', 'ruta' => '/t/', 'huella' => $h, 'titulo' => 'Nuevo']], $dia);
+    $t = array_values(array_filter(informe_estadisticas(7, '2030-06-15')['paginas'], fn ($f) => $f['ruta'] === '/t/'))[0]['titulo'];
+    $n = $wpdb->num_queries; informe_guardado(30, '2030-06-15'); $primera = $wpdb->num_queries - $n;
+    $n = $wpdb->num_queries; informe_guardado(30, '2030-06-15'); $segunda = $wpdb->num_queries - $n;
+    $indice = (bool) $wpdb->get_var("show index from {$p}almanzora_visitas where Key_name = 'fecha_visitante'");
+    $wpdb->query('ROLLBACK'); echo wp_json_encode([$t, $primera > 0, $segunda, $indice]);`);
+  assert.deepEqual(JSON.parse(salida), ['Nuevo', true, 0, true]);
 });
