@@ -218,7 +218,9 @@ Las tablas propias del plugin (estadísticas, mensajes) se crean al activarlo. L
 7. Se redirigen los enlaces que hoy existen y Astro no tenga.
 8. El Plesk se queda apagado pero intacto unas semanas como vuelta atrás. Luego se retiran el Plesk, la base Postgres y el código de Postgres de Astro.
 
-## Decisiones de Jorge (con mi propuesta)
+## Decisiones de Jorge
+
+El 14-dic Jorge aprobó todas las propuestas de esta tabla, salvo D12, que queda aplazada.
 
 | # | Qué | Mi propuesta |
 |---|---|---|
@@ -233,7 +235,7 @@ Las tablas propias del plugin (estadísticas, mensajes) se crean al activarlo. L
 | D9 | Aviso de cookies | Solo hace falta si se activa código de redes publicitarias que ponga cookies. Sería un aviso propio y ligero en Astro, que solo aparece en ese caso. |
 | D10 | Fecha del día D y ventana sin publicar | La pone Jorge cuando las fases 1 a 3 estén probadas. |
 | D11 | Poner `actualidadalmanzora.es` detrás de Cloudflare | Sí, antes del día D, como la tienda: el periódico comparte galeon con la tienda y la caída del 7-dic fue por una avalancha. Jorge añade el dominio a su cuenta de Cloudflare y cambia los servidores de nombres en IONOS; se copian antes todos los registros (correo incluido). Caché de páginas como en la tienda, `wp-login` con límite de peticiones y el país de las estadísticas sacado de `CF-IPCountry`. |
-| D12 | Copias de seguridad fuera de galeon | Antes de retirar el Plesk: copia diaria cifrada de la base y de `uploads` de cms (y de paso de la tienda, que tampoco la tiene) a un almacenamiento externo de pago que elija Jorge. Se prueba una restauración antes del día D. |
+| D12 | Copias de seguridad fuera de galeon | **Aplazado por Jorge (14-dic): «más adelante».** Mientras no existan, todo lo publicado después del cambio está solo en galeon. La propuesta sigue siendo esta: antes de retirar el Plesk, copia diaria cifrada de la base y de `uploads` de cms (y de paso de la tienda, que tampoco la tiene) a un almacenamiento externo de pago que elija Jorge. Se prueba una restauración antes del día D. |
 
 ## Fases (para el plan)
 
@@ -253,7 +255,7 @@ Las tablas propias del plugin (estadísticas, mensajes) se crean al activarlo. L
    - medios (D5 y D6);
    - páginas especiales (D7);
    - retirada de los plugins que sobran.
-4. **Día D:** Cloudflare (D11) y copias (D12) funcionando antes; pasada final, guion de configuración, DNS, comprobación y retirada del Plesk y de Postgres.
+4. **Día D:** Cloudflare (D11) funcionando antes, y las copias (D12) cuando Jorge las active; pasada final, guion de configuración, DNS, comprobación y retirada del Plesk y de Postgres.
 
 ## Lo que queda en manos del constructor
 
