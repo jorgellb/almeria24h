@@ -51,7 +51,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     if (pathname === '/wp-json/almanzora/v1/portal') return json({
       ajustes: { director: 'Dirección local', portadaEstilo: 'mosaico', titularNif: 'B99999999', logoAltoEscritorio: '80' },
       videos: [{ titulo: 'Vídeo de ensayo', url: 'https://youtu.be/pruebaLocal' }],
-      anuncios: { 'izq-1': { anunciante: 'Campaña', medios: ['https://example.org/cartel.jpg'] } },
+      anuncios: {
+        'izq-1': { anunciante: 'Campaña', destino: 'https://cliente.example/', apertura: 'nueva', formato: null, html: '', rotacionMs: 8000, activo: true,
+                   medios: [{ tipo: 'image', url: 'https://example.org/cartel.jpg' }, { tipo: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ' }] },
+        'der-1': { anunciante: 'Red', destino: '', apertura: 'auto', formato: null, medios: [], html: '<ins class="red"></ins>', rotacionMs: 6000, activo: true },
+        'centro-2': { anunciante: 'Apagada', destino: '', apertura: 'auto', formato: 'ancho', medios: [{ tipo: 'image', url: 'https://example.org/b.jpg' }], html: '', rotacionMs: 6000, activo: false },
+      },
     });
     if (pathname === '/wp-json/almanzora/v1/vista-previa/11') {
       if (q.get('firma') !== 'a'.repeat(64)) return res.writeHead(403).end('{}');
@@ -192,8 +197,13 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal((await pedir('/entrada/ensayo')).headers.get('x-robots-tag'), 'noindex, nofollow');
   delete process.env.SIN_INDEXAR;
   assert.equal((await pedir('/')).headers.get('x-robots-tag'), null);
-  const anuncios = JSON.parse(await html('/api/ads.json'));
-  assert.equal(anuncios.slots[0].media[0].url, 'https://example.org/cartel.jpg');
+  const { slots } = JSON.parse(await html('/api/ads.json'));
+  assert.equal(slots[0].media[0].url, 'https://example.org/cartel.jpg');
+  const por = Object.fromEntries(slots.map(s => [s.id, s]));
+  assert.deepEqual([por['izq-1'].destino, por['izq-1'].rotationMs, por['izq-1'].media.map(m => m.type)], ['nueva', 8000, ['image', 'youtube']]);
+  assert.equal(por['der-1'].html, '<ins class="red"></ins>');
+  assert.equal(por['centro-2'].active, false);
+  assert.equal(por['centro-2'].formato, 'ancho');
   assert.match(await html('/rss.xml'), /\/ensayo\//);
   const mapa = await html('/sitemap.xml');
   assert.match(mapa, /\/ensayo\//);

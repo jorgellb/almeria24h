@@ -1,4 +1,4 @@
-import { ALL_SLOTS, type AdSlot, type AdMedia } from '../../data/ads';
+import { ALL_SLOTS, type AdSlot, type AdMedia, type DestinoEnlace } from '../../data/ads';
 import { idDeYoutube, type Video } from '../video/youtube';
 import { AJUSTES_POR_DEFECTO, LIMITES_AJUSTES, TEXTOS_AJUSTES, acotarAjuste } from '../cms/ajustesTipos';
 import { envSecreto } from '../env';
@@ -7,8 +7,23 @@ import { leerWP, recordar, urlHttp } from './cliente';
 interface Configuracion {
   ajustes?: Record<string, string>;
   videos?: { titulo: string; url: string }[];
-  anuncios?: Record<string, { anunciante: string; destino: string; formato: string; medios: string[] }>;
+  anuncios?: Record<string, CampanaWP>;
 }
+
+// La campaña tal como la publica el plugin (`inc/publicidad.php`), con
+// `activo` ya evaluado para hoy según el interruptor y las fechas.
+interface CampanaWP {
+  anunciante?: string;
+  destino?: string;
+  apertura?: string;
+  formato?: string | null;
+  medios?: { tipo?: string; url?: string; poster?: string }[];
+  html?: string;
+  rotacionMs?: number;
+  activo?: boolean;
+}
+
+const APERTURAS: readonly string[] = ['auto', 'misma', 'nueva'] satisfies DestinoEnlace[];
 
 // El complemento opcional sólo aporta datos de portada y campañas. Ni siquiera
 // se consulta en el WordPress actual hasta que el administrador lo habilite.
@@ -57,13 +72,19 @@ export async function anunciosWP(): Promise<AdSlot[]> {
   return ALL_SLOTS.map(slot => {
     const anuncio = anuncios?.[slot.id];
     if (!anuncio) return slot;
-    const media = anuncio.medios.flatMap((src): AdMedia[] => {
-      const url = urlHttp(src);
+    const media = (Array.isArray(anuncio.medios) ? anuncio.medios : []).flatMap((medio): AdMedia[] => {
+      const url = urlHttp(medio?.url);
       if (!url) return [];
-      return [{ type: /\.(mp4|webm|mov)(\?|$)/i.test(url) ? 'video' : 'image', url }];
+      const type = medio.tipo === 'video' || medio.tipo === 'youtube' ? medio.tipo : 'image';
+      const poster = urlHttp(medio.poster);
+      return [poster ? { type, url, poster } : { type, url }];
     });
     return {
       ...slot, media, advertiser: anuncio.anunciante, href: urlHttp(anuncio.destino),
+      destino: APERTURAS.includes(anuncio.apertura ?? '') ? (anuncio.apertura as DestinoEnlace) : undefined,
+      html: anuncio.html || undefined,
+      rotationMs: typeof anuncio.rotacionMs === 'number' ? anuncio.rotacionMs : undefined,
+      active: anuncio.activo !== false,
       formato: slot.formato && (anuncio.formato === 'ancho' ? 'ancho' : 'pequeno'),
     };
   });

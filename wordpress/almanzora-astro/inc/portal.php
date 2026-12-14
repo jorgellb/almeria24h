@@ -186,7 +186,7 @@ add_action('rest_api_init', function () {
         'callback' => fn () => respuesta_publica([
             'ajustes' => (object) ajustes_publicos(),
             'videos' => array_values((array) get_option('aa_astro_videos', [])),
-            'anuncios' => (object) get_option('aa_astro_anuncios', []),
+            'anuncios' => (object) anuncios_publicos(wp_date('Y-m-d')),
         ]),
     ]);
 });

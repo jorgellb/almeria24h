@@ -281,3 +281,15 @@ test('guardar_ajustes conserva lo anterior ante un valor inválido', { skip: !SS
   assert.deepEqual(ajustes, { titularNif: 'B04242731' }); // el director vacío vuelve al de fábrica
   assert.equal(errores, 1);
 });
+
+test('publicidad: fechas, html, medios y rotación', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{normalizar_anuncio, anuncio_vigente};
+    $a = normalizar_anuncio(['anunciante' => 'A', 'medios' => ['https://cms.actualidadalmanzora.es/x.jpg', 'javascript:alert(1)', 'https://youtu.be/dQw4w9WgXcQ', 'https://e.es/v.mp4'],
+      'html' => '<script>x</script>', 'rotacionMs' => 500, 'activo' => true, 'inicio' => '2026-12-10', 'fin' => '2026-12-20'], false);
+    $b = normalizar_anuncio(['html' => '<ins class="adsbygoogle"></ins>'], true);
+    $c = normalizar_anuncio(['html' => '<i>nuevo</i>'], false, '<i>guardado</i>');
+    echo wp_json_encode([array_column($a['medios'], 'tipo'), $a['html'], $a['rotacionMs'],
+      anuncio_vigente($a, '2026-12-09'), anuncio_vigente($a, '2026-12-10'), anuncio_vigente($a, '2026-12-20'), anuncio_vigente($a, '2026-12-21'),
+      anuncio_vigente(['activo' => false] + $a, '2026-12-15'), $b['html'] !== '', $c['html'], normalizar_anuncio(['anunciante' => 'Sin nada'], true)]);`);
+  assert.deepEqual(JSON.parse(salida), [['image', 'youtube', 'video'], '', 2000, false, true, true, false, false, true, '<i>guardado</i>', null]);
+});
