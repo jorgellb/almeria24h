@@ -273,8 +273,12 @@ if (!esVistaPrevia) {
               fetchpriority="high"
               class="w-full max-h-[70vh] object-cover object-[center_35%] rounded-xl border border-zinc-200 dark:border-zinc-800"
             />
-            {entrada.imagenPie && (
-              <figcaption class="text-xs italic text-zinc-500 text-center">{entrada.imagenPie}</figcaption>
+            {(entrada.imagenPie || entrada.imagenCredito) && (
+              <figcaption class="text-xs italic text-zinc-500 text-center">
+                {entrada.imagenPie}
+                {entrada.imagenPie && entrada.imagenCredito && ' · '}
+                {entrada.imagenCredito && <span class="not-italic">Foto: {entrada.imagenCredito}</span>}
+              </figcaption>
             )}
           </figure>
         )}

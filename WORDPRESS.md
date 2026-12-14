@@ -12,7 +12,11 @@ El equipo publica en el WordPress habitual. El lector recibe las plantillas de A
 | Publicar una columna o entrevista | Asigna **Opinión** o **Entrevista**. Tienen espacio propio en la portada, igual que **Mancomunidad** y **FESTEJOS**. |
 | Incluir declaraciones, fotos, vídeos o documentos | Añade bloques de audio, imagen, vídeo o enlace a un PDF en el cuerpo. Los archivos siguen en la biblioteca de medios. |
 | Publicar un informativo | Utiliza el tipo **Podcast** actual con un archivo de audio y una fecha de publicación. Los títulos con «Agenda» o «Informativo» se agrupan por programa. |
+| Firmar una foto | En **Medios**, abre la foto y rellena **Crédito** (sale en la noticia como «Foto: …», detrás del pie) y **Licencia**. Con «Agencia» o «Cedida», pon hasta cuándo vale: la columna «Licencia» de la biblioteca avisa cuando caduca. |
+| Subir fotos del móvil | Se suben tal cual. Al subirlas, el gestor las pone derechas y les quita la ubicación GPS y los datos de la cámara. Si una foto lleva GPS y no se puede limpiar (por ejemplo, porque está dañada), no se sube y el gestor lo dice. |
 | Corregir o programar | Actualiza o programa la entrada en WordPress. Astro utiliza la fecha de publicación y excluye entradas privadas, protegidas, futuras y en borrador. |
+
+Cada noticia lleva arriba el podcast de su mismo día en Madrid: el Informativo si lo hay y, si no, otro episodio de ese día.
 
 Las listas de noticias se guardan en memoria durante 30 segundos, las categorías durante un minuto, los podcasts durante cinco minutos y el índice de entradas durante diez. El primer lector tras el vencimiento puede ver la versión anterior mientras se renueva un listado. Las fichas de noticias consultan de nuevo el gestor al vencer su caché. Los cambios se ven al volver a cargar la página. No hace falta recompilar. El proxy y los plugins de caché del alojamiento pueden añadir demora.
 

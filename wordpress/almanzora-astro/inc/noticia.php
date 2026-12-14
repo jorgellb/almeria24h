@@ -52,6 +52,8 @@ function datos_noticia(int $id): array
         'firma' => $meta('autor_de_la_noticia') ?? $meta('autor'),
         'entrevistado' => $meta('entrevistado'),
         'relacionadas' => array_slice($relacionadas, 0, 12),
+        // El crédito de la foto principal (Medios → Crédito), para el «Foto: …» de la noticia.
+        'fotoCredito' => credito_de((int) get_post_thumbnail_id($id)),
         'seo' => [
             'titulo' => resolver_variables_seo($meta('rank_math_title'), $id),
             'descripcion' => resolver_variables_seo($meta('rank_math_description'), $id),

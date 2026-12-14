@@ -531,3 +531,81 @@ test('asistente: guarda, devuelve y rechaza lo raro', { skip: !SSH }, () => {
     echo wp_json_encode([$a->get_status(), $b->get_status(), $b->get_data()['texto'] ?? null, $c->get_status(), $d->get_status(), $e->get_status()]);`);
   assert.deepEqual(JSON.parse(salida), [200, 200, 'Explicado fácil', 404, 400, 400]);
 });
+
+/** La foto de prueba: 40×20, con la orientación de cámara «girar 90°» y ubicación GPS. */
+const fotoMovil = readFileSync(new URL('./fixtures/movil-gps.jpg', import.meta.url));
+
+/** Dónde acaba el bloque EXIF (APP1) de la foto de prueba, y dónde empieza su TIFF. */
+function bloqueExif() {
+  for (let i = 2; i + 4 <= fotoMovil.length;) {
+    const largo = fotoMovil.readUInt16BE(i + 2);
+    if (fotoMovil[i + 1] === 0xe1) return { fin: i + 2 + largo, tiff: i + 4 + 6 };
+    i += 2 + largo;
+  }
+  throw new Error('la foto de prueba no tiene EXIF');
+}
+
+/** La misma foto cortada justo después de su bloque EXIF: lleva GPS pero no hay imagen que leer. */
+const fotoCortada = () => fotoMovil.subarray(0, bloqueExif().fin);
+
+/** Un WebP sin imagen con el mismo EXIF (y su GPS) en un bloque «EXIF». */
+function webpDanado() {
+  const { fin, tiff: desde } = bloqueExif();
+  const tiff = fotoMovil.subarray(desde, fin);
+  const relleno = Buffer.alloc(tiff.length % 2);
+  const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+  return Buffer.concat([Buffer.from('RIFF'), u32(4 + 8 + tiff.length + relleno.length), Buffer.from('WEBPEXIF'), u32(tiff.length), tiff, relleno]);
+}
+
+test('medios: una foto de móvil pierde el GPS y queda derecha', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\limpiar_metadatos; use function Almanzora\\Astro\\tiene_gps;
+    $ruta = get_temp_dir() . 'almanzora-prueba-' . wp_generate_password(8, false) . '.jpg';
+    file_put_contents($ruta, base64_decode('${fotoMovil.toString('base64')}'));
+    $antes = tiene_gps($ruta); $limpia = limpiar_metadatos($ruta, 'image/jpeg'); $despues = tiene_gps($ruta);
+    [$ancho, $alto] = getimagesize($ruta); $exif = @exif_read_data($ruta); $giro = (int) ($exif['Orientation'] ?? 0);
+    // La mitad izquierda de la foto es azul: girada 90° a la derecha, queda arriba.
+    $color = imagecolorsforindex($gd = imagecreatefromjpeg($ruta), imagecolorat($gd, 10, 5)); $arribaAzul = $color['blue'] > $color['red'];
+    unlink($ruta); echo wp_json_encode([$antes, $limpia, $despues, $ancho, $alto, $giro, $arribaAzul]);`);
+  assert.deepEqual(JSON.parse(salida), [true, true, false, 20, 40, 0, true]);
+});
+
+test('medios: el JPEG limpio conserva su perfil de color', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\limpiar_metadatos; use function Almanzora\\Astro\\perfil_de_color_jpeg;
+    ob_start(); imagejpeg(imagecreatetruecolor(8, 8)); $jpeg = ob_get_clean();
+    $perfil = "\\xFF\\xE2" . pack('n', 2 + 12 + 2 + 9) . "ICC_PROFILE\\0\\x01\\x01" . 'perfil-p3';
+    $ruta = get_temp_dir() . 'almanzora-icc-' . wp_generate_password(8, false) . '.jpg';
+    file_put_contents($ruta, "\\xFF\\xD8" . $perfil . substr($jpeg, 2));
+    $limpia = limpiar_metadatos($ruta, 'image/jpeg'); $queda = file_get_contents($ruta); unlink($ruta);
+    echo wp_json_encode([$limpia, strpos($queda, 'perfil-p3') !== false, getimagesizefromstring($queda)[0] ?? null]);`);
+  assert.deepEqual(JSON.parse(salida), [true, true, 8]);
+});
+
+test('medios: una imagen dañada se sube si no lleva GPS y se rechaza si lo lleva', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `$dir = get_temp_dir(); $azar = wp_generate_password(8, false);
+    $rota = $dir . "almanzora-rota-$azar.jpg"; $cortada = $dir . "almanzora-cortada-$azar.jpg"; $webp = $dir . "almanzora-webp-$azar.webp";
+    file_put_contents($rota, 'no es una foto'); file_put_contents($cortada, base64_decode('${fotoCortada().toString('base64')}'));
+    file_put_contents($webp, base64_decode('${webpDanado().toString('base64')}'));
+    $subir = fn (string $ruta, string $tipo = 'image/jpeg') => apply_filters('wp_handle_upload', ['file' => $ruta, 'url' => '', 'type' => $tipo], 'upload');
+    $a = $subir($rota); $b = $subir($cortada); $c = $subir($webp, 'image/webp'); @unlink($rota); @unlink($cortada); @unlink($webp);
+    echo wp_json_encode([isset($a['error']), $b['error'] ?? null, $c['error'] ?? null]);`);
+  const [errorRota, errorCortada, errorWebp] = JSON.parse(salida);
+  assert.equal(errorRota, false);
+  assert.match(errorCortada ?? '', /GPS/);
+  assert.match(errorWebp ?? '', /GPS/);
+});
+
+test('medios: crédito y licencia se guardan y el crédito llega a la noticia', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\datos_noticia;
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    $noticia = (int) $wpdb->get_var("select p.ID from {$wpdb->posts} p join {$wpdb->postmeta} m on m.post_id = p.ID and m.meta_key = '_thumbnail_id' where p.post_type = 'post' and p.post_status = 'publish' order by p.post_date desc limit 1");
+    $foto = (int) get_post_thumbnail_id($noticia);
+    $guardar = fn (array $campos) => apply_filters('attachment_fields_to_save', ['ID' => $foto, 'post_type' => 'attachment'], $campos);
+    $guardar(['almanzora_credito' => 'EFE / Juan', 'almanzora_licencia' => 'agencia', 'almanzora_licencia_hasta' => '2027-01-31']);
+    $credito = datos_noticia($noticia)['fotoCredito'] ?? null; $licencia = get_post_meta($foto, 'almanzora_licencia', true);
+    $guardar(['almanzora_credito' => 'EFE / Juan', 'almanzora_licencia' => 'robada', 'almanzora_licencia_hasta' => '']);
+    $robada = get_post_meta($foto, 'almanzora_licencia', true);
+    $campos = apply_filters('attachment_fields_to_edit', [], get_post($foto));
+    $tres = isset($campos['almanzora_credito'], $campos['almanzora_licencia'], $campos['almanzora_licencia_hasta']);
+    $wpdb->query('ROLLBACK'); echo wp_json_encode([$credito, $licencia, $robada, $tres]);`);
+  assert.deepEqual(JSON.parse(salida), ['EFE / Juan', 'agencia', '', true]);
+});

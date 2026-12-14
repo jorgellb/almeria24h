@@ -26,6 +26,8 @@ interface DatosAlmanzora {
   entrevistado: string | null;
   relacionadas: number[];
   seo: { titulo: string | null; descripcion: string | null; noindex: boolean };
+  /** El crédito de la foto principal. Falta en un plugin anterior a la fase 3. */
+  fotoCredito?: string | null;
 }
 export interface Post {
   id: number;
@@ -106,6 +108,7 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
     imagenAlt: textoWP(imagen?.alt_text) || null,
     imagenPie: textoWP(imagen?.caption?.rendered) || null,
+    imagenCredito: textoWP(datos?.fotoCredito ?? '') || null,
     // La firma escrita en la noticia manda sobre el autor de PublishPress.
     autor: datos?.firma || autores || null,
     metaTitulo: datos?.seo.titulo || null,

@@ -20,6 +20,7 @@ require_once __DIR__ . '/inc/estadisticas.php';
 require_once __DIR__ . '/inc/estadisticas-panel.php';
 require_once __DIR__ . '/inc/contacto.php';
 require_once __DIR__ . '/inc/asistente.php';
+require_once __DIR__ . '/inc/medios.php';
 if (defined('WP_CLI') && WP_CLI) {
     require_once __DIR__ . '/inc/portal-cli.php';
 }

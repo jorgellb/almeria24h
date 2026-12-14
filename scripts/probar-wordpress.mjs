@@ -36,6 +36,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     almanzora: {
       entradilla: 'Entradilla ACF', firma: 'Firma ACF', entrevistado: null, relacionadas: [13, 9, 99, 1234],
       seo: { titulo: 'Título SEO propio', descripcion: 'Descripción SEO', noindex: true },
+      fotoCredito: 'EFE / Prueba',
     },
   };
   // Solo se sirve al pedirla por id: si sale en la ficha, es que llegó como relacionada.
@@ -176,6 +177,9 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(completaHtml, /<meta name="description" content="Descripción SEO"/);
   assert.match(completaHtml, /<meta name="robots" content="noindex, follow"/);
   assert.match(completaHtml, /Firma ACF/);
+  // El crédito de la foto (Medios → Crédito) sale junto a ella.
+  assert.ok(completaHtml.includes('Foto: EFE / Prueba'), 'falta el crédito de la foto');
+  assert.ok(!articulo.includes('Foto: '), 'sin crédito no se pinta «Foto:»');
   assert.doesNotMatch(completaHtml, /Firma de prueba/);
   // La ficha no pinta la entradilla (repite el primer párrafo); se usa como descripción.
   assert.match(await html('/solo-acf/'), /<meta name="description" content="Entradilla ACF"/);
