@@ -1,6 +1,6 @@
 ---
 import { wordpress } from '../lib/wordpress/cliente';
-import { categoriasWP } from '../lib/wordpress/noticias';
+import { categoriasWP, entradasWP } from '../lib/wordpress/noticias';
 
 export const prerender = false;
 const slug = Astro.params.slug ?? '';
@@ -20,5 +20,13 @@ if (slug === 'feed') return Astro.redirect('/rss.xml', 301);
 // históricas con esos mismos nombres que deben seguir abriendo como noticias.
 const seccion = (await categoriasWP()).find(c => !c.padreId && ((c.visible && c.slug === slug) || c.slugWP === slug));
 if (seccion) return Astro.redirect('/seccion/' + seccion.slug + Astro.url.search, 301);
+
+// Direcciones antiguas «<título>-aa<id>»: manda el número de WordPress. Antes se
+// comprueba que no haya una noticia con esa dirección exacta, para no taparla.
+const antigua = /^(.+)-aa(\d+)$/.exec(slug);
+if (antigua && !(await entradasWP({ slug, limite: 1, sinCuerpo: true })).length) {
+  const [actual] = await entradasWP({ ids: [Number(antigua[2])], limite: 1, sinCuerpo: true });
+  if (actual && actual.slug !== slug) return Astro.redirect('/' + actual.slug + '/' + Astro.url.search, 301);
+}
 return Astro.rewrite('/entrada/' + slug + Astro.url.search);
 ---

@@ -50,6 +50,11 @@ export interface Episodio {
 
 export interface EpisodioCompleto extends Episodio {
   descripcion: string | null;
+  /**
+   * Solo WordPress: la descarga de Seriously Simple Podcasting en el gestor
+   * (`/podcast-download/…`). Pasar por ella es lo que cuenta la escucha.
+   */
+  descarga?: string | null;
 }
 
 interface Fila {
@@ -288,12 +293,14 @@ interface EmisionWP {
   modified_gmt: string;
   ssp_episode_guid?: string;
   meta?: { audio_file?: string; duration?: string; filesize_raw?: string };
+  /** Seriously Simple Podcasting lo deja vacío si `_fields` no incluye `meta`. */
+  download_link?: string;
 }
 
 function episodiosWP() {
   return coleccion<EmisionWP, EpisodioCompleto>('podcast', {
     status: 'publish',
-    _fields: 'id,slug,title,excerpt,status,date_gmt,modified_gmt,meta,ssp_episode_guid',
+    _fields: 'id,slug,title,excerpt,status,date_gmt,modified_gmt,meta,ssp_episode_guid,download_link',
   }, Infinity, (ep) => {
     const ruta = urlHttp(ep.meta?.audio_file);
     if (!esPublico(ep) || !ruta) return null;
@@ -305,6 +312,7 @@ function episodiosWP() {
       bytes: Number(ep.meta?.filesize_raw) || null, duracionS: segundosDe(ep.meta?.duration),
       publicadoEn: fecha, creadoEn: fecha, editadoEn: fechaUTC(ep.modified_gmt) ?? fecha,
       guid: textoWP(ep.ssp_episode_guid) || null,
+      descarga: urlHttp(ep.download_link) ?? null,
     };
   }, 300);
 }

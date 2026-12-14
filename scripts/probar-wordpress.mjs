@@ -66,7 +66,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       { id: 38, name: 'Vera', slug: 'vera', parent: 34, count: 1 },
     ]);
     if (pathname.endsWith('/podcast')) return json([
-      { ...noticia, meta: { audio_file: 'https://example.org/episodio.mp3', duration: '01:03' } },
+      { ...noticia, meta: { audio_file: 'https://example.org/episodio.mp3', duration: '01:03' },
+        download_link: wp + '/podcast-download/8/episodio.mp3' },
       { ...noticia, id: 77, meta: { audio_file: '' } },
     ]);
     if (pathname.endsWith('/posts')) {
@@ -152,7 +153,16 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const podcast = JSON.parse(await html('/api/podcast/recientes.json'));
   assert.equal(podcast.total, 1);
   assert.equal(podcast.episodios[0].duracionS, 63);
-  assert.equal((await pedir(podcast.episodios[0].audio)).headers.get('location'), 'https://example.org/episodio.mp3');
+  // La descarga pasa por el gestor, que la cuenta (Seriously Simple Stats) y entrega el MP3.
+  assert.equal((await pedir(podcast.episodios[0].audio)).headers.get('location'), wp + '/podcast-download/8/episodio.mp3');
+  assert.equal((await pedir('/entrada/titulo-viejo-aa8')).headers.get('location'), '/titulo-viejo-aa8/');
+  assert.equal((await pedir('/titulo-viejo-aa8/')).headers.get('location'), '/ensayo/');
+  assert.equal((await pedir('/nada-aa999/')).status, 404);
+  process.env.SIN_INDEXAR = '1';
+  assert.equal((await pedir('/')).headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal((await pedir('/entrada/ensayo')).headers.get('x-robots-tag'), 'noindex, nofollow');
+  delete process.env.SIN_INDEXAR;
+  assert.equal((await pedir('/')).headers.get('x-robots-tag'), null);
   const anuncios = JSON.parse(await html('/api/ads.json'));
   assert.equal(anuncios.slots[0].media[0].url, 'https://example.org/cartel.jpg');
   assert.match(await html('/rss.xml'), /\/ensayo\//);

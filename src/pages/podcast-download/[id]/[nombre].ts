@@ -38,7 +38,9 @@ export const GET: APIRoute = async ({ params, request }) => {
   */
   const episodio = await obtenerEpisodio(id);
   if (!episodio) return new Response('No encontrado', { status: 404 });
-  if (wordpress && episodio.ruta) return Response.redirect(episodio.ruta, 307);
+  // Con WordPress se manda a la descarga del gestor, que cuenta la escucha y
+  // entrega el MP3; si no la hay, directamente al fichero.
+  if (wordpress && episodio.ruta) return Response.redirect(episodio.descarga ?? episodio.ruta, 307);
 
   const fichero = ficheroDe(episodio);
   if (!fichero) return new Response('No encontrado', { status: 404 });
