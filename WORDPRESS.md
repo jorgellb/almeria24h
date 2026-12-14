@@ -108,7 +108,14 @@ El script hace esto:
 
 1. Copia el plugin y el tema al contenedor.
 2. Comprueba la sintaxis de todo el PHP antes de sustituir nada.
-3. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores y crea o pone al día las tablas de estadísticas.
+3. Si falta Solid Security, lo copia de la copia del Plesk (la 9.0.8 de producción), lo activa y quita el cargador de WP Cerber, que no carga nada.
+4. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores, crea o pone al día las tablas de estadísticas y deja Solid como se cuenta abajo.
+
+**Seguridad.** Se queda Solid Security Pro, el plugin que ya protege producción. WP Cerber no está instalado en ninguna parte, así que no hay nada que elegir entre los dos. En cms:
+
+- el bloqueo por intentos fallidos y la lista de bloqueados están encendidos: 5 intentos en 5 minutos bloquean esa IP durante 15 minutos;
+- el captcha está apagado, porque las claves de hCaptcha de producción son del dominio www y en cms no dejarían entrar a nadie;
+- la IP del visitante sale de `X-Forwarded-For`. Traefik la sustituye por la real salvo si la petición llega desde Cloudflare, así que nadie puede inventársela para esquivar el bloqueo ni para bloquear a la redacción.
 
 Después de importar una base nueva hay que volver a ejecutarlo. El compose del servicio está en `wordpress/cms/compose.yaml` y se aplica por la API de Coolify. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
 
@@ -137,6 +144,7 @@ FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
 - Verifica la radio en directo, la reproducción y descarga de podcasts y los identificadores del feed de suscripción. Conserva el complemento de podcasts y las integraciones de autoría que proporcionan los datos en WordPress.
 - Comprueba en la copia si algún complemento altera el orden de las noticias. Revisa las URL antiguas que no son entradas, como archivos por fecha, autores, paginación y páginas especiales, antes de retirar Elementor.
 - Revisa los anuncios, los textos legales, los datos de contacto y los metadatos de buscadores. La ficha genera sus metadatos desde título, extracto e imagen. El formulario del modo WordPress prepara un correo para que el visitante complete el envío. El antiguo buzón de PostgreSQL se desactiva en este modo, y la analítica va a las tablas del plugin.
+- Con el gestor detrás de Cloudflare: en Solid, `proxy_header` pasa a `HTTP_CF_CONNECTING_IP` (en `configurar.php`), y el captcha vuelve con claves que admitan cms o con Turnstile. Cloudflare corta las peticiones a los 100 s.
 - Conserva el sitio anterior como destino de reversión. Si una comprobación falla, restaura el enrutamiento previo sin sobrescribir las noticias nuevas.
 
 El proyecto incluye el código y una configuración de ejemplo. La instalación del complemento, el cambio de dominios y la retirada de plugins en producción se realizan por separado.

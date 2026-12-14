@@ -81,3 +81,36 @@ if (class_exists('RankMath\Sitemap\Cache')) {
 // Las tablas de estadísticas del plugin. dbDelta solo cambia lo que falte.
 \Almanzora\Astro\crear_tablas_estadisticas();
 almanzora_paso('tablas de estadísticas al día');
+
+// Seguridad (Solid Security Pro). Bloqueo por intentos y lista de bloqueados encendidos.
+// El captcha va apagado en cms: las claves de hCaptcha de producción son del dominio www
+// y aquí dejarían fuera a todo el mundo. Vuelve con Cloudflare (fase 4).
+// La IP sale de X-Forwarded-For: Traefik la pone y solo se fía de la que traen las IP
+// de Cloudflare. Con cms detrás de Cloudflare pasa a HTTP_CF_CONNECTING_IP.
+if (!class_exists('ITSEC_Modules')) {
+    almanzora_paso('AVISO: Solid Security no está cargado');
+} else {
+    foreach (['brute-force', 'ban-users'] as $modulo) {
+        if (ITSEC_Modules::is_active($modulo)) {
+            almanzora_paso("Solid: $modulo ya encendido");
+        } else {
+            ITSEC_Modules::activate($modulo);
+            almanzora_paso("Solid: $modulo encendido");
+        }
+    }
+    if (ITSEC_Modules::is_active('recaptcha')) {
+        ITSEC_Modules::deactivate('recaptcha');
+        almanzora_paso('Solid: captcha apagado');
+    } else {
+        almanzora_paso('Solid: captcha ya apagado');
+    }
+    $ip = ['proxy' => 'manual', 'proxy_header' => 'HTTP_X_FORWARDED_FOR'];
+    foreach ($ip as $ajuste => $valor) {
+        if (ITSEC_Modules::get_setting('global', $ajuste) !== $valor) {
+            ITSEC_Modules::set_setting('global', $ajuste, $valor);
+            almanzora_paso("Solid: $ajuste = $valor");
+        } else {
+            almanzora_paso("Solid: $ajuste ya es $valor");
+        }
+    }
+}

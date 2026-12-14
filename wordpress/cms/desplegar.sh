@@ -27,6 +27,17 @@ for parte in $PARTES; do
   destino=/var/www/html/wp-content/${parte%%:*}
   docker exec "$C" sh -c "rm -rf '$destino.viejo'; if [ -d '$destino' ]; then mv '$destino' '$destino.viejo'; fi; mv '$destino.nuevo' '$destino'; rm -rf '$destino.viejo'"
 done
+# Seguridad: Solid Security Pro, la misma versión que en producción, desde la copia del Plesk.
+# El cargador de WP Cerber no carga nada (el plugin no existe en ninguna parte) y se quita.
+SOLID=/root/migracion-almanzora/httpdocs/wp-content/plugins/ithemes-security-pro
+if ! docker exec "$C" test -d /var/www/html/wp-content/plugins/ithemes-security-pro; then
+  grep -q 'Version: 9.0.8' "$SOLID/ithemes-security-pro.php" || { echo "Solid Security de la copia no es la 9.0.8"; exit 1; }
+  docker cp "$SOLID" "$C:/var/www/html/wp-content/plugins/ithemes-security-pro"
+  docker exec "$C" chown -R 33:33 /var/www/html/wp-content/plugins/ithemes-security-pro
+  echo "Solid Security copiado"
+fi
+docker exec "$C" rm -f /var/www/html/wp-content/mu-plugins/aaa-wp-cerber.php
+/root/migracion-almanzora/wp.sh plugin activate ithemes-security-pro
 /root/migracion-almanzora/wp.sh eval-file - < "$D/cms/configurar.php"
 FIN
 )

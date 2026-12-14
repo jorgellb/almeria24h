@@ -433,3 +433,18 @@ test('informe: se guarda diez minutos, lleva el último título y tiene su índi
     $wpdb->query('ROLLBACK'); echo wp_json_encode([$t, $primera > 0, $segunda, $indice]);`);
   assert.deepEqual(JSON.parse(salida), ['Nuevo', true, 0, true]);
 });
+
+test('seguridad: Solid protege el acceso y bloquea a quien ataca, no al proxy', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    $_SERVER['REMOTE_ADDR'] = '10.0.1.5'; $_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.9';
+    $m = fn ($id) => class_exists('ITSEC_Modules') && ITSEC_Modules::is_active($id);
+    echo wp_json_encode([is_plugin_active('ithemes-security-pro/ithemes-security-pro.php'), $m('brute-force'), $m('ban-users'),
+      $m('recaptcha'), class_exists('ITSEC_Lib') ? ITSEC_Lib::get_ip(false) : null, file_exists(WPMU_PLUGIN_DIR . '/aaa-wp-cerber.php')]);`);
+  assert.deepEqual(JSON.parse(salida), [true, true, true, false, '203.0.113.9', false]);
+});
+
+test('seguridad: la página de acceso no pide un captcha que en cms no funciona', async () => {
+  const r = await pedir('/wp-login.php');
+  assert.equal(r.status, 200);
+  assert.doesNotMatch(r.cuerpo, /hcaptcha|recaptcha|turnstile/i);
+});
