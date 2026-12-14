@@ -675,3 +675,48 @@ test('medios IA: más de 60 peticiones por minuto se frenan', { skip: !SSH }, ()
     echo wp_json_encode([count(array_filter(array_slice($r, 0, 60))), end($r)]);`);
   assert.deepEqual(JSON.parse(salida), [60, false]);
 });
+
+test('páginas: se convierten las especiales y no las secciones', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\bloques_de_elementor; use function Almanzora\\Astro\\convertir_pagina;
+    $b = fn (int $id) => (string) bloques_de_elementor($id);
+    [$cuevas, $antas, $canteros, $indice] = [$b(23127), $b(21714), $b(16598), $b(19476)];
+    echo wp_json_encode([
+      str_contains($cuevas, '<!-- wp:file') && str_contains($cuevas, 'fiestascuevas2026.pdf'),
+      str_contains($antas, 'antas2026.pdf'),
+      str_contains($canteros, '.pdf') && str_contains($canteros, '<!-- wp:embed') && str_contains($canteros, '"providerNameSlug":"youtube"'),
+      str_contains($indice, '[aa_ediciones coleccion="2026"]'),
+      convertir_pagina(2393, false) === 'no-convertible', convertir_pagina(17957, false) === 'no-convertible',
+      convertir_pagina(2085, false) === 'sin-elementor']);`);
+  assert.deepEqual(JSON.parse(salida), [true, true, true, true, true, true, true]);
+});
+
+test('páginas: convertir guarda bloques, aparta a Elementor y no se repite', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\convertir_pagina;
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    // Nada sale a la red: si algo lo intenta (el aviso de Rank Math a IndexNow), queda apuntado.
+    $salidas = []; add_filter('pre_http_request', function ($pre, $args, $url) use (&$salidas) { $salidas[] = $url; return new WP_Error('prueba', 'sin red'); }, 10, 3);
+    $primera = convertir_pagina(23127, true); $segunda = convertir_pagina(23127, true);
+    $contenido = get_post_field('post_content', 23127); $modo = get_post_meta(23127, '_elementor_edit_mode', true);
+    $datos = get_post_meta(23127, '_elementor_data', true) !== '';
+    $lista = rest_do_request(new WP_REST_Request('GET', '/almanzora/v1/paginas'))->get_data();
+    $sale = in_array(23127, array_column(is_array($lista) ? $lista : [], 'id'), true);
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$primera, $segunda, str_contains($contenido, '<!-- wp:file'), $modo === '', $datos, $sale, $salidas]);`);
+  // El último: ninguna petición a la red al guardar.
+  assert.deepEqual(JSON.parse(salida), ['convertida', 'ya', true, true, true, true, []]);
+});
+
+test('páginas: el listado público solo trae páginas de bloques', async () => {
+  const r = await pedir('/wp-json/almanzora/v1/paginas');
+  assert.equal(r.status, 200);
+  const slugs = JSON.parse(r.cuerpo).map((p) => p.slug);
+  assert.ok(slugs.includes('aviso-legal'), 'falta aviso-legal');
+  assert.ok(!slugs.includes('feria-de-vera-2026'), 'sale una página que sigue en Elementor');
+  assert.ok(!slugs.includes('themencode-pdf-viewer'), 'sale una página clásica');
+});
+
+test('cuadernillos: el atajo pinta tarjetas', { skip: !SSH }, () => {
+  const html = wpcli('eval', `echo do_shortcode('[aa_ediciones coleccion="2026"]');`);
+  assert.equal(html.split('class="almanzora-cuadernillo"').length - 1, 10);
+  assert.ok(!/<script|<style/i.test(html), 'lleva scripts o estilos en línea');
+});

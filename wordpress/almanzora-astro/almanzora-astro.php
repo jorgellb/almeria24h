@@ -22,6 +22,8 @@ require_once __DIR__ . '/inc/contacto.php';
 require_once __DIR__ . '/inc/asistente.php';
 require_once __DIR__ . '/inc/medios.php';
 require_once __DIR__ . '/inc/medios-ia.php';
+require_once __DIR__ . '/inc/paginas.php';
 if (defined('WP_CLI') && WP_CLI) {
     require_once __DIR__ . '/inc/portal-cli.php';
+    require_once __DIR__ . '/inc/paginas-cli.php';
 }
