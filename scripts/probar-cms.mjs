@@ -610,3 +610,68 @@ test('medios: crédito y licencia se guardan y el crédito llega a la noticia', 
     $wpdb->query('ROLLBACK'); echo wp_json_encode([$credito, $licencia, $robada, $tres]);`);
   assert.deepEqual(JSON.parse(salida), ['EFE / Juan', 'agencia', '', true]);
 });
+
+/** PHP de prueba: el primer administrador como usuario actual. */
+const COMO_ADMIN = `$admin = get_users(['role' => 'administrator', 'number' => 1, 'orderby' => 'ID'])[0]; wp_set_current_user($admin->ID);`;
+/** PHP de prueba: un falso para wp_remote_*; guarda [url, args] en $visto y contesta $respuesta. */
+const FALSO_HTTP = `$visto = null;
+  add_filter('pre_http_request', function ($pre, $args, $url) use (&$visto, &$respuesta) {
+    $visto = [$url, $args];
+    return ['headers' => [], 'body' => $respuesta, 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+  }, 10, 3);`;
+
+test('medios IA: sin sesión no se pide nada', async () => {
+  const r = await pedir('/wp-json/almanzora/v1/medios/1/alt', { metodo: 'POST' });
+  assert.equal(r.status, 401);
+});
+
+test('medios IA: el texto alternativo se pide al frente con la clave y una foto pequeña', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\frente;
+    global $wpdb; $wpdb->query('START TRANSACTION'); ${COMO_ADMIN}
+    $ruta = get_temp_dir() . 'almanzora-alt-' . wp_generate_password(8, false) . '.jpg';
+    imagejpeg(imagecreatetruecolor(1200, 800), $ruta, 80);
+    $id = wp_insert_attachment(['post_mime_type' => 'image/jpeg', 'post_title' => 'Prueba alt', 'post_status' => 'inherit'], $ruta);
+    $respuesta = '{"alt":"Un pastor con ovejas"}'; ${FALSO_HTTP}
+    $temporales = fn () => count(glob(get_temp_dir() . '*') ?: []); $antes = $temporales();
+    $r = rest_do_request(new WP_REST_Request('POST', "/almanzora/v1/medios/$id/alt"));
+    $sinRestos = $temporales() === $antes;
+    $cuerpo = json_decode((string) ($visto[1]['body'] ?? ''), true); $img = (string) ($cuerpo['imagen'] ?? '');
+    $tam = @getimagesizefromstring((string) base64_decode(substr($img, (int) strpos($img, ',') + 1)));
+    $clave = hash_equals((string) getenv('ALMANZORA_CLAVE'), (string) ($visto[1]['headers']['x-almanzora-clave'] ?? ''));
+    $guardado = get_post_meta($id, '_wp_attachment_image_alt', true);
+    $wpdb->query('ROLLBACK'); @unlink($ruta);
+    echo wp_json_encode([$r->get_status(), $r->get_data()['alt'] ?? null, ($visto[0] ?? '') === frente() . '/api/gestor/alt', $clave,
+      str_starts_with($img, 'data:image/jpeg;base64,'), strlen($img) <= 400000, ($tam[0] ?? 9999) <= 768, $guardado, $sinRestos]);`);
+  // El último: la copia reducida no deja ficheros en la carpeta temporal.
+  assert.deepEqual(JSON.parse(salida), [200, 'Un pastor con ovejas', true, true, true, true, true, 'Un pastor con ovejas', true]);
+});
+
+test('medios IA: transcribir pide la clave, rechaza lo grande y guarda el texto', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\transcribir_audio;
+    foreach (['CLAVE', 'URL', 'MODELO'] as $v) putenv("ALMANZORA_TRANSCRIPCION_$v");
+    global $wpdb; $wpdb->query('START TRANSACTION'); ${COMO_ADMIN}
+    $dir = get_temp_dir(); $azar = wp_generate_password(8, false);
+    $peque = $dir . "almanzora-audio-$azar.mp3"; file_put_contents($peque, str_repeat("\\0", 1024));
+    $grande = $dir . "almanzora-grande-$azar.mp3"; $f = fopen($grande, 'w'); ftruncate($f, 26 * 1048576); fclose($f);
+    $alta = fn (string $ruta) => wp_insert_attachment(['post_mime_type' => 'audio/mpeg', 'post_title' => 'Audio', 'post_status' => 'inherit'], $ruta);
+    $a = $alta($peque); $b = $alta($grande);
+    $respuesta = '{"text":"Hola desde el pleno"}'; ${FALSO_HTTP}
+    $estado = fn ($r) => is_wp_error($r) ? (int) ($r->get_error_data()['status'] ?? 0) : 200;
+    $sin = $estado(transcribir_audio($a));
+    putenv('ALMANZORA_TRANSCRIPCION_CLAVE=prueba');
+    $g = $estado(transcribir_audio($b)); $p = $estado(transcribir_audio($a));
+    $descripcion = get_post_field('post_content', $a);
+    $wpdb->query('ROLLBACK'); @unlink($peque); @unlink($grande); putenv('ALMANZORA_TRANSCRIPCION_CLAVE');
+    echo wp_json_encode([$sin, $g, $p, $descripcion, ($visto[0] ?? '') === 'https://api.groq.com/openai/v1/audio/transcriptions',
+      ($visto[1]['headers']['Authorization'] ?? '') === 'Bearer prueba', str_contains((string) ($visto[1]['body'] ?? ''), 'whisper-large-v3-turbo')]);`);
+  assert.deepEqual(JSON.parse(salida), [503, 413, 200, 'Hola desde el pleno', true, true, true]);
+});
+
+test('medios IA: más de 60 peticiones por minuto se frenan', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\limite_ia;
+    global $wpdb; $wpdb->query('START TRANSACTION'); ${COMO_ADMIN}
+    $r = []; for ($i = 0; $i < 61; $i++) { $r[] = limite_ia($admin->ID); }
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([count(array_filter(array_slice($r, 0, 60))), end($r)]);`);
+  assert.deepEqual(JSON.parse(salida), [60, false]);
+});

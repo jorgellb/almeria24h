@@ -13,6 +13,7 @@ El equipo publica en el WordPress habitual. El lector recibe las plantillas de A
 | Incluir declaraciones, fotos, vídeos o documentos | Añade bloques de audio, imagen, vídeo o enlace a un PDF en el cuerpo. Los archivos siguen en la biblioteca de medios. |
 | Publicar un informativo | Utiliza el tipo **Podcast** actual con un archivo de audio y una fecha de publicación. Los títulos con «Agenda» o «Informativo» se agrupan por programa. |
 | Firmar una foto | En **Medios**, abre la foto y rellena **Crédito** (sale en la noticia como «Foto: …», detrás del pie) y **Licencia**. Con «Agencia» o «Cedida», pon hasta cuándo vale: la columna «Licencia» de la biblioteca avisa cuando caduca. |
+| Describir una foto o transcribir un audio | En la ficha del medio, **Sugerir texto alternativo** escribe una propuesta en «Texto alternativo» y **Transcribir** escribe lo que se oye en «Descripción» (hasta 25 MB; si ya hay descripción, pregunta antes de sustituirla). Las dos lo guardan al momento: revísalo. Cada persona puede pedir 60 por minuto. |
 | Subir fotos del móvil | Se suben tal cual. Al subirlas, el gestor las pone derechas y les quita la ubicación GPS y los datos de la cámara. Si una foto lleva GPS y no se puede limpiar (por ejemplo, porque está dañada), no se sube y el gestor lo dice. |
 | Corregir o programar | Actualiza o programa la entrada en WordPress. Astro utiliza la fecha de publicación y excluye entradas privadas, protegidas, futuras y en borrador. |
 
@@ -82,6 +83,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 - `POST almanzora/v1/estadisticas`, por donde Astro manda las visitas con la clave;
 - `POST almanzora/v1/contacto`, por donde Astro manda los mensajes del formulario con la clave;
 - `GET` y `POST almanzora/v1/asistente`, la caché del asistente de los lectores, también con la clave. La llave lleva una huella del texto: si la redacción corrige una noticia, su explicación y sus traducciones se rehacen. Lo que lleva un año sin escribirse se borra;
+- `POST almanzora/v1/medios/<id>/alt` y `…/transcripcion`, los botones de la biblioteca de medios, para quien puede editar ese medio. El texto alternativo lo escribe Astro (`POST /api/gestor/alt`, con la clave y una copia de la foto a 768 px); la transcripción va a Groq (Whisper) con `ALMANZORA_TRANSCRIPCION_CLAVE`, que se pone a mano en Coolify. Sin esa clave el botón dice «Falta la clave de transcripción»;
 - el cierre de `/wp/v2/users` a quien no tiene sesión.
 
 **El menú «Almanzora» del escritorio** tiene cinco pantallas:

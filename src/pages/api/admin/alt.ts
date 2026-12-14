@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '../../../lib/adminAuth';
 import { consumir, origenDe } from '../../../lib/limitador';
-import { hayClave, preguntarAlModelo, SinClaveError } from '../../../lib/asistente/openrouter';
-import { describirImagen, limpiarAlt } from '../../../lib/medios/altAsistido';
+import { hayClave, SinClaveError } from '../../../lib/asistente/openrouter';
+import { describirFoto, MAXIMO_IMAGEN, SinDescripcionError } from '../../../lib/medios/describirFoto';
 
 export const prerender = false;
 
@@ -29,10 +29,6 @@ export const prerender = false;
   desbocamiento en un minuto.
 */
 const LIMITE = { maximo: 60, ventanaS: 60 };
-
-/* Tope del `data:` que se acepta. Una foto a 768 px en JPEG ronda los 100 KB;
-   con 400 KB cabe de sobra y no se puede colar un vídeo por aquí. */
-const MAXIMO_IMAGEN = 400_000;
 
 const json = (cuerpo: unknown, estado = 200) =>
   new Response(JSON.stringify(cuerpo), {
@@ -73,26 +69,11 @@ export const POST: APIRoute = async (context) => {
     return json({ error: 'La imagen llega demasiado grande; redúcela antes.' }, 413);
   }
 
-  const contexto =
-    typeof cuerpo.contexto === 'string' ? cuerpo.contexto.trim().slice(0, 200) : '';
-
   try {
-    const { sistema, usuario } = describirImagen(contexto || undefined);
-    const bruto = await preguntarAlModelo({
-      sistema,
-      usuario,
-      imagen,
-      /* Una frase no necesita más, y el tope es también un freno de gasto. */
-      maximoTokens: 120,
-      /* Describir lo que se ve no admite creatividad. */
-      temperatura: 0,
-    });
-
-    const alt = limpiarAlt(bruto);
-    if (!alt) return json({ error: 'El modelo no devolvió una descripción.' }, 502);
-
+    const alt = await describirFoto(imagen, typeof cuerpo.contexto === 'string' ? cuerpo.contexto : undefined);
     return json({ alt });
   } catch (error) {
+    if (error instanceof SinDescripcionError) return json({ error: error.message }, 502);
     if (error instanceof SinClaveError) {
       return json({ error: 'El asistente no está configurado.' }, 503);
     }

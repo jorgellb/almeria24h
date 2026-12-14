@@ -232,3 +232,23 @@ test('podcast del día: el de su día en Madrid, con Informativo primero', async
   assert.ok(parametrosPodcast.length > 0, 'no se pidió ningún podcast');
   assert.ok(parametrosPodcast.every((q) => q.has('after') && q.has('before')), 'se pidieron todos los episodios');
 });
+
+test('gestor: texto alternativo solo con la clave', async () => {
+  const pedirAlt = (cuerpo, cabeceras = {}) => enviarJSON('/api/gestor/alt', cuerpo, cabeceras);
+  const foto = 'data:image/jpeg;base64,' + Buffer.from('foto pequeña').toString('base64');
+  const clave = { 'x-almanzora-clave': 'clave-de-prueba' };
+  assert.equal((await pedirAlt({ imagen: foto })).status, 401);
+  assert.equal((await pedirAlt({ imagen: foto }, { 'x-almanzora-clave': 'otra' })).status, 401);
+  assert.equal((await pedirAlt({ imagen: 'https://example.org/a.jpg' }, clave)).status, 400);
+  const antes = modelo.cuerpos.length;
+  modelo.respuesta = '«Foto de un pastor con ovejas.»';
+  try {
+    const r = await pedirAlt({ imagen: foto, contexto: 'Trashumancia en Vélez' }, clave);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { alt: 'Un pastor con ovejas' });
+  } finally {
+    modelo.respuesta = 'Texto explicado.';
+  }
+  const partes = JSON.parse(modelo.cuerpos[antes] ?? '{}').messages?.[1]?.content ?? [];
+  assert.ok(partes.some((p) => p.type === 'image_url' && p.image_url?.url === foto), 'el modelo no recibió la foto');
+});
