@@ -223,7 +223,7 @@ Las tablas propias del plugin (estadísticas, mensajes) se crean al activarlo. L
 | # | Qué | Mi propuesta |
 |---|---|---|
 | D1 | Estadísticas | Las propias en el plugin, sin cookies, desde el día D. Independent Analytics se retira; de su histórico (1,5 GB) se guarda una exportación y no se migra. |
-| D2 | Contacto | Se guarda en WordPress y se avisa por correo a la dirección que diga Jorge. |
+| D2 | Contacto | **Decidido (14-dic):** se guarda en WordPress y se avisa por correo a la cuenta de Gmail del periódico, de momento. La dirección se cambia en los ajustes del plugin, sin tocar código. |
 | D3 | Publicidad | Los 22 huecos completos, con código HTML de redes, rotación, encendido y fechas. |
 | D4 | Asistente de IA de los lectores | Se mantiene, con caché en WordPress. |
 | D5 | Transcripción de audios y texto alternativo con IA | Se mantienen como botones en la biblioteca de medios. |
