@@ -156,3 +156,11 @@ test('cuadernillos y flipbooks', async () => {
   const flipbooks = JSON.parse((await pedir('/wp-json/almanzora/v1/flipbooks')).cuerpo);
   assert.ok(flipbooks.length >= 1 && flipbooks.every(f => f.pdf === null || /\.pdf$/i.test(f.pdf)));
 });
+
+test('cuadernillos y flipbooks con contraseña no salen', { skip: !SSH }, () => {
+  // La contraseña se pone a los resultados en memoria: la base no se toca.
+  const salida = wpcli('eval', `add_filter('posts_results', function ($posts) {
+      foreach ($posts as $p) { $p->post_password = 'x'; } return $posts; });
+    echo wp_json_encode([count(Almanzora\\Astro\\cuadernillos()), count(Almanzora\\Astro\\flipbooks())]);`);
+  assert.deepEqual(JSON.parse(salida), [0, 0]);
+});

@@ -29,6 +29,9 @@ function cuadernillos(): array
     ]);
     $lista = [];
     foreach ($posts as $post) {
+        if (post_password_required($post)) {
+            continue; // Protegido: ni su enlace ni su portada salen en público.
+        }
         $url = url_o_nulo(get_post_meta($post->ID, '_aae_url', true));
         if ($url === null) {
             continue; // Sin destino no hay nada que enlazar.
@@ -52,6 +55,8 @@ function cuadernillos(): array
 function flipbooks(): array
 {
     $posts = get_posts(['post_type' => 'aal_flipbook', 'post_status' => 'publish', 'numberposts' => -1]);
+    // Uno protegido por contraseña no da su PDF en público.
+    $posts = array_filter($posts, fn (\WP_Post $post) => !post_password_required($post));
     return array_map(function (\WP_Post $post) {
         $ajustes = get_post_meta($post->ID, '_aalfb_settings', true);
         $ajustes = is_array($ajustes) ? $ajustes : [];
@@ -62,7 +67,7 @@ function flipbooks(): array
             'pdf' => url_o_nulo($ajustes['pdf_url'] ?? null),
             'enlace' => url_o_nulo($ajustes['share_url'] ?? null),
         ];
-    }, $posts);
+    }, array_values($posts));
 }
 
 add_action('rest_api_init', function () {
