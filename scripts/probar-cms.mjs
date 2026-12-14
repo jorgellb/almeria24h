@@ -110,3 +110,25 @@ test('con sesión de administrador sí se listan', { skip: !SSH }, () => {
   const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
   assert.equal(wpcli(`--user=${admin}`, 'eval', 'echo rest_do_request("/wp/v2/users")->get_status();').trim(), '200');
 });
+
+test('una noticia con contraseña no enseña su entradilla', { skip: !SSH }, () => {
+  // La contraseña se pone solo en memoria: la base no se toca.
+  const salida = wpcli('eval', `global $wpdb;
+    $id = (int) $wpdb->get_var("select m.post_id from {$wpdb->postmeta} m join {$wpdb->posts} p on p.ID = m.post_id where p.post_type = 'post' and p.post_status = 'publish' and m.meta_key = 'entradilla_noticia' and m.meta_value != '' limit 1");
+    $abierta = get_post($id); $cerrada = clone $abierta; $cerrada->post_password = 'x';
+    echo wp_json_encode([Almanzora\\Astro\\datos_publicos($abierta), Almanzora\\Astro\\datos_publicos($cerrada)]);`);
+  const [abierta, cerrada] = JSON.parse(salida);
+  assert.ok(abierta.entradilla);
+  assert.equal(cerrada.entradilla, null);
+  assert.equal(cerrada.entrevistado, null);
+  assert.equal(cerrada.seo.descripcion, null);
+});
+
+test('ni el oEmbed ni los mapas del sitio dejan ver los nombres de usuario', async () => {
+  const [p] = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=1&_fields=link')).cuerpo);
+  const oembed = JSON.parse((await pedir('/wp-json/oembed/1.0/embed?url=' + encodeURIComponent(p.link))).cuerpo);
+  assert.ok(oembed.title, 'el oEmbed sigue funcionando');
+  assert.doesNotMatch(JSON.stringify(oembed), /\/author\//);
+  const mapa = await pedir('/author-sitemap.xml');
+  assert.ok(mapa.status !== 200 || !mapa.cuerpo.includes('/author/'), 'el mapa de autores no lista autores');
+});

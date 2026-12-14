@@ -60,10 +60,29 @@ function datos_noticia(int $id): array
     ];
 }
 
+/**
+ * Lo que se publica en la API. Con una noticia protegida por contraseña se
+ * hace como WordPress con el contenido: los textos no salen hasta que se da
+ * la contraseña.
+ */
+function datos_publicos(\WP_Post $post): array
+{
+    $datos = datos_noticia($post->ID);
+    if (post_password_required($post)) {
+        $datos['entradilla'] = null;
+        $datos['entrevistado'] = null;
+        $datos['seo']['descripcion'] = null;
+    }
+    return $datos;
+}
+
 add_action('rest_api_init', function () {
     $texto = ['type' => ['string', 'null']];
     register_rest_field('post', 'almanzora', [
-        'get_callback' => fn (array $post) => datos_noticia((int) $post['id']),
+        'get_callback' => function (array $datos) {
+            $post = get_post((int) $datos['id']);
+            return $post ? datos_publicos($post) : null;
+        },
         'schema' => [
             'description' => 'Datos de la noticia para la web pública (ACF y Rank Math).',
             'type' => 'object',

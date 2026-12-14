@@ -60,3 +60,20 @@ if (!$snippet) {
 } else {
     almanzora_paso('snippet 11 ya desactivado');
 }
+
+// El mapa de autores de Rank Math lista la dirección de cada autor, que lleva su
+// nombre de usuario. La web pública (Astro) tiene sus propios mapas del sitio.
+$mapas = get_option('rank-math-options-sitemap');
+if (!is_array($mapas)) {
+    almanzora_paso('AVISO: Rank Math no tiene ajustes de mapas del sitio');
+} elseif (($mapas['authors_sitemap'] ?? 'on') !== 'off') {
+    $mapas['authors_sitemap'] = 'off';
+    update_option('rank-math-options-sitemap', $mapas);
+    almanzora_paso('mapa de autores de Rank Math apagado');
+} else {
+    almanzora_paso('mapa de autores ya apagado');
+}
+// Rank Math guarda cada mapa ya generado: se borra el de autores para que no se siga sirviendo.
+if (class_exists('RankMath\Sitemap\Cache')) {
+    \RankMath\Sitemap\Cache::invalidate_storage('author');
+}

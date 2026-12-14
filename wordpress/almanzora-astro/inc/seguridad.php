@@ -38,3 +38,9 @@ add_filter('rest_prepare_post', function ($respuesta) {
     }
     return $respuesta;
 }, 20);
+
+// El oEmbed enlaza al archivo del autor, cuya dirección lleva su nombre de usuario.
+add_filter('oembed_response_data', function (array $datos): array {
+    unset($datos['author_url']);
+    return $datos;
+});
