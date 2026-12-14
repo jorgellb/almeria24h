@@ -13,6 +13,7 @@ require_once __DIR__ . '/inc/noticia.php';
 require_once __DIR__ . '/inc/seguridad.php';
 require_once __DIR__ . '/inc/menu.php';
 require_once __DIR__ . '/inc/ediciones.php';
+require_once __DIR__ . '/inc/vista-previa.php';
 
 const ESTILOS = [
     'clasico' => 'Clásico', 'cartel' => 'Cartel', 'mosaico' => 'Mosaico',

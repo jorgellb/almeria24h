@@ -166,3 +166,31 @@ test('cuadernillos y flipbooks con contraseña no salen', { skip: !SSH }, () => 
     echo wp_json_encode([count(Almanzora\\Astro\\cuadernillos()), count(Almanzora\\Astro\\flipbooks())]);`);
   assert.deepEqual(JSON.parse(salida), [0, 0]);
 });
+
+test('la vista previa exige firma válida', async () => {
+  const caduca = Math.floor(Date.now() / 1000) + 600;
+  assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/1?u=1&exp=${caduca}&firma=${'0'.repeat(64)}`)).status, 403);
+});
+
+test('vista previa firmada', { skip: !SSH }, async () => {
+  const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
+  const id = wpcli('post', 'list', '--post_type=post', '--field=ID', '--posts_per_page=1').trim();
+  const enlace = new URL(wpcli(`--user=${admin}`, 'eval', `echo get_preview_post_link(${id});`).trim());
+  assert.equal(enlace.origin + enlace.pathname, FRENTE + '/vista-previa/');
+  const q = enlace.searchParams;
+  const ok = await pedir(`/wp-json/almanzora/v1/vista-previa/${id}?u=${q.get('u')}&exp=${q.get('exp')}&firma=${q.get('firma')}`);
+  assert.equal(ok.status, 200);
+  const datos = JSON.parse(ok.cuerpo);
+  assert.equal(datos.id, Number(id));
+  assert.ok(datos.almanzora, 'lleva el campo almanzora');
+  // Los autores, como en la API pública: solo el nombre que se muestra.
+  for (const a of datos.authors ?? []) assert.deepEqual(Object.keys(a), ['display_name']);
+  assert.match(ok.headers['cache-control'], /no-store/);
+  const caducada = Math.floor(Date.now() / 1000) - 10;
+  const firmaVieja = wpcli('eval', `echo \\Almanzora\\Astro\\firma_vista_previa(${id}, ${admin}, ${caducada});`).trim();
+  assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/${id}?u=${admin}&exp=${caducada}&firma=${firmaVieja}`)).status, 403);
+  assert.equal(wpcli('eval', `putenv('ALMANZORA_CLAVE='); var_export(\\Almanzora\\Astro\\enlace_vista_previa(${id}, ${admin}));`).trim(), 'NULL');
+  const sinPermiso = Math.floor(Date.now() / 1000) + 600;
+  const firmaAjena = wpcli('eval', `echo \\Almanzora\\Astro\\firma_vista_previa(${id}, 999999, ${sinPermiso});`).trim();
+  assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/${id}?u=999999&exp=${sinPermiso}&firma=${firmaAjena}`)).status, 403);
+});

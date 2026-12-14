@@ -1,5 +1,5 @@
 import { wordpress } from '../wordpress/cliente';
-import { entradasWP, relacionadasWP } from '../wordpress/noticias';
+import { entradasWP, relacionadasWP, vistaPreviaWP } from '../wordpress/noticias';
 import { getPool } from '../db';
 import { sanitizeBody, toPlainText } from './sanitize';
 import { uniqueSlug } from './slug';
@@ -158,6 +158,15 @@ export async function obtenerEntradaPorSlug(slug: string): Promise<Entrada | nul
     [slug]
   );
   return rows[0] ? aEntrada(rows[0]) : null;
+}
+
+/** Vista previa de un borrador del gestor (solo WordPress), con sus relacionadas. */
+export async function obtenerVistaPrevia(q: URLSearchParams): Promise<Entrada | null> {
+  if (!wordpress) return null;
+  const entrada = await vistaPreviaWP(q);
+  if (!entrada) return null;
+  const relacionadas = await relacionadasWP(entrada.relacionadasIds ?? []).catch(() => []);
+  return { ...entrada, relacionadas };
 }
 
 export async function obtenerEntrada(id: number): Promise<Entrada | null> {

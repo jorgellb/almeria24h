@@ -4,7 +4,8 @@ import { categoriasWP, entradasWP } from '../lib/wordpress/noticias';
 
 export const prerender = false;
 const slug = Astro.params.slug ?? '';
-if (!wordpress || !/^[a-z0-9_%\-]+$/i.test(slug)) return Astro.rewrite('/404');
+// Lo que empieza por «__» es interno (p. ej. /entrada/__vista-previa): nunca por URL.
+if (!wordpress || !/^[a-z0-9_%\-]+$/i.test(slug) || slug.startsWith('__')) return Astro.rewrite('/404');
 
 const legales = new Map([
   ['aviso-legal', 'aviso-legal'],

@@ -9,7 +9,7 @@ import { EscucharEntrada } from '../../components/EscucharEntrada';
 import { ModoServicio } from '../../components/ModoServicio';
 import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
 import { ensureCmsSchema } from '../../lib/cms/schema';
-import { obtenerEntradaPorSlug, listarEntradas } from '../../lib/cms/entradas';
+import { obtenerEntradaPorSlug, obtenerVistaPrevia, listarEntradas } from '../../lib/cms/entradas';
 import { listarCategorias } from '../../lib/cms/categorias';
 import { rutaDeEntrada } from '../../lib/cms/aArticulo';
 import { wordpress } from '../../lib/wordpress/cliente';
@@ -29,7 +29,17 @@ export const prerender = false;
 const { slug } = Astro.params;
 
 await ensureCmsSchema();
-const entrada = await obtenerEntradaPorSlug(String(slug));
+/*
+  La vista previa del gestor llega aquí desde /vista-previa/ (rewrite) con el
+  enlace firmado en la consulta. Es un borrador: no se exige que esté publicado,
+  no se indexa y no se guarda en ninguna caché.
+*/
+const esVistaPrevia = wordpress !== '' && slug === '__vista-previa';
+const leida = esVistaPrevia
+  ? await obtenerVistaPrevia(Astro.url.searchParams)
+  : await obtenerEntradaPorSlug(String(slug));
+const entrada = leida && esVistaPrevia ? { ...leida, noindex: true } : leida;
+if (esVistaPrevia) Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 // Un borrador no debe ser accesible por URL aunque se conozca el slug.
 /*
@@ -43,7 +53,7 @@ const entrada = await obtenerEntradaPorSlug(String(slug));
 const yaTocaba =
   !entrada?.publicadaEn || new Date(entrada.publicadaEn).getTime() <= Date.now();
 
-if (!entrada || entrada.estado !== 'publicada' || !yaTocaba) {
+if (!entrada || (!esVistaPrevia && (entrada.estado !== 'publicada' || !yaTocaba))) {
   return new Response(null, { status: 404, statusText: 'Entrada no encontrada' });
 }
 
@@ -147,10 +157,12 @@ const jsonLd = {
 
 // Las páginas de servidor no las cachea el CDN por defecto: 60 segundos evitan
 // que cada visita golpee la base, y un cambio se ve casi al momento.
-Astro.response.headers.set(
-  'Cache-Control',
-  'public, max-age=0, s-maxage=60, stale-while-revalidate=600'
-);
+if (!esVistaPrevia) {
+  Astro.response.headers.set(
+    'Cache-Control',
+    'public, max-age=0, s-maxage=60, stale-while-revalidate=600'
+  );
+}
 ---
 
 <Layout
@@ -158,9 +170,11 @@ Astro.response.headers.set(
   title={entrada.metaTitulo ?? `${entrada.titulo} | Actualidad Almanzora`}
   description={descripcion}
   image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
-  canonicalOverride={wordpress
-    ? new URL(rutaDeEntrada(entrada.slug), Astro.site ?? Astro.url).href
-    : entrada.canonical ?? undefined}
+  canonicalOverride={esVistaPrevia
+    ? undefined /* un borrador puede no tener slug todavía, y no se indexa */
+    : wordpress
+      ? new URL(rutaDeEntrada(entrada.slug), Astro.site ?? Astro.url).href
+      : entrada.canonical ?? undefined}
 >
   <Fragment slot="head">
     {entrada.noindex && <meta name="robots" content="noindex, follow" />}

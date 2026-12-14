@@ -2,7 +2,7 @@ import { decodeHTML } from 'entities';
 import { CATEGORIAS, PRIORIDAD_CATEGORIAS, WORDPRESS_A_SLUG, normalizarNombre } from '../../data/categorias';
 import { sanitizeBody, toPlainText } from '../cms/sanitize';
 import type { Categoria, Entrada, Relacionada } from '../cms/types';
-import { coleccion, esPublico, fechaUTC, urlHttp } from './cliente';
+import { coleccion, esPublico, fechaUTC, leerWP, urlHttp } from './cliente';
 
 interface Termino {
   id: number;
@@ -120,12 +120,17 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
   };
 }
 
-export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
+/** Orden en que se listan las categorías de una noticia: la más importante primero. */
+async function prioridadDeCategorias(): Promise<Map<number, number>> {
   const categorias = await categoriasWP();
-  const prioridad = new Map(categorias.map((c) => {
+  return new Map(categorias.map((c) => {
     const orden = PRIORIDAD_CATEGORIAS.indexOf(c.slug);
     return [c.id, orden < 0 ? PRIORIDAD_CATEGORIAS.length : orden];
   }));
+}
+
+export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
+  const prioridad = await prioridadDeCategorias();
   const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,authors,almanzora,_links,_embedded';
   const params: Record<string, string | number> = {
     status: 'publish',
@@ -152,6 +157,29 @@ export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
     if (!esPublico(p) || !p.slug || (opciones.slug && p.slug !== opciones.slug)) return null;
     return aEntrada(p, prioridad, !!opciones.sinCuerpo);
   });
+}
+
+/**
+ * Un borrador para la vista previa, con el enlace firmado que dio el gestor.
+ * Sin caché y sin exigir que esté publicado: la firma es el permiso, y la
+ * comprueba WordPress. Cualquier fallo es `null` (la página da 404).
+ */
+export async function vistaPreviaWP(q: URLSearchParams): Promise<Entrada | null> {
+  const id = q.get('id') ?? '';
+  const u = q.get('u') ?? '';
+  const exp = q.get('exp') ?? '';
+  const firma = q.get('firma') ?? '';
+  if (![id, u, exp].every((v) => /^\d{1,12}$/.test(v)) || !/^[a-f0-9]{64}$/.test(firma)) return null;
+  try {
+    const [{ datos }, prioridad] = await Promise.all([
+      leerWP<Post>('almanzora/v1/vista-previa/' + id, { u, exp, firma }),
+      prioridadDeCategorias(),
+    ]);
+    return datos?.id ? aEntrada(datos, prioridad, false) : null;
+  } catch (error) {
+    console.warn('[vista previa]', (error as Error).message);
+    return null;
+  }
 }
 
 /** Las relacionadas elegidas en el gestor: solo las publicadas y en el orden elegido. */

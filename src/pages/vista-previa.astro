@@ -1,0 +1,12 @@
+---
+import { wordpress } from '../lib/wordpress/cliente';
+
+/*
+  Destino del botón «Vista previa» del gestor (plugin almanzora-astro,
+  inc/vista-previa.php). Pinta el borrador con la ficha de noticia de siempre;
+  la firma del enlace la comprueba WordPress.
+*/
+export const prerender = false;
+if (!wordpress) return Astro.rewrite('/404');
+return Astro.rewrite('/entrada/__vista-previa' + Astro.url.search);
+---

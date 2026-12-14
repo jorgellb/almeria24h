@@ -51,6 +51,10 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       videos: [{ titulo: 'Vídeo de ensayo', url: 'https://youtu.be/pruebaLocal' }],
       anuncios: { 'izq-1': { anunciante: 'Campaña', medios: ['https://example.org/cartel.jpg'] } },
     });
+    if (pathname === '/wp-json/almanzora/v1/vista-previa/11') {
+      if (q.get('firma') !== 'a'.repeat(64)) return res.writeHead(403).end('{}');
+      return json({ ...noticia, id: 11, slug: '', status: 'draft', title: { rendered: 'Borrador en preparación' } });
+    }
     if (pathname === '/wp-json/almanzora/v1/menu') {
       if (menuRoto) return res.writeHead(500).end('{}');
       return json({ elementos: [
@@ -158,6 +162,15 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal((await pedir('/entrada/titulo-viejo-aa8')).headers.get('location'), '/titulo-viejo-aa8/');
   assert.equal((await pedir('/titulo-viejo-aa8/')).headers.get('location'), '/ensayo/');
   assert.equal((await pedir('/nada-aa999/')).status, 404);
+  const previa = await pedir('/vista-previa/?id=11&u=3&exp=9999999999&firma=' + 'a'.repeat(64));
+  assert.equal(previa.status, 200);
+  assert.match(previa.headers.get('cache-control'), /no-store/);
+  const cuerpoPrevia = await previa.text();
+  assert.match(cuerpoPrevia, /Borrador en preparación/);
+  assert.match(cuerpoPrevia, /<meta name="robots" content="noindex/);
+  assert.equal((await pedir('/vista-previa/?id=11&u=3&exp=9999999999&firma=' + 'b'.repeat(64))).status, 404);
+  assert.equal((await pedir('/__vista-previa/')).status, 404);
+  assert.equal((await pedir('/__vista-previa/?id=11&u=3&exp=9999999999&firma=' + 'a'.repeat(64))).status, 404);
   process.env.SIN_INDEXAR = '1';
   assert.equal((await pedir('/')).headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.equal((await pedir('/entrada/ensayo')).headers.get('x-robots-tag'), 'noindex, nofollow');
