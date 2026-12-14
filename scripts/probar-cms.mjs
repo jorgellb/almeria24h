@@ -318,3 +318,49 @@ test('lo de Postgres sale en la forma del portal', { skip: !SSH }, () => {
   const urls = Object.values(p.anuncios).flatMap(a => a.medios.map(m => m.url));
   assert.ok(urls.length === 19 && urls.every(u => u.startsWith('https://cms.actualidadalmanzora.es/wp-content/uploads/')));
 });
+
+test('estadísticas: sin clave no se escribe', async () => {
+  for (const cabeceras of [{}, { 'x-almanzora-clave': 'mala' }]) {
+    const r = await pedir('/wp-json/almanzora/v1/estadisticas', { metodo: 'POST', cabeceras });
+    assert.equal(r.status, 401);
+  }
+});
+
+test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
+    $h = str_repeat('a', 64); $ahora = time();
+    $r = new WP_REST_Request('POST', '/almanzora/v1/estadisticas');
+    $r->set_header('X-Almanzora-Clave', getenv('ALMANZORA_CLAVE')); $r->set_header('Content-Type', 'application/json');
+    $r->set_body(wp_json_encode(['sucesos' => [
+      ['t' => 'vista', 'sesion' => 'prueba-1', 'ruta' => '/ensayo/', 'huella' => $h, 'titulo' => 'T', 'referenteTipo' => 'Buscador'],
+      ['t' => 'vista', 'sesion' => '', 'ruta' => '/x/', 'huella' => $h],
+      ['t' => 'vista', 'sesion' => 'prueba-2', 'ruta' => '/y/', 'huella' => 'corta'],
+      ['t' => 'salida', 'sesion' => 'prueba-1', 'ruta' => '/ensayo/', 'segundos' => -5, 'profundidad' => 'mucho'],
+      ['t' => 'salida', 'sesion' => 'prueba-1', 'ruta' => '/ensayo/', 'segundos' => 4000, 'profundidad' => 250],
+      ['t' => 'anuncios', 'a' => [['slot' => 'izq-1', 'anunciante' => 'M', 'impresiones' => 99, 'clics' => 1], ['slot' => 'falso-9', 'impresiones' => 1]]],
+      ['t' => 'anuncios', 'a' => 'no'], ['t' => 'otro'],
+    ]]));
+    $res = rest_do_request($r); $p = $wpdb->prefix;
+    $v = $wpdb->get_row("select segundos, profundidad, visitante from {$p}almanzora_visitas where sesion_id = 'prueba-1'", ARRAY_A);
+    $a = $wpdb->get_row("select impresiones, clics from {$p}almanzora_anuncios where hueco = 'izq-1' and fecha = '" . \\Almanzora\\Astro\\fecha_local($ahora) . "'", ARRAY_A);
+    $falso = (int) $wpdb->get_var("select count(*) from {$p}almanzora_anuncios where hueco = 'falso-9'");
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$res->get_status(), $res->get_data(), $v, $a, $falso]);`);
+  const [status, datos, visita, anuncio, falso] = JSON.parse(salida);
+  assert.equal(status, 200);
+  assert.deepEqual(datos, { guardados: 4, descartados: 4 });
+  assert.equal(Number(visita.segundos), 1800);
+  assert.equal(Number(visita.profundidad), 100);
+  assert.match(visita.visitante, /^[a-f0-9]{32}$/);
+  assert.deepEqual([Number(anuncio.impresiones), Number(anuncio.clics)], [20, 1]);
+  assert.equal(falso, 0);
+});
+
+test('estadísticas: medianoche de Madrid y sal diaria', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{fecha_local, sal_del_dia};
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    $noche = gmmktime(23, 30, 0, 12, 31, 2026);
+    $r = [fecha_local($noche), sal_del_dia('2027-01-01') === sal_del_dia('2027-01-01'), sal_del_dia('2027-01-01') !== sal_del_dia('2027-01-02')];
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($r);`);
+  assert.deepEqual(JSON.parse(salida), ['2027-01-01', true, true]);
+});

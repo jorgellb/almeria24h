@@ -77,3 +77,7 @@ if (!is_array($mapas)) {
 if (class_exists('RankMath\Sitemap\Cache')) {
     \RankMath\Sitemap\Cache::invalidate_storage('author');
 }
+
+// Las tablas de estadísticas del plugin. dbDelta solo cambia lo que falte.
+\Almanzora\Astro\crear_tablas_estadisticas();
+almanzora_paso('tablas de estadísticas al día');
