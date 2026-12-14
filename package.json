@@ -12,6 +12,7 @@
     "start": "node ./servidor.mjs",
     "preview": "astro preview",
     "test:wordpress": "node --test scripts/probar-wordpress.mjs",
+    "test:cms": "node --test scripts/probar-cms.mjs",
     "astro": "astro",
     "check": "astro check"
   },

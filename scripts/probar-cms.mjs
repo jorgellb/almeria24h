@@ -1,0 +1,77 @@
+/**
+ * Pruebas de integración contra el gestor (WordPress en cms.actualidadalmanzora.es).
+ *
+ * Solo leen: nunca publican, editan ni borran contenido.
+ *
+ *   CMS_URL  dirección del gestor (por defecto https://cms.actualidadalmanzora.es)
+ *   CMS_IP   fuerza la IP del gestor, para cuando el DNS de este equipo va retrasado
+ *   CMS_SSH  servidor por SSH donde está wp.sh; sin él se saltan las pruebas con wp-cli
+ *   FRENTE   web de Astro a la que redirige la parte pública del gestor
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { request } from 'node:https';
+import test from 'node:test';
+
+const CMS = (process.env.CMS_URL ?? 'https://cms.actualidadalmanzora.es').replace(/\/+$/, '');
+const FRENTE = (process.env.FRENTE ?? 'https://almerianoticias24h.es').replace(/\/+$/, '');
+const IP = process.env.CMS_IP;
+const SSH = process.env.CMS_SSH;
+
+/** Una petición sin seguir redirecciones. */
+function pedir(ruta, { metodo = 'GET', cabeceras = {} } = {}) {
+  const url = new URL(ruta, CMS + '/');
+  return new Promise((resolver, rechazar) => {
+    const peticion = request(url, {
+      method: metodo,
+      headers: { 'user-agent': 'probar-cms', ...cabeceras },
+      timeout: 30_000,
+      lookup: IP ? (_host, opciones, listo) => (opciones?.all
+        ? listo(null, [{ address: IP, family: 4 }])
+        : listo(null, IP, 4)) : undefined,
+    }, (respuesta) => {
+      let cuerpo = '';
+      respuesta.setEncoding('utf8');
+      respuesta.on('data', (trozo) => { cuerpo += trozo; });
+      respuesta.on('end', () => resolver({ status: respuesta.statusCode, headers: respuesta.headers, cuerpo }));
+    });
+    peticion.on('timeout', () => peticion.destroy(new Error('Sin respuesta de ' + url)));
+    peticion.on('error', rechazar);
+    peticion.end();
+  });
+}
+
+/** wp-cli en el servidor. Cada argumento va entre comillas simples para el shell remoto. */
+function wpcli(...args) {
+  const citar = (a) => "'" + String(a).replace(/'/g, "'\\''") + "'";
+  return execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.sh', ...args.map(citar)], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000,
+  });
+}
+
+test('la parte pública de cms redirige al frente', async () => {
+  const [ultima] = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=1&_fields=slug')).cuerpo);
+  for (const [ruta, destino] of [['/', FRENTE + '/'], [`/${ultima.slug}/?a=1`, `${FRENTE}/${ultima.slug}/?a=1`],
+      ['/feed/podcast/', FRENTE + '/feed/podcast/']]) {
+    const r = await pedir(ruta);
+    assert.equal(r.status, 301, ruta);
+    assert.equal(r.headers.location, destino, ruta);
+  }
+});
+
+test('el escritorio, la API, los medios y las descargas no se redirigen', async () => {
+  assert.equal((await pedir('/wp-login.php')).status, 200);
+  assert.equal((await pedir('/wp-json/')).status, 200);
+  assert.equal((await pedir('/wp-includes/images/blank.gif')).status, 200);
+  const [ep] = JSON.parse((await pedir('/wp-json/wp/v2/podcast?per_page=1&_fields=id,meta,download_link')).cuerpo);
+  const r = await pedir(new URL(ep.download_link).pathname);
+  assert.notEqual(r.status, 301);
+  assert.ok(!(r.headers.location ?? '').startsWith(FRENTE));
+});
+
+test('destino_redireccion', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `echo wp_json_encode([almanzora_destino_redireccion('', '/x/'),
+    almanzora_destino_redireccion('https://f.example', '/podcast-download/1/a.mp3'),
+    almanzora_destino_redireccion('https://f.example', '/a/?b=1')]);`);
+  assert.deepEqual(JSON.parse(salida), [null, null, 'https://f.example/a/?b=1']);
+});

@@ -1,0 +1,55 @@
+# WordPress de trabajo de Actualidad Almanzora (copia de producción del Plesk, 14-dic-2026).
+# Mismas versiones que el original: PHP 8.5 y MariaDB 12.3.
+# Servicio de Coolify v23z2qomfrwqlvvjvqm5nja0. Se aplica por la API (ver WORDPRESS.md).
+services:
+  wordpress:
+    image: wordpress:php8.5-apache
+    environment:
+      - SERVICE_URL_WORDPRESS_80
+      - WORDPRESS_DB_HOST=mariadb
+      - WORDPRESS_DB_NAME=aa_zora
+      - WORDPRESS_DB_USER=$SERVICE_USER_WORDPRESS
+      - WORDPRESS_DB_PASSWORD=$SERVICE_PASSWORD_WORDPRESS
+      - WORDPRESS_TABLE_PREFIX=TCJR0_
+      # Web pública (Astro): destino de las redirecciones del tema y de la vista previa.
+      - ALMANZORA_FRENTE=https://almerianoticias24h.es
+      # Clave compartida con Astro (firmas de vista previa y, más adelante, escritura).
+      - ALMANZORA_CLAVE=$SERVICE_PASSWORD_64_ALMANZORA
+    volumes:
+      - wordpress-files:/var/www/html
+      - type: bind
+        source: ./php/zz-almanzora.ini
+        target: /usr/local/etc/php/conf.d/zz-almanzora.ini
+        content: |
+          ; Como el Plesk de producción: MP3 de hasta 300 MB.
+          upload_max_filesize = 300M
+          post_max_size = 300M
+          memory_limit = 512M
+          max_execution_time = 300
+          expose_php = Off
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    healthcheck:
+      # Un archivo estático: no arranca WordPress en cada comprobación.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/wp-includes/images/blank.gif"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+  mariadb:
+    image: mariadb:12.3
+    environment:
+      - MARIADB_ROOT_PASSWORD=$SERVICE_PASSWORD_ROOT
+      - MARIADB_DATABASE=aa_zora
+      - MARIADB_USER=$SERVICE_USER_WORDPRESS
+      - MARIADB_PASSWORD=$SERVICE_PASSWORD_WORDPRESS
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  wordpress-files:
+  mariadb-data:
