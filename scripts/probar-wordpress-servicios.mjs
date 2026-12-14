@@ -32,14 +32,27 @@ function leerCuerpo(req) {
   });
 }
 
+/** Una noticia publicada tal como la sirve la API de WordPress. */
+const noticia = (slug, texto, extra = {}) => ({
+  id: 8, slug, status: 'publish', categories: [], date_gmt: '2025-01-05T12:00:00', modified_gmt: '2025-01-05T12:00:00',
+  title: { rendered: 'Mar y sol en Mojácar' }, excerpt: { rendered: '<p>Entradilla de ensayo.</p>' },
+  content: { rendered: `<p>${texto}</p>` }, authors: [{ display_name: 'Firma de prueba' }], ...extra,
+});
+
 /** Lo que el gestor falso recibe y cómo se comporta en cada prueba. */
-const gestor = { contactos: [], contacto: 'bien' };
+const gestor = {
+  contactos: [], contacto: 'bien',
+  cache: new Map(), guardadas: [], clavesAsistente: [], cacheRota: false,
+  textoEnsayo: 'Texto original de la redacción.',
+};
+/** El modelo falso: cuenta las llamadas y contesta siempre lo mismo. */
+const modelo = { llamadas: 0, respuesta: 'Texto explicado.', cuerpos: [] };
 const errores = [];
 let origen;
 
 before(async () => {
   const wp = await local(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    const { pathname, searchParams: q } = new URL(req.url, 'http://localhost');
     res.setHeader('content-type', 'application/json');
     const json = (valor, estado = 200) => { res.writeHead(estado); res.end(JSON.stringify(valor)); };
     if (pathname === '/wp-json/almanzora/v1/contacto' && req.method === 'POST') {
@@ -49,13 +62,39 @@ before(async () => {
       if (gestor.contacto === 'lento') return; // no contesta nunca
       return json({ id: 41 }, 201);
     }
+    if (pathname === '/wp-json/almanzora/v1/asistente') {
+      gestor.clavesAsistente.push(req.headers['x-almanzora-clave']);
+      if (req.method === 'POST') {
+        const { llave, texto } = JSON.parse(await leerCuerpo(req));
+        gestor.cache.set(llave, texto);
+        gestor.guardadas.push(llave);
+        return json({ guardado: true });
+      }
+      if (gestor.cacheRota) return json({ code: 'roto' }, 500);
+      const texto = gestor.cache.get(q.get('llave'));
+      return texto ? json({ texto }) : json({ code: 'no' }, 404);
+    }
+    if (pathname === '/wp-json/wp/v2/categories') return json([]);
+    if (pathname === '/wp-json/wp/v2/posts') {
+      if (q.get('slug') === 'ensayo') return json([noticia('ensayo', gestor.textoEnsayo)]);
+      return json([]);
+    }
     if (pathname === '/wp-json/almanzora/v1/portal') {
       return json({ ajustes: { contactoEmail: 'redaccion@example.org' }, videos: [], anuncios: {} });
     }
     res.writeHead(404).end();
   });
 
+  const openrouter = await local(async (req, res) => {
+    modelo.cuerpos.push(await leerCuerpo(req));
+    modelo.llamadas += 1;
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ choices: [{ message: { content: modelo.respuesta } }] }));
+  });
+
   process.env.WORDPRESS_URL = wp;
+  process.env.OPENROUTER_API_KEY = 'prueba';
+  process.env.OPENROUTER_URL = openrouter + '/v1/chat/completions';
   process.env.WORDPRESS_PORTAL = '1';
   process.env.ALMANZORA_CLAVE = 'clave-de-prueba';
   process.env.ASTRO_NODE_AUTOSTART = 'disabled';
@@ -70,6 +109,10 @@ before(async () => {
 });
 
 const pedir = (ruta, opciones = {}) => fetch(origen + ruta, { redirect: 'manual', ...opciones });
+const esperarA = async (condicion, ms = 5000) => {
+  const hasta = Date.now() + ms;
+  while (!condicion() && Date.now() < hasta) await new Promise((r) => setTimeout(r, 50));
+};
 const enviarJSON = (ruta, cuerpo, cabeceras = {}) => pedir(ruta, {
   method: 'POST',
   headers: { origin: origen, 'content-type': 'application/json', ...cabeceras },
@@ -118,4 +161,38 @@ test('contacto: el formulario guarda en el gestor y no da el correo como única 
   const props = [...pagina.matchAll(/<astro-island[^>]*\sprops="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(props.length > 0, 'sin islas en /contacto');
   assert.ok(props.every((p) => !p.includes('redaccion@example.org')), 'el formulario sigue abriendo el correo');
+});
+
+test('asistente: la caché vive en el gestor y cambia si cambia la noticia', async () => {
+  const facil = (ip) => enviarJSON('/api/asistente', { tipo: 'entrada', slug: 'ensayo', accion: 'facil' }, { 'x-forwarded-for': ip });
+  const primera = await (await facil('198.51.100.31')).json();
+  assert.deepEqual([primera.deCache, modelo.llamadas], [false, 1]);
+  await esperarA(() => gestor.guardadas.length === 1);
+  assert.match(gestor.guardadas[0] ?? '', /:facil::[a-f0-9]{16}$/);
+
+  const segunda = await (await facil('198.51.100.32')).json();
+  assert.deepEqual([segunda.texto, segunda.deCache, modelo.llamadas], ['Texto explicado.', true, 1]);
+
+  // La redacción corrige la noticia. Pasado el minuto que Astro la guarda en memoria, la explicación se rehace.
+  gestor.textoEnsayo = 'Texto corregido por la redacción.';
+  const reloj = Date.now;
+  Date.now = () => reloj() + 61_000;
+  try {
+    const corregida = await (await facil('198.51.100.33')).json();
+    assert.deepEqual([corregida.deCache, modelo.llamadas], [false, 2]);
+    await esperarA(() => gestor.guardadas.length === 2);
+    const [vieja, nueva] = gestor.guardadas;
+    assert.equal(vieja.split(':').slice(0, 4).join(':'), nueva.split(':').slice(0, 4).join(':'));
+    assert.notEqual(vieja, nueva);
+
+    // Con la caché del gestor rota, el lector recibe su respuesta igual.
+    gestor.cacheRota = true;
+    const sinCache = await facil('198.51.100.34');
+    assert.equal(sinCache.status, 200);
+    assert.equal(modelo.llamadas, 3);
+  } finally {
+    Date.now = reloj;
+    gestor.cacheRota = false;
+  }
+  assert.ok(gestor.clavesAsistente.length > 0 && gestor.clavesAsistente.every((c) => c === 'clave-de-prueba'));
 });

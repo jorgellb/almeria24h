@@ -505,3 +505,29 @@ test('contacto: el aviso va al correo de Ajustes si es válido', { skip: !SSH },
     $wpdb->query('ROLLBACK'); echo wp_json_encode([$bueno, $malo]);`);
   assert.deepEqual(JSON.parse(salida), ['publicidad@example.org', 'actualidadalmanzora@gmail.com']);
 });
+
+test('asistente: sin clave no se lee ni se escribe', async () => {
+  const leer = await pedir('/wp-json/almanzora/v1/asistente?llave=noticia:ensayo:facil::');
+  const escribir = await pedir('/wp-json/almanzora/v1/asistente', { metodo: 'POST', cabeceras: { 'content-type': 'application/json' } });
+  assert.deepEqual([leer.status, escribir.status], [401, 401]);
+});
+
+test('asistente: guarda, devuelve y rechaza lo raro', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
+    $pedir = function (string $metodo, array $datos) {
+      $r = new WP_REST_Request($metodo, '/almanzora/v1/asistente');
+      $r->set_header('X-Almanzora-Clave', getenv('ALMANZORA_CLAVE'));
+      if ($metodo === 'GET') { $r->set_query_params($datos); }
+      else { $r->set_header('Content-Type', 'application/json'); $r->set_body(wp_json_encode($datos)); }
+      return rest_do_request($r);
+    };
+    $llave = 'noticia:ensayo:facil::0123456789abcdef';
+    $a = $pedir('POST', ['llave' => $llave, 'texto' => 'Explicado fácil']);
+    $b = $pedir('GET', ['llave' => $llave]);
+    $c = $pedir('GET', ['llave' => 'noticia:no-existe:facil::']);
+    $d = $pedir('POST', ['llave' => 'con espacios', 'texto' => 'x']);
+    $e = $pedir('POST', ['llave' => $llave, 'texto' => str_repeat('a', 20001)]);
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$a->get_status(), $b->get_status(), $b->get_data()['texto'] ?? null, $c->get_status(), $d->get_status(), $e->get_status()]);`);
+  assert.deepEqual(JSON.parse(salida), [200, 200, 'Explicado fácil', 404, 400, 400]);
+});

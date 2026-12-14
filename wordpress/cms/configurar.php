@@ -78,9 +78,9 @@ if (class_exists('RankMath\Sitemap\Cache')) {
     \RankMath\Sitemap\Cache::invalidate_storage('author');
 }
 
-// Las tablas de estadísticas del plugin. dbDelta solo cambia lo que falte.
-\Almanzora\Astro\crear_tablas_estadisticas();
-almanzora_paso('tablas de estadísticas al día');
+// Las tablas del plugin (estadísticas y caché del asistente). dbDelta solo cambia lo que falte.
+\Almanzora\Astro\crear_tablas();
+almanzora_paso('tablas del plugin al día');
 
 // Seguridad (Solid Security Pro). Bloqueo por intentos y lista de bloqueados encendidos.
 // El captcha va apagado en cms: las claves de hCaptcha de producción son del dominio www

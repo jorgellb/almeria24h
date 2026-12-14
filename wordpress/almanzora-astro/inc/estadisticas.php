@@ -22,10 +22,11 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const VERSION_BD = '2';
+const VERSION_BD = '3';
 const DIAS_VISITAS = 400;
 const DIAS_ANUNCIOS = 800;
 const DIAS_SALES = 7;
+const DIAS_ASISTENTE = 365;
 const MAX_SUCESOS = 500;
 const MAX_LOTE_BYTES = 262144;
 
@@ -35,8 +36,8 @@ function tabla(string $nombre): string
     return $wpdb->prefix . 'almanzora_' . $nombre;
 }
 
-/** Crea o pone al día las tres tablas. Es DDL: nunca dentro de una transacción. */
-function crear_tablas_estadisticas(): void
+/** Crea o pone al día las tablas del plugin. Es DDL: nunca dentro de una transacción. */
+function crear_tablas(): void
 {
     global $wpdb;
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -90,13 +91,21 @@ function crear_tablas_estadisticas(): void
   clics int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (fecha,hueco)
 ) $juego;",
+        // La caché del asistente de los lectores (inc/asistente.php).
+        'CREATE TABLE ' . tabla('asistente') . " (
+  llave varchar(191) NOT NULL,
+  texto mediumtext NOT NULL,
+  creada datetime NOT NULL,
+  PRIMARY KEY  (llave),
+  KEY creada (creada)
+) $juego;",
     ]);
     update_option('almanzora_bd', VERSION_BD, false);
 }
 
 add_action('admin_init', function () {
     if (get_option('almanzora_bd') !== VERSION_BD) {
-        crear_tablas_estadisticas();
+        crear_tablas();
     }
 });
 
@@ -303,6 +312,7 @@ function limpiar_estadisticas(string $hoy): void
         "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
         $wpdb->esc_like('almanzora_sal_') . '%', 'almanzora_sal_' . $antes(DIAS_SALES)
     ));
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('asistente') . ' WHERE creada < %s', $antes(DIAS_ASISTENTE)));
 }
 
 /** La clave que comparten el gestor y Astro para que Astro escriba aquí. */
@@ -332,7 +342,7 @@ function recibir_estadisticas(\WP_REST_Request $peticion)
         return new \WP_Error('almanzora_lote', 'Falta la lista de sucesos.', ['status' => 400]);
     }
     if (get_option('almanzora_bd') !== VERSION_BD) {
-        crear_tablas_estadisticas();
+        crear_tablas();
     }
     $ahora = time();
     $resultado = guardar_lote($datos['sucesos'], $ahora);

@@ -4,7 +4,7 @@ import { obtenerEntradaPorSlug } from '../../lib/cms/entradas';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { consumir, origenDe } from '../../lib/limitador';
 import { hayClave, preguntarAlModelo, SinClaveError } from '../../lib/asistente/openrouter';
-import { clave as claveCache, guardar, leer } from '../../lib/asistente/cache';
+import { clave as claveCache, guardar, huellaDe, leer } from '../../lib/asistente/cache';
 import { buscarEnArchivo, paraElModelo } from '../../lib/asistente/buscar';
 import {
   esIdioma,
@@ -194,12 +194,13 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     /* ---- Explicación en lenguaje llano ---- */
     if (accion === 'facil') {
-      const llave = claveCache(tipo, slug, 'facil');
+      const llave = claveCache(tipo, slug, 'facil', undefined, huellaDe(pieza.titulo, pieza.texto));
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma: 'es' });
 
       const texto = await preguntarAlModelo(explicarFacil(pieza.titulo, pieza.texto));
-      await guardar(llave, texto);
+      // Sin esperar: el lector no aguarda a que el gestor lo guarde.
+      void guardar(llave, texto);
       return json({ texto, deCache: false, idioma: 'es' });
     }
 
@@ -208,12 +209,13 @@ export const POST: APIRoute = async ({ request }) => {
       const idioma = cuerpo.idioma;
       if (!esIdioma(idioma)) return json({ error: 'Idioma no admitido.' }, 400);
 
-      const llave = claveCache(tipo, slug, 'traducir', idioma);
+      const llave = claveCache(tipo, slug, 'traducir', idioma, huellaDe(pieza.titulo, pieza.texto));
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma });
 
       const texto = await preguntarAlModelo(traducir(pieza.titulo, pieza.texto, idioma as Idioma));
-      await guardar(llave, texto);
+      // Sin esperar: el lector no aguarda a que el gestor lo guarde.
+      void guardar(llave, texto);
       return json({ texto, deCache: false, idioma });
     }
 

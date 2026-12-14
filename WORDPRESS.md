@@ -77,6 +77,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 - las rutas `almanzora/v1/menu`, `cuadernillos`, `flipbooks`, `vista-previa` y `portal`;
 - `POST almanzora/v1/estadisticas`, por donde Astro manda las visitas con la clave;
 - `POST almanzora/v1/contacto`, por donde Astro manda los mensajes del formulario con la clave;
+- `GET` y `POST almanzora/v1/asistente`, la caché del asistente de los lectores, también con la clave. La llave lleva una huella del texto: si la redacción corrige una noticia, su explicación y sus traducciones se rehacen. Lo que lleva un año sin escribirse se borra;
 - el cierre de `/wp/v2/users` a quien no tiene sesión.
 
 **El menú «Almanzora» del escritorio** tiene cinco pantallas:
@@ -113,7 +114,7 @@ El script hace esto:
 1. Copia el plugin y el tema al contenedor.
 2. Comprueba la sintaxis de todo el PHP antes de sustituir nada.
 3. Si falta Solid Security, lo copia de la copia del Plesk (la 9.0.8 de producción), lo activa y quita el cargador de WP Cerber, que no carga nada.
-4. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores, crea o pone al día las tablas de estadísticas y deja Solid como se cuenta abajo.
+4. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores, crea o pone al día las tablas del plugin (estadísticas y caché del asistente) y deja Solid como se cuenta abajo.
 
 **Seguridad.** Se queda Solid Security Pro, el plugin que ya protege producción. WP Cerber no está instalado en ninguna parte, así que no hay nada que elegir entre los dos. En cms:
 
