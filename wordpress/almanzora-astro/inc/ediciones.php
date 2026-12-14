@@ -29,8 +29,10 @@ function cuadernillos(): array
     ]);
     $lista = [];
     foreach ($posts as $post) {
-        if (post_password_required($post)) {
-            continue; // Protegido: ni su enlace ni su portada salen en público.
+        // Protegido: ni su enlace ni su portada salen. Se mira el post y no la
+        // cookie del visitante, porque esta respuesta se guarda en cachés públicas.
+        if ($post->post_password !== '') {
+            continue;
         }
         $url = url_o_nulo(get_post_meta($post->ID, '_aae_url', true));
         if ($url === null) {
@@ -55,8 +57,8 @@ function cuadernillos(): array
 function flipbooks(): array
 {
     $posts = get_posts(['post_type' => 'aal_flipbook', 'post_status' => 'publish', 'numberposts' => -1]);
-    // Uno protegido por contraseña no da su PDF en público.
-    $posts = array_filter($posts, fn (\WP_Post $post) => !post_password_required($post));
+    // Uno protegido por contraseña no da su PDF (se mira el post, no la cookie: ver arriba).
+    $posts = array_filter($posts, fn (\WP_Post $post) => $post->post_password === '');
     return array_map(function (\WP_Post $post) {
         $ajustes = get_post_meta($post->ID, '_aalfb_settings', true);
         $ajustes = is_array($ajustes) ? $ajustes : [];

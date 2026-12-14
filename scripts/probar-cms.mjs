@@ -161,6 +161,8 @@ test('cuadernillos y flipbooks con contraseña no salen', { skip: !SSH }, () => 
   // La contraseña se pone a los resultados en memoria: la base no se toca.
   const salida = wpcli('eval', `add_filter('posts_results', function ($posts) {
       foreach ($posts as $p) { $p->post_password = 'x'; } return $posts; });
+    // Como un visitante que ya dio la contraseña: la respuesta es pública y se guarda en caché.
+    add_filter('post_password_required', '__return_false');
     echo wp_json_encode([count(Almanzora\\Astro\\cuadernillos()), count(Almanzora\\Astro\\flipbooks())]);`);
   assert.deepEqual(JSON.parse(salida), [0, 0]);
 });
