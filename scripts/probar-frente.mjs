@@ -1,11 +1,13 @@
 /**
- * Prueba de humo del frente de pruebas (Astro leyendo del gestor). Solo lee.
+ * Prueba de humo del frente de pruebas (Astro leyendo del gestor). Solo lee,
+ * salvo una visita de la sesión «humo-frente» en las estadísticas del gestor,
+ * que la propia prueba borra al terminar.
  *
  *   FRENTE   web de Astro (por defecto https://almerianoticias24h.es)
  *   CMS      gestor WordPress (por defecto https://cms.actualidadalmanzora.es)
  *   CMS_IP   fuerza la IP del gestor, para cuando el DNS de este equipo va retrasado
- *   CMS_SSH  servidor por SSH con la base Postgres antigua (para las rutas -aa);
- *            sin él se salta esa prueba
+ *   CMS_SSH  servidor por SSH con la base Postgres antigua y el wp-cli del gestor
+ *            (rutas -aa y estadísticas); sin él se saltan esas pruebas
  *
  *   FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
  *     node --test scripts/probar-frente.mjs
@@ -95,6 +97,28 @@ test('la descarga del último informativo pasa por el gestor', async () => {
   assert.ok(r.headers.location.startsWith(CMS + '/podcast-download/'), r.headers.location);
 });
 
-test('la publicidad responde', async () => {
-  assert.equal((await pedir(FRENTE + '/api/ads.json')).status, 200);
+test('la publicidad del gestor sale en el frente', async () => {
+  const respuesta = await pedir(FRENTE + '/api/ads.json');
+  assert.equal(respuesta.status, 200);
+  const { slots } = JSON.parse(respuesta.cuerpo);
+  assert.ok(slots.filter(s => s.active !== false && (s.html || s.media.length)).length >= 10);
+});
+
+test('una visita al frente llega a las estadísticas del gestor', { skip: !SSH }, async (t) => {
+  // wp-cli del gestor; las comillas dobles van escapadas para el PHP de dentro de las simples.
+  const php = (codigo) => execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.sh', 'eval',
+    `'global $wpdb; $p = $wpdb->prefix . "almanzora_"; ${codigo}'`], { encoding: 'utf8' }).trim();
+  const contar = () => Number(php('echo $wpdb->get_var("select count(*) from {$p}visitas where sesion_id = \\"humo-frente\\"");'));
+  t.after(() => php('$wpdb->query("delete from {$p}visitas where sesion_id = \\"humo-frente\\""); $wpdb->query("delete from {$p}sesiones where id = \\"humo-frente\\"");'));
+  const antes = contar();
+  // Como sendBeacon: texto plano, con Origin y con un navegador de verdad (los robots no cuentan).
+  const respuesta = await fetch(FRENTE + '/api/stats/registro', {
+    method: 'POST',
+    headers: { origin: FRENTE, 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' },
+    body: JSON.stringify({ s: 'humo-frente', r: '/prueba-de-humo/', ti: 'Prueba de humo' }),
+  });
+  assert.equal(respuesta.status, 204);
+  const hasta = Date.now() + 15_000;
+  while (contar() === antes && Date.now() < hasta) await new Promise(r => setTimeout(r, 1000));
+  assert.equal(contar(), antes + 1);
 });

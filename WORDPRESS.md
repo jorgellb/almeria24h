@@ -74,10 +74,29 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 **Qué hay en el gestor.** El tema `almanzora-sin-cabeza` manda cualquier visita pública al frente (`ALMANZORA_FRENTE`). Los únicos que no se redirigen son el escritorio, el acceso, la API, los medios, wp-cron y las descargas del podcast. El plugin `almanzora-astro` añade:
 
 - el campo `almanzora` de cada noticia, con la entradilla, la firma, las relacionadas y el SEO de Rank Math;
-- las rutas `almanzora/v1/menu`, `cuadernillos`, `flipbooks` y `vista-previa`;
+- las rutas `almanzora/v1/menu`, `cuadernillos`, `flipbooks`, `vista-previa` y `portal`;
+- `POST almanzora/v1/estadisticas`, por donde Astro manda las visitas con la clave;
 - el cierre de `/wp/v2/users` a quien no tiene sesión.
 
-El botón «Vista previa» del editor lleva a `{frente}/vista-previa/` con un enlace firmado que vale una hora. Funciona con los borradores y con los cambios de una noticia ya publicada. El gestor firma el enlace con `ALMANZORA_CLAVE` y lo comprueba cuando Astro le pide el borrador. Astro no necesita la clave.
+**El menú «Almanzora» del escritorio** tiene cuatro pantallas:
+
+| Pantalla | Quién la ve | Qué hace |
+| --- | --- | --- |
+| Portada | editores | Estilo de la portada y noticia fijada |
+| Ajustes | administradores | Logo, tiempo, datos públicos, contacto, datos legales y vídeos de la portada. Un campo vacío vuelve al valor de fábrica de la web |
+| Publicidad | administradores | Una campaña por hueco (22): anunciante, enlace, cómo se abre, imágenes o vídeos, rotación, fechas y apagado. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
+| Estadísticas | editores | Visitas, lo más leído, procedencia y publicidad por anunciante y hueco, con descarga en CSV |
+
+Las estadísticas no usan cookies. Astro junta las visitas y las manda en lotes cada dos segundos. El gestor guarda un visitante cifrado con una sal que cambia cada día y se borra a la semana, así que una persona no se puede seguir de un día a otro. Visitas y sesiones se borran a los 400 días; la publicidad, a los 800.
+
+**Portada, ajustes y publicidad entre gestores.** `wp almanzora portal exportar > portal.json` saca las tres cosas en JSON. `wp almanzora portal importar portal.json` (o `-` para leerlo de la entrada) las escribe. Los ajustes se mezclan con los que haya; los vídeos y las campañas se sustituyen. Para traerlos de la base Postgres antigua:
+
+```sh
+ssh galeon 'docker exec -i vodcs07vf0l4suoriusvgjis sh -c '\''psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'\''' < wordpress/cms/portal-desde-postgres.sql \
+  | ssh galeon '/root/migracion-almanzora/wp.sh almanzora portal importar -'
+```
+
+El botón «Vista previa» del editor lleva a `{frente}/vista-previa/` con un enlace firmado que vale una hora. Funciona con los borradores y con los cambios de una noticia ya publicada. El gestor firma el enlace con `ALMANZORA_CLAVE` y lo comprueba cuando Astro le pide el borrador.
 
 **Desplegar el plugin, el tema y la configuración.** Desde la raíz del repo:
 
@@ -89,7 +108,7 @@ El script hace esto:
 
 1. Copia el plugin y el tema al contenedor.
 2. Comprueba la sintaxis de todo el PHP antes de sustituir nada.
-3. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad y apaga el mapa de autores.
+3. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores y crea o pone al día las tablas de estadísticas.
 
 Después de importar una base nueva hay que volver a ejecutarlo. El compose del servicio está en `wordpress/cms/compose.yaml` y se aplica por la API de Coolify. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
 
@@ -109,6 +128,7 @@ FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
 | `WORDPRESS_URL` | `https://cms.actualidadalmanzora.es` |
 | `WORDPRESS_PORTAL` | `1` |
 | `SIN_INDEXAR` | `1`: toda respuesta lleva `X-Robots-Tag: noindex, nofollow`. Se quita el día del cambio |
+| `ALMANZORA_CLAVE` | La misma que la del gestor (`SERVICE_PASSWORD_64_ALMANZORA` del servicio). Sin ella, el frente no cuenta visitas |
 
 ## Antes de cambiar el tráfico
 
@@ -116,7 +136,7 @@ FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
 - Revisa en móvil y escritorio una noticia antigua sin foto, una con audio, un artículo con varias categorías, una columna con firma y el buscador. Las noticias mantienen `/titular/`. Las secciones anteriores y sus categorías conocidas redirigen a `/seccion/…`.
 - Verifica la radio en directo, la reproducción y descarga de podcasts y los identificadores del feed de suscripción. Conserva el complemento de podcasts y las integraciones de autoría que proporcionan los datos en WordPress.
 - Comprueba en la copia si algún complemento altera el orden de las noticias. Revisa las URL antiguas que no son entradas, como archivos por fecha, autores, paginación y páginas especiales, antes de retirar Elementor.
-- Revisa los anuncios, los textos legales, los datos de contacto y los metadatos de buscadores. La ficha genera sus metadatos desde título, extracto e imagen. El formulario del modo WordPress prepara un correo para que el visitante complete el envío. El antiguo buzón y la analítica de PostgreSQL se desactivan en este modo.
+- Revisa los anuncios, los textos legales, los datos de contacto y los metadatos de buscadores. La ficha genera sus metadatos desde título, extracto e imagen. El formulario del modo WordPress prepara un correo para que el visitante complete el envío. El antiguo buzón de PostgreSQL se desactiva en este modo, y la analítica va a las tablas del plugin.
 - Conserva el sitio anterior como destino de reversión. Si una comprobación falla, restaura el enrutamiento previo sin sobrescribir las noticias nuevas.
 
 El proyecto incluye el código y una configuración de ejemplo. La instalación del complemento, el cambio de dominios y la retirada de plugins en producción se realizan por separado.
