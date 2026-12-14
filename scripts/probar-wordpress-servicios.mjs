@@ -45,6 +45,23 @@ const gestor = {
   cache: new Map(), guardadas: [], clavesAsistente: [], cacheRota: false,
   textoEnsayo: 'Texto original de la redacción.',
 };
+/** Episodios del podcast. El 503 es de las 00:30 del 6 de enero en Madrid aunque en UTC sea el día 5. */
+const episodio = (id, slug, titulo, fecha) => ({
+  id, slug, status: 'publish', date_gmt: fecha, modified_gmt: fecha, title: { rendered: titulo },
+  excerpt: { rendered: '' }, meta: { audio_file: `https://example.org/${slug}.mp3`, duration: '10:00' },
+});
+const episodios = [
+  episodio(501, 'agenda-cultural', 'Agenda Cultural', '2025-01-05T08:00:00'),
+  episodio(502, 'informativo-05-01-2025', 'Informativo 05/01/2025', '2025-01-05T07:00:00'),
+  episodio(503, 'informativo-06-01-2025', 'Informativo 06/01/2025', '2025-01-05T23:30:00'),
+];
+/** Noticias por slug, además de «ensayo», que cambia con la prueba del asistente. */
+const noticias = {
+  madrugada: () => noticia('madrugada', 'Publicada de madrugada.', { id: 21, date_gmt: '2025-01-05T23:45:00' }),
+  'sin-podcast': () => noticia('sin-podcast', 'Un día sin podcast.', { id: 22, date_gmt: '2025-03-01T10:00:00' }),
+};
+const parametrosPodcast = [];
+
 /** El modelo falso: cuenta las llamadas y contesta siempre lo mismo. */
 const modelo = { llamadas: 0, respuesta: 'Texto explicado.', cuerpos: [] };
 const errores = [];
@@ -77,7 +94,12 @@ before(async () => {
     if (pathname === '/wp-json/wp/v2/categories') return json([]);
     if (pathname === '/wp-json/wp/v2/posts') {
       if (q.get('slug') === 'ensayo') return json([noticia('ensayo', gestor.textoEnsayo)]);
+      if (noticias[q.get('slug')]) return json([noticias[q.get('slug')]()]);
       return json([]);
+    }
+    if (pathname === '/wp-json/wp/v2/podcast') {
+      parametrosPodcast.push(q);
+      return json(episodios);
     }
     if (pathname === '/wp-json/almanzora/v1/portal') {
       return json({ ajustes: { contactoEmail: 'redaccion@example.org' }, videos: [], anuncios: {} });
@@ -195,4 +217,18 @@ test('asistente: la caché vive en el gestor y cambia si cambia la noticia', asy
     gestor.cacheRota = false;
   }
   assert.ok(gestor.clavesAsistente.length > 0 && gestor.clavesAsistente.every((c) => c === 'clave-de-prueba'));
+});
+
+test('podcast del día: el de su día en Madrid, con Informativo primero', async () => {
+  const pagina = async (ruta) => {
+    const respuesta = await pedir(ruta);
+    assert.equal(respuesta.status, 200, ruta);
+    return respuesta.text();
+  };
+  // Con assert.ok y no con match: un fallo no vuelca la página entera.
+  assert.ok(/\/podcast-download\/502\/informativo-05-01-2025\.mp3/.test(await pagina('/ensayo/')), 'ensayo: falta el informativo del 5');
+  assert.ok(/\/podcast-download\/503\//.test(await pagina('/madrugada/')), 'madrugada: falta el del 6 en Madrid');
+  assert.ok(!/podcast-download/.test(await pagina('/sin-podcast/')), 'sin-podcast: sale un podcast');
+  assert.ok(parametrosPodcast.length > 0, 'no se pidió ningún podcast');
+  assert.ok(parametrosPodcast.every((q) => q.has('after') && q.has('before')), 'se pidieron todos los episodios');
 });

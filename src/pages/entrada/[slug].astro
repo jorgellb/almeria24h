@@ -17,6 +17,7 @@ import { toPlainText } from '../../lib/cms/sanitize';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
+import { podcastDelDia } from '../../lib/wordpress/podcastDelDia';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 
 /*
@@ -57,9 +58,11 @@ if (!entrada || (!esVistaPrevia && (entrada.estado !== 'publicada' || !yaTocaba)
   return new Response(null, { status: 404, statusText: 'Entrada no encontrada' });
 }
 
-const [categorias, recientes] = await Promise.all([
+const [categorias, recientes, podcast] = await Promise.all([
   listarCategorias(),
   listarEntradas({ soloPublicadas: true, limite: 6, sinCuerpo: true }),
+  // El episodio de su mismo día, como hacía el snippet «Podcast automático» de WordPress.
+  !esVistaPrevia && entrada.publicadaEn ? podcastDelDia(entrada.publicadaEn) : Promise.resolve(null),
 ]);
 
 const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
@@ -300,6 +303,16 @@ if (!esVistaPrevia) {
           la línea se acorta sola.
         */}
         <div id="cuerpo-lectura" class="cuerpo-entrada cuerpo-lectura font-news-body">
+          {podcast && (
+            <aside class="podcast-del-dia not-prose mb-8 border-l-4 border-brand-600 pl-4" aria-label="Podcast del día">
+              <p class="text-xs font-bold uppercase tracking-wide text-brand-700 dark:text-brand-300 mb-1">Podcast del día</p>
+              <p class="font-semibold mb-3">
+                <a href={`/podcast/${podcast.slug}`} class="hover:underline">{podcast.titulo}</a>
+              </p>
+              {/* La ruta de descarga cuenta la escucha; ReproductorAudio viste este audio como los del cuerpo. */}
+              <audio controls preload="none" src={`/podcast-download/${podcast.id}/${podcast.slug}.mp3`} title={podcast.titulo}></audio>
+            </aside>
+          )}
           {bloques.map((bloque, indice) => (
             <>
               <Fragment set:html={bloque} />
