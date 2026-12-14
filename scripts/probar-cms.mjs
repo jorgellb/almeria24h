@@ -720,3 +720,42 @@ test('cuadernillos: el atajo pinta tarjetas', { skip: !SSH }, () => {
   assert.equal(html.split('class="almanzora-cuadernillo"').length - 1, 10);
   assert.ok(!/<script|<style/i.test(html), 'lleva scripts o estilos en línea');
 });
+
+/** Los plugins que retira configurar.php y los que tienen que seguir activos. */
+const RETIRADOS = [
+  'elementor/elementor.php', 'pro-elements/pro-elements.php', 'anywhere-elementor/anywhere-elementor.php',
+  'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
+  'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
+  'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php',
+];
+const SE_QUEDAN = [
+  'advanced-custom-fields/acf.php', 'publishpress-authors/publishpress-authors.php', 'post-types-order/post-types-order.php',
+  'seriously-simple-podcasting/seriously-simple-podcasting.php', 'seriously-simple-stats/seriously-simple-stats.php',
+  'seo-by-rank-math/rank-math.php', 'seo-by-rank-math-pro/rank-math-pro.php',
+  'wp-mail-smtp-pro/wp_mail_smtp.php', 'imagify/imagify.php', 'duplicate-post/duplicate-post.php',
+  'aa-ediciones-especiales/aa-ediciones-especiales.php', 'actualidad-almanzora-flipbook/actualidad-almanzora-flipbook.php',
+  'ithemes-security-pro/ithemes-security-pro.php', 'almanzora-astro/almanzora-astro.php',
+];
+
+test('plugins: solo quedan los que hacen falta', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    $retirados = ${JSON.stringify(RETIRADOS)}; $quedan = ${JSON.stringify(SE_QUEDAN)};
+    echo wp_json_encode([
+      'retiradosActivos' => array_values(array_filter($retirados, 'is_plugin_active')),
+      'quedanApagados' => array_values(array_filter($quedan, fn ($p) => !is_plugin_active($p))),
+    ]);`);
+  assert.deepEqual(JSON.parse(salida), { retiradosActivos: [], quedanApagados: [] });
+});
+
+test('escritorio: el CSS de ACF sigue en el editor', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `${COMO_ADMIN} set_current_screen('post'); do_action('admin_enqueue_scripts', 'post.php');
+    echo wp_json_encode(wp_style_is('almanzora-escritorio'));`);
+  assert.equal(JSON.parse(salida), true);
+});
+
+test('publicidad: el código de red avisa de las cookies', { skip: !SSH }, () => {
+  const html = wpcli('eval', `${COMO_ADMIN} ob_start(); \\Almanzora\\Astro\\pantalla_publicidad(); echo ob_get_clean();`);
+  assert.ok(html.includes('Código de red'), 'la prueba no ve el campo de código de red');
+  assert.ok(html.includes('Si este código pone cookies (AdSense y otras redes), antes de activarlo hace falta el aviso de cookies: díselo a quien mantiene la web.'),
+    'falta el aviso de cookies junto al código de red');
+});

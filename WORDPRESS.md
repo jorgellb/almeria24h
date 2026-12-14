@@ -120,7 +120,25 @@ El script hace esto:
 1. Copia el plugin y el tema al contenedor.
 2. Comprueba la sintaxis de todo el PHP antes de sustituir nada.
 3. Si falta Solid Security, lo copia de la copia del Plesk (la 9.0.8 de producción), lo activa y quita el cargador de WP Cerber, que no carga nada.
-4. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores, crea o pone al día las tablas del plugin (estadísticas y caché del asistente) y deja Solid como se cuenta abajo.
+4. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores, crea o pone al día las tablas del plugin (estadísticas y caché del asistente), deja Solid como se cuenta abajo y desactiva los plugins que sobran (ver «Plugins»).
+
+**Plugins.** `configurar.php` desactiva los que sobran con Astro delante, pero no los borra: para volver atrás basta con activarlos. Si alguno no está instalado, lo dice y sigue.
+
+| Plugin | Qué pasa con él |
+| --- | --- |
+| Elementor, PRO Elements y Anywhere Elementor | Se desactivan. Las páginas especiales ya son bloques (`wp almanzora paginas convertir`) y lo demás lo pinta Astro. Sus datos (`_elementor_data`) se quedan en la base. |
+| Post Grid Ultra | Se desactiva: era la rejilla de Elementor. |
+| Independent Analytics Pro | Se desactiva: las visitas las cuenta el plugin `almanzora-astro` desde el frente. |
+| Code Snippets y Code Snippets Pro | Se desactivan con sus snippets. El podcast del día y las relacionadas los pinta Astro; el estilo del lateral de ACF lo carga el plugin (`escritorio.css`) en el editor; el CORS de los PDF solo servía al visor de Elementor. |
+| CookieYes, WP Rocket y GeneratePress Pro | Se desactivan si están activos. En cms ya estaban apagados y WP Rocket ni siquiera está copiado. |
+| ACF, PublishPress Authors y Post Types Order | Se quedan: dan los campos, las firmas y el orden de las noticias. |
+| Seriously Simple Podcasting y Seriously Simple Stats | Se quedan: los podcasts y sus descargas. |
+| Rank Math y Rank Math Pro | Se quedan: títulos y descripciones para buscadores. |
+| WP Mail SMTP Pro, Imagify y Duplicate Post | Se quedan: el correo, las imágenes y duplicar entradas. |
+| Cuadernillos (`aa-ediciones-especiales`) y flipbooks | Se quedan: la redacción los edita y la API los lee. |
+| Solid Security Pro y `almanzora-astro` | Se quedan. |
+
+**Aviso de cookies (D9).** La web no pone cookies, así que no lleva aviso. Si algún día se pega en «Publicidad» un código de red que las ponga (AdSense y otras redes), antes de activarlo hay que añadir un aviso propio y ligero en Astro que solo aparezca en ese caso. La pantalla lo recuerda junto al campo del código.
 
 **Seguridad.** Se queda Solid Security Pro, el plugin que ya protege producción. WP Cerber no está instalado en ninguna parte, así que no hay nada que elegir entre los dos. En cms:
 

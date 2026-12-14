@@ -1,0 +1,155 @@
+/*
+ * El lateral de ACF en el editor de noticias: filtros y lista de relacionadas
+ * más legibles. Es el snippet 7 de Code Snippets («Mejorar botones ACF») tal
+ * cual; lo carga el plugin en post.php y post-new.php.
+ */
+
+/* Filtros superiores más legibles */
+#side-sortables .acf-relationship .filters {
+    margin-bottom: 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+
+/* Selectores de filtros con texto completo */
+#side-sortables .acf-relationship .filters .filter {
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+#side-sortables .acf-relationship .filters select {
+    width: 100% !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+    border: 2px solid #ddd !important;
+    border-radius: 5px !important;
+    background: #fff !important;
+    cursor: pointer !important;
+    box-sizing: border-box !important;
+}
+
+#side-sortables .acf-relationship .filters select:focus {
+    border-color: #0073aa !important;
+    outline: none !important;
+}
+
+/* Campo de búsqueda */
+#side-sortables .acf-relationship .filters input[type="search"] {
+    border: 2px solid #0073aa !important;
+    padding: 10px 12px !important;
+    border-radius: 5px !important;
+    width: 100% !important;
+    font-size: 14px !important;
+    box-sizing: border-box !important;
+}
+
+#side-sortables .acf-relationship .filters input[type="search"]:focus {
+    border-color: #005a87 !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(0, 115, 170, 0.1) !important;
+}
+
+/* Campo de relación en lateral más compacto */
+#side-sortables .acf-relationship .selection {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+}
+
+/* Columnas lado a lado más estrechas */
+#side-sortables .acf-relationship .selection .choices,
+#side-sortables .acf-relationship .selection .values {
+    width: 100% !important;
+    flex: none !important;
+}
+
+/* Listas de posts más compactas */
+#side-sortables .acf-relationship .selection .choices .list,
+#side-sortables .acf-relationship .selection .values .list {
+    min-height: 180px !important;
+    max-height: 300px !important;
+    background: #fafafa !important;
+    border: 2px solid #ddd !important;
+    border-radius: 6px !important;
+    padding: 8px !important;
+    overflow-y: auto !important;
+}
+
+/* Items de posts más visibles y compactos */
+#side-sortables .acf-relationship .selection .choices .acf-rel-item,
+#side-sortables .acf-relationship .selection .values .acf-rel-item {
+    background: #fff !important;
+    border: 2px solid #ccc !important;
+    padding: 10px 8px !important;
+    margin-bottom: 6px !important;
+    border-radius: 5px !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    font-size: 13px !important;
+    line-height: 1.3 !important;
+}
+
+/* Hover más visible */
+#side-sortables .acf-relationship .selection .choices .acf-rel-item:hover {
+    background: #e3f2fd !important;
+    border-color: #0073aa !important;
+    transform: translateX(2px) !important;
+}
+
+/* Posts seleccionados con fondo verde claro */
+#side-sortables .acf-relationship .selection .values .acf-rel-item {
+    background: #d4edda !important;
+    border-color: #28a745 !important;
+}
+
+#side-sortables .acf-relationship .selection .values .acf-rel-item:hover {
+    background: #c3e6cb !important;
+}
+
+/* Botones de añadir/quitar más grandes y visibles */
+#side-sortables .acf-relationship .selection .choices .acf-rel-item a,
+#side-sortables .acf-relationship .selection .values .acf-rel-item a {
+    color: #0073aa !important;
+    font-weight: 600 !important;
+    text-decoration: none !important;
+    font-size: 16px !important;
+    padding: 2px 6px !important;
+    display: inline-block !important;
+}
+
+#side-sortables .acf-relationship .selection .values .acf-rel-item a {
+    color: #dc3545 !important;
+}
+
+/* Títulos de secciones más claros */
+#side-sortables .acf-relationship .selection .choices h4,
+#side-sortables .acf-relationship .selection .values h4 {
+    background: #f0f0f0 !important;
+    padding: 8px 10px !important;
+    margin: 0 0 10px 0 !important;
+    border-radius: 4px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    color: #666 !important;
+}
+
+/* Scrollbar personalizado para las listas */
+#side-sortables .acf-relationship .selection .list::-webkit-scrollbar {
+    width: 8px !important;
+}
+
+#side-sortables .acf-relationship .selection .list::-webkit-scrollbar-track {
+    background: #f1f1f1 !important;
+    border-radius: 4px !important;
+}
+
+#side-sortables .acf-relationship .selection .list::-webkit-scrollbar-thumb {
+    background: #888 !important;
+    border-radius: 4px !important;
+}
+
+#side-sortables .acf-relationship .selection .list::-webkit-scrollbar-thumb:hover {
+    background: #555 !important;
+}

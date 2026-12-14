@@ -23,6 +23,14 @@ require_once __DIR__ . '/inc/asistente.php';
 require_once __DIR__ . '/inc/medios.php';
 require_once __DIR__ . '/inc/medios-ia.php';
 require_once __DIR__ . '/inc/paginas.php';
+
+// El estilo del lateral de ACF en el editor (antes, el snippet 7 de Code Snippets).
+add_action('admin_enqueue_scripts', function (string $pantalla) {
+    if ($pantalla === 'post.php' || $pantalla === 'post-new.php') {
+        wp_enqueue_style('almanzora-escritorio', plugins_url('escritorio.css', __FILE__), [], (string) filemtime(__DIR__ . '/escritorio.css'));
+    }
+});
+
 if (defined('WP_CLI') && WP_CLI) {
     require_once __DIR__ . '/inc/portal-cli.php';
     require_once __DIR__ . '/inc/paginas-cli.php';

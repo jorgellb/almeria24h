@@ -262,6 +262,7 @@ function pantalla_publicidad(): void
                         <p><label>Código de red (opcional)
                             <textarea rows="3" class="large-text code" name="<?php echo esc_attr($campo); ?>[html]"><?php echo esc_textarea($anuncio['html'] ?? ''); ?></textarea>
                         </label></p>
+                        <p class="description">Si este código pone cookies (AdSense y otras redes), antes de activarlo hace falta el aviso de cookies: díselo a quien mantiene la web.</p>
                     <?php endif; ?>
                     <p>
                         <label>Segundos entre piezas <input type="number" min="2" max="30" step="1" name="<?php echo esc_attr($campo); ?>[segundos]" value="<?php echo esc_attr((string) (($anuncio['rotacionMs'] ?? ROTACION_POR_DEFECTO) / 1000)); ?>"></label>

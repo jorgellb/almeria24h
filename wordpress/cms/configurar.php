@@ -114,3 +114,27 @@ if (!class_exists('ITSEC_Modules')) {
         }
     }
 }
+
+// Plugins que sobran con Astro delante. Se desactivan, no se borran: para volver
+// atrás basta con activarlos. Elementor y los suyos pintaban el tema; las páginas
+// especiales ya son bloques (`wp almanzora paginas convertir`). La caché, la
+// analítica y el aviso de cookies son cosa del frente. Code Snippets se va con
+// sus snippets: el podcast del día y las relacionadas los pinta Astro, el estilo
+// de ACF lo carga el plugin (escritorio.css) y el CORS de los PDF solo servía al
+// visor de Elementor.
+$retirados = [
+    'elementor/elementor.php', 'pro-elements/pro-elements.php', 'anywhere-elementor/anywhere-elementor.php',
+    'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
+    'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
+    'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php',
+];
+foreach ($retirados as $retirado) {
+    if (!file_exists(WP_PLUGIN_DIR . '/' . $retirado)) {
+        almanzora_paso("AVISO: $retirado no está instalado");
+    } elseif (is_plugin_active($retirado)) {
+        deactivate_plugins($retirado);
+        almanzora_paso(is_plugin_active($retirado) ? "ERROR: $retirado sigue activo" : "$retirado desactivado");
+    } else {
+        almanzora_paso("$retirado ya desactivado");
+    }
+}
