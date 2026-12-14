@@ -34,10 +34,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const completa = {
     ...noticia, id: 10, slug: 'completa',
     almanzora: {
-      entradilla: 'Entradilla ACF', firma: 'Firma ACF', entrevistado: null, relacionadas: [9, 99, 1234],
+      entradilla: 'Entradilla ACF', firma: 'Firma ACF', entrevistado: null, relacionadas: [13, 9, 99, 1234],
       seo: { titulo: 'Título SEO propio', descripcion: 'Descripción SEO', noindex: true },
     },
   };
+  // Solo se sirve al pedirla por id: si sale en la ficha, es que llegó como relacionada.
+  const soloRelacionada = { ...noticia, id: 13, slug: 'solo-relacionada', title: { rendered: 'Solo como relacionada' } };
   // Sin SEO propio: la descripción para Google sale de la entradilla de ACF.
   const soloAcf = { ...completa, id: 12, slug: 'solo-acf',
     almanzora: { ...completa.almanzora, seo: { titulo: null, descripcion: null, noindex: false } } };
@@ -81,7 +83,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       if (q.get('slug') === 'completa') return json([completa]);
       if (q.get('slug') === 'solo-acf') return json([soloAcf]);
       if (q.get('include')) {
-        const todas = [noticia, principal, completa, ...ocultas];
+        const todas = [noticia, principal, completa, soloRelacionada, ...ocultas];
         return json(q.get('include').split(',').map(Number).map(id => todas.find(p => p.id === id)).filter(Boolean));
       }
       const filas = [noticia, principal, ...ocultas];
@@ -123,6 +125,18 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const conMenu = await html('/ensayo/');
   assert.ok(conMenu.indexOf('/seccion/turismo') < conMenu.indexOf('/seccion/noticias'), 'orden del menú del gestor');
   assert.doesNotMatch(conMenu, /otro\.example/);
+  // Pasado el minuto, si el gestor falla se sigue usando el último menú bueno.
+  menuRoto = true;
+  const reloj = Date.now;
+  Date.now = () => reloj() + 61_000;
+  try {
+    const menuViejo = await html('/ensayo/');
+    const [turismo, seccionNoticias] = ['/seccion/turismo', '/seccion/noticias'].map((r) => menuViejo.indexOf(r));
+    assert.ok(turismo > -1 && turismo < seccionNoticias, 'el último menú bueno del gestor tras un fallo');
+  } finally {
+    Date.now = reloj;
+    menuRoto = false;
+  }
   assert.match(conMenu, /AGENDA/);
   assert.equal((await pedir('/admin')).headers.get('location'), wp + '/wp-admin/');
   assert.equal((await pedir('/api/admin/entradas')).status, 404);
@@ -144,7 +158,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.doesNotMatch(completaHtml, /Firma de prueba/);
   // La ficha no pinta la entradilla (repite el primer párrafo); se usa como descripción.
   assert.match(await html('/solo-acf/'), /<meta name="description" content="Entradilla ACF"/);
-  assert.match(completaHtml, /href="\/fijada\/"/);
+  assert.match(completaHtml, /href="\/solo-relacionada\/"/);
   assert.doesNotMatch(completaHtml, /borrador-relacionado/);
   for (const p of ocultas) assert.equal((await pedir('/' + p.slug + '/')).status, 404, p.slug);
   assert.equal((await pedir('/no-existe/')).status, 404);

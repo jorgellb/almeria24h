@@ -15,9 +15,10 @@ export type ElementoMenuWP = {
 
 /**
  * El menú principal tal como se ordenó en Apariencia › Menús del gestor.
- * Sin el plugin habilitado (WORDPRESS_PORTAL) no se consulta. Si la lectura
- * falla, el error sale hacia arriba y no se guarda: el siguiente lector
- * vuelve a intentarlo y, mientras, la cabecera usa el menú de categorías.
+ * Sin el plugin habilitado (WORDPRESS_PORTAL) no se consulta. Pasado el minuto
+ * se sirve el último menú bueno mientras se pide el nuevo (hasta una hora), así
+ * que la cabecera no espera al gestor. Si nunca hubo uno bueno, el error sale
+ * hacia arriba y la cabecera usa el menú de categorías.
  */
 export async function menuWP(): Promise<ElementoMenuWP[]> {
   if (envSecreto('WORDPRESS_PORTAL') !== '1') return [];
@@ -25,7 +26,7 @@ export async function menuWP(): Promise<ElementoMenuWP[]> {
     const { datos } = await leerWP<{ elementos?: ElementoMenuWP[] }>('almanzora/v1/menu');
     if (!Array.isArray(datos?.elementos)) throw new Error('Respuesta inesperada de almanzora/v1/menu');
     return datos.elementos;
-  });
+  }, 3600);
 }
 
 const SECCIONES = new Set(CATEGORIAS.map((c) => c.slug));
