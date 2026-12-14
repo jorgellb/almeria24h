@@ -4,6 +4,7 @@ import { aJsonLd } from '../lib/jsonLd';
 import { RadioDock } from '../components/RadioDock';
 import Analitica from '../components/Analitica.astro';
 import { wordpress } from '../lib/wordpress/cliente';
+import { estadisticasWPActivas } from '../lib/wordpress/estadisticas';
 import '../styles/global.css';
 
 interface Props {
@@ -176,7 +177,8 @@ const datosDelMedio = {
     */}
     <RadioDock client:load transition:persist="radio-dock" />
 
-    {/* Estadísticas propias, sin cookies. Va al final: no pinta nada. */}
-    {!wordpress && <Analitica />}
+    {/* Estadísticas propias, sin cookies. Va al final: no pinta nada. Con
+      WordPress, solo si se pueden enviar al gestor; nunca en la vista previa. */}
+    {(!wordpress || estadisticasWPActivas()) && !Astro.originPathname.startsWith('/vista-previa') && <Analitica />}
   </body>
 </html>

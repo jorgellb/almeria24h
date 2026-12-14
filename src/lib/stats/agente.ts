@@ -106,3 +106,28 @@ export function leerProcedencia(
   if (REDES.test(host)) return { referente: host, tipo: 'Redes' };
   return { referente: host, tipo: 'Enlace' };
 }
+
+/*
+  Cabeceras de geolocalización del borde.
+
+  Las ponía Vercel. En un servidor propio detrás de Coolify no las pone nadie,
+  así que país, región y ciudad salen vacíos y el desglose por procedencia del
+  panel se queda en blanco. No se inventa una alternativa aquí: hace falta un
+  proxy que resuelva la IP, y eso es una decisión de infraestructura.
+*/
+export function geoDe(cabeceras: Headers) {
+  const decodificar = (valor: string | null) => {
+    if (!valor) return null;
+    try {
+      return decodeURIComponent(valor);
+    } catch {
+      return valor;
+    }
+  };
+
+  return {
+    pais: cabeceras.get('x-vercel-ip-country'),
+    region: decodificar(cabeceras.get('x-vercel-ip-country-region')),
+    ciudad: decodificar(cabeceras.get('x-vercel-ip-city')),
+  };
+}

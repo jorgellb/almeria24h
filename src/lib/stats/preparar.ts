@@ -1,0 +1,69 @@
+import { createHash } from 'node:crypto';
+import { geoDe, leerAgente, leerProcedencia } from './agente';
+import { origenDe } from '../limitador';
+import type { SucesoWP } from '../wordpress/estadisticas';
+
+/*
+  Convierte lo que manda el navegador en un suceso para el gestor.
+
+  Aquí se queda lo que identifica al lector: la IP y el User-Agent solo sirven
+  para la huella sha256(ip|ua), que el gestor vuelve a cifrar con la sal del
+  día. Al gestor llegan la huella, la procedencia ya resuelta y el navegador,
+  el sistema y el tipo de dispositivo, nunca la cadena del navegador.
+*/
+
+const texto = (valor: unknown, largo: number): string | undefined => {
+  if (typeof valor !== 'string') return undefined;
+  const limpio = valor.trim();
+  return limpio ? limpio.slice(0, largo) : undefined;
+};
+
+const numero = (valor: unknown): number => {
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : 0;
+};
+
+function anuncios(valor: unknown): Extract<SucesoWP, { t: 'anuncios' }>['a'] {
+  if (!Array.isArray(valor)) return [];
+  return valor.slice(0, 40).flatMap((e) => {
+    if (!e || typeof e !== 'object' || typeof e.slot !== 'string') return [];
+    return [{ slot: e.slot.slice(0, 40), anunciante: texto(e.anunciante, 120), impresiones: numero(e.impresiones), clics: numero(e.clics) }];
+  });
+}
+
+export function prepararSuceso(datos: Record<string, unknown>, cabeceras: Headers, propioHost: string): SucesoWP | null {
+  const sesion = texto(datos.s, 40);
+  const ruta = texto(datos.r, 300);
+  if (!sesion || !ruta) return null;
+
+  if (datos.t === 'salida') return { t: 'salida', sesion, ruta, segundos: numero(datos.sec), profundidad: numero(datos.p) };
+  if (datos.t === 'anuncios') return { t: 'anuncios', sesion, ruta, a: anuncios(datos.a) };
+
+  const ua = cabeceras.get('user-agent') ?? '';
+  const agente = leerAgente(ua);
+  const utmSource = texto(datos.us, 80);
+  const procedencia = leerProcedencia(typeof datos.rf === 'string' ? datos.rf : null, utmSource, propioHost);
+  const geo = geoDe(cabeceras);
+  const ancho = Number(datos.an);
+  return {
+    t: 'vista',
+    sesion,
+    ruta,
+    huella: createHash('sha256').update(`${origenDe(cabeceras)}|${ua}`).digest('hex'),
+    titulo: texto(datos.ti, 300),
+    seccion: texto(datos.se, 60),
+    referente: procedencia.referente?.slice(0, 255) ?? undefined,
+    referenteTipo: procedencia.tipo,
+    utmSource,
+    utmMedium: texto(datos.um, 80),
+    utmCampaign: texto(datos.uc, 80),
+    pais: texto(geo.pais, 8),
+    region: texto(geo.region, 80),
+    ciudad: texto(geo.ciudad, 80),
+    navegador: agente.navegador,
+    sistema: agente.sistema,
+    dispositivo: agente.dispositivo,
+    idioma: texto(datos.la, 12),
+    ancho: datos.an !== undefined && Number.isFinite(ancho) ? Math.min(9999, Math.max(0, Math.round(ancho))) : undefined,
+  };
+}

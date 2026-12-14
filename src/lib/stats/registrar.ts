@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { getPool } from '../db';
 import { ensureStatsSchema, limpiarAntiguas } from './schema';
-import { leerAgente, leerProcedencia } from './agente';
+import { geoDe, leerAgente, leerProcedencia } from './agente';
 import { origenDe } from '../limitador';
 
 /**
@@ -44,31 +44,6 @@ async function salDelDia(): Promise<string> {
 
 function hashVisitante(sal: string, ip: string, ua: string): string {
   return createHash('sha256').update(`${sal}|${ip}|${ua}`).digest('hex').slice(0, 32);
-}
-
-/*
-  Cabeceras de geolocalización del borde.
-
-  Las ponía Vercel. En un servidor propio detrás de Coolify no las pone nadie,
-  así que país, región y ciudad salen vacíos y el desglose por procedencia del
-  panel se queda en blanco. No se inventa una alternativa aquí: hace falta un
-  proxy que resuelva la IP, y eso es una decisión de infraestructura.
-*/
-function geoDe(cabeceras: Headers) {
-  const decodificar = (valor: string | null) => {
-    if (!valor) return null;
-    try {
-      return decodeURIComponent(valor);
-    } catch {
-      return valor;
-    }
-  };
-
-  return {
-    pais: cabeceras.get('x-vercel-ip-country'),
-    region: decodificar(cabeceras.get('x-vercel-ip-country-region')),
-    ciudad: decodificar(cabeceras.get('x-vercel-ip-city')),
-  };
 }
 
 export interface DatosVista {

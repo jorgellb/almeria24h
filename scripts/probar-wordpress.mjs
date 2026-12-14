@@ -44,10 +44,23 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const soloAcf = { ...completa, id: 12, slug: 'solo-acf',
     almanzora: { ...completa.almanzora, seo: { titulo: null, descripcion: null, noindex: false } } };
   let menuRoto = true; // Al principio el menú del gestor falla: la cabecera usa el de categorías.
+  const lotes = []; // Cada POST de estadísticas que recibe el gestor, aunque responda mal.
+  let lotesRotos = false;
   const wp = await local(t, (req, res) => {
     const { pathname, searchParams: q } = new URL(req.url, 'http://localhost');
     res.setHeader('content-type', 'application/json');
     const json = (v) => res.end(JSON.stringify(v));
+    if (pathname === '/wp-json/almanzora/v1/estadisticas' && req.method === 'POST') {
+      let cuerpo = '';
+      req.setEncoding('utf8');
+      req.on('data', (trozo) => { cuerpo += trozo; });
+      req.on('end', () => {
+        lotes.push({ clave: req.headers['x-almanzora-clave'], cuerpo });
+        if (lotesRotos) return res.writeHead(500).end('{}');
+        json({ guardados: 1, descartados: 0 });
+      });
+      return;
+    }
     if (pathname === '/wp-json/almanzora/v1/portal') return json({
       ajustes: { director: 'Dirección local', portadaEstilo: 'mosaico', titularNif: 'B99999999', logoAltoEscritorio: '80' },
       videos: [{ titulo: 'Vídeo de ensayo', url: 'https://youtu.be/pruebaLocal' }],
@@ -99,6 +112,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
 
   process.env.WORDPRESS_URL = wp;
   process.env.WORDPRESS_PORTAL = '1';
+  process.env.ALMANZORA_CLAVE = 'clave-de-prueba';
   process.env.ASTRO_NODE_AUTOSTART = 'disabled';
   delete process.env.DATABASE_URL;
   const { handler } = await import('../dist/server/entry.mjs');
@@ -208,4 +222,37 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const mapa = await html('/sitemap.xml');
   assert.match(mapa, /\/ensayo\//);
   assert.doesNotMatch(mapa, /\/(oculta|protegida|programada)\//);
+
+  // Estadísticas: van al gestor en lotes, con la clave y sin IP ni navegador.
+  const navegador = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' };
+  // Como sendBeacon: texto plano y con Origin, que Astro exige en los POST de formulario.
+  const enviar = (cuerpo, cabeceras = navegador) => fetch(origen + '/api/stats/registro', { method: 'POST', headers: { origin: origen, ...cabeceras }, body: JSON.stringify(cuerpo) });
+  const esperarA = async (condicion) => { const hasta = Date.now() + 5000; while (!condicion() && Date.now() < hasta) await new Promise(r => setTimeout(r, 100)); };
+  assert.match(await html('/ensayo/'), /\/api\/stats\/registro/); // la analítica se pinta en modo WordPress
+  assert.doesNotMatch(await html('/vista-previa/?id=11&u=3&exp=9999999999&firma=' + 'a'.repeat(64)), /\/api\/stats\/registro/);
+  assert.equal((await enviar({ s: 'ses-1', r: '/ensayo/', ti: 'Mar y sol', rf: 'https://www.google.com/' })).status, 204);
+  await enviar({ t: 'salida', s: 'ses-1', r: '/ensayo/', sec: 42, p: 80 });
+  await enviar({ t: 'anuncios', s: 'ses-1', r: '/ensayo/', a: [{ slot: 'izq-1', anunciante: 'Campaña', impresiones: 1 }] });
+  await enviar({ s: 'bot-1', r: '/ensayo/' }, { 'user-agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' });
+  await esperarA(() => lotes.length > 0);
+  assert.equal(lotes.length, 1, 'un solo lote para los tres sucesos');
+  assert.equal(lotes[0].clave, 'clave-de-prueba');
+  const { sucesos } = JSON.parse(lotes[0].cuerpo);
+  assert.deepEqual(sucesos.map(s => s.t), ['vista', 'salida', 'anuncios']);
+  assert.match(sucesos[0].huella, /^[a-f0-9]{64}$/);
+  assert.equal(sucesos[0].referenteTipo, 'Buscador');
+  assert.deepEqual([sucesos[1].segundos, sucesos[1].profundidad], [42, 80]);
+  assert.doesNotMatch(lotes[0].cuerpo, /Chrome\/140|Mozilla|127\.0\.0\.1|::1/);
+  // Con cms caído, el lector no espera, el lote no se reintenta y la cola no se atasca.
+  lotesRotos = true;
+  const antes = Date.now();
+  assert.equal((await enviar({ s: 'ses-2', r: '/ensayo/' })).status, 204);
+  assert.ok(Date.now() - antes < 1000);
+  await esperarA(() => lotes.length === 2);
+  await new Promise(r => setTimeout(r, 2500));
+  assert.equal(lotes.length, 2, 'un lote fallido no se reintenta');
+  lotesRotos = false;
+  await enviar({ s: 'ses-3', r: '/ensayo/' });
+  await esperarA(() => lotes.length === 3);
+  assert.deepEqual(JSON.parse(lotes[2].cuerpo).sucesos.map(s => s.sesion), ['ses-3']);
 });

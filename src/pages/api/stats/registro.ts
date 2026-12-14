@@ -2,6 +2,9 @@ import type { APIRoute } from 'astro';
 import { registrarAnuncios, registrarSalida, registrarVista } from '../../../lib/stats/registrar';
 import { leerAgente } from '../../../lib/stats/agente';
 import { consumir, origenDe } from '../../../lib/limitador';
+import { prepararSuceso } from '../../../lib/stats/preparar';
+import { wordpress } from '../../../lib/wordpress/cliente';
+import { encolarSuceso, estadisticasWPActivas } from '../../../lib/wordpress/estadisticas';
 
 export const prerender = false;
 
@@ -47,6 +50,17 @@ export const POST: APIRoute = async ({ request }) => {
     if (!bruto || bruto.length > 4000) return vacio;
 
     const datos = JSON.parse(bruto) as Record<string, unknown>;
+    if (!datos || typeof datos !== 'object') return vacio;
+
+    // Con WordPress, el suceso va al gestor en el siguiente lote y Postgres
+    // no se toca. Sin clave o sin portal, no se cuenta nada.
+    if (wordpress) {
+      if (!estadisticasWPActivas()) return vacio;
+      const suceso = prepararSuceso(datos, request.headers, new URL(request.url).hostname);
+      if (suceso) encolarSuceso(suceso);
+      return vacio;
+    }
+
     const sesion = typeof datos.s === 'string' ? datos.s : '';
     const ruta = typeof datos.r === 'string' ? datos.r : '';
     if (!sesion || !ruta) return vacio;

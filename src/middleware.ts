@@ -111,7 +111,6 @@ async function responder(
     const ruta = context.url.pathname;
     if (ruta === '/admin' || ruta === '/admin/') return context.redirect(wordpress + '/wp-admin/', 302);
     if (esDelPanel(ruta) || ruta === '/api/admin') return new Response(null, { status: 404 });
-    if (ruta === '/api/stats/registro') return new Response(null, { status: 204 });
     if (ruta === '/api/contacto') return new Response(null, { status: 404 });
     if (/^\/podcasts\/actualidad-almanzora\/?$/.test(ruta)) return context.redirect('/podcast', 301);
     if (context.originPathname.startsWith('/entrada/') && /^\/entrada\/[a-z\d_%-]+\/?$/i.test(ruta)) {
