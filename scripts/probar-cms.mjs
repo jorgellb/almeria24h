@@ -97,3 +97,16 @@ test('los títulos de Mancomunidad llegan sin HTML', async () => {
   const filas = JSON.parse((await pedir(`/wp-json/wp/v2/posts?categories=${cat.id}&per_page=5&_fields=title`)).cuerpo);
   for (const f of filas) assert.doesNotMatch(f.title.rendered, /</);
 });
+
+test('sin sesión no se listan usuarios', async () => {
+  for (const ruta of ['/wp-json/wp/v2/users', '/wp-json/wp/v2/users/1']) {
+    assert.ok([401, 404].includes((await pedir(ruta)).status), ruta);
+  }
+  const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=10&_fields=authors')).cuerpo);
+  for (const f of filas) for (const a of f.authors ?? []) assert.deepEqual(Object.keys(a), ['display_name']);
+});
+
+test('con sesión de administrador sí se listan', { skip: !SSH }, () => {
+  const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
+  assert.equal(wpcli(`--user=${admin}`, 'eval', 'echo rest_do_request("/wp/v2/users")->get_status();').trim(), '200');
+});

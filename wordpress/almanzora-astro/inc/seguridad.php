@@ -1,0 +1,40 @@
+<?php
+/**
+ * Lo que la API no debe enseñar a quien no tiene sesión.
+ *
+ * WordPress lista en público a todos los usuarios (nombres de acceso incluidos),
+ * y PublishPress Authors añade a cada noticia el ID y el slug de su autor. Para
+ * la web basta con el nombre que se muestra. Con sesión (el escritorio, el
+ * editor de bloques) todo sigue igual.
+ */
+
+namespace Almanzora\Astro;
+
+defined('ABSPATH') || exit;
+
+add_filter('rest_endpoints', function (array $rutas): array {
+    if (is_user_logged_in()) {
+        return $rutas;
+    }
+    foreach (array_keys($rutas) as $ruta) {
+        if (str_starts_with($ruta, '/wp/v2/users')) {
+            unset($rutas[$ruta]);
+        }
+    }
+    return $rutas;
+});
+
+add_filter('rest_prepare_post', function ($respuesta) {
+    if (is_user_logged_in() || !$respuesta instanceof \WP_REST_Response) {
+        return $respuesta;
+    }
+    $datos = $respuesta->get_data();
+    if (isset($datos['authors']) && is_array($datos['authors'])) {
+        $datos['authors'] = array_map(function ($autor) {
+            $nombre = is_array($autor) ? ($autor['display_name'] ?? '') : ($autor->display_name ?? '');
+            return ['display_name' => (string) $nombre];
+        }, $datos['authors']);
+        $respuesta->set_data($datos);
+    }
+    return $respuesta;
+}, 20);
