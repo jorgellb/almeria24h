@@ -100,16 +100,16 @@ Un tema mínimo propio sustituye a GeneratePress. Hace tres cosas:
 
 1. Registra las ubicaciones de menú.
 2. Cualquier visita a una página pública de cms (`/<slug>/`, `/category/...`, la portada) recibe un 301 a su equivalente en www.
-3. No toca `wp-admin`, `wp-login.php`, `wp-json`, `wp-content`, `wp-cron.php`, `/feed/podcast/`, `/podcast-download/` ni las vistas previas.
+3. No toca `wp-admin`, `wp-login.php`, `wp-json`, `wp-content`, `wp-cron.php` ni `/podcast-download/`. El feed `/feed/podcast/` sigue la regla general: 301 a la misma ruta en www.
 
 Así no hay contenido duplicado y todo enlace que comparta WordPress acaba en Astro.
 
 ### Lo que el gestor publica para Astro
 
-- **Campos ACF:** se activa `show_in_rest` en sus 8 grupos.
+- **Campos ACF:** el plugin los publica en un campo propio `almanzora` de cada noticia, con la forma exacta que usa Astro: entradilla, firma, relacionadas (813 noticias las tienen), entrevistado y SEO. No se abren los grupos de ACF enteros (ajuste del 14-dic al preparar la fase 1: contrato estable y solo lo público).
 - **Tipos de contenido:** `aa_edicion` (con `aa_coleccion`) y `aal_flipbook` salen en REST, con sus PDF y portadas.
 - **Menú «Principal»:** un endpoint público de solo lectura del plugin. El de WordPress exige sesión. El orden y la visibilidad se editan en *Apariencia → Menús*, y deja de estar fijado en el código de Astro.
-- **SEO por noticia:** se enciende el soporte «sin cabeza» de Rank Math (`headless_support`), y Astro lee de ahí el título, la descripción, el canónico y el `noindex`. Las relacionadas salen del campo ACF.
+- **SEO por noticia:** el campo `almanzora.seo` lleva el título, la descripción y el `noindex` que la redacción pone en Rank Math (unas 30 noticias), con sus variables ya resueltas por Rank Math. No hace falta su modo «sin cabeza» ni una petición más por noticia. El canónico lo pone siempre Astro (ninguna noticia lo personaliza). Las relacionadas salen del campo ACF.
 - **Títulos limpios:** el snippet de Mancomunidad se retira, y Astro pinta la etiqueta a partir de la categoría.
 - **Usuarios:** se cierra `/wp/v2/users` a quien no tenga sesión. Astro saca las firmas de PublishPress Authors y de ACF.
 
@@ -160,14 +160,14 @@ Así no hace falta abrir CORS en el gestor, y el plugin sabe que los datos le ll
 
 ### Vista previa de borradores (decisión mía)
 
-El botón «Vista previa» de WordPress lleva a una ruta de Astro (`/vista-previa`) con un token firmado. Astro lee el borrador con una contraseña de aplicación de un usuario de solo lectura, sin caché y con `noindex`. Sin esto, la redacción se queda sin vista previa al quitar el tema.
+El botón «Vista previa» de WordPress lleva a una ruta de Astro (`/vista-previa`) con un token firmado que caduca en una hora. Astro pasa el token al plugin, que lo comprueba y devuelve el borrador; Astro lo pinta sin caché y con `noindex`. No hace falta ninguna cuenta especial ni guardar claves en Astro. Sin esto, la redacción se queda sin vista previa al quitar el tema.
 
 ### Podcast
 
 - **El feed público sigue siendo el de Astro** (`www.../feed/podcast/`), que hoy ya lo genera, y conserva el `guid` de cada episodio para que las aplicaciones no repitan episodios.
 - **El feed de cms** (`/feed/podcast/` de Seriously Simple Podcasting) redirige con un 301 al de www.
 - **Las descargas se siguen contando** (decisión mía): la ruta de Astro `/podcast-download/<id>/<nombre>` redirige a la misma ruta en cms, que es la de Seriously Simple Podcasting. Esa ruta apunta la descarga en sus estadísticas y luego entrega el MP3. El tema sin cabeza no redirige esa ruta.
-- **«Podcast automático»** (el informativo del día dentro de cada noticia) pasa a la plantilla de noticia de Astro.
+- **«Podcast automático»** (el informativo del día dentro de cada noticia) pasa a la plantilla de noticia de Astro en la fase 3. Hasta entonces el snippet sigue activo: solo actúa al pintar en el tema, no ensucia la API.
 
 ### Páginas de Elementor
 
@@ -254,6 +254,7 @@ El 14-dic Jorge aprobó todas las propuestas de esta tabla, salvo D12, que queda
    - caché de IA;
    - medios (D5 y D6);
    - páginas especiales (D7);
+   - el podcast del día dentro de cada noticia;
    - retirada de los plugins que sobran.
 4. **Día D:** Cloudflare (D11) funcionando antes, y las copias (D12) cuando Jorge las active; pasada final, guion de configuración, DNS, comprobación y retirada del Plesk y de Postgres.
 
