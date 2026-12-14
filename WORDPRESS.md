@@ -77,7 +77,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 - las rutas `almanzora/v1/menu`, `cuadernillos`, `flipbooks` y `vista-previa`;
 - el cierre de `/wp/v2/users` a quien no tiene sesión.
 
-La vista previa firma sus enlaces con `ALMANZORA_CLAVE`, que comparten el gestor y Astro.
+El botón «Vista previa» del editor lleva a `{frente}/vista-previa/` con un enlace firmado que vale una hora. Funciona con los borradores y con los cambios de una noticia ya publicada. El gestor firma el enlace con `ALMANZORA_CLAVE` y lo comprueba cuando Astro le pide el borrador. Astro no necesita la clave.
 
 **Desplegar el plugin, el tema y la configuración.** Desde la raíz del repo:
 

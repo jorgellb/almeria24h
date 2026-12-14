@@ -106,6 +106,23 @@ test('sin sesión no se listan usuarios', async () => {
   for (const f of filas) for (const a of f.authors ?? []) assert.deepEqual(Object.keys(a), ['display_name']);
 });
 
+test('sin sesión no se ven los autores de PublishPress', async () => {
+  // Su slug es el nombre de usuario en casi todas las cuentas.
+  const [p] = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=1&_fields=ppma_author')).cuerpo);
+  for (const ruta of ['/wp-json/wp/v2/ppma_author', `/wp-json/wp/v2/ppma_author/${p.ppma_author[0]}`]) {
+    assert.ok([401, 404].includes((await pedir(ruta)).status), ruta);
+  }
+  const [conTerminos] = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=1&_embed=wp:term')).cuerpo);
+  const terminos = (conTerminos._embedded?.['wp:term'] ?? []).flat();
+  assert.ok(terminos.some(t => t.taxonomy === 'category'), 'las categorías siguen embebidas');
+  assert.ok(!terminos.some(t => t.taxonomy === 'author'), 'sin términos de autor embebidos');
+});
+
+test('con sesión, el editor sigue viendo los autores', { skip: !SSH }, () => {
+  const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
+  assert.equal(wpcli(`--user=${admin}`, 'eval', 'echo rest_do_request("/wp/v2/ppma_author")->get_status();').trim(), '200');
+});
+
 test('con sesión de administrador sí se listan', { skip: !SSH }, () => {
   const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
   assert.equal(wpcli(`--user=${admin}`, 'eval', 'echo rest_do_request("/wp/v2/users")->get_status();').trim(), '200');
@@ -193,4 +210,54 @@ test('vista previa firmada', { skip: !SSH }, async () => {
   const sinPermiso = Math.floor(Date.now() / 1000) + 600;
   const firmaAjena = wpcli('eval', `echo \\Almanzora\\Astro\\firma_vista_previa(${id}, 999999, ${sinPermiso});`).trim();
   assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/${id}?u=999999&exp=${sinPermiso}&firma=${firmaAjena}`)).status, 403);
+});
+
+test('el botón Vista previa de un borrador lleva a la vista previa de Astro', { skip: !SSH }, () => {
+  // El editor de bloques abre cms/?p=ID&preview=true con los borradores, sin pasar por preview_post_link.
+  const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
+  const salida = wpcli('eval', `
+    $id = get_posts(['post_type' => 'post', 'numberposts' => 1, 'fields' => 'ids'])[0];
+    $pagina = get_posts(['post_type' => 'page', 'numberposts' => 1, 'fields' => 'ids'])[0];
+    $autor = get_users(['role' => 'author', 'number' => 1, 'fields' => 'ID'])[0];
+    $ajena = get_posts(['post_type' => 'post', 'numberposts' => 1, 'fields' => 'ids', 'author__not_in' => [$autor]])[0];
+    $d = fn ($q, $u) => \\Almanzora\\Astro\\destino_vista_previa($q, (int) $u);
+    echo wp_json_encode(['id' => $id, 'casos' => [
+      $d(['p' => "$id", 'preview' => 'true'], ${admin}),
+      $d(['p' => "$id", 'preview' => 'true', '_thumbnail_id' => '5'], ${admin}),
+      $d(['preview_id' => "$id", 'preview' => 'true'], ${admin}),
+      $d(['p' => "$id"], ${admin}),
+      $d(['p' => "$id", 'preview' => 'true'], 0),
+      $d(['page_id' => "$pagina", 'preview' => 'true'], ${admin}),
+      $d(['p' => "$pagina", 'preview' => 'true'], ${admin}),
+      $d(['p' => "$ajena", 'preview' => 'true'], $autor),
+      $d(['p' => ['x'], 'preview' => 'true'], ${admin}),
+    ], 'prioridad' => has_action('template_redirect', 'Almanzora\\Astro\\redirigir_vista_previa')]);`);
+  const { id, casos, prioridad } = JSON.parse(salida);
+  for (const enlace of casos.slice(0, 3)) {
+    const url = new URL(enlace);
+    assert.equal(url.origin + url.pathname, FRENTE + '/vista-previa/');
+    assert.equal(url.searchParams.get('id'), String(id));
+    assert.equal(url.searchParams.get('u'), admin);
+  }
+  assert.deepEqual(casos.slice(3), [null, null, null, null, null, null]);
+  assert.equal(prioridad, 0, 'antes que la redirección del tema');
+});
+
+test('la vista previa responde 403 sin clave o a quien no puede editar la noticia', { skip: !SSH }, () => {
+  const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
+  const salida = wpcli('eval', `
+    $autor = get_users(['role' => 'author', 'number' => 1, 'fields' => 'ID'])[0];
+    $ajena = get_posts(['post_type' => 'post', 'numberposts' => 1, 'fields' => 'ids', 'author__not_in' => [$autor]])[0];
+    $pedir = function ($id, $u) {
+      $exp = time() + 600;
+      $r = new WP_REST_Request('GET', "/almanzora/v1/vista-previa/$id");
+      $r->set_query_params(['u' => $u, 'exp' => $exp, 'firma' => \\Almanzora\\Astro\\firma_vista_previa($id, (int) $u, $exp)]);
+      return rest_do_request($r)->get_status();
+    };
+    $res = [$pedir($ajena, ${admin}), $pedir($ajena, $autor), (bool) get_userdata($autor), user_can($autor, 'edit_post', $ajena)];
+    // Sin clave, la firma se calcularía con la clave vacía y coincidiría: solo la frena la comprobación de la clave.
+    putenv('ALMANZORA_CLAVE=');
+    $res[] = $pedir($ajena, ${admin});
+    echo wp_json_encode($res);`);
+  assert.deepEqual(JSON.parse(salida), [200, 403, true, false, 403]);
 });

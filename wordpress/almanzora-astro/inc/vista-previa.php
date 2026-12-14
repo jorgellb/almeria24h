@@ -8,8 +8,9 @@
  * comprueba que quien la generó puede editar la noticia y devuelve la noticia
  * como la daría la API, con el último autoguardado si es más reciente.
  *
- * La firma es un HMAC con ALMANZORA_CLAVE, que solo conocen el gestor y Astro.
- * Sin clave o sin frente no hay vista previa propia: queda la de WordPress.
+ * La firma es un HMAC con ALMANZORA_CLAVE, que solo conoce el gestor: firma
+ * el enlace y lo comprueba cuando Astro pide el borrador. Sin clave o sin
+ * frente no hay vista previa propia, y la de WordPress acaba en el frente.
  */
 
 namespace Almanzora\Astro;
@@ -49,6 +50,39 @@ add_filter('preview_post_link', function ($enlace, $post) {
     }
     return enlace_vista_previa($post->ID, get_current_user_id()) ?? $enlace;
 }, 10, 2);
+
+/**
+ * El editor de bloques no usa preview_post_link con los borradores: abre
+ * cms/?p=ID&preview=true. Si quien lo abre puede editar la noticia, se le
+ * manda a la vista previa firmada; si no, sigue la redirección del tema.
+ */
+function destino_vista_previa(array $consulta, int $usuario): ?string
+{
+    if (empty($consulta['preview']) || $usuario <= 0) {
+        return null;
+    }
+    $crudo = $consulta['preview_id'] ?? $consulta['p'] ?? 0;
+    $id = is_scalar($crudo) ? absint($crudo) : 0;
+    $post = $id > 0 ? get_post($id) : null;
+    if (!$post || $post->post_type !== 'post' || !user_can($usuario, 'edit_post', $id)) {
+        return null;
+    }
+    return enlace_vista_previa($id, $usuario);
+}
+
+function redirigir_vista_previa(): void
+{
+    $destino = destino_vista_previa(wp_unslash($_GET), get_current_user_id());
+    if ($destino === null) {
+        return;
+    }
+    nocache_headers();
+    wp_redirect($destino, 302, 'Almanzora');
+    exit;
+}
+
+// Antes que la redirección al frente del tema (prioridad 1).
+add_action('template_redirect', __NAMESPACE__ . '\\redirigir_vista_previa', 0);
 
 /** La noticia tal como la verá el lector, con el autoguardado de quien edita si es más nuevo. */
 function borrador_para(\WP_Post $post, int $usuario): \WP_Post

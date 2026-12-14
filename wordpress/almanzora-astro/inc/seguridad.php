@@ -12,12 +12,15 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
+// Los términos de autor de PublishPress llevan como slug el nombre de usuario.
+const RUTAS_CON_SESION = ['/wp/v2/users', '/wp/v2/ppma_author'];
+
 add_filter('rest_endpoints', function (array $rutas): array {
     if (is_user_logged_in()) {
         return $rutas;
     }
     foreach (array_keys($rutas) as $ruta) {
-        if (str_starts_with($ruta, '/wp/v2/users')) {
+        if (array_filter(RUTAS_CON_SESION, fn ($cerrada) => str_starts_with($ruta, $cerrada))) {
             unset($rutas[$ruta]);
         }
     }
