@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { envSecreto } from './lib/env';
 import { wordpress } from './lib/wordpress/cliente';
+import { gestorActivo } from './lib/wordpress/gestor';
 
 /**
  * Política de contenido ampliada SÓLO para el panel.
@@ -111,7 +112,8 @@ async function responder(
     const ruta = context.url.pathname;
     if (ruta === '/admin' || ruta === '/admin/') return context.redirect(wordpress + '/wp-admin/', 302);
     if (esDelPanel(ruta) || ruta === '/api/admin') return new Response(null, { status: 404 });
-    if (ruta === '/api/contacto') return new Response(null, { status: 404 });
+    // Sin el plugin o sin la clave no hay dónde guardar: el formulario manda al correo.
+    if (ruta === '/api/contacto' && !gestorActivo()) return new Response(null, { status: 404 });
     if (/^\/podcasts\/actualidad-almanzora\/?$/.test(ruta)) return context.redirect('/podcast', 301);
     if (context.originPathname.startsWith('/entrada/') && /^\/entrada\/[a-z\d_%-]+\/?$/i.test(ruta)) {
       return context.redirect('/' + ruta.split('/')[2] + '/' + context.url.search, 301);

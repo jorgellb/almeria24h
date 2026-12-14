@@ -11,7 +11,7 @@
     "build": "astro build && node ./scripts/comprobar-csp.mjs",
     "start": "node ./servidor.mjs",
     "preview": "astro preview",
-    "test:wordpress": "node --test scripts/probar-wordpress.mjs",
+    "test:wordpress": "node --test scripts/probar-wordpress.mjs scripts/probar-wordpress-servicios.mjs",
     "test:cms": "node --test scripts/probar-cms.mjs",
     "astro": "astro",
     "check": "astro check"

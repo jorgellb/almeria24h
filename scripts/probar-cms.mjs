@@ -436,7 +436,8 @@ test('informe: se guarda diez minutos, lleva el último título y tiene su índi
 
 test('seguridad: Solid protege el acceso y bloquea a quien ataca, no al proxy', { skip: !SSH }, () => {
   const salida = wpcli('eval', `require_once ABSPATH . 'wp-admin/includes/plugin.php';
-    $_SERVER['REMOTE_ADDR'] = '10.0.1.5'; $_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.9';
+    // La de la izquierda la puede escribir el cliente; la de la derecha la añade Traefik.
+    $_SERVER['REMOTE_ADDR'] = '10.0.1.5'; $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7, 203.0.113.9';
     $m = fn ($id) => class_exists('ITSEC_Modules') && ITSEC_Modules::is_active($id);
     echo wp_json_encode([is_plugin_active('ithemes-security-pro/ithemes-security-pro.php'), $m('brute-force'), $m('ban-users'),
       $m('recaptcha'), class_exists('ITSEC_Lib') ? ITSEC_Lib::get_ip(false) : null, file_exists(WPMU_PLUGIN_DIR . '/aaa-wp-cerber.php')]);`);
@@ -447,4 +448,60 @@ test('seguridad: la página de acceso no pide un captcha que en cms no funciona'
   const r = await pedir('/wp-login.php');
   assert.equal(r.status, 200);
   assert.doesNotMatch(r.cuerpo, /hcaptcha|recaptcha|turnstile/i);
+});
+
+test('contacto: sin clave no se guarda', async () => {
+  for (const cabeceras of [{}, { 'x-almanzora-clave': 'mala' }]) {
+    const r = await pedir('/wp-json/almanzora/v1/contacto', { metodo: 'POST', cabeceras: { 'content-type': 'application/json', ...cabeceras } });
+    assert.equal(r.status, 401);
+  }
+});
+
+test('contacto: se guarda como mensaje privado y avisa a la redacción', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
+    $correos = [];
+    add_filter('pre_wp_mail', function ($nulo, $a) use (&$correos) { $correos[] = $a; return true; }, PHP_INT_MAX, 2);
+    $enviar = function (array $cuerpo) {
+      $r = new WP_REST_Request('POST', '/almanzora/v1/contacto');
+      $r->set_header('X-Almanzora-Clave', getenv('ALMANZORA_CLAVE')); $r->set_header('Content-Type', 'application/json');
+      $r->set_body(wp_json_encode($cuerpo)); return rest_do_request($r);
+    };
+    $base = ['intencion' => 'anunciarse', 'nombre' => "Ana\\r\\nBcc: robo@example.org", 'email' => 'ana@example.org',
+      'servicio' => 'lateral', 'presupuesto' => 'hasta-150', 'mensaje' => 'Quiero anunciar mi tienda en Vera.', 'origen' => 'https://www.google.com/'];
+    $res = $enviar($base); $id = (int) ($res->get_data()['id'] ?? 0);
+    $malos = [$enviar(['intencion' => 'otra'] + $base)->get_status(), $enviar(['email' => 'no-es-correo'] + $base)->get_status()];
+    $p = $id ? get_post($id) : null;
+    $fila = [$res->get_status(), $p ? $p->post_type : null, $p ? $p->post_status : null,
+      get_post_meta($id, 'almanzora_estado', true), get_post_meta($id, 'almanzora_email', true)];
+    $c = $correos[0] ?? [];
+    $cab = is_array($c['headers'] ?? null) ? implode("\\n", $c['headers']) : (string) ($c['headers'] ?? '');
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$fila, $p ? $p->post_content : null, count($correos), $c['to'] ?? null, $cab, (string) ($c['subject'] ?? ''), $malos]);`);
+  const [fila, mensaje, correos, para, cabeceras, asunto, malos] = JSON.parse(salida);
+  assert.deepEqual(fila, [201, 'almanzora_mensaje', 'private', 'nuevo', 'ana@example.org']);
+  assert.equal(mensaje, 'Quiero anunciar mi tienda en Vera.');
+  assert.deepEqual([correos, para], [1, 'actualidadalmanzora@gmail.com']);
+  assert.match(cabeceras, /^Reply-To: .*ana@example\.org/m);
+  // Sin saltos de línea no hay cabeceras inyectadas: «Bcc:» queda como texto del nombre.
+  assert.doesNotMatch(cabeceras, /^(bcc|cc|to):/im);
+  assert.doesNotMatch(asunto, /[\r\n]/);
+  assert.deepEqual(malos, [400, 400]);
+});
+
+test('contacto: los mensajes solo los ven editores y administradores', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `$t = get_post_type_object('almanzora_mensaje');
+    $autor = get_users(['role' => 'author', 'number' => 1, 'fields' => 'ID'])[0] ?? 0;
+    $editor = get_users(['role' => 'editor', 'number' => 1, 'fields' => 'ID'])[0] ?? 0;
+    echo wp_json_encode($t ? [$t->public, $t->show_in_rest, $autor ? user_can($autor, $t->cap->edit_posts) : null,
+      $editor ? user_can($editor, $t->cap->edit_posts) : null, $editor ? user_can($editor, $t->cap->create_posts) : null] : null);`);
+  assert.deepEqual(JSON.parse(salida), [false, false, false, true, false]);
+});
+
+test('contacto: el aviso va al correo de Ajustes si es válido', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\aviso_contacto;
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    update_option('almanzora_aviso_contacto', 'publicidad@example.org'); $bueno = aviso_contacto();
+    update_option('almanzora_aviso_contacto', 'no-vale'); $malo = aviso_contacto();
+    $wpdb->query('ROLLBACK'); echo wp_json_encode([$bueno, $malo]);`);
+  assert.deepEqual(JSON.parse(salida), ['publicidad@example.org', 'actualidadalmanzora@gmail.com']);
 });

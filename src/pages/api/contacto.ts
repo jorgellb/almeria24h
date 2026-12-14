@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { consumir, origenDe } from '../../lib/limitador';
 import { guardarContacto } from '../../lib/cms/contactos';
+import { guardarContactoWP } from '../../lib/wordpress/contacto';
+import { gestorActivo } from '../../lib/wordpress/gestor';
 import { esPresupuesto, esServicio, INTENCIONES } from '../../lib/comercial/servicios';
 
 export const prerender = false;
@@ -119,7 +121,9 @@ export const POST: APIRoute = async ({ request }) => {
   const presupuesto = comercial && esPresupuesto(presupuestoBruto) ? presupuestoBruto : null;
 
   try {
-    const id = await guardarContacto({
+    // Con el gestor de WordPress, el mensaje va a su apartado «Mensajes»; si no, a PostgreSQL.
+    const guardar = gestorActivo() ? guardarContactoWP : guardarContacto;
+    const id = await guardar({
       intencion,
       nombre,
       email,

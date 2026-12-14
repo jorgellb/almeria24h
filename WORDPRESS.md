@@ -76,9 +76,10 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 - el campo `almanzora` de cada noticia, con la entradilla, la firma, las relacionadas y el SEO de Rank Math;
 - las rutas `almanzora/v1/menu`, `cuadernillos`, `flipbooks`, `vista-previa` y `portal`;
 - `POST almanzora/v1/estadisticas`, por donde Astro manda las visitas con la clave;
+- `POST almanzora/v1/contacto`, por donde Astro manda los mensajes del formulario con la clave;
 - el cierre de `/wp/v2/users` a quien no tiene sesión.
 
-**El menú «Almanzora» del escritorio** tiene cuatro pantallas:
+**El menú «Almanzora» del escritorio** tiene cinco pantallas:
 
 | Pantalla | Quién la ve | Qué hace |
 | --- | --- | --- |
@@ -86,6 +87,9 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 | Ajustes | administradores | Logo, tiempo, datos públicos, contacto, datos legales y vídeos de la portada. Un campo vacío vuelve al valor de fábrica de la web |
 | Publicidad | administradores | Una campaña por hueco (22): anunciante, enlace, cómo se abre, imágenes o vídeos, rotación, fechas y apagado. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
 | Estadísticas | editores | Visitas, lo más leído, procedencia y publicidad por anunciante y hueco, con descarga en CSV |
+| Mensajes | editores | Lo que llega por el formulario de contacto, con su estado (nuevo, en curso, cerrado o descartado) y una nota interna. No se pueden crear a mano |
+
+**Mensajes del formulario.** Astro guarda cada mensaje en «Mensajes» y el gestor avisa por correo a `actualidadalmanzora@gmail.com`. La dirección se cambia en Ajustes → «Avisar de los mensajes a», y no sale en la web. Responder a ese correo contesta al lector. Si el gestor no contesta en 10 s, el lector ve que escriba al correo de la redacción y el mensaje entero queda en el registro de Astro (`[contacto] NO SE PUDO GUARDAR`). En cms los correos no salen (`WPMS_DO_NOT_SEND`), así que allí los mensajes solo se ven en el escritorio.
 
 Las estadísticas no usan cookies. Astro junta las visitas y las manda en lotes, como mucho uno cada dos segundos y más espaciados si el gestor falla. El gestor guarda un visitante cifrado con una sal que cambia cada día y se borra a la semana; la sesión del navegador se cifra con la misma sal y se corta a medianoche. Así una persona no se puede seguir de un día a otro. El anunciante de cada impresión sale de la campaña del hueco, no de lo que diga el navegador. Visitas y sesiones se borran a los 400 días; la publicidad, a los 800.
 
@@ -143,7 +147,7 @@ FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
 - Revisa en móvil y escritorio una noticia antigua sin foto, una con audio, un artículo con varias categorías, una columna con firma y el buscador. Las noticias mantienen `/titular/`. Las secciones anteriores y sus categorías conocidas redirigen a `/seccion/…`.
 - Verifica la radio en directo, la reproducción y descarga de podcasts y los identificadores del feed de suscripción. Conserva el complemento de podcasts y las integraciones de autoría que proporcionan los datos en WordPress.
 - Comprueba en la copia si algún complemento altera el orden de las noticias. Revisa las URL antiguas que no son entradas, como archivos por fecha, autores, paginación y páginas especiales, antes de retirar Elementor.
-- Revisa los anuncios, los textos legales, los datos de contacto y los metadatos de buscadores. La ficha genera sus metadatos desde título, extracto e imagen. El formulario del modo WordPress prepara un correo para que el visitante complete el envío. El antiguo buzón de PostgreSQL se desactiva en este modo, y la analítica va a las tablas del plugin.
+- Revisa los anuncios, los textos legales, los datos de contacto y los metadatos de buscadores. La ficha genera sus metadatos desde título, extracto e imagen. El formulario del modo WordPress guarda en «Mensajes» del gestor y avisa por correo; con el gestor de producción, comprueba que el aviso llega. La analítica va a las tablas del plugin.
 - Con el gestor detrás de Cloudflare: en Solid, `proxy_header` pasa a `HTTP_CF_CONNECTING_IP` (en `configurar.php`), y el captcha vuelve con claves que admitan cms o con Turnstile. Cloudflare corta las peticiones a los 100 s.
 - Conserva el sitio anterior como destino de reversión. Si una comprobación falla, restaura el enrutamiento previo sin sobrescribir las noticias nuevas.
 

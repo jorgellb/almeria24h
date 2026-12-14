@@ -6,6 +6,7 @@ import { ContactoApp } from '../components/contacto/ContactoApp';
 import { TramaPuntos } from '../components/contacto/Ilustraciones';
 import { leerAjustes } from '../lib/cms/ajustes';
 import { wordpress } from '../lib/wordpress/cliente';
+import { gestorActivo } from '../lib/wordpress/gestor';
 import { AJUSTES_POR_DEFECTO } from '../lib/cms/ajustesTipos';
 
 /**
@@ -112,7 +113,7 @@ const telefono = ajustes.contactoTelefono;
       primer clic. En una página de captación, un botón que tarda en despertar
       es un contacto menos.
     */}
-    <ContactoApp correo={wordpress ? correo : undefined} client:load />
+    <ContactoApp correo={wordpress && !gestorActivo() ? correo : undefined} client:load />
   </div>
 
   <Footer />

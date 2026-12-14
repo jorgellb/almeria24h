@@ -256,7 +256,17 @@ add_action('admin_post_almanzora_ajustes', function () {
             $entrada[$clave] = $datos[$clave] ?? '';
         }
     }
-    volver_con_avisos('almanzora-ajustes', guardar_ajustes($entrada)['errores']);
+    $errores = guardar_ajustes($entrada)['errores'];
+    // A quién avisa el formulario de contacto. Es privado: no sale en /portal ni en la web.
+    $aviso = trim((string) (wp_unslash($_POST)['aviso_contacto'] ?? ''));
+    if ($aviso === '') {
+        delete_option('almanzora_aviso_contacto');
+    } elseif (is_email($aviso)) {
+        update_option('almanzora_aviso_contacto', $aviso, false);
+    } else {
+        $errores[] = 'El correo para avisar de los mensajes no es válido.';
+    }
+    volver_con_avisos('almanzora-ajustes', $errores);
 });
 
 function pantalla_portada(): void
@@ -339,6 +349,18 @@ function pantalla_ajustes(): void
                 <?php endforeach; ?>
                 </table>
             <?php endforeach; ?>
+            <h2>Mensajes del formulario</h2>
+            <table class="form-table" role="presentation">
+                <tr>
+                    <th scope="row"><label for="almanzora-aviso-contacto">Avisar de los mensajes a</label></th>
+                    <td>
+                        <input type="email" id="almanzora-aviso-contacto" name="aviso_contacto" class="regular-text"
+                            value="<?php echo esc_attr((string) get_option('almanzora_aviso_contacto', '')); ?>"
+                            placeholder="<?php echo esc_attr(AVISO_CONTACTO_DE_FABRICA); ?>">
+                        <p class="description">Vacío: <?php echo esc_html(AVISO_CONTACTO_DE_FABRICA); ?>. Esta dirección no sale en la web. Los mensajes se ven en Almanzora → Mensajes.</p>
+                    </td>
+                </tr>
+            </table>
             <?php submit_button('Guardar ajustes'); ?>
         </form>
     </div>
