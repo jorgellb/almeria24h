@@ -1,7 +1,7 @@
 import { decodeHTML } from 'entities';
 import { CATEGORIAS, PRIORIDAD_CATEGORIAS, WORDPRESS_A_SLUG, normalizarNombre } from '../../data/categorias';
 import { sanitizeBody, toPlainText } from '../cms/sanitize';
-import type { Categoria, Entrada } from '../cms/types';
+import type { Categoria, Entrada, Relacionada } from '../cms/types';
 import { coleccion, esPublico, fechaUTC, urlHttp } from './cliente';
 
 interface Termino {
@@ -19,7 +19,15 @@ interface Imagen {
   caption?: Texto;
   media_details?: { sizes?: Record<string, { source_url?: string }> };
 }
-interface Post {
+/** Campo `almanzora` del plugin del gestor: ACF y Rank Math con forma fija. */
+interface DatosAlmanzora {
+  entradilla: string | null;
+  firma: string | null;
+  entrevistado: string | null;
+  relacionadas: number[];
+  seo: { titulo: string | null; descripcion: string | null; noindex: boolean };
+}
+export interface Post {
   id: number;
   slug: string;
   title: Texto;
@@ -30,7 +38,8 @@ interface Post {
   modified_gmt: string;
   categories: number[];
   authors?: { display_name: string }[];
-  _embedded?: { 'wp:featuredmedia'?: Imagen[]; author?: { name?: string }[] };
+  almanzora?: DatosAlmanzora;
+  _embedded?: { 'wp:featuredmedia'?: Imagen[] };
 }
 
 export const textoWP = (html?: string) => decodeHTML(toPlainText(html || '')).trim();
@@ -71,6 +80,44 @@ interface Consulta {
   buscar?: string;
   desde?: number;
   fijadas?: boolean;
+  /** Solo estas noticias, en este orden. */
+  ids?: number[];
+}
+
+/** Una noticia de la API de WordPress tal como la pinta Astro. */
+export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boolean): Entrada {
+  const imagen = p._embedded?.['wp:featuredmedia']?.[0];
+  const tamanos = imagen?.media_details?.sizes;
+  const foto = sinCuerpo ? tamanos?.large?.source_url : imagen?.source_url;
+  const autores = p.authors?.map((a) => textoWP(a.display_name)).filter(Boolean).join(', ');
+  const cuerpo = p.content?.rendered || '';
+  const datos = p.almanzora;
+  return {
+    id: p.id,
+    slug: p.slug,
+    titulo: textoWP(p.title.rendered),
+    // La entradilla de ACF manda; si no hay, la del extracto sin el «Leer más».
+    entradilla: datos?.entradilla
+      || textoWP(p.excerpt.rendered).replace(/\s*(?:\[…\]|…\s*Leer más)\s*$/i, '') || null,
+    // Se admiten los bloques de Gutenberg, audios y vídeos con el filtro del diario.
+    cuerpoHtml: cuerpo ? sanitizeBody(cuerpo.replace(
+      /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
+    )) : '',
+    imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
+    imagenAlt: textoWP(imagen?.alt_text) || null,
+    imagenPie: textoWP(imagen?.caption?.rendered) || null,
+    // La firma escrita en la noticia manda sobre el autor de PublishPress.
+    autor: datos?.firma || autores || null,
+    metaTitulo: datos?.seo.titulo || null,
+    metaDescripcion: datos?.seo.descripcion || null,
+    noindex: datos?.seo.noindex ?? false,
+    publicadaEn: fechaUTC(p.date_gmt),
+    editadaEn: fechaUTC(p.modified_gmt),
+    estado: 'publicada',
+    relacionadas: [],
+    relacionadasIds: datos?.relacionadas ?? [],
+    categorias: [...p.categories].sort((a,b) => (prioridad.get(a) ?? 999) - (prioridad.get(b) ?? 999)),
+  };
 }
 
 export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
@@ -79,10 +126,11 @@ export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
     const orden = PRIORIDAD_CATEGORIAS.indexOf(c.slug);
     return [c.id, orden < 0 ? PRIORIDAD_CATEGORIAS.length : orden];
   }));
-  const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,authors,_links,_embedded';
+  const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,authors,almanzora,_links,_embedded';
   const params: Record<string, string | number> = {
     status: 'publish',
-    _embed: 'wp:featuredmedia,author',
+    // Los usuarios no se leen: la API del gestor no los da a quien no tiene sesión.
+    _embed: 'wp:featuredmedia',
     _fields: campos + (opciones.sinCuerpo ? '' : ',content'),
   };
   if (opciones.categoriaId) {
@@ -90,37 +138,30 @@ export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
     if (!rama.length) return [];
     params.categories = rama.map((c) => c.id).join(',');
   }
+  if (opciones.ids) {
+    if (!opciones.ids.length) return [];
+    params.include = opciones.ids.join(',');
+    params.orderby = 'include';
+  }
   if (opciones.slug) params.slug = opciones.slug;
   if (opciones.desde) params.offset = opciones.desde;
   if (opciones.buscar) params.search = opciones.buscar;
   if (opciones.fijadas) params.sticky = 'true';
 
-  return coleccion<Post, Entrada>('posts', params, opciones.limite ?? 100, (p) => {
+  return coleccion<Post, Entrada>('posts', params, opciones.limite ?? opciones.ids?.length ?? 100, (p) => {
     if (!esPublico(p) || !p.slug || (opciones.slug && p.slug !== opciones.slug)) return null;
-    const imagen = p._embedded?.['wp:featuredmedia']?.[0];
-    const tamanos = imagen?.media_details?.sizes;
-    const foto = opciones.sinCuerpo ? tamanos?.large?.source_url : imagen?.source_url;
-    const autores = p.authors?.map((a) => textoWP(a.display_name)).filter(Boolean).join(', ');
-    const cuerpo = p.content?.rendered || '';
-    return {
-      id: p.id,
-      slug: p.slug,
-      titulo: textoWP(p.title.rendered),
-      entradilla: textoWP(p.excerpt.rendered).replace(/\s*(?:\[…\]|…\s*Leer más)\s*$/i, '') || null,
-      // Se admiten los bloques de Gutenberg, audios y vídeos con el filtro del diario.
-      cuerpoHtml: cuerpo ? sanitizeBody(cuerpo.replace(
-        /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
-      )) : '',
-      imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
-      imagenAlt: textoWP(imagen?.alt_text) || null,
-      imagenPie: textoWP(imagen?.caption?.rendered) || null,
-      autor: autores || textoWP(p._embedded?.author?.[0]?.name) || null,
-      publicadaEn: fechaUTC(p.date_gmt),
-      editadaEn: fechaUTC(p.modified_gmt),
-      estado: 'publicada',
-      relacionadas: [],
-      categorias: [...p.categories].sort((a,b) => (prioridad.get(a) ?? 999) - (prioridad.get(b) ?? 999)),
-    };
+    return aEntrada(p, prioridad, !!opciones.sinCuerpo);
+  });
+}
+
+/** Las relacionadas elegidas en el gestor: solo las publicadas y en el orden elegido. */
+export async function relacionadasWP(ids: number[]): Promise<Relacionada[]> {
+  const validos = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 12);
+  const entradas = await entradasWP({ ids: validos, sinCuerpo: true });
+  const porId = new Map(entradas.map((e) => [e.id, e]));
+  return validos.flatMap((id) => {
+    const e = porId.get(id);
+    return e ? [{ tipo: 'entrada' as const, slug: e.slug, titulo: e.titulo, imagen: e.imagenUrl ?? null, fecha: e.publicadaEn ?? null }] : [];
   });
 }
 

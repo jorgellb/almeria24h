@@ -92,6 +92,8 @@ export interface Entrada extends SeoMeta {
   categorias: number[];
   /** Noticias elegidas a mano para el pie. Vacío = se eligen solas. */
   relacionadas: Relacionada[];
+  /** Solo WordPress: los ID de las relacionadas elegidas en el gestor, antes de leerlas. */
+  relacionadasIds?: number[];
   editadaEn?: string;
 }
 

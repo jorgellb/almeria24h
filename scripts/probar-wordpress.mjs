@@ -28,7 +28,19 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     { ...noticia, slug: 'oculta', status: 'draft' },
     { ...noticia, slug: 'protegida', excerpt: { protected: true } },
     { ...noticia, slug: 'programada', date_gmt: '2099-01-01T00:00:00' },
+    { ...noticia, id: 99, slug: 'borrador-relacionado', status: 'draft' },
   ];
+  // Solo sale cuando se pide por slug o por id: así no cambian las cuentas de listados y buscador.
+  const completa = {
+    ...noticia, id: 10, slug: 'completa',
+    almanzora: {
+      entradilla: 'Entradilla ACF', firma: 'Firma ACF', entrevistado: null, relacionadas: [9, 99, 1234],
+      seo: { titulo: 'Título SEO propio', descripcion: 'Descripción SEO', noindex: true },
+    },
+  };
+  // Sin SEO propio: la descripción para Google sale de la entradilla de ACF.
+  const soloAcf = { ...completa, id: 12, slug: 'solo-acf',
+    almanzora: { ...completa.almanzora, seo: { titulo: null, descripcion: null, noindex: false } } };
   const wp = await local(t, (req, res) => {
     const { pathname, searchParams: q } = new URL(req.url, 'http://localhost');
     res.setHeader('content-type', 'application/json');
@@ -52,6 +64,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       if (q.get('sticky')) return json([principal]);
       if (q.get('slug') === 'vera') return json([{ ...noticia, slug: 'vera' }]);
       if (q.get('offset') === '420') return json([noticia]);
+      if (q.get('slug') === 'completa') return json([completa]);
+      if (q.get('slug') === 'solo-acf') return json([soloAcf]);
+      if (q.get('include')) {
+        const todas = [noticia, principal, completa, ...ocultas];
+        return json(q.get('include').split(',').map(Number).map(id => todas.find(p => p.id === id)).filter(Boolean));
+      }
       const filas = [noticia, principal, ...ocultas];
       return json(filas.filter(p => !q.get('slug') || p.slug === q.get('slug')));
     }
@@ -98,6 +116,16 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(articulo, /https:\/\/example.org\/foto.jpg/);
   assert.match(articulo, /<audio[^>]+corte\.ogg/);
   assert.match(articulo, /rel="canonical" href="https?:\/\/[^/]+\/ensayo\/"/);
+  const completaHtml = await html('/completa/');
+  assert.match(completaHtml, /<title>Título SEO propio<\/title>/);
+  assert.match(completaHtml, /<meta name="description" content="Descripción SEO"/);
+  assert.match(completaHtml, /<meta name="robots" content="noindex, follow"/);
+  assert.match(completaHtml, /Firma ACF/);
+  assert.doesNotMatch(completaHtml, /Firma de prueba/);
+  // La ficha no pinta la entradilla (repite el primer párrafo); se usa como descripción.
+  assert.match(await html('/solo-acf/'), /<meta name="description" content="Entradilla ACF"/);
+  assert.match(completaHtml, /href="\/fijada\/"/);
+  assert.doesNotMatch(completaHtml, /borrador-relacionado/);
   for (const p of ocultas) assert.equal((await pedir('/' + p.slug + '/')).status, 404, p.slug);
   assert.equal((await pedir('/no-existe/')).status, 404);
   const noticias = JSON.parse(await html('/api/seccion/noticias.json?desde=420'));

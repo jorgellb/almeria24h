@@ -1,5 +1,5 @@
 import { wordpress } from '../wordpress/cliente';
-import { entradasWP } from '../wordpress/noticias';
+import { entradasWP, relacionadasWP } from '../wordpress/noticias';
 import { getPool } from '../db';
 import { sanitizeBody, toPlainText } from './sanitize';
 import { uniqueSlug } from './slug';
@@ -144,7 +144,14 @@ export async function listarEntradas(opciones: {
 export async function obtenerEntradaPorSlug(slug: string): Promise<Entrada | null> {
   if (wordpress) {
     if (!slug) return null;
-    return (await entradasWP({ slug, limite: 1 }))[0] ?? null;
+    const entrada = (await entradasWP({ slug, limite: 1 }))[0];
+    if (!entrada) return null;
+    // Si fallan las relacionadas, la noticia se pinta igual con las últimas publicadas.
+    const relacionadas = await relacionadasWP(entrada.relacionadasIds ?? []).catch((error) => {
+      console.error('[wordpress] relacionadas de', slug, error);
+      return [];
+    });
+    return { ...entrada, relacionadas };
   }
   const { rows } = await getPool().query<Fila>(
     `${SELECT_BASE} where e.slug = $1 and e.borrada_en is null`,
