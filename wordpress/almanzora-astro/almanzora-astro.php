@@ -1,13 +1,15 @@
 <?php
 /**
  * Plugin Name: Actualidad Almanzora para Astro
- * Description: Ajustes de portada, vídeos y publicidad para el periódico en Astro. Solo añade interfaz en el escritorio.
- * Version: 1.0.0
- * Requires PHP: 7.4
+ * Description: El gestor de Actualidad Almanzora para la web en Astro: datos de cada noticia en la API, portada, vídeos y publicidad.
+ * Version: 1.1.0
+ * Requires PHP: 8.1
  */
 
 namespace Almanzora\Astro;
 defined('ABSPATH') || exit;
+
+require_once __DIR__ . '/inc/noticia.php';
 
 const ESTILOS = [
     'clasico' => 'Clásico', 'cartel' => 'Cartel', 'mosaico' => 'Mosaico',

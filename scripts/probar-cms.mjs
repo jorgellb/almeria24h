@@ -75,3 +75,25 @@ test('destino_redireccion', { skip: !SSH }, () => {
     almanzora_destino_redireccion('https://f.example', '/a/?b=1')]);`);
   assert.deepEqual(JSON.parse(salida), [null, null, 'https://f.example/a/?b=1']);
 });
+
+test('cada noticia lleva el campo almanzora', async () => {
+  const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=100&_fields=id,almanzora')).cuerpo);
+  for (const { almanzora: a } of filas) {
+    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'firma', 'relacionadas', 'seo']);
+    assert.ok(a.relacionadas.every(Number.isInteger) && a.relacionadas.length <= 12);
+    assert.equal(typeof a.seo.noindex, 'boolean');
+  }
+  assert.ok(filas.some(f => f.almanzora.relacionadas.length > 0));
+});
+
+test('el SEO de Rank Math llega resuelto', { skip: !SSH }, async () => {
+  const id = wpcli('eval', `global $wpdb; echo $wpdb->get_var("select m.post_id from {$wpdb->postmeta} m join {$wpdb->posts} p on p.ID = m.post_id where p.post_type = 'post' and p.post_status = 'publish' and m.meta_key = 'rank_math_title' and m.meta_value != '' limit 1");`).trim();
+  const [p] = JSON.parse((await pedir(`/wp-json/wp/v2/posts?include=${id}&_fields=almanzora`)).cuerpo);
+  assert.ok(p.almanzora.seo.titulo && !p.almanzora.seo.titulo.includes('%'));
+});
+
+test('los títulos de Mancomunidad llegan sin HTML', async () => {
+  const [cat] = JSON.parse((await pedir('/wp-json/wp/v2/categories?slug=mancomunidad-cat')).cuerpo);
+  const filas = JSON.parse((await pedir(`/wp-json/wp/v2/posts?categories=${cat.id}&per_page=5&_fields=title`)).cuerpo);
+  for (const f of filas) assert.doesNotMatch(f.title.rendered, /</);
+});

@@ -40,3 +40,23 @@ if (!$menu) {
 } else {
     almanzora_paso('menú ya asignado');
 }
+
+// El snippet «Css php Mancomunidad» mete HTML en el título que devuelve la API.
+// Astro pone la etiqueta de Mancomunidad a partir de la categoría.
+global $wpdb;
+$tabla = $wpdb->prefix . 'snippets';
+$snippet = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $tabla))
+    ? $wpdb->get_row($wpdb->prepare("SELECT id, active FROM $tabla WHERE id = %d AND name = %s", 11, 'Css php Mancomunidad'))
+    : null;
+if (!$snippet) {
+    almanzora_paso('AVISO: no está el snippet 11 «Css php Mancomunidad»');
+} elseif ((int) $snippet->active) {
+    if (function_exists('Code_Snippets\\deactivate_snippet')) {
+        \Code_Snippets\deactivate_snippet(11);
+    } else {
+        $wpdb->update($tabla, ['active' => 0], ['id' => 11]);
+    }
+    almanzora_paso('snippet 11 (Mancomunidad) desactivado');
+} else {
+    almanzora_paso('snippet 11 ya desactivado');
+}
