@@ -364,3 +364,22 @@ test('estadísticas: medianoche de Madrid y sal diaria', { skip: !SSH }, () => {
     $wpdb->query('ROLLBACK'); echo wp_json_encode($r);`);
   assert.deepEqual(JSON.parse(salida), ['2027-01-01', true, true]);
 });
+
+test('informe y CSV de estadísticas', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas, csv_publicidad, fecha_local};
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    $ahora = time(); $hoy = fecha_local($ahora); $h = str_repeat('b', 64);
+    guardar_lote([
+      ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/una/', 'huella' => $h, 'titulo' => 'Una', 'referenteTipo' => 'Redes', 'referente' => 'facebook.com'],
+      ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/dos/', 'huella' => $h, 'titulo' => 'Dos'],
+      ['t' => 'salida', 'sesion' => 'inf-1', 'ruta' => '/una/', 'segundos' => 30, 'profundidad' => 50],
+      ['t' => 'anuncios', 'a' => [['slot' => 'der-2', 'anunciante' => 'Anunciante "uno"; S.L.', 'impresiones' => 10, 'clics' => 1]]],
+    ], $ahora);
+    $i = informe_estadisticas(7, $hoy); $csv = csv_publicidad($hoy, $hoy); $wpdb->query('ROLLBACK');
+    $u = array_values(array_filter($i['paginas'], fn ($p) => $p['ruta'] === '/una/'))[0];
+    $an = array_values(array_filter($i['anunciantes'], fn ($a) => str_starts_with($a['anunciante'], 'Anunciante')))[0];
+    echo wp_json_encode([count($i['serie']), end($i['serie'])['fecha'] === $hoy, $u['segundosMedia'], $an['ctr'],
+      in_array('Redes', array_column($i['procedencias'], 'etiqueta'), true), substr($csv, 0, 3) === "\\xEF\\xBB\\xBF", explode("\\n", substr($csv, 3))[0],
+      str_contains($csv, '"Anunciante ""uno""; S.L."')]);`);
+  assert.deepEqual(JSON.parse(salida), [7, true, 30, 0.1, true, true, 'fecha;hueco;anunciante;impresiones;clics', true]);
+});
