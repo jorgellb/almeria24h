@@ -67,6 +67,49 @@ En PowerShell puedes usar `$env:SITE_URL="https://www.actualidadalmanzora.es"` a
 
 La variable `WORDPRESS_URL` apunta al sitio WordPress, sin añadir `/wp-json`. Cuando `www` sirva Astro, debe existir un origen de WordPress independiente. Una configuración que devuelva la petición REST al mismo Astro dejaría el sitio sin contenido. Conserva el acceso a la biblioteca histórica en `/wp-content/uploads/` mediante el alojamiento o el proxy y verifica los enlaces internos, las imágenes y las descargas tras cualquier cambio de dominio.
 
+## Frente de pruebas y despliegue de cms
+
+El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coolify en galeon (`v23z2qomfrwqlvvjvqm5nja0`). Es una copia del WordPress de producción. El frente de pruebas es `https://almerianoticias24h.es`, la app de Coolify `uxjn9gl4tnhh1ftbykqkgybf`, que lee de ese gestor.
+
+**Qué hay en el gestor.** El tema `almanzora-sin-cabeza` manda cualquier visita pública al frente (`ALMANZORA_FRENTE`). Los únicos que no se redirigen son el escritorio, el acceso, la API, los medios, wp-cron y las descargas del podcast. El plugin `almanzora-astro` añade:
+
+- el campo `almanzora` de cada noticia, con la entradilla, la firma, las relacionadas y el SEO de Rank Math;
+- las rutas `almanzora/v1/menu`, `cuadernillos`, `flipbooks` y `vista-previa`;
+- el cierre de `/wp/v2/users` a quien no tiene sesión.
+
+La vista previa firma sus enlaces con `ALMANZORA_CLAVE`, que comparten el gestor y Astro.
+
+**Desplegar el plugin, el tema y la configuración.** Desde la raíz del repo:
+
+```sh
+wordpress/cms/desplegar.sh
+```
+
+El script hace esto:
+
+1. Copia el plugin y el tema al contenedor.
+2. Comprueba la sintaxis de todo el PHP antes de sustituir nada.
+3. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad y apaga el mapa de autores.
+
+Después de importar una base nueva hay que volver a ejecutarlo. El compose del servicio está en `wordpress/cms/compose.yaml` y se aplica por la API de Coolify. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
+
+**Pruebas.** Si el DNS de tu equipo aún no ve cms, `CMS_IP` fuerza su IP. `CMS_SSH` activa las pruebas que necesitan wp-cli o la base antigua.
+
+```sh
+CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms        # el gestor
+npm run build && npm run test:wordpress                     # Astro contra un WordPress simulado
+FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
+  node --test scripts/probar-frente.mjs                     # el frente de pruebas, en vivo
+```
+
+**Variables del frente de pruebas** (en construcción y en ejecución):
+
+| Variable | Valor |
+| --- | --- |
+| `WORDPRESS_URL` | `https://cms.actualidadalmanzora.es` |
+| `WORDPRESS_PORTAL` | `1` |
+| `SIN_INDEXAR` | `1`: toda respuesta lleva `X-Robots-Tag: noindex, nofollow`. Se quita el día del cambio |
+
 ## Antes de cambiar el tráfico
 
 - Confirma que la portada muestra la última noticia y que fijar, desfijar, editar y retirar una noticia de ensayo actualiza la copia.
