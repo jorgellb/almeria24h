@@ -101,6 +101,26 @@ before(async () => {
       parametrosPodcast.push(q);
       return json(episodios);
     }
+    if (pathname === '/wp-json/almanzora/v1/paginas') {
+      return json([{ id: 21873, slug: 'feria-de-vera-2026', modificada: '2026-09-23T10:00:00' },
+        { id: 2083, slug: 'aviso-legal', modificada: '2026-01-10T10:00:00' }]);
+    }
+    if (pathname === '/wp-json/almanzora/v1/cuadernillos') {
+      return json([{ id: 7, titulo: 'Feria de Vera', url: 'https://www.actualidadalmanzora.es/feria-de-vera-2026/', tipo: 'Programa',
+        cta: '', nuevaPestana: false, portada: 'https://example.org/portada-vera.jpg', colecciones: ['2026'], orden: 0 }]);
+    }
+    if (pathname === '/wp-json/wp/v2/pages') {
+      if (q.get('slug') !== 'feria-de-vera-2026') return json([]);
+      return json([{ id: 21873, slug: 'feria-de-vera-2026', status: 'publish', date_gmt: '2026-09-01T10:00:00',
+        modified_gmt: '2026-09-23T10:00:00', title: { rendered: 'Feria de Vera 2026' }, excerpt: { rendered: '' },
+        content: { rendered: `<p>Programa.</p>
+<div class="wp-block-file">
+  <a href="https://cms.example/u/Feria-vera2026.pdf">Feria de Vera 2026</a>
+  <a href="https://cms.example/u/Feria-vera2026.pdf" class="wp-block-file__button">Abrir el PDF</a>
+</div>
+<script>alert(1)</script>
+<p class="peligro" onclick="x()">Texto</p>` } }]);
+    }
     if (pathname === '/wp-json/almanzora/v1/portal') {
       return json({ ajustes: { contactoEmail: 'redaccion@example.org' }, videos: [], anuncios: {} });
     }
@@ -251,4 +271,21 @@ test('gestor: texto alternativo solo con la clave', async () => {
   }
   const partes = JSON.parse(modelo.cuerpos[antes] ?? '{}').messages?.[1]?.content ?? [];
   assert.ok(partes.some((p) => p.type === 'image_url' && p.image_url?.url === foto), 'el modelo no recibió la foto');
+});
+
+test('páginas especiales: se pintan limpias y con su portada', async () => {
+  const pagina = await (await pedir('/feria-de-vera-2026/')).text();
+  // Con assert.ok y no con match: un fallo no vuelca la página entera.
+  assert.ok(/Feria-vera2026\.pdf/.test(pagina), 'falta el PDF');
+  assert.ok(/class="wp-block-file"/.test(pagina), 'falta la tarjeta del PDF');
+  assert.ok(/portada-vera\.jpg/.test(pagina), 'falta la portada del cuadernillo');
+  assert.ok(!/alert\(1\)|onclick|peligro/.test(pagina), 'pasa algo que el saneado debía quitar');
+  assert.ok(/<link rel="canonical" href="[^"]*\/feria-de-vera-2026\/"/.test(pagina), 'el canónico no es /feria-de-vera-2026/');
+  assert.equal((await pedir('/pagina/feria-de-vera-2026')).status, 404);
+  assert.equal((await pedir('/informativos/')).headers.get('location'), '/podcast');
+  const mapa = await (await pedir('/sitemap.xml')).text();
+  assert.ok(/\/feria-de-vera-2026\/<\/loc>\s*<lastmod>2026-09-23T10:00:00\.000Z</.test(mapa), 'la página no sale en el mapa del sitio con su fecha');
+  // Una legal redirige a /legal/: el mapa no lista redirecciones.
+  assert.ok(!/:\/\/[^/<]+\/aviso-legal\/<\/loc>/.test(mapa), 'el mapa lista /aviso-legal/, que redirige');
+  assert.equal((await pedir('/aviso-legal/')).headers.get('location'), '/legal/aviso-legal/');
 });

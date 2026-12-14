@@ -151,3 +151,24 @@ export function toPlainText(html: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/*
+  Las páginas especiales del gestor (ferias, fiestas, cuadernillos) traen
+  bloques que la noticia no necesita: la tarjeta del PDF, la rejilla de
+  cuadernillos y el envoltorio del vídeo. Se admiten `div` y `span`, y de
+  `class` solo estos nombres: con cualquier otra clase se podría vestir un
+  trozo de la página como si fuera del diario.
+*/
+const CONFIG_PAGINA: sanitizeHtml.IOptions = {
+  ...CONFIG,
+  allowedTags: [...(CONFIG.allowedTags as string[]), 'div', 'span'],
+  allowedClasses: {
+    div: ['wp-block-file', 'almanzora-cuadernillos', 'wp-block-embed__wrapper'],
+    figure: ['almanzora-cuadernillo', 'wp-block-embed'],
+    a: ['wp-block-file__button'],
+  },
+};
+
+export function sanitizePagina(html: string): string {
+  return sanitizeHtml(html, CONFIG_PAGINA);
+}

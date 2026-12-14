@@ -5,7 +5,8 @@ import { listarEntradas } from '../lib/cms/entradas';
 import { episodiosPublicos } from '../lib/cms/episodios';
 import { ensureCmsSchema } from '../lib/cms/schema';
 import { PAGINAS_LEGALES } from '../data/legal';
-import { wordpress } from '../lib/wordpress/cliente';
+import { fechaUTC, wordpress } from '../lib/wordpress/cliente';
+import { DIRECCIONES_LEGALES, listaPaginasWP, type PaginaListada } from '../lib/wordpress/paginas';
 import { indiceWP } from '../lib/wordpress/noticias';
 import { rutaDeEntrada } from '../lib/cms/aArticulo';
 
@@ -43,12 +44,15 @@ export const GET: APIRoute = async ({ site }) => {
   let secciones: { slug: string }[] = [];
   let entradas: { slug: string; publicadaEn?: string | null; editadaEn?: string }[] = [];
   let episodios: { slug: string; publicadoEn: string | null }[] = [];
+  let paginas: PaginaListada[] = [];
   try {
     await ensureCmsSchema();
-    [secciones, entradas, episodios] = await Promise.all([
+    [secciones, entradas, episodios, paginas] = await Promise.all([
       listarCategorias(!wordpress),
       wordpress ? indiceWP() : listarEntradas({ soloPublicadas: true, limite: 200 }),
       episodiosPublicos(),
+      // Las páginas especiales del gestor; si fallan, el mapa sale sin ellas.
+      listaPaginasWP(),
     ]);
   } catch (error) {
     console.warn('[sitemap] Sin datos del gestor:', (error as Error).message);
@@ -92,6 +96,14 @@ export const GET: APIRoute = async ({ site }) => {
       loc: new URL(`/podcast/${e.slug}`, base).href,
       lastmod: e.publicadoEn ?? ahora,
       changefreq: 'yearly',
+      priority: '0.5',
+    })),
+
+    // Las legales no: su dirección de WordPress redirige a /legal/, que ya va abajo.
+    ...paginas.filter((pagina) => !DIRECCIONES_LEGALES.has(pagina.slug)).map((pagina) => ({
+      loc: new URL(`/${pagina.slug}/`, base).href,
+      lastmod: fechaUTC(pagina.modificada) ?? ahora,
+      changefreq: 'monthly',
       priority: '0.5',
     })),
 

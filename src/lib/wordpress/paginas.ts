@@ -1,0 +1,109 @@
+import { sanitizePagina } from '../cms/sanitize';
+import { esPublico, fechaUTC, leerWP, recordar, urlHttp, wordpress } from './cliente';
+import { textoWP } from './noticias';
+
+/**
+ * Las páginas especiales del gestor (ferias, fiestas, el índice de
+ * cuadernillos): solo las hechas con bloques, que son las que Astro sabe pintar.
+ * Lo que sigue en Elementor no sale aquí y la dirección cae a la noticia o al 404.
+ */
+
+/** Las páginas legales de WordPress y la suya en Astro (`/legal/<destino>/`): se redirigen, no se pintan. */
+export const DIRECCIONES_LEGALES = new Map([
+  ['aviso-legal', 'aviso-legal'],
+  ['politica-de-privacidad', 'politica-privacidad'],
+  ['politica-privacidad', 'politica-privacidad'],
+  ['politica-de-cookies', 'politica-de-cookies'],
+]);
+
+export interface PaginaListada {
+  id: number;
+  slug: string;
+  modificada: string;
+}
+
+export interface PaginaWP {
+  id: number;
+  slug: string;
+  titulo: string;
+  html: string;
+  descripcion: string;
+  portada: string | null;
+  modificada: string;
+}
+
+/** Las páginas de bloques del gestor, guardadas 300 s. Si el gestor falla, ninguna. */
+export async function listaPaginasWP(): Promise<PaginaListada[]> {
+  if (!wordpress) return [];
+  try {
+    return await recordar('paginas', 300, async () => {
+      const { datos } = await leerWP<PaginaListada[]>('almanzora/v1/paginas');
+      if (!Array.isArray(datos)) throw new Error('Respuesta inesperada de WordPress en paginas');
+      return datos.filter((p) => Number.isInteger(p.id) && typeof p.slug === 'string' && p.slug !== '');
+    });
+  } catch (error) {
+    console.error('[wordpress] páginas', (error as Error).message);
+    return [];
+  }
+}
+
+/** De slug a id. */
+export async function paginasWP(): Promise<Map<string, number>> {
+  return new Map((await listaPaginasWP()).map((p) => [p.slug, p.id]));
+}
+
+interface PaginaREST {
+  id: number;
+  slug: string;
+  status: string;
+  date_gmt: string;
+  modified_gmt: string;
+  title: { rendered: string };
+  excerpt?: { rendered: string; protected?: boolean };
+  content: { rendered: string; protected?: boolean };
+}
+
+interface CuadernilloREST {
+  url?: string;
+  portada?: string | null;
+}
+
+/** La portada del cuadernillo que enlaza a esta página, si lo hay. */
+async function portadaDe(slug: string): Promise<string | null> {
+  try {
+    const cuadernillos = await recordar('cuadernillos', 300, async () => {
+      const { datos } = await leerWP<CuadernilloREST[]>('almanzora/v1/cuadernillos');
+      return Array.isArray(datos) ? datos : [];
+    });
+    const suyo = cuadernillos.find((c) => typeof c.url === 'string' && c.url.replace(/\/?$/, '/').endsWith('/' + slug + '/'));
+    return urlHttp(suyo?.portada ?? undefined) ?? null;
+  } catch {
+    return null; // Sin portada la página sale igual.
+  }
+}
+
+export async function paginaWP(slug: string): Promise<PaginaWP | null> {
+  if (!wordpress) return null;
+  const { datos } = await leerWP<PaginaREST[]>('wp/v2/pages', {
+    slug,
+    status: 'publish',
+    _fields: 'id,slug,status,date_gmt,modified_gmt,title,excerpt,content',
+  });
+  const pagina = Array.isArray(datos) ? datos.find((p) => p.slug === slug) : undefined;
+  if (!pagina || !esPublico(pagina)) return null;
+  const titulo = textoWP(pagina.title.rendered);
+  const html = sanitizePagina(
+    // El vídeo, por el dominio de YouTube sin cookies: es el único que admite el saneado.
+    pagina.content.rendered.replace(/https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/'),
+  );
+  const modificada = fechaUTC(pagina.modified_gmt) ?? fechaUTC(pagina.date_gmt) ?? new Date().toISOString();
+  return {
+    id: pagina.id,
+    slug: pagina.slug,
+    titulo,
+    html,
+    descripcion: textoWP(pagina.excerpt?.rendered) || `${titulo}, en Actualidad Almanzora.`,
+    portada: await portadaDe(pagina.slug),
+    modificada,
+  };
+}
