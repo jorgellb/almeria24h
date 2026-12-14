@@ -261,3 +261,23 @@ test('la vista previa responde 403 sin clave o a quien no puede editar la notici
     echo wp_json_encode($res);`);
   assert.deepEqual(JSON.parse(salida), [200, 403, true, false, 403]);
 });
+
+test('validar_ajuste sigue las reglas de Astro', { skip: !SSH }, () => {
+  const v = (c, x) => `\\Almanzora\\Astro\\validar_ajuste('${c}', '${x}')`;
+  const salida = wpcli('eval', `echo wp_json_encode([
+    ${v('titularNif', 'b-04242731')}, ${v('titularNif', 'B-1')}, ${v('portadaContrasteColor', 'red')},
+    ${v('portadaContrasteColor', '#AABBCC')}, ${v('aemetMunicipio', '4013')}, ${v('aemetMunicipio', '04013')},
+    ${v('logoAltoEscritorio', '500')}, ${v('logoAltoEscritorio', '80')}, ${v('contactoEmail', '')},
+    ${v('legalRevision', '2026-02-30')}, ${v('portadaEstilo', 'cinta')}, ${v('portadaSlug', 'algo-valido')}]);`);
+  assert.deepEqual(JSON.parse(salida), ['B04242731', null, null, '#aabbcc', null, '04013', null, '80', '', null, 'cinta', null]);
+});
+
+test('guardar_ajustes conserva lo anterior ante un valor inválido', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION'); delete_option('aa_astro_ajustes');
+    \\Almanzora\\Astro\\guardar_ajustes(['director' => 'Dirección A', 'titularNif' => 'B04242731']);
+    $r = \\Almanzora\\Astro\\guardar_ajustes(['titularNif' => 'b-1', 'director' => '']);
+    echo wp_json_encode([$r['ajustes'], count($r['errores'])]); $wpdb->query('ROLLBACK');`);
+  const [ajustes, errores] = JSON.parse(salida);
+  assert.deepEqual(ajustes, { titularNif: 'B04242731' }); // el director vacío vuelve al de fábrica
+  assert.equal(errores, 1);
+});

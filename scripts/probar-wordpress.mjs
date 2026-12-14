@@ -49,7 +49,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     res.setHeader('content-type', 'application/json');
     const json = (v) => res.end(JSON.stringify(v));
     if (pathname === '/wp-json/almanzora/v1/portal') return json({
-      ajustes: { director: 'Dirección local', portadaEstilo: 'mosaico' },
+      ajustes: { director: 'Dirección local', portadaEstilo: 'mosaico', titularNif: 'B99999999', logoAltoEscritorio: '80' },
       videos: [{ titulo: 'Vídeo de ensayo', url: 'https://youtu.be/pruebaLocal' }],
       anuncios: { 'izq-1': { anunciante: 'Campaña', medios: ['https://example.org/cartel.jpg'] } },
     });
@@ -119,6 +119,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(portada, /Apertura manual · Últimas noticias/);
   assert.match(portada, /Dirección local/);
   assert.match(portada, /pruebaLocal/);
+  assert.match(await html('/legal/aviso-legal'), /B99999999/);
+  assert.match(await html('/api/estilos.css'), /--logo-alto-escritorio:80px/);
   assert.doesNotMatch(portada, /La entradilla … Leer más/);
   assert.match(portada, /href="\/seccion\/noticias"/); // con el menú roto: respaldo desde las categorías
   menuRoto = false;

@@ -1,6 +1,6 @@
 import { ALL_SLOTS, type AdSlot, type AdMedia } from '../../data/ads';
 import { idDeYoutube, type Video } from '../video/youtube';
-import { AJUSTES_POR_DEFECTO, TEXTOS_AJUSTES } from '../cms/ajustesTipos';
+import { AJUSTES_POR_DEFECTO, LIMITES_AJUSTES, TEXTOS_AJUSTES, acotarAjuste } from '../cms/ajustesTipos';
 import { envSecreto } from '../env';
 import { leerWP, recordar, urlHttp } from './cliente';
 
@@ -24,16 +24,22 @@ async function portal(): Promise<Configuracion> {
   });
 }
 
+// Las 16 claves de `AjustesSitio`, con las mismas reglas que en Postgres: lo
+// que no valga se queda en el valor de fábrica. `portadaSlug` no viene del
+// gestor: allí la apertura la decide la entrada fijada.
 export async function ajustesWP() {
   const { ajustes } = await portal();
   const resultado = { ...AJUSTES_POR_DEFECTO, contactoEmail: 'redaccion@grupoactualidadalmanzora.com' };
-  const textos = ['portadaEstilo', 'portadaContrasteColor', 'director', 'contactoEmail',
-    'contactoTelefono', 'radioFrecuencia', 'descripcionDiario'] as const;
-  for (const nombre of textos) {
+  for (const nombre of Object.keys(LIMITES_AJUSTES) as (keyof typeof LIMITES_AJUSTES)[]) {
     const bruto = ajustes?.[nombre];
-    if (typeof bruto === 'string') {
-      resultado[nombre] = TEXTOS_AJUSTES[nombre].validar(bruto) || resultado[nombre];
+    if (typeof bruto === 'string' && bruto.trim() !== '') {
+      resultado[nombre] = acotarAjuste(Number(bruto), LIMITES_AJUSTES[nombre]);
     }
+  }
+  for (const nombre of Object.keys(TEXTOS_AJUSTES) as (keyof typeof TEXTOS_AJUSTES)[]) {
+    const bruto = ajustes?.[nombre];
+    if (nombre === 'portadaSlug' || typeof bruto !== 'string') continue;
+    resultado[nombre] = TEXTOS_AJUSTES[nombre].validar(bruto) || resultado[nombre];
   }
   return resultado;
 }
