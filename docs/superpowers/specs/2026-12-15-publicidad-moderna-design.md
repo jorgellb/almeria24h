@@ -216,23 +216,30 @@ Submenú «Publicidad» del menú del plugin, como hoy. Solo para administradore
     imagen del editor usan la cuenta por imagen.
   - Los clics no se inflan: cada clic es uno. El total de clics de una empresa es la suma de los de
     sus imágenes.
-  - Cómo se guarda la cuenta por empresa (tabla aparte o filas propias) queda al constructor, pero no
-    se puede deducir sumando filas por imagen: hay que contarla en el navegador.
+  - La cuenta por empresa no se puede deducir sumando filas por imagen: hay que contarla en el
+    navegador.
 - **Lotes**: llevan `pieza` (el `id`) junto a `slot`.
   - El plugin solo acepta piezas que existan en ese hueco y toma la empresa de la ficha.
   - Un lote sin `pieza`, de una web aún sin actualizar, se apunta como hasta ahora, a nivel de hueco.
-  - El tope de 40 elementos por suceso sube, porque ahora puede haber una entrada por imagen
-    (22 huecos × hasta 20 piezas).
-- **Tabla `anuncios`**:
-  - gana la columna `pieza` y su clave pasa a `(fecha, hueco, pieza)`;
-  - las filas antiguas se quedan con `pieza` vacía; no se borra ni se reparte nada;
-  - el cambio de clave necesita un `ALTER TABLE` explícito (`dbDelta` no cambia claves primarias).
-  - En la misma fila se copian, al contar, la empresa de la ficha (como hoy se copia el anunciante) y
-    un nombre legible de la imagen (el nombre del fichero o, en YouTube, su dirección). Así la fila
-    se entiende aunque la pieza se borre después: se guarda 800 días y es lo que se factura. Lo
-    contado antes de que Jorge corrija «Variado» se queda como «Variado».
-- **Panel de estadísticas**: sigue agrupando por anunciante; ahora el anunciante sale de cada
-  imagen. El CSV gana la columna de la imagen, con ese nombre legible.
+  - Ahora puede haber una entrada por imagen (22 huecos × hasta 20 piezas). En vez de subir el
+    tope de 40 elementos por suceso, el navegador parte el envío en trozos de 30, porque la ruta
+    que recibe los lotes rechaza cuerpos de más de 4.000 caracteres (ajustado al hacer el plan).
+- **Dónde se guarda** (ajustado al hacer el plan; antes decía una sola tabla con la columna `pieza`):
+  - **`anuncios`, por empresa**: la tabla de hoy, con su clave ampliada de `(fecha, hueco)` a
+    `(fecha, hueco, anunciante)`, para que quepan varias empresas en un hueco. Guarda la vista por
+    empresa, hueco y página y la suma de sus clics. Las filas antiguas valen tal cual (tenían una
+    empresa por hueco y día): no se borra ni se reparte nada. El cambio de clave necesita un
+    `ALTER TABLE` explícito, porque `dbDelta` no cambia claves primarias.
+  - **`anuncios_piezas`, por imagen**: tabla nueva con clave `(fecha, hueco, pieza)` y sus vistas y
+    clics. En cada fila se copian, al contar, la empresa de la ficha y un nombre legible de la imagen
+    (el nombre del fichero o, en YouTube, su dirección). Así se entiende aunque la pieza se borre
+    después; se guarda 800 días, como la otra.
+  - En las dos, lo contado antes de que Jorge corrija «Variado» se queda como «Variado».
+- **Panel de estadísticas**: «Publicidad por anunciante» sale de `anuncios`, como hoy.
+  «Publicidad por hueco» pasa a listar cada empresa de cada hueco en su propia fila: sumarlas en una
+  sola daría hasta una vista por empresa y página. El CSV de publicidad sigue por día, hueco y
+  empresa, con las mismas columnas. Las cifras por imagen solo se ven en el editor, que es lo que
+  pidió Jorge de momento.
 - **El contador de hoy tiene un fallo que el nuevo arregla**: `Analitica.astro` vuelve a vigilar
   todos los huecos a los 2,5 s (`setTimeout(vigilarAnuncios, 2500)`). Un hueco que se ve en los dos
   momentos cuenta doble, y uno que aparece más tarde no cuenta nunca. El contador nuevo vigila cada
@@ -325,5 +332,4 @@ el segundo no esté actualizado:
 - Cómo se genera el `id` de cada pieza.
 - Cómo se implementa el arrastrar.
 - Cómo sabe el contador de la web qué pieza está a la vista en el fundido.
-- El nuevo tope de elementos por suceso, dentro del límite de 256 KB por lote.
 - El detalle visual de la pantalla, siguiendo el boceto A y el estilo del escritorio de WordPress.
