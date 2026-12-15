@@ -15,6 +15,9 @@ defined('ABSPATH') || exit;
 
 add_action('after_setup_theme', function () {
     register_nav_menus(['principal' => 'Menú principal']);
+    // Imagen destacada en todos los tipos, como el tema anterior (GeneratePress). Sin esto solo
+    // la tendrían las ediciones, que la piden para sí, y el editor de noticias no enseñaría el panel.
+    add_theme_support('post-thumbnails');
 });
 
 /** La web pública (Astro), sin barra final. Vacía si no está bien configurada. */

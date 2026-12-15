@@ -77,6 +77,13 @@ test('destino_redireccion', { skip: !SSH }, () => {
   assert.deepEqual(JSON.parse(salida), [null, null, 'https://f.example/a/?b=1']);
 });
 
+test('el editor deja poner imagen destacada en noticias, páginas, episodios y ediciones', { skip: !SSH }, () => {
+  // El editor solo enseña el panel si el tema la admite para ese tipo, no basta con que la admita para alguno.
+  const salida = wpcli('eval', `echo wp_json_encode(array_map(fn ($tipo) => current_theme_supports('post-thumbnails', $tipo)
+    && post_type_supports($tipo, 'thumbnail'), ['post', 'page', 'podcast', 'aa_edicion']));`);
+  assert.deepEqual(JSON.parse(salida), [true, true, true, true]);
+});
+
 test('cada noticia lleva el campo almanzora', async () => {
   const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=100&_fields=id,almanzora')).cuerpo);
   for (const { almanzora: a } of filas) {
