@@ -3,6 +3,7 @@ import { Play, Pause, Volume2, VolumeX, Radio, Share2, AlertCircle, RefreshCw, E
 import { RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL, resolveStreamUrl } from '../lib/radioStream';
 import { ESPERA_MAXIMA_S, debeReconectar, esperaReintento, retrasoS, urlDirecto } from '../lib/directo';
+import { setRadioState } from '../lib/radioStore';
 
 interface RadioPlayerProps {
   isPlaying: boolean;
@@ -155,6 +156,18 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       }
     };
 
+    /*
+      Rendirse es decirlo y PARAR: el aviso sale y el botón vuelve a play,
+      que es la verdad —no suena nada— y la forma de volver a intentarlo.
+    */
+    const rendirse = () => {
+      colgar();
+      setIsLoading(false);
+      setHasError(true);
+      directoPedido.current = false;
+      setRadioState({ isPlaying: false });
+    };
+
     const conectar = () => {
       const audio = audioRef.current;
       if (!audio) return;
@@ -169,13 +182,9 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
         if (error?.name === 'AbortError') return;
         console.warn('[radio] no se pudo reproducir:', error);
         /* Si el navegador no deja sonar, insistir no lo arregla. */
-        if (error?.name === 'NotAllowedError') {
-          colgar();
-          setIsLoading(false);
-          setHasError(true);
-          return;
-        }
-        fallar();
+        if (error?.name === 'NotAllowedError') rendirse();
+        /* El resto de fallos los cuenta `onError`, que llega a la vez: contarlos
+           aquí también gastaba dos reintentos por cada fallo. */
       });
     };
 
@@ -185,13 +194,12 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       nada; uno largo no deja el botón dando vueltas para siempre.
     */
     const fallar = () => {
-      if (!directoPedido.current) return;
+      /* Cada conexión falla una sola vez: lo que llegue de una ya soltada no cuenta. */
+      if (!directoPedido.current || !conexion.current) return;
       soltar();
       const espera = esperaReintento(intentos.current);
       if (espera === null) {
-        colgar();
-        setIsLoading(false);
-        setHasError(true);
+        rendirse();
         return;
       }
       intentos.current += 1;
