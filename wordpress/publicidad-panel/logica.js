@@ -8,6 +8,15 @@ export const TEXTOS_ESTADO = {
   libre: 'Libre',
 };
 
+/**
+ * Cómo pasan las imágenes de un hueco central. Todos los huecos centrales cruzan
+ * el carril de lado a lado: el formato se elige dentro de cada uno.
+ */
+export const TEXTOS_FORMATO = {
+  ancho: 'Grandes con fundido',
+  pequeno: 'Pequeñas en carrusel',
+};
+
 /** Las empresas distintas de un hueco, en el orden de sus imágenes. */
 export function empresasDe(campana) {
   return [...new Set((campana?.piezas ?? []).map((pieza) => (pieza.empresa ?? '').trim()).filter(Boolean))];

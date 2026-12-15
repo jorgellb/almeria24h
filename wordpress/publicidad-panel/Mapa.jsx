@@ -1,4 +1,4 @@
-import { TEXTOS_ESTADO, disposicion, resumenEmpresas } from './logica.js';
+import { TEXTOS_ESTADO, TEXTOS_FORMATO, disposicion, resumenEmpresas } from './logica.js';
 
 function Hueco({ hueco, elegido, alElegir }) {
   const resumen = resumenEmpresas(hueco.campana);
@@ -6,13 +6,14 @@ function Hueco({ hueco, elegido, alElegir }) {
     <button
       type="button"
       data-hueco={hueco.id}
-      className={`aa-hueco aa-${hueco.estado} aa-${hueco.formato ?? 'lateral'}${elegido ? ' aa-elegido' : ''}`}
+      className={`aa-hueco aa-${hueco.estado} aa-${hueco.grupo === 'centro' ? 'central' : 'lateral'}${elegido ? ' aa-elegido' : ''}`}
       aria-pressed={elegido}
       title={`${hueco.nombre}: ${TEXTOS_ESTADO[hueco.estado]}`}
       onClick={() => alElegir(hueco.id)}
     >
       {hueco.nombre}
       <small>{resumen || TEXTOS_ESTADO[hueco.estado]}</small>
+      {hueco.campana && TEXTOS_FORMATO[hueco.formato] && <small className="aa-formato">{TEXTOS_FORMATO[hueco.formato]}</small>}
     </button>
   );
 }
@@ -33,10 +34,8 @@ export function Mapa({ huecos, elegido, alElegir }) {
       </ul>
       <div className="aa-mapa">
         <div className="aa-riel">{izq.map(pinta)}</div>
-        <div className="aa-centro">
-          {centro.filter((hueco) => hueco.formato === 'ancho').map(pinta)}
-          <div className="aa-pequenos">{centro.filter((hueco) => hueco.formato !== 'ancho').map(pinta)}</div>
-        </div>
+        {/* Todos los centrales cruzan el carril, como en la web; dentro de cada uno se elige el formato. */}
+        <div className="aa-centro">{centro.map(pinta)}</div>
         <div className="aa-riel">{der.map(pinta)}</div>
       </div>
     </div>

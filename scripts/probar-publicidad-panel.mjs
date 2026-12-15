@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  TEXTOS_ESTADO, diasHasta, disposicion, hayCambios, medidasHueco, moverPieza, piezaNueva, piezasQueSeVen, proporcionEncaja, resumenEmpresas,
+  TEXTOS_ESTADO, TEXTOS_FORMATO, diasHasta, disposicion, hayCambios, medidasHueco, moverPieza, piezaNueva, piezasQueSeVen, proporcionEncaja, resumenEmpresas,
   puedeGuardar, subirFicheros, tipoDeMedio, validarPieza,
 } from '../wordpress/publicidad-panel/logica.js';
 
@@ -215,4 +215,37 @@ test('al subir varios ficheros se juntan todos los motivos de rechazo, no solo e
   assert.deepEqual(piezas.map((p) => [p.tipo, p.url]), [['image', 'https://cms.example/bien.jpg']]);
   assert.deepEqual(avisos, ['Solo se pueden añadir imágenes y vídeos.', 'enorme.jpg: Ese archivo es demasiado grande.',
     'otra.png: Ese archivo es demasiado grande.']);
+});
+
+test('en el mapa los huecos centrales van todos a lo ancho, en su orden y con su formato dentro', async () => {
+  // Jorge (15-dic): el tamaño no es del hueco; dentro de cada hueco se elige si son
+  // varias pequeñas en carrusel o una o más grandes con fundido.
+  const App = await componente('App.jsx', 'App');
+  const datos = datosDePrueba({
+    'centro-2': { estado: 'marcha', formato: 'ancho', campana: campana([pieza('pa00001', 'Uno')], { formato: 'ancho' }) },
+    'centro-5': { estado: 'marcha', campana: campana([pieza('pa00002', 'Dos'), pieza('pa00003', 'Tres')], { formato: 'pequeno' }) },
+  });
+  const html = renderToStaticMarkup(React.createElement(App, { datosIniciales: datos }));
+  assert.doesNotMatch(html, /aa-pequenos/, 'ningún hueco central va aparte en una rejilla de cajitas');
+  const centro = html.slice(html.indexOf('aa-centro'), html.lastIndexOf('aa-riel'));
+  assert.deepEqual([...centro.matchAll(/data-hueco="([^"]+)"/g)].map((m) => m[1]),
+    ['centro-1', 'centro-2', 'centro-3', 'centro-4', 'centro-5', 'centro-6', 'centro-7', 'centro-8']);
+  const caja = (id) => html.match(new RegExp(`data-hueco="${id}"[^>]*>(.*?)</button>`))[1];
+  assert.match(caja('centro-2'), new RegExp(TEXTOS_FORMATO.ancho));
+  assert.match(caja('centro-5'), new RegExp(TEXTOS_FORMATO.pequeno));
+  assert.doesNotMatch(caja('centro-7'), new RegExp(`${TEXTOS_FORMATO.ancho}|${TEXTOS_FORMATO.pequeno}`), 'un hueco libre no dice formato: se elige al llenarlo');
+  assert.doesNotMatch(caja('izq-1'), new RegExp(`${TEXTOS_FORMATO.ancho}|${TEXTOS_FORMATO.pequeno}`));
+});
+
+test('dentro de un hueco central se elige entre varias pequeñas en carrusel o una o más grandes', async () => {
+  const App = await componente('App.jsx', 'App');
+  const html = renderToStaticMarkup(React.createElement(App, { datosIniciales: datosDePrueba(), elegidoInicial: 'centro-7' }));
+  const opciones = [...html.matchAll(/<option value="(ancho|pequeno)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(opciones.map(([valor]) => valor), ['pequeno', 'ancho']);
+  const texto = Object.fromEntries(opciones);
+  assert.match(texto.pequeno, /^Pequeñas en carrusel: varias en fila de 300 × 250/);
+  assert.match(texto.ancho, /^Grandes con fundido: una o varias de 970 × 330/);
+  assert.match(html, /Tamaño de las imágenes/);
+  const lateral = renderToStaticMarkup(React.createElement(App, { datosIniciales: datosDePrueba(), elegidoInicial: 'izq-1' }));
+  assert.doesNotMatch(lateral, /Tamaño de las imágenes/, 'los laterales tienen un solo tamaño');
 });

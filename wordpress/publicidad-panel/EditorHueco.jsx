@@ -1,6 +1,6 @@
 import { AnadirPiezas } from './AnadirPiezas.jsx';
 import { FichaPieza } from './FichaPieza.jsx';
-import { hayCambios, moverPieza, puedeGuardar, validarPieza } from './logica.js';
+import { TEXTOS_FORMATO, hayCambios, moverPieza, puedeGuardar, validarPieza } from './logica.js';
 import { VistaPrevia } from './VistaPrevia.jsx';
 
 const MAXIMO = 20;
@@ -146,10 +146,10 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
       <div className="aa-ajustes">
         {hueco.grupo === 'centro' && (
           <label>
-            <span>Formato</span>
+            <span>Tamaño de las imágenes</span>
             <select value={formato} onChange={(e) => poner({ formato: e.target.value })}>
-              <option value="ancho">Ancho 970 × 330 (las imágenes pasan con fundido)</option>
-              <option value="pequeno">Pequeño 300 × 250 (las imágenes pasan en carrusel)</option>
+              <option value="pequeno">{TEXTOS_FORMATO.pequeno}: varias en fila de 300 × 250 que van pasando</option>
+              <option value="ancho">{TEXTOS_FORMATO.ancho}: una o varias de 970 × 330 a todo lo ancho, una tras otra</option>
             </select>
           </label>
         )}
