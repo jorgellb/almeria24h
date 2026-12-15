@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Play, Pause, Volume2, VolumeX, Radio, Share2, AlertCircle, RefreshCw, ExternalLink, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import { RADIO_STATION_INFO } from '../data/newsData';
-import { DIRECT_STREAM_URL, PROXY_STREAM_PATH, resolveStreamUrl } from '../lib/radioStream';
+import { DIRECT_STREAM_URL, resolveStreamUrl } from '../lib/radioStream';
+import { ESPERA_MAXIMA_S, debeReconectar, esperaReintento, retrasoS, urlDirecto } from '../lib/directo';
 
 interface RadioPlayerProps {
   isPlaying: boolean;
@@ -107,11 +108,99 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
     return h > 0 ? `${h}:${dd(m)}:${dd(r)}` : `${m}:${dd(r)}`;
   };
 
-  // El src depende del protocolo de la página, así que se fija ya en cliente.
-  const [streamUrl, setStreamUrl] = useState<string>(PROXY_STREAM_PATH);
-  useEffect(() => {
-    setStreamUrl(resolveStreamUrl());
-  }, []);
+  /*
+    EL DIRECTO SE CONECTA AL DAR AL PLAY Y SE CUELGA AL PAUSAR (lib/directo.ts).
+
+    Antes el <audio> tenía la emisión puesta como un fichero: al pausar dejaba
+    la conexión abierta y al volver seguía por donde se quedó, así que el
+    oyente escuchaba con tanto retraso como hubiera durado la pausa (medido:
+    90 s de pausa, 90 s por detrás). Ahora cada play abre una conexión nueva
+    —siempre lo que se está emitiendo— y cada pausa la cierra, lo que además
+    libera el puente del servidor mientras nadie escucha.
+
+    La dirección se calcula al conectar, en el navegador, porque depende del
+    protocolo de la página.
+  */
+  interface Conexion {
+    /** Cuándo empezó a sonar (reloj) y en qué segundo del audio. */
+    desde: number | null;
+    inicio: number;
+    /** Desde cuándo está esperando datos; null mientras suena. */
+    esperandoDesde: number | null;
+  }
+  const conexion = useRef<Conexion | null>(null);
+  const intentos = useRef(0);
+  /** Si el oyente quiere el directo sonando ahora; lo leen los temporizadores. */
+  const directoPedido = useRef(false);
+
+  const [directo] = useState(() => {
+    let reintento: number | null = null;
+
+    /** Olvida la conexión y los reintentos pendientes, sin tocar el audio. */
+    const soltar = () => {
+      if (reintento !== null) window.clearTimeout(reintento);
+      reintento = null;
+      conexion.current = null;
+    };
+
+    /** Cierra la conexión de verdad: sin esto el navegador la deja abierta. */
+    const colgar = () => {
+      soltar();
+      const audio = audioRef.current;
+      if (!audio) return;
+      audio.pause();
+      if (audio.hasAttribute('src') || audio.currentSrc) {
+        audio.removeAttribute('src');
+        audio.load();
+      }
+    };
+
+    const conectar = () => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      soltar();
+      const ahora = Date.now();
+      conexion.current = { desde: null, inicio: 0, esperandoDesde: ahora };
+      setIsLoading(true);
+      setHasError(false);
+      audio.src = urlDirecto(resolveStreamUrl(), ahora);
+      audio.play().catch((error: DOMException) => {
+        /* Una conexión nueva interrumpe la promesa de la anterior: no es un fallo. */
+        if (error?.name === 'AbortError') return;
+        console.warn('[radio] no se pudo reproducir:', error);
+        /* Si el navegador no deja sonar, insistir no lo arregla. */
+        if (error?.name === 'NotAllowedError') {
+          colgar();
+          setIsLoading(false);
+          setHasError(true);
+          return;
+        }
+        fallar();
+      });
+    };
+
+    /*
+      Tres reintentos con calma (1, 3 y 8 s) y después el aviso. Un corte
+      corto de la emisora o de la red se arregla solo sin que el oyente toque
+      nada; uno largo no deja el botón dando vueltas para siempre.
+    */
+    const fallar = () => {
+      if (!directoPedido.current) return;
+      soltar();
+      const espera = esperaReintento(intentos.current);
+      if (espera === null) {
+        colgar();
+        setIsLoading(false);
+        setHasError(true);
+        return;
+      }
+      intentos.current += 1;
+      setIsLoading(true);
+      reintento = window.setTimeout(conectar, espera);
+    };
+
+    return { conectar, colgar, soltar, fallar };
+  });
 
   useEffect(() => {
     try {
@@ -165,6 +254,20 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   useEffect(() => {
     if (!audioRef.current) return;
 
+    directoPedido.current = isPlaying && fuente === 'directo';
+    if (fuente === 'directo') {
+      if (isPlaying) {
+        intentos.current = 0;
+        directo.conectar();
+      } else {
+        directo.colgar();
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    /* El informativo es un fichero: ese sí se pausa y se retoma donde iba. */
+    directo.soltar();
     if (isPlaying) {
       setIsLoading(true);
       setHasError(false);
@@ -180,7 +283,34 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       audioRef.current.pause();
       setIsLoading(false);
     }
-  }, [isPlaying, fuente, episodio]);
+  }, [isPlaying, fuente, episodio, directo]);
+
+  /*
+    El vigilante del directo, cada dos segundos y sólo mientras suena: si la
+    escucha se ha quedado atrás por tirones de la red, o lleva demasiado
+    esperando datos, vuelve a conectar. Es una cuenta en el navegador; al
+    servidor no le pregunta nada.
+  */
+  useEffect(() => {
+    if (!isPlaying || fuente !== 'directo') return;
+    const vigilante = window.setInterval(() => {
+      const audio = audioRef.current;
+      const c = conexion.current;
+      if (!audio || !c) return;
+      const ahora = Date.now();
+      const esperando = c.esperandoDesde === null ? 0 : (ahora - c.esperandoDesde) / 1000;
+      const retraso = c.desde === null ? 0 : retrasoS({ desde: c.desde, ahora, oido: audio.currentTime - c.inicio });
+      if (!debeReconectar({ retraso, esperando })) return;
+      if (esperando > ESPERA_MAXIMA_S) {
+        console.warn('[radio] la emisión lleva %d s sin llegar: se vuelve a conectar', Math.round(esperando));
+        directo.fallar();
+      } else {
+        console.info('[radio] la escucha iba %d s por detrás del directo: se vuelve a él', Math.round(retraso));
+        directo.conectar();
+      }
+    }, 2000);
+    return () => window.clearInterval(vigilante);
+  }, [isPlaying, fuente, directo]);
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
@@ -209,16 +339,36 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
     <>
       <audio
         ref={audioRef}
-        src={fuente === 'informativo' && episodio ? episodio.audio : streamUrl}
+        /* El directo no va aquí: lo pone y lo quita `directo` al conectar y colgar. */
+        src={fuente === 'informativo' && episodio ? episodio.audio : undefined}
         preload="none"
-        onError={() => {
+        onError={(e) => {
+          if (fuente === 'directo') {
+            /* Al colgar no hay dirección y el error no es de nadie. */
+            if (e.currentTarget.getAttribute('src')) directo.fallar();
+            return;
+          }
           setHasError(true);
           setIsLoading(false);
         }}
-        onWaiting={() => setIsLoading(true)}
-        onPlaying={() => {
+        onWaiting={() => {
+          setIsLoading(true);
+          if (conexion.current && conexion.current.esperandoDesde === null) {
+            conexion.current.esperandoDesde = Date.now();
+          }
+        }}
+        onPlaying={(e) => {
           setIsLoading(false);
           setHasError(false);
+          const c = conexion.current;
+          if (c) {
+            if (c.desde === null) {
+              c.desde = Date.now();
+              c.inicio = e.currentTarget.currentTime;
+            }
+            c.esperandoDesde = null;
+            intentos.current = 0;
+          }
         }}
         onTimeUpdate={(e) => {
           if (fuente === 'informativo') setEnSegundo(e.currentTarget.currentTime);
@@ -227,6 +377,8 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
            puso la radio, no quedarse en silencio con la barra parada. */
         onEnded={() => {
           if (fuente === 'informativo') alDirecto();
+          /* Una emisión no termina: si se acaba es que se cortó la conexión. */
+          else directo.fallar();
         }}
       />
 
@@ -295,8 +447,8 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
 
           <div className="flex items-center gap-3 min-w-0">
             <button
+              /* Nunca desactivado: mientras conecta o reintenta, pulsarlo es la forma de pararlo. */
               onClick={onTogglePlay}
-              disabled={isLoading}
               className={`relative p-3.5 rounded-full transition-colors shadow-lg flex items-center justify-center shrink-0 ${
                 isPlaying
                   ? 'bg-brand-600 text-white hover:bg-brand-700'
