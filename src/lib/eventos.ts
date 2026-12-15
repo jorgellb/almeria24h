@@ -13,6 +13,9 @@ const API = `${ORIGEN}/wp-json/tribe/events/v1/events`;
 /** Cuánto se reutiliza la respuesta antes de volver a preguntar. */
 const FRESCURA_MS = 15 * 60 * 1000;
 
+/** Páginas de 50 que se leen como mucho: 250 citas vivas en una comarca sobran. */
+const MAX_PAGINAS = 5;
+
 export interface Evento {
   id: string;
   titulo: string;
@@ -54,15 +57,41 @@ function partirFecha(fecha: string): { dia: string; hora: string } {
   return { dia: parteDia, hora: parteHora.slice(0, 5) };
 }
 
-function limpiar(html: unknown): string | null {
+/*
+  Las entidades que escribe WordPress en títulos y resúmenes. Antes sólo se
+  traducían seis a mano y el resto salía tal cual en la página: «Patinaje en
+  Mojácar &#8211; mes de diciembre». Ahora las numéricas valen todas, y de las
+  que van con nombre, las que aparecen en textos en español.
+*/
+const ENTIDADES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„',
+  ndash: '–', mdash: '—', hellip: '…', bull: '•', middot: '·', deg: '°', euro: '€',
+  iexcl: '¡', iquest: '¿', ordm: 'º', ordf: 'ª', copy: '©', reg: '®', trade: '™',
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú',
+  Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú',
+  agrave: 'à', egrave: 'è', ograve: 'ò', Agrave: 'À', Egrave: 'È', Ograve: 'Ò',
+  ntilde: 'ñ', Ntilde: 'Ñ', uuml: 'ü', Uuml: 'Ü', ccedil: 'ç', Ccedil: 'Ç',
+};
+
+/**
+ * Descodifica en UNA pasada: «&amp;#8211;» queda en «&#8211;», que es lo que
+ * escribió quien lo publicó, y no en un guion. Lo que no se reconoce se deja.
+ */
+function descodificar(texto: string): string {
+  return texto.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (entera, cuerpo: string) => {
+    if (cuerpo[0] !== '#') return ENTIDADES[cuerpo] ?? entera;
+    const numero = cuerpo[1] === 'x' || cuerpo[1] === 'X' ? parseInt(cuerpo.slice(2), 16) : Number(cuerpo.slice(1));
+    if (!Number.isInteger(numero) || numero <= 0 || numero > 0x10ffff) return entera;
+    // El 160 es el espacio duro: en un titular, un espacio como cualquier otro.
+    return numero === 160 ? ' ' : String.fromCodePoint(numero);
+  });
+}
+
+/** Texto plano a partir del HTML de la fuente; null si no queda nada. */
+export function limpiar(html: unknown): string | null {
   if (typeof html !== 'string') return null;
-  const texto = html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&#8217;|&#039;|&rsquo;/g, '’')
-    .replace(/&laquo;|&#171;/g, '«')
-    .replace(/&raquo;|&#187;/g, '»')
+  const texto = descodificar(html.replace(/<[^>]*>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
   return texto || null;
@@ -87,7 +116,7 @@ function direccion(valor: unknown, respaldo: string | null = null): string | nul
   }
 }
 
-function aEvento(crudo: any): Evento | null {
+export function aEvento(crudo: any): Evento | null {
   if (!crudo?.title || !crudo?.start_date) return null;
 
   const inicio = partirFecha(crudo.start_date);
@@ -176,28 +205,42 @@ let enCurso: Promise<Agenda> | null = null;
 async function pedirALaFuente(): Promise<Agenda> {
   try {
     /*
-      La API pagina de 10 en 10 por defecto. Con 50 caben todos los eventos
-      vivos de una comarca con holgura, y si algún día no cupieran, el propio
-      `total` lo diría en el registro.
+      Por defecto la fuente sólo da lo que empieza de ahora en adelante, y se
+      quedaban fuera las programaciones que ya han arrancado y siguen abiertas
+      —la temporada de teatro, el patinaje de invierno—: la mitad de la agenda.
+      Con `ends_after` da todo lo que todavía no ha terminado.
+
+      Pagina de 50 en 50 y se recorren las páginas que haya, con un tope por si
+      algún día devolviera algo absurdo.
     */
-    const respuesta = await fetch(`${API}?per_page=50&status=publish`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'Almeria24h/1.0' },
-      signal: AbortSignal.timeout(12_000),
-    });
+    const hoy = hoyEnEspana();
+    const crudos: unknown[] = [];
+    let total = 0;
+    for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
+      const url = `${API}?per_page=50&status=publish&ends_after=${hoy}&page=${pagina}`;
+      const respuesta = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'Almeria24h/1.0' },
+        signal: AbortSignal.timeout(12_000),
+      });
 
-    if (!respuesta.ok) throw new Error(`la fuente respondió ${respuesta.status}`);
+      if (!respuesta.ok) throw new Error(`la fuente respondió ${respuesta.status}`);
 
-    const datos = await respuesta.json();
-    const eventos = (Array.isArray(datos.events) ? datos.events : [])
+      const datos = await respuesta.json();
+      if (Array.isArray(datos.events)) crudos.push(...datos.events);
+      total = Number(datos.total) || crudos.length;
+      if (pagina >= (Number(datos.total_pages) || 1)) break;
+    }
+
+    if (crudos.length < total) {
+      console.warn(`[agenda] La fuente tiene ${total} eventos y sólo se han leído ${crudos.length}.`);
+    }
+
+    const eventos = crudos
       .map(aEvento)
       .filter((e: Evento | null): e is Evento => e !== null)
-      // Lo pasado no interesa: se corta por el día de hoy en hora española.
-      .filter((e: Evento) => (e.diaFin ?? e.dia) >= hoyEnEspana())
+      // Lo que ya terminó no interesa: se corta por el día de hoy en hora española.
+      .filter((e: Evento) => (e.diaFin ?? e.dia) >= hoy)
       .sort((a: Evento, b: Evento) => (a.dia + (a.hora ?? '')).localeCompare(b.dia + (b.hora ?? '')));
-
-    if (datos.total > 50) {
-      console.warn(`[agenda] La fuente tiene ${datos.total} eventos y sólo se piden 50.`);
-    }
 
     const agenda: Agenda = {
       eventos,
@@ -228,6 +271,39 @@ async function pedirALaFuente(): Promise<Agenda> {
       falloOrigen: true,
     };
   }
+}
+
+/**
+ * Lo que ya ha empezado y sigue abierto, aparte de lo que empieza hoy o después.
+ *
+ * Una temporada de teatro que arrancó en octubre no puede ir al bloque de
+ * octubre: ese mes ya no se pinta. Va arriba, en «Ya en marcha», ordenada por
+ * el día en que acaba, que es lo que le importa a quien aún no ha ido.
+ */
+export function repartirAgenda(eventos: Evento[], hoy: string): { enMarcha: Evento[]; proximos: Evento[] } {
+  const enMarcha = eventos
+    .filter((e) => e.dia < hoy && (e.diaFin ?? e.dia) >= hoy)
+    .sort((a, b) => (a.diaFin ?? a.dia).localeCompare(b.diaFin ?? b.dia));
+  const proximos = eventos.filter((e) => e.dia >= hoy);
+  return { enMarcha, proximos };
+}
+
+/**
+ * «2026-12-18T18:00:00+01:00»: el día y la hora del evento con la zona de
+ * Madrid de ESE día. Antes iba siempre «+02:00», y en invierno los datos para
+ * los buscadores decían una hora más tarde de la real.
+ */
+export function fechaConZona(dia: string, hora: string | null): string {
+  if (!hora) return dia;
+  const [a, m, d] = dia.split('-').map(Number);
+  const [h, min] = hora.split(':').map(Number);
+  // Se prueba con +01:00: si a esa hora Madrid va en verano, la zona es +02:00.
+  const instante = new Date(Date.UTC(a, m - 1, d, h - 1, min));
+  const nombre = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', timeZoneName: 'shortOffset' })
+    .formatToParts(instante)
+    .find((parte) => parte.type === 'timeZoneName')?.value;
+  const zona = nombre === 'GMT+2' ? '+02:00' : '+01:00';
+  return `${dia}T${hora}:00${zona}`;
 }
 
 /* ------------------------------------------------------------------ */

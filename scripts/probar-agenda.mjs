@@ -1,0 +1,111 @@
+// Pruebas de la agenda (src/lib/eventos.ts): qué se pide a la fuente, cómo se
+// limpian sus textos y cómo se reparte lo que ya ha empezado.
+// Uso: node --test scripts/probar-agenda.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  aEvento,
+  fechaConZona,
+  hoyEnEspana,
+  limpiar,
+  obtenerAgenda,
+  repartirAgenda,
+} from '../src/lib/eventos.ts';
+
+test('los textos de la fuente salen con sus símbolos, no con «&#8211;» a la vista', () => {
+  assert.equal(limpiar('Patinaje en Mojácar &#8211; mes de diciembre'), 'Patinaje en Mojácar – mes de diciembre');
+  assert.equal(
+    limpiar('<p>Ruta &#8220;Las Huertas&#8221;&hellip; &amp; m&aacute;s&nbsp;</p>'),
+    'Ruta “Las Huertas”… & más'
+  );
+  assert.equal(limpiar('L&#x2019;Aube &laquo;Noche&raquo; &ndash; 20&nbsp;&euro;'), 'L’Aube «Noche» – 20 €');
+});
+
+test('lo que llega escapado dos veces se descodifica una sola vez, y lo desconocido se deja', () => {
+  assert.equal(limpiar('Tres &amp;#8211; cuatro'), 'Tres &#8211; cuatro');
+  assert.equal(limpiar('a &inventada; b'), 'a &inventada; b');
+  assert.equal(limpiar('<b> </b>'), null);
+});
+
+test('una ficha de la fuente pasa a evento con el título limpio y el municipio', () => {
+  const evento = aEvento({
+    id: 7,
+    title: 'Patinaje en Mojácar &#8211; mes de diciembre',
+    url: 'https://www.turismolevantealmeriense.es/event/patinaje/',
+    start_date: '2026-11-07 10:00:00',
+    end_date: '2027-03-27 20:00:00',
+    all_day: false,
+    categories: [{ name: 'Moj&aacute;car' }],
+    venue: [],
+    cost: '',
+    excerpt: '<p>Pista &#8220;sobre hielo&#8221;</p>',
+  });
+  assert.equal(evento.titulo, 'Patinaje en Mojácar – mes de diciembre');
+  assert.equal(evento.municipio, 'Mojácar');
+  assert.equal(evento.dia, '2026-11-07');
+  assert.equal(evento.diaFin, '2027-03-27');
+  assert.equal(evento.resumen, 'Pista “sobre hielo”');
+  assert.equal(evento.lugar, null);
+});
+
+const ev = (id, dia, diaFin = null, hora = '18:00') => ({
+  id, titulo: id, url: 'https://e.example/', imagen: null, dia, hora, diaFin, todoElDia: false,
+  municipio: 'Mojácar', lugar: null, direccion: null, coste: null, resumen: null,
+});
+
+test('lo empezado que sigue abierto va a «Ya en marcha», y lo que empieza hoy o después, a los meses', () => {
+  const hoy = '2026-12-15';
+  const { enMarcha, proximos } = repartirAgenda(
+    [
+      ev('temporada-larga', '2026-11-08', '2027-05-30'),
+      ev('teatro-otono', '2026-10-09', '2027-01-02'),
+      ev('hoy', '2026-12-15'),
+      ev('mercado', '2026-12-18', '2026-12-20'),
+      ev('acabo-ayer', '2026-12-01', '2026-12-14'),
+    ],
+    hoy
+  );
+  // Primero lo que acaba antes: es lo que hay que darse prisa en ver.
+  assert.deepEqual(enMarcha.map((e) => e.id), ['teatro-otono', 'temporada-larga']);
+  assert.deepEqual(proximos.map((e) => e.id), ['hoy', 'mercado']);
+});
+
+test('la hora de los datos para Google lleva la zona de Madrid: +01:00 en invierno, +02:00 en verano', () => {
+  assert.equal(fechaConZona('2026-12-18', '18:00'), '2026-12-18T18:00:00+01:00');
+  assert.equal(fechaConZona('2026-08-11', '11:00'), '2026-08-11T11:00:00+02:00');
+  // El día del cambio de hora de primavera (29 de marzo de 2026, a las 2 pasan a ser las 3).
+  assert.equal(fechaConZona('2026-03-29', '01:30'), '2026-03-29T01:30:00+01:00');
+  assert.equal(fechaConZona('2026-03-29', '12:00'), '2026-03-29T12:00:00+02:00');
+  assert.equal(fechaConZona('2026-12-18', null), '2026-12-18');
+});
+
+test('a la fuente se le piden también las citas que siguen en marcha, y todas sus páginas', async () => {
+  const hoy = hoyEnEspana();
+  const pedidas = [];
+  const crudo = (id, inicio, fin) => ({
+    id, title: `Evento ${id}`, url: `https://www.turismolevantealmeriense.es/event/${id}/`,
+    start_date: inicio, end_date: fin, all_day: false, categories: [{ name: 'Turre' }], venue: [],
+  });
+  const paginas = {
+    1: { total: 3, total_pages: 2, events: [crudo(1, '2020-01-01 10:00:00', '2099-01-02 20:00:00'), crudo(2, '2099-02-01 18:00:00', '2099-02-01 20:00:00')] },
+    2: { total: 3, total_pages: 2, events: [crudo(3, '2020-01-01 10:00:00', '2020-01-02 10:00:00')] },
+  };
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const direccion = new URL(String(url));
+    pedidas.push(direccion);
+    const pagina = paginas[direccion.searchParams.get('page') ?? '1'];
+    return new Response(JSON.stringify(pagina), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const agenda = await obtenerAgenda();
+    assert.equal(pedidas.length, 2);
+    for (const direccion of pedidas) assert.equal(direccion.searchParams.get('ends_after'), hoy);
+    assert.deepEqual(pedidas.map((d) => d.searchParams.get('page')), ['1', '2']);
+    // La 3 acabó en 2020: no sale. La 1 empezó en 2020 pero sigue abierta: sí.
+    assert.deepEqual(agenda.eventos.map((e) => e.id), ['1', '2']);
+    assert.equal(agenda.falloOrigen, false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

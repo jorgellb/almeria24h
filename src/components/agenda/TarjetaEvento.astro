@@ -1,0 +1,120 @@
+---
+/*
+  Una cita de la agenda, en tarjeta.
+
+  Sale en dos sitios: en el día en que empieza, dentro de su mes, y en «Ya en
+  marcha» cuando empezó antes de hoy y sigue abierta. En ese caso el número
+  grande es el día en que ACABA, con «hasta» encima: el día en que empezó ya
+  no le sirve a nadie, y el que acaba es el plazo para ir.
+*/
+import Icono from './IconosAgenda.astro';
+import { mesCorto, numeroDia, type Evento } from '../../lib/eventos';
+
+interface Props {
+  evento: Evento;
+  enMarcha?: boolean;
+}
+
+const { evento, enMarcha = false } = Astro.props;
+
+const diaGrande = enMarcha && evento.diaFin ? evento.diaFin : evento.dia;
+
+/* «al 20» si acaba el mismo mes; «al 2 ene» si no, que «al 2» a secas no se
+   sabe de qué mes es. En marcha se dice desde cuándo. */
+const mismoMes = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7);
+const pie = enMarcha
+  ? `desde el ${numeroDia(evento.dia)} ${mesCorto(evento.dia).toLowerCase()}`
+  : evento.diaFin
+    ? `al ${numeroDia(evento.diaFin)}${mismoMes(evento.dia, evento.diaFin) ? '' : ` ${mesCorto(evento.diaFin).toLowerCase()}`}`
+    : null;
+---
+
+<article class="group relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900/50 ring-1 ring-zinc-900/8 dark:ring-white/8 hover:ring-brand-600/40 hover:shadow-lg hover:shadow-brand-950/8 transition-all duration-300">
+  <a href={evento.url} target="_blank" rel="noopener noreferrer" class="flex flex-col sm:flex-row">
+    {/*
+      Fecha en versal sobre papel, no en una pastilla de
+      color. Es lo que hace un calendario impreso: el
+      número manda, y lo demás son filetes.
+    */}
+    <div class="relative shrink-0 sm:w-[6rem] flex sm:flex-col items-center justify-center gap-3 sm:gap-0 px-5 py-4 sm:py-6 border-b sm:border-b-0 sm:border-r border-zinc-900/8 dark:border-white/10">
+      {enMarcha && (
+        <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400 sm:mb-1.5">
+          hasta
+        </span>
+      )}
+      <span class="hidden sm:block w-7 h-px bg-brand-600/40 dark:bg-sky-400/40 mb-2.5"></span>
+      <span class="font-serif-title text-[2.4rem] sm:text-[3rem] font-black leading-[0.85] tabular-nums text-[#02224d] dark:text-sky-100">
+        {numeroDia(diaGrande)}
+      </span>
+      <span class="text-[10px] font-bold uppercase tracking-[0.26em] text-brand-600/70 dark:text-sky-400/70 sm:mt-2">
+        {mesCorto(diaGrande)}
+      </span>
+      <span class="hidden sm:block w-7 h-px bg-brand-600/40 dark:bg-sky-400/40 mt-2.5"></span>
+      {pie && (
+        <span class="text-[10px] text-zinc-400 sm:mt-2 whitespace-nowrap">
+          {pie}
+        </span>
+      )}
+    </div>
+
+    {evento.imagen && (
+      <div class="relative sm:w-44 shrink-0 aspect-16/9 sm:aspect-auto overflow-hidden bg-sky-50 dark:bg-zinc-800">
+        <img
+          src={evento.imagen}
+          alt=""
+          loading="lazy"
+          class="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-700"
+        />
+        {/* Difuminado hacia la ficha: cose la foto con el texto. */}
+        <span
+          class="pointer-events-none absolute inset-0 hidden sm:block bg-linear-to-r from-transparent via-transparent to-white dark:to-zinc-900/60"
+          aria-hidden="true"></span>
+      </div>
+    )}
+
+    <div class="flex-1 min-w-0 p-4">
+      {evento.municipio && (
+        <span class="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-sky-400">
+          <span class="w-4 h-px bg-brand-600/50 dark:bg-sky-400/50"></span>
+          {evento.municipio}
+        </span>
+      )}
+
+      <h3 class="mt-2 font-serif-title text-lg font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-sky-300 transition-colors">
+        {evento.titulo}
+      </h3>
+
+      {evento.resumen && (
+        <p class="mt-1.5 font-news-body text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2">
+          {evento.resumen}
+        </p>
+      )}
+
+      <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <span class="inline-flex items-center gap-1.5">
+          <Icono nombre="reloj" class="w-3.5 h-3.5 text-brand-600 dark:text-sky-400" />
+          {evento.todoElDia || !evento.hora ? 'Todo el día' : `${evento.hora} h`}
+        </span>
+
+        {evento.lugar && (
+          <span class="inline-flex items-center gap-1.5 min-w-0">
+            <Icono nombre="lugar" class="w-3.5 h-3.5 shrink-0 text-brand-600 dark:text-sky-400" />
+            <span class="truncate">{evento.lugar}</span>
+          </span>
+        )}
+
+        {evento.coste && (
+          <span class="inline-flex items-center gap-1.5">
+            <Icono nombre="entrada" class="w-3.5 h-3.5 text-brand-600 dark:text-sky-400" />
+            {evento.coste}
+          </span>
+        )}
+
+        <span class="inline-flex items-center gap-1.5 ml-auto font-bold text-brand-600 dark:text-sky-300">
+          Ver ficha
+          <Icono nombre="enlace" class="w-3.5 h-3.5" />
+        </span>
+      </div>
+    </div>
+  </a>
+</article>
