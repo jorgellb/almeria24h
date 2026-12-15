@@ -9,7 +9,8 @@ import { build } from 'esbuild';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  TEXTOS_ESTADO, diasHasta, disposicion, hayCambios, moverPieza, piezaNueva, proporcionEncaja, resumenEmpresas, tipoDeMedio, validarPieza,
+  TEXTOS_ESTADO, diasHasta, disposicion, hayCambios, medidasHueco, moverPieza, piezaNueva, piezasQueSeVen, proporcionEncaja, resumenEmpresas,
+  tipoDeMedio, validarPieza,
 } from '../wordpress/publicidad-panel/logica.js';
 
 const raiz = new URL('../wordpress/publicidad-panel/', import.meta.url);
@@ -142,4 +143,33 @@ test('el editor enseña una ficha por imagen, con sus avisos y sus cifras', asyn
   assert.ok(html.includes('Segundos por vuelta del carrusel'));
   assert.ok(html.includes('>Guardar<'));
   assert.ok(html.includes('Añadir imágenes'));
+  assert.ok(html.includes('>Vista previa<'));
+});
+
+test('la vista previa usa la medida del hueco y solo lo que se ve hoy', () => {
+  assert.deepEqual(medidasHueco('centro', 'ancho'), { ancho: 970, alto: 330 });
+  assert.deepEqual(medidasHueco('der', null), { ancho: 300, alto: 600 });
+  const c = campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos', { activa: false }), pieza('pa00003', 'Tres', { fin: '2026-12-14' }),
+    pieza('pa00004', 'Cuatro', { inicio: '2026-12-16' })]);
+  assert.deepEqual(piezasQueSeVen(c, '2026-12-15').map((p) => p.id), ['pa00001']);
+  assert.deepEqual(piezasQueSeVen({ ...c, activo: false }, '2026-12-15'), []);
+  assert.deepEqual(piezasQueSeVen(null, '2026-12-15'), []);
+});
+
+test('la vista previa mueve el carrusel y funde lo ancho', async () => {
+  const VistaPrevia = await componente('VistaPrevia.jsx', 'VistaPrevia');
+  const pinta = (props) => renderToStaticMarkup(React.createElement(VistaPrevia, { hoy: '2026-12-15', ...props }));
+  const carrusel = pinta({
+    grupo: 'centro', formato: 'pequeno',
+    campana: campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos'), pieza('pa00003', 'Tres')], { formato: 'pequeno', vueltaS: 30 }),
+  });
+  assert.ok(carrusel.includes('animation-duration:30s'));
+  // Tres imágenes y su copia oculta, que es la que deja el bucle sin salto (como en la web).
+  assert.equal(carrusel.match(/<img /g)?.length, 6);
+  assert.equal(carrusel.match(/aria-hidden="true"/g)?.length, 1);
+  const fundido = pinta({ grupo: 'centro', formato: 'ancho', campana: campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos')], { formato: 'ancho' }) });
+  assert.ok(fundido.includes('data-fundido="6000"'));
+  assert.equal(fundido.match(/<img /g)?.length, 2);
+  const vacia = pinta({ grupo: 'izq', formato: null, campana: campana([pieza('pa00001', 'Uno', { activa: false })]) });
+  assert.ok(vacia.includes('Ahora mismo este hueco no enseña nada.'));
 });

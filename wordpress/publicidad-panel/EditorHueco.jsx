@@ -1,6 +1,7 @@
 import { AnadirPiezas } from './AnadirPiezas.jsx';
 import { FichaPieza } from './FichaPieza.jsx';
 import { hayCambios, moverPieza, validarPieza } from './logica.js';
+import { VistaPrevia } from './VistaPrevia.jsx';
 
 const MAXIMO = 20;
 
@@ -44,12 +45,17 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
   const [aviso, setAviso] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const desde = useRef(null);
+  const ventana = useRef(null);
+  const [previa, setPrevia] = useState(false);
   const sucio = hayCambios(borrador, original);
 
   useEffect(() => {
     alCambiarSucio?.(sucio);
   }, [sucio]);
   useEffect(() => medir(borrador.piezas, medidas, setMedidas), [borrador.piezas]);
+  useEffect(() => {
+    if (previa && ventana.current && !ventana.current.open) ventana.current.showModal();
+  }, [previa]);
 
   const formato = hueco.grupo === 'centro' ? (borrador.formato ?? hueco.formato) : null;
   const carrusel = formato === 'pequeno';
@@ -211,12 +217,22 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
       <div className="aa-barra">
         <span>{sucio ? 'Hay cambios sin guardar.' : 'Sin cambios.'}</span>
         <span>
+          <button type="button" className="button" onClick={() => setPrevia(true)}>Vista previa</button>{' '}
           <button type="button" className="button" disabled={!sucio || guardando} onClick={descartar}>Descartar cambios</button>{' '}
           <button type="button" className="button button-primary" disabled={!sucio || guardando} onClick={guardar}>
             {guardando ? 'Guardando…' : 'Guardar'}
           </button>
         </span>
       </div>
+      {previa && (
+        <dialog ref={ventana} className="aa-dialogo" onClose={() => setPrevia(false)} aria-label={`Vista previa de ${hueco.nombre}`}>
+          <div className="aa-dialogo-cabeza">
+            <h2>Vista previa · {hueco.nombre}</h2>
+            <button type="button" className="button" onClick={() => ventana.current?.close()}>Cerrar</button>
+          </div>
+          <VistaPrevia campana={borrador} grupo={hueco.grupo} formato={formato} hoy={hoy} />
+        </dialog>
+      )}
     </section>
   );
 }

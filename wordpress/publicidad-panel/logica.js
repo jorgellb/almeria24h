@@ -111,3 +111,11 @@ export function piezaNueva({ tipo, url }) {
 export function hayCambios(a, b) {
   return JSON.stringify(a) !== JSON.stringify(b);
 }
+
+/** Lo que el hueco enseña hoy: hueco activo, pieza activa y dentro de sus fechas. */
+export function piezasQueSeVen(campana, hoy) {
+  if (!campana || campana.activo === false) return [];
+  return (campana.piezas ?? []).filter(
+    (pieza) => pieza.activa && (!pieza.inicio || pieza.inicio <= hoy) && (!pieza.fin || pieza.fin >= hoy),
+  );
+}
