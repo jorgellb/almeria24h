@@ -142,7 +142,9 @@ export function aEvento(crudo: any): Evento | null {
     url: direccion(crudo.url, ORIGEN) ?? ORIGEN,
     imagen: direccion(crudo.image?.url ?? crudo.image),
     dia: inicio.dia,
-    hora: crudo.all_day ? null : inicio.hora,
+    /* Las 00:00 sin «todo el día» es la hora que deja el calendario cuando no se
+       rellena: enseñarla como «00:00 h» sería inventar una sesión a medianoche. */
+    hora: crudo.all_day || inicio.hora === '00:00' ? null : inicio.hora,
     diaFin: fin && fin.dia !== inicio.dia ? fin.dia : null,
     todoElDia: Boolean(crudo.all_day),
     municipio,

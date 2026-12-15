@@ -109,3 +109,13 @@ test('a la fuente se le piden también las citas que siguen en marcha, y todas s
     globalThis.fetch = original;
   }
 });
+
+test('una cita a las 00:00 que no es «todo el día» es que la fuente no puso hora', () => {
+  const evento = aEvento({
+    id: 9, title: 'Programación teatro', url: 'https://e.example/', start_date: '2026-10-09 00:00:00',
+    end_date: '2027-01-02 23:59:00', all_day: false, categories: [], venue: [],
+  });
+  assert.equal(evento.hora, null);
+  assert.equal(evento.todoElDia, false);
+  assert.equal(aEvento({ id: 10, title: 'Mercado', start_date: '2026-12-18 18:00:00', all_day: false }).hora, '18:00');
+});
