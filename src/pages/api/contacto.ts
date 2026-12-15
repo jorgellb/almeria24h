@@ -120,20 +120,22 @@ export const POST: APIRoute = async ({ request }) => {
   const servicio = comercial && esServicio(servicioBruto) ? servicioBruto : null;
   const presupuesto = comercial && esPresupuesto(presupuestoBruto) ? presupuestoBruto : null;
 
+  const contacto = {
+    intencion,
+    nombre,
+    email,
+    telefono: texto(cuerpo.telefono, TOPES.telefono) || null,
+    empresa: texto(cuerpo.empresa, TOPES.empresa) || null,
+    servicio,
+    presupuesto,
+    mensaje,
+    origen: texto(cuerpo.origen, TOPES.origen) || null,
+  };
+
   try {
     // Con el gestor de WordPress, el mensaje va a su apartado «Mensajes»; si no, a PostgreSQL.
     const guardar = gestorActivo() ? guardarContactoWP : guardarContacto;
-    const id = await guardar({
-      intencion,
-      nombre,
-      email,
-      telefono: texto(cuerpo.telefono, TOPES.telefono) || null,
-      empresa: texto(cuerpo.empresa, TOPES.empresa) || null,
-      servicio,
-      presupuesto,
-      mensaje,
-      origen: texto(cuerpo.origen, TOPES.origen) || null,
-    });
+    const id = await guardar(contacto);
 
     /*
       Al registro del servidor además de a la base. Es lo que permite ver que
@@ -155,7 +157,7 @@ export const POST: APIRoute = async ({ request }) => {
     */
     console.error(
       `[contacto] NO SE PUDO GUARDAR (${(error as Error).message}). Contenido: ` +
-        JSON.stringify({ intencion, nombre, email, servicio, mensaje })
+        JSON.stringify(contacto)
     );
     return json(
       {

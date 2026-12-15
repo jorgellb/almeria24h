@@ -182,11 +182,17 @@ test('contacto: el formulario guarda en el gestor y no da el correo como única 
 
   // El gestor falla: el lector recibe el aviso del correo y el mensaje queda en el registro.
   gestor.contacto = 'roto';
-  const roto = await enviarJSON('/api/contacto', { ...valido, mensaje: 'Mensaje que solo queda en el registro.' },
+  const roto = await enviarJSON('/api/contacto',
+    { ...valido, mensaje: 'Mensaje que solo queda en el registro.', telefono: '600123123', empresa: 'Zapatería de Vera' },
     { 'x-forwarded-for': '198.51.100.25' });
   assert.equal(roto.status, 503);
   assert.match((await roto.json()).error, /correo/);
-  assert.ok(errores.some((linea) => linea.includes('NO SE PUDO GUARDAR') && linea.includes('Mensaje que solo queda en el registro.')));
+  // Todo lo que escribió el lector: es la única copia que va a existir.
+  const linea = errores.find((l) => l.includes('NO SE PUDO GUARDAR') && l.includes('Mensaje que solo queda en el registro.'));
+  assert.ok(linea, 'el mensaje no está en el registro');
+  for (const dato of ['600123123', 'Zapatería de Vera', 'hasta-150', 'https://www.google.com/']) {
+    assert.ok(linea.includes(dato), `falta ${dato} en el registro`);
+  }
 
   // El gestor no contesta: a los 10 s el lector tiene su respuesta.
   gestor.contacto = 'lento';
