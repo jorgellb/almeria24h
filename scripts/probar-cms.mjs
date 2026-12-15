@@ -334,7 +334,10 @@ test('estadísticas: sin clave no se escribe', async () => {
 
 test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SSH }, () => {
   const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
-    $h = str_repeat('a', 64); $ahora = time();
+    $h = str_repeat('a', 64); $ahora = time(); $p = $wpdb->prefix;
+    // El frente de pruebas ya suma impresiones reales a izq-1 hoy: se mide lo que añade este lote.
+    $izq = fn () => $wpdb->get_row("select impresiones, clics from {$p}almanzora_anuncios where hueco = 'izq-1' and fecha = '" . \\Almanzora\\Astro\\fecha_local($ahora) . "'", ARRAY_A) ?: ['impresiones' => 0, 'clics' => 0];
+    $antes = $izq();
     update_option('aa_astro_anuncios', ['izq-1' => ['anunciante' => 'Marca de prueba']]);
     $r = new WP_REST_Request('POST', '/almanzora/v1/estadisticas');
     $r->set_header('X-Almanzora-Clave', getenv('ALMANZORA_CLAVE')); $r->set_header('Content-Type', 'application/json');
@@ -347,9 +350,9 @@ test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SS
       ['t' => 'anuncios', 'a' => [['slot' => 'izq-1', 'anunciante' => 'M', 'impresiones' => 99, 'clics' => 1], ['slot' => 'falso-9', 'impresiones' => 1]]],
       ['t' => 'anuncios', 'a' => 'no'], ['t' => 'otro'],
     ]]));
-    $res = rest_do_request($r); $p = $wpdb->prefix;
+    $res = rest_do_request($r);
     $v = $wpdb->get_row($wpdb->prepare("select segundos, profundidad, visitante from {$p}almanzora_visitas where sesion_id = %s", \\Almanzora\\Astro\\sesion_del_dia('prueba-1', \\Almanzora\\Astro\\fecha_local($ahora))), ARRAY_A);
-    $a = $wpdb->get_row("select impresiones, clics from {$p}almanzora_anuncios where hueco = 'izq-1' and fecha = '" . \\Almanzora\\Astro\\fecha_local($ahora) . "'", ARRAY_A);
+    $despues = $izq(); $a = [$despues['impresiones'] - $antes['impresiones'], $despues['clics'] - $antes['clics']];
     $falso = (int) $wpdb->get_var("select count(*) from {$p}almanzora_anuncios where hueco = 'falso-9'");
     $wpdb->query('ROLLBACK');
     echo wp_json_encode([$res->get_status(), $res->get_data(), $v, $a, $falso]);`);
@@ -359,7 +362,7 @@ test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SS
   assert.equal(Number(visita.segundos), 1800);
   assert.equal(Number(visita.profundidad), 100);
   assert.match(visita.visitante, /^[a-f0-9]{32}$/);
-  assert.deepEqual([Number(anuncio.impresiones), Number(anuncio.clics)], [20, 1]);
+  assert.deepEqual(anuncio, [20, 1]);
   assert.equal(falso, 0);
 });
 
