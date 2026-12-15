@@ -10,6 +10,10 @@
  * Lo que SÍ vive en la base es la categoría en sí, con su SEO y su archivo en
  * /seccion. Este fichero sólo dice «estas cuatro se pintan aparte y así».
  *
+ * Fiestas no lleva noticias: enseña los cuadernillos del gestor (Cuadernillos),
+ * que es lo que pidió la redacción el 15-dic. Sus noticias salen en la portada
+ * como las demás.
+ *
  * Es seguro para el navegador: no toca la base de datos.
  */
 
@@ -38,6 +42,13 @@ export interface BloqueDestacado {
    * la sección esté anunciada en portada antes de tener contenido.
    */
   mostrarVacio?: boolean;
+  /**
+   * De dónde salen las piezas. Por defecto, las noticias de la categoría `slug`;
+   * «cuadernillos», los cuadernillos del gestor en su orden.
+   */
+  origen?: 'cuadernillos';
+  /** Adónde lleva «Ver todo». Por defecto, el archivo /seccion/{slug}. */
+  enlace?: string;
 }
 
 export const BLOQUES_DESTACADOS: BloqueDestacado[] = [
@@ -69,7 +80,10 @@ export const BLOQUES_DESTACADOS: BloqueDestacado[] = [
     antetitulo: 'Levante Almeriense',
     titulo: 'Fiestas & Celebraciones',
     subtitulo: 'Reportajes fotográficos',
-    // Todavía no hay reportajes, pero la sección se anuncia igual.
+    origen: 'cuadernillos',
+    // La página del gestor que lista todos los cuadernillos.
+    enlace: '/fiestas-celebraciones-levante-almeriense/',
+    // Sin cuadernillos, la sección se anuncia igual.
     mostrarVacio: true,
   },
 ];
@@ -82,7 +96,13 @@ export const BLOQUES_DESTACADOS: BloqueDestacado[] = [
  * en la apertura, en los bloques genéricos de sección y en los breves, que es
  * justo lo contrario de lo que se pide.
  */
-export const SLUGS_DESTACADOS = new Set(BLOQUES_DESTACADOS.map((b) => b.slug));
+export const SLUGS_DESTACADOS = new Set(BLOQUES_DESTACADOS.filter((b) => !b.origen).map((b) => b.slug));
+
+/**
+ * Slugs con banda propia en portada, salgan de noticias o no. Ninguno se repite
+ * como bloque corriente de sección: «Fiestas & Celebraciones» ya tiene la suya.
+ */
+export const SLUGS_BANDAS = new Set(BLOQUES_DESTACADOS.map((b) => b.slug));
 
 /**
  * Pieza de un bloque, ya sea una entrada propia o una noticia ingerida.
@@ -97,6 +117,10 @@ export interface PiezaDestacada {
   autor?: string | null;
   /** ISO 8601. Se formatea en el cliente para que no dependa del build. */
   fecha?: string | null;
+  /** Línea corta bajo el título en lugar de la fecha (el tipo de cuadernillo). */
+  etiqueta?: string | null;
+  /** Abrir en otra pestaña, si el gestor lo pide. */
+  nuevaPestana?: boolean;
 }
 
 /** Contenido de cada bloque, indexado por slug de categoría. */

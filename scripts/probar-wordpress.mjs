@@ -44,6 +44,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   // Sin SEO propio: la descripción para Google sale de la entradilla de ACF.
   const soloAcf = { ...completa, id: 12, slug: 'solo-acf',
     almanzora: { ...completa.almanzora, seo: { titulo: null, descripcion: null, noindex: false } } };
+  // Una noticia de Fiestas: ya no va al bloque «Fiestas & Celebraciones», que es solo de cuadernillos (15-dic).
+  const fiesta = { ...noticia, id: 14, slug: 'verbena', categories: [40], title: { rendered: 'Verbena de ensayo' }, date_gmt: '2025-01-06T12:00:00' };
   let menuRoto = true; // Al principio el menú del gestor falla: la cabecera usa el de categorías.
   const lotes = []; // Cada POST de estadísticas que recibe el gestor, aunque responda mal.
   let lotesRotos = false;
@@ -78,6 +80,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
                                { id: 'pcccccc', tipo: 'video', url: 'https://example.org/tres.mp4', poster: 'https://example.org/tres.jpg', empresa: 'Tres', destino: '', apertura: 'auto' }] },
       },
     });
+    if (pathname === '/wp-json/almanzora/v1/cuadernillos') return json([
+      { id: 1, titulo: 'Feria de ensayo 2026', url: 'https://www.actualidadalmanzora.es/feria-de-ensayo-2026/', tipo: 'Edición especial',
+        cta: '', nuevaPestana: true, portada: 'https://example.org/portada-feria.jpg', colecciones: ['2026'], orden: 0 },
+      { id: 2, titulo: 'Revista <de> fuera', url: 'https://revista.example/numero-1/', tipo: 'Historia local',
+        cta: '', nuevaPestana: false, portada: null, colecciones: [], orden: 1 },
+    ]);
     if (pathname === '/wp-json/almanzora/v1/vista-previa/11') {
       if (q.get('firma') !== 'a'.repeat(64)) return res.writeHead(403).end('{}');
       return json({ ...noticia, id: 11, slug: '', status: 'draft', title: { rendered: 'Borrador en preparación' } });
@@ -95,6 +103,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       { id: 26, name: 'Turismo', slug: 'turismo-cat', parent: 0, count: 2 },
       { id: 34, name: 'Pueblos', slug: 'pueblos-cat', parent: 0, count: 1 },
       { id: 38, name: 'Vera', slug: 'vera', parent: 34, count: 1 },
+      { id: 40, name: 'FESTEJOS', slug: 'festejos', parent: 0, count: 1 },
     ]);
     if (pathname.endsWith('/podcast')) return json([
       { ...noticia, meta: { audio_file: 'https://example.org/episodio.mp3', duration: '01:03' },
@@ -111,7 +120,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
         const todas = [noticia, principal, completa, soloRelacionada, ...ocultas];
         return json(q.get('include').split(',').map(Number).map(id => todas.find(p => p.id === id)).filter(Boolean));
       }
-      const filas = [noticia, principal, ...ocultas];
+      // La de Fiestas no entra en el buscador: no cambia sus cuentas.
+      const filas = [noticia, principal, ...(q.get('search') ? [] : [fiesta]), ...ocultas];
       return json(filas.filter(p => !q.get('slug') || p.slug === q.get('slug')));
     }
     res.writeHead(404).end();
@@ -150,6 +160,18 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(await html('/legal/aviso-legal'), /B99999999/);
   assert.match(await html('/api/estilos.css'), /--logo-alto-escritorio:80px/);
   assert.doesNotMatch(portada, /La entradilla … Leer más/);
+  // «Fiestas & Celebraciones» enseña solo los cuadernillos del gestor, en su orden y con su portada (15-dic).
+  const inicioFiestas = portada.indexOf('Reportajes fotográficos');
+  assert.ok(inicioFiestas > -1, 'falta el bloque de Fiestas');
+  const fiestas = portada.slice(inicioFiestas, portada.indexOf('</section>', inicioFiestas));
+  assert.ok(fiestas.indexOf('Feria de ensayo 2026') > -1 && fiestas.indexOf('Feria de ensayo 2026') < fiestas.indexOf('Revista &lt;de&gt; fuera'), 'los dos cuadernillos, en su orden');
+  assert.match(fiestas, /<a[^>]+href="\/feria-de-ensayo-2026\/"[^>]*target="_blank"/, 'lo del propio periódico, en relativo y en otra pestaña si lo pide');
+  assert.match(fiestas, /href="https:\/\/revista\.example\/numero-1\/"/);
+  assert.match(fiestas, /portada-feria\.jpg/);
+  assert.match(fiestas, /Edición especial/);
+  assert.match(fiestas, /href="\/fiestas-celebraciones-levante-almeriense\/"/, '«Ver todo» lleva a la página de los cuadernillos');
+  assert.doesNotMatch(fiestas, /Verbena de ensayo|\/seccion\/fiestas/);
+  assert.match(portada, /Verbena de ensayo/, 'la noticia de Fiestas sale en la portada como las demás');
   assert.match(portada, /href="\/seccion\/noticias"/); // con el menú roto: respaldo desde las categorías
   menuRoto = false;
   const conMenu = await html('/ensayo/');

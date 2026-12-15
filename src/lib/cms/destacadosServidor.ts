@@ -3,6 +3,7 @@ import { listarEntradas } from './entradas';
 import { rutaDeEntrada } from './aArticulo';
 import { ensureCmsSchema } from './schema';
 import { BLOQUES_DESTACADOS, type ContenidoDestacados, type PiezaDestacada } from '../destacados';
+import { cuadernillosWP, enlacePropio } from '../wordpress/cuadernillos';
 
 /**
  * Contenido de los bloques destacados de la portada.
@@ -15,6 +16,27 @@ import { BLOQUES_DESTACADOS, type ContenidoDestacados, type PiezaDestacada } fro
 
 /** Piezas que se cargan por bloque. De sobra para cualquiera de los diseños. */
 const POR_BLOQUE = 8;
+
+/** Cuadernillos en portada: dos filas de cinco. El resto, en «Ver todo». */
+const CUADERNILLOS_EN_PORTADA = 10;
+
+async function piezasDeCuadernillos(): Promise<PiezaDestacada[]> {
+  try {
+    const cuadernillos = await cuadernillosWP();
+    return cuadernillos.slice(0, CUADERNILLOS_EN_PORTADA).map((c) => ({
+      id: `cuadernillo-${c.id}`,
+      href: enlacePropio(c.url),
+      titulo: c.titulo,
+      imagen: c.portada,
+      etiqueta: c.tipo || null,
+      nuevaPestana: c.nuevaPestana,
+    }));
+  } catch (error) {
+    // Sin cuadernillos la banda sale como rótulo; las demás, igual.
+    console.warn('[destacados] No se pudieron leer los cuadernillos:', (error as Error).message);
+    return [];
+  }
+}
 
 export async function contenidoDestacados(): Promise<ContenidoDestacados> {
   const vacio: ContenidoDestacados = Object.fromEntries(
@@ -31,6 +53,7 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
 
     const resultados = await Promise.all(
       BLOQUES_DESTACADOS.map(async (bloque) => {
+        if (bloque.origen === 'cuadernillos') return [bloque.slug, await piezasDeCuadernillos()] as const;
         const categoriaId = idPorSlug.get(bloque.slug);
         if (categoriaId === undefined) return [bloque.slug, []] as const;
 

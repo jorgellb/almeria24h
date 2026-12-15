@@ -19,6 +19,7 @@ import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
 import {
   BLOQUES_DESTACADOS,
+  SLUGS_BANDAS,
   SLUGS_DESTACADOS,
   type ContenidoDestacados,
   type PiezaDestacada,
@@ -225,6 +226,8 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
     return BLOQUES_DESTACADOS.map((bloque) => {
       const propias = destacados[bloque.slug] ?? [];
+      // Los cuadernillos van tal cual, en el orden del gestor: no son noticias.
+      if (bloque.origen) return { bloque, piezas: propias };
 
       const ingeridas = articles
         .filter((a) =>
@@ -300,7 +303,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
     return secciones
       // Las destacadas tienen su propia banda: aquí sólo van las corrientes.
-      .filter((seccion) => !SLUGS_DESTACADOS.has(seccion.slug))
+      .filter((seccion) => !SLUGS_BANDAS.has(seccion.slug))
       .map((seccion) => ({
         id: seccion.slug,
         label: seccion.nombre.toUpperCase(),

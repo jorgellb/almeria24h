@@ -1,5 +1,6 @@
 import { sanitizePagina } from '../cms/sanitize';
-import { esPublico, fechaUTC, leerWP, recordar, urlHttp, wordpress } from './cliente';
+import { esPublico, fechaUTC, leerWP, recordar, wordpress } from './cliente';
+import { cuadernillosWP } from './cuadernillos';
 import { textoWP } from './noticias';
 
 /**
@@ -63,20 +64,12 @@ interface PaginaREST {
   content: { rendered: string; protected?: boolean };
 }
 
-interface CuadernilloREST {
-  url?: string;
-  portada?: string | null;
-}
-
 /** La portada del cuadernillo que enlaza a esta página, si lo hay. */
 async function portadaDe(slug: string): Promise<string | null> {
   try {
-    const cuadernillos = await recordar('cuadernillos', 300, async () => {
-      const { datos } = await leerWP<CuadernilloREST[]>('almanzora/v1/cuadernillos');
-      return Array.isArray(datos) ? datos : [];
-    });
-    const suyo = cuadernillos.find((c) => typeof c.url === 'string' && c.url.replace(/\/?$/, '/').endsWith('/' + slug + '/'));
-    return urlHttp(suyo?.portada ?? undefined) ?? null;
+    const cuadernillos = await cuadernillosWP();
+    const suyo = cuadernillos.find((c) => c.url.replace(/\/?$/, '/').endsWith('/' + slug + '/'));
+    return suyo?.portada ?? null;
   } catch {
     return null; // Sin portada la página sale igual.
   }

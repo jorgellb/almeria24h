@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Camera, Quote } from 'lucide-react';
+import { ArrowRight, BookOpen, Quote } from 'lucide-react';
 import {
   fechaCorta,
   iniciales,
@@ -98,7 +98,7 @@ export const BloqueDestacadoPortada: React.FC<BloqueProps> = ({ bloque, piezas }
  */
 const SoloRotulo: React.FC<{ bloque: BloqueDestacado }> = ({ bloque }) => (
   <Banda className="bg-brand-600 dark:bg-brand-700 text-white">
-    <a href={`/seccion/${bloque.slug}`} className="group block text-center py-6 sm:py-10">
+    <a href={bloque.enlace ?? `/seccion/${bloque.slug}`} className="group block text-center py-6 sm:py-10">
       {bloque.antetitulo && (
         <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-white/70">
           {bloque.antetitulo}
@@ -163,7 +163,7 @@ const CabeceraBanda: React.FC<{
       </div>
 
       <a
-        href={`/seccion/${bloque.slug}`}
+        href={bloque.enlace ?? `/seccion/${bloque.slug}`}
         className={`shrink-0 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest transition-opacity hover:opacity-70 ${colorEnlace}`}
       >
         Ver todo <ArrowRight className="w-3.5 h-3.5" />
@@ -480,79 +480,62 @@ const Opinion: React.FC<BloqueProps> = ({ bloque, piezas }) => (
 );
 
 /* ------------------------------------------------------------------ */
-/* Fiestas — reportaje gráfico: degradado cálido y mosaico de fotos.   */
+/* Fiestas — los cuadernillos: degradado cálido y portadas en fila.    */
 /* ------------------------------------------------------------------ */
 
-const Fiestas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
-  const [principal, ...resto] = piezas;
+/*
+  Solo los cuadernillos del gestor, en su orden (15-dic). Las portadas son
+  verticales (4:5) y se pintan enteras: recortadas en cuadrado perdían la
+  cabecera del cuadernillo. En el móvil se pasan de lado; desde tableta, en
+  rejilla de tres y, en el ordenador, de cinco.
+*/
+const Fiestas: React.FC<BloqueProps> = ({ bloque, piezas }) => (
+  <Banda className="bg-linear-to-br from-amber-500 via-rose-600 to-brand-700 dark:from-amber-800 dark:via-rose-900 dark:to-[#00224d] text-white">
+    <CabeceraBanda
+      bloque={bloque}
+      colorAntetitulo="text-amber-100"
+      colorTitulo="text-white"
+      colorSubtitulo="text-white/85"
+      colorEnlace="text-white"
+      colorLinea="border-white/30"
+    />
 
-  // El azul oscuro del degradado va literal: la paleta de marca llega al 700.
-  return (
-    <Banda className="bg-linear-to-br from-amber-500 via-rose-600 to-brand-700 dark:from-amber-800 dark:via-rose-900 dark:to-[#00224d] text-white">
-      <CabeceraBanda
-        bloque={bloque}
-        colorAntetitulo="text-amber-100"
-        colorTitulo="text-white"
-        colorSubtitulo="text-white/85"
-        colorEnlace="text-white"
-        colorLinea="border-white/30"
-      />
+    <ul className="-mx-4 px-4 sm:mx-0 sm:px-0 flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-2 sm:pb-0">
+      {piezas.map((pieza) => (
+        <li key={pieza.id} className="snap-start shrink-0 w-[42%] sm:w-auto">
+          <PortadaCuadernillo pieza={pieza} />
+        </li>
+      ))}
+    </ul>
+  </Banda>
+);
 
-      {/*
-        Mosaico asimétrico: la pieza principal ocupa cuatro celdas y el resto
-        la rodean. Es lo que distingue un reportaje gráfico de una lista de
-        noticias con foto.
-      */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <FotoFiesta pieza={principal} destacada />
-        {resto.slice(0, 4).map((pieza) => (
-          <FotoFiesta key={pieza.id} pieza={pieza} />
-        ))}
-      </div>
-    </Banda>
-  );
-};
-
-const FotoFiesta: React.FC<{ pieza: PiezaDestacada; destacada?: boolean }> = ({
-  pieza,
-  destacada = false,
-}) => (
+const PortadaCuadernillo: React.FC<{ pieza: PiezaDestacada }> = ({ pieza }) => (
   <a
     href={pieza.href}
-    className={`group relative block overflow-hidden rounded-xl bg-black/25 ${
-      destacada ? 'col-span-2 row-span-2 aspect-square lg:aspect-auto' : 'aspect-square'
-    }`}
+    target={pieza.nuevaPestana ? '_blank' : undefined}
+    rel={pieza.nuevaPestana ? 'noopener' : undefined}
+    className="group block"
   >
-    {pieza.imagen ? (
-      <img
-        src={pieza.imagen}
-        alt=""
-        loading="lazy"
-        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-      />
-    ) : (
-      <span className="absolute inset-0 grid place-items-center text-white/40">
-        <Camera className="w-8 h-8" aria-hidden="true" />
-      </span>
-    )}
-
-    {/*
-      Velo oscuro sólo en la mitad inferior: sin él el titular blanco se pierde
-      sobre las zonas claras de una foto de fiesta, que suelen ser muchas.
-    */}
-    <span className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-black/85 via-black/45 to-transparent" />
-
-    <span className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
-      <span
-        className={`font-serif-title font-bold leading-snug drop-shadow-sm ${
-          destacada ? 'text-lg sm:text-2xl line-clamp-3' : 'text-[13px] line-clamp-2'
-        }`}
-      >
-        {pieza.titulo}
-      </span>
-      <span className="mt-1 block text-[10px] font-mono uppercase text-white/70">
-        {fechaCorta(pieza.fecha)}
-      </span>
+    <span className="relative block aspect-4/5 overflow-hidden rounded-lg bg-black/25 shadow-lg ring-1 ring-white/20">
+      {pieza.imagen ? (
+        <img
+          src={pieza.imagen}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+        />
+      ) : (
+        <span className="absolute inset-0 grid place-items-center text-white/40">
+          <BookOpen className="w-8 h-8" aria-hidden="true" />
+        </span>
+      )}
     </span>
+    <span className="mt-2 block font-serif-title text-[13px] sm:text-sm font-bold leading-snug line-clamp-2 group-hover:underline">
+      {pieza.titulo}
+    </span>
+    {pieza.etiqueta && (
+      <span className="mt-0.5 block text-[10px] font-mono uppercase text-white/75">{pieza.etiqueta}</span>
+    )}
   </a>
 );
