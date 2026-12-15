@@ -1,6 +1,6 @@
 /** Prueba de integración sobre el build de Astro y un WordPress simulado, sin tráfico externo. */
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
@@ -240,8 +240,24 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
 
   // Estadísticas: van al gestor en lotes, con la clave y sin IP ni navegador.
   const navegador = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' };
-  // Como sendBeacon: texto plano y con Origin, que Astro exige en los POST de formulario.
-  const enviar = (cuerpo, cabeceras = navegador) => fetch(origen + '/api/stats/registro', { method: 'POST', headers: { origin: origen, ...cabeceras }, body: JSON.stringify(cuerpo) });
+  // Como llega en producción: por el proxy (Host del dominio y X-Forwarded-Proto https) y como
+  // sendBeacon de un navegador sin Sec-Fetch-Site (texto plano y con Origin), que es lo que Astro
+  // comprueba en los POST de formulario. El build de prueba no tiene SITE_URL: su dominio es localhost.
+  const comoProxy = (anfitrion) => ({ host: anfitrion, 'x-forwarded-proto': 'https', origin: 'https://' + anfitrion });
+  // Con http.request y no fetch: fetch pone el Host de la dirección y no deja simular el del proxy.
+  const enviar = (cuerpo, cabeceras = navegador, anfitrion = 'localhost') => new Promise((resolver, fallar) => {
+    const texto = JSON.stringify(cuerpo);
+    const peticion = request(origen + '/api/stats/registro', { method: 'POST', headers: { ...comoProxy(anfitrion),
+      'content-type': 'text/plain;charset=UTF-8', 'content-length': Buffer.byteLength(texto), ...cabeceras } }, (respuesta) => {
+      respuesta.resume();
+      respuesta.on('end', () => resolver({ status: respuesta.statusCode }));
+    });
+    peticion.on('error', fallar);
+    peticion.end(texto);
+  });
+  const robot = { 'user-agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' };
+  // La web también se sirve en www: ahí tampoco se rechaza (el robot no cuenta, así que no cambia los lotes).
+  assert.equal((await enviar({ s: 'bot-www', r: '/ensayo/' }, robot, 'www.localhost')).status, 204, 'un envío desde www no se rechaza');
   const esperarA = async (condicion, ms = 5000) => { const hasta = Date.now() + ms; while (!condicion() && Date.now() < hasta) await new Promise(r => setTimeout(r, 100)); };
   assert.match(await html('/ensayo/'), /\/api\/stats\/registro/); // la analítica se pinta en modo WordPress
   assert.doesNotMatch(await html('/vista-previa/?id=11&u=3&exp=9999999999&firma=' + 'a'.repeat(64)), /\/api\/stats\/registro/);
@@ -250,7 +266,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   await enviar({ t: 'anuncios', s: 'ses-1', r: '/ensayo/', a: [{ slot: 'izq-1', anunciante: 'Campaña', impresiones: 1 }, { slot: 'izq-1', impresiones: 5 }, { slot: 'falso-1', impresiones: 1 },
     { slot: 'centro-5', pieza: 'paaaaaa', impresiones: 1, clics: 0, vistasEmpresa: 1 }, { slot: 'centro-5', pieza: 'paaaaaa', impresiones: 1, clics: 0, vistasEmpresa: 1 },
     { slot: 'centro-5', pieza: 'NO VALE', impresiones: 1 }, { slot: 'izq-2', impresiones: 1, vistasEmpresa: 1 }] });
-  await enviar({ s: 'bot-1', r: '/ensayo/' }, { 'user-agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' });
+  await enviar({ s: 'bot-1', r: '/ensayo/' }, robot);
   await esperarA(() => lotes.length > 0);
   assert.equal(lotes.length, 1, 'un solo lote para los tres sucesos');
   assert.equal(lotes[0].clave, 'clave-de-prueba');

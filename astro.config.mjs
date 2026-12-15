@@ -138,7 +138,16 @@ export default defineConfig({
     no puede cambiar `Astro.url` para colar enlaces a otro dominio.
   */
   security: {
-    allowedDomains: [{ hostname: dominio, protocol: 'https' }],
+    allowedDomains: [
+      { hostname: dominio, protocol: 'https' },
+      /*
+        La web también se sirve en www (Coolify tiene los dos nombres). Desde Astro 7.5,
+        un Host que no esté aquí hace que la petición se tome como de localhost: se
+        rechazarían los envíos de los navegadores que no mandan Sec-Fetch-Site y las
+        visitas que vienen de la propia web contarían como enlaces de fuera.
+      */
+      { hostname: 'www.' + dominio.replace(/^www\./, ''), protocol: 'https' },
+    ],
 
     /*
       Política de contenido: de qué sitios se deja cargar cada cosa.
