@@ -122,3 +122,65 @@ test('una visita al frente llega a las estadísticas del gestor', { skip: !SSH }
   while (contar() === antes && Date.now() < hasta) await new Promise(r => setTimeout(r, 1000));
   assert.equal(contar(), antes + 1);
 });
+
+/** wp-cli del gestor por SSH. El PHP va entre comillas simples: dentro, solo comillas dobles. */
+const wp = (codigo) => execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.sh', 'eval', `'${codigo}'`], { encoding: 'utf8' }).trim();
+
+/** El día (AAAA-MM-DD) de una fecha en Madrid. */
+const diaDeMadrid = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(iso));
+
+test('el formulario de contacto llega a «Mensajes» del gestor', { skip: !SSH }, async (t) => {
+  // En la copia no sale correo (WPMS_DO_NOT_SEND). Después del día D el gestor es el
+  // de verdad y esta prueba escribiría a la redacción: entonces se salta.
+  if (!wp('echo get_option("home");').includes('://cms.')) return t.skip('el gestor ya no es la copia de cms');
+  const respuesta = await fetch(FRENTE + '/api/contacto', {
+    method: 'POST',
+    headers: { origin: FRENTE, 'content-type': 'application/json', 'user-agent': 'probar-frente' },
+    body: JSON.stringify({
+      intencion: 'redaccion', nombre: 'Prueba de humo', email: 'humo@example.org',
+      mensaje: 'Mensaje de la prueba de humo del frente. Se borra solo.',
+    }),
+  });
+  const cuerpo = await respuesta.json();
+  if (Number.isInteger(cuerpo.id)) t.after(() => wp(`wp_delete_post(${cuerpo.id}, true);`));
+  assert.equal(respuesta.status, 200, JSON.stringify(cuerpo));
+  assert.equal(cuerpo.ok, true);
+  assert.equal(wp(`echo get_post_type(${Number(cuerpo.id)});`), 'almanzora_mensaje');
+});
+
+test('el podcast del día sale en la noticia', async () => {
+  const episodios = await json(CMS + '/wp-json/wp/v2/podcast?per_page=20&search=Informativo&_fields=id,title,date_gmt');
+  const episodio = episodios.find((e) => /informativo/i.test(e.title.rendered));
+  assert.ok(episodio, 'no hay ningún informativo en el gestor');
+  const dia = diaDeMadrid(episodio.date_gmt + 'Z');
+  // Del día anterior al siguiente, y luego se filtra por el día en Madrid.
+  const margen = (d) => new Date(Date.parse(dia + 'T00:00:00Z') + d * 86_400_000).toISOString().slice(0, 19);
+  const noticias = await json(`${CMS}/wp-json/wp/v2/posts?per_page=50&after=${margen(-1)}&before=${margen(2)}&_fields=slug,date_gmt`);
+  const noticia = noticias.find((n) => diaDeMadrid(n.date_gmt + 'Z') === dia);
+  assert.ok(noticia, `no hay ninguna noticia del ${dia}`);
+  const pagina = await pedir(`${FRENTE}/${noticia.slug}/`);
+  assert.equal(pagina.status, 200);
+  assert.ok(pagina.cuerpo.includes(`/podcast-download/${episodio.id}/`), `la noticia ${noticia.slug} no lleva el informativo ${episodio.id}`);
+});
+
+/** Las páginas especiales de Elementor que se convierten en bloques (ver `wp almanzora paginas convertir`). */
+const PAGINAS_CON_PDF = [
+  'feria-de-cuevas-del-almanzora-2026', 'feria-huercal-overa2026', 'fiestas-de-turre-2026', 'fiestas-de-san-miguel-2026',
+  'feria-de-vera-2026', 'feria-de-antas-2026', 'fiestas-patronales-antas-2026', 'fiestas-patronales-garrucha-2026',
+  'fiestas-patronales-vera-2026', 'fotos-carnaval-2026', 'canteros-y-caciques-macael',
+];
+
+test('las páginas especiales salen en el frente', async () => {
+  const listadas = new Set((await json(CMS + '/wp-json/almanzora/v1/paginas')).map((p) => p.slug));
+  for (const slug of PAGINAS_CON_PDF) {
+    assert.ok(listadas.has(slug), `${slug} no está entre las páginas de bloques del gestor`);
+    const r = await pedir(`${FRENTE}/${slug}/`);
+    assert.equal(r.status, 200, slug);
+    assert.ok(/\.pdf\b/.test(r.cuerpo), `${slug} no enlaza ningún PDF`);
+  }
+  // El índice de cuadernillos no lleva PDF: lleva las tarjetas.
+  assert.ok(listadas.has('fiestas-celebraciones-levante-almeriense'), 'el índice de cuadernillos no está entre las páginas de bloques');
+  const indice = await pedir(`${FRENTE}/fiestas-celebraciones-levante-almeriense/`);
+  assert.equal(indice.status, 200);
+  assert.ok(indice.cuerpo.includes('class="almanzora-cuadernillo"'), 'el índice no pinta las tarjetas de los cuadernillos');
+});

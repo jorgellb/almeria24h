@@ -148,7 +148,7 @@ El script hace esto:
 
 Después de importar una base nueva hay que volver a ejecutarlo. Justo después, `wp.sh almanzora paginas convertir --guardar` pasa a bloques las páginas especiales de Elementor (ferias y fiestas con su PDF o su vídeo, y el índice de cuadernillos). Sin `--guardar` solo dice qué haría con cada página. Deja una revisión y no borra los datos de Elementor: para volver atrás basta con poner otra vez `_elementor_edit_mode = builder` en la página. Las secciones y la portada no se convierten: Astro ya las pinta por su cuenta. El compose del servicio está en `wordpress/cms/compose.yaml` y se aplica por la API de Coolify. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
 
-**Pruebas.** Si el DNS de tu equipo aún no ve cms, `CMS_IP` fuerza su IP. `CMS_SSH` activa las pruebas que necesitan wp-cli o la base antigua.
+**Pruebas.** Si el DNS de tu equipo aún no ve cms, `CMS_IP` fuerza su IP. `CMS_SSH` activa las pruebas que necesitan wp-cli o la base antigua. La prueba del formulario del frente deja un mensaje en «Mensajes» y lo borra al terminar. Si el gestor ya no es cms, se salta, para no escribir a la redacción.
 
 ```sh
 CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms        # el gestor
