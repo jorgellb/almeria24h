@@ -84,8 +84,13 @@ function api_guardar_hueco(\WP_REST_Request $peticion)
     }
     $hoy = wp_date('Y-m-d');
     $campana = null;
+    $puede_html = current_user_can('unfiltered_html');
+    // Vaciar el hueco no borra el código de red de quien no puede tocarlo: se quitan las imágenes y el código se queda.
+    if ($datos['campana'] === null && !$puede_html && trim((string) ($actual['html'] ?? '')) !== '') {
+        $datos['campana'] = ['piezas' => []] + $actual;
+    }
     if ($datos['campana'] !== null) {
-        $resultado = validar_hueco($hueco, $datos['campana'], current_user_can('unfiltered_html'), $actual ?? [], true);
+        $resultado = validar_hueco($hueco, $datos['campana'], $puede_html, $actual ?? [], true);
         if ($resultado['errores']) {
             return new \WP_Error('almanzora_publicidad_invalida', 'Revisa los avisos de las imágenes antes de guardar.',
                 ['status' => 400, 'errores' => $resultado['errores']]);

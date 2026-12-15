@@ -10,7 +10,7 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   TEXTOS_ESTADO, diasHasta, disposicion, hayCambios, medidasHueco, moverPieza, piezaNueva, piezasQueSeVen, proporcionEncaja, resumenEmpresas,
-  tipoDeMedio, validarPieza,
+  puedeGuardar, tipoDeMedio, validarPieza,
 } from '../wordpress/publicidad-panel/logica.js';
 
 const raiz = new URL('../wordpress/publicidad-panel/', import.meta.url);
@@ -172,4 +172,22 @@ test('la vista previa mueve el carrusel y funde lo ancho', async () => {
   assert.equal(fundido.match(/<img /g)?.length, 2);
   const vacia = pinta({ grupo: 'izq', formato: null, campana: campana([pieza('pa00001', 'Uno', { activa: false })]) });
   assert.ok(vacia.includes('Ahora mismo este hueco no enseña nada.'));
+});
+
+test('con código de red, el mapa y el editor dicen que se ve el código', async () => {
+  const conRed = campana([pieza('pa00001', 'Foto')], { html: '<ins></ins>', anunciante: 'Red X' });
+  assert.equal(resumenEmpresas(conRed), 'Red X');
+  const App = await componente('App.jsx', 'App');
+  const html = renderToStaticMarkup(React.createElement(App, {
+    datosIniciales: datosDePrueba({ 'der-2': { estado: 'marcha', campana: conRed } }), elegidoInicial: 'der-2',
+  }));
+  assert.ok(html.includes('Con código de red, la web enseña el código y no las imágenes.'));
+});
+
+test('un hueco libre no se guarda sin imágenes ni código', () => {
+  const vacia = campana([]);
+  assert.equal(puedeGuardar(vacia, true), false);
+  assert.equal(puedeGuardar(vacia, false), true, 'vaciar un hueco ocupado sí se guarda: lo deja libre');
+  assert.equal(puedeGuardar(campana([pieza('pa00001', 'Uno')]), true), true);
+  assert.equal(puedeGuardar(campana([], { html: '<ins></ins>' }), true), true);
 });

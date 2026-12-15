@@ -1,6 +1,6 @@
 import { AnadirPiezas } from './AnadirPiezas.jsx';
 import { FichaPieza } from './FichaPieza.jsx';
-import { hayCambios, moverPieza, validarPieza } from './logica.js';
+import { hayCambios, moverPieza, puedeGuardar, validarPieza } from './logica.js';
 import { VistaPrevia } from './VistaPrevia.jsx';
 
 const MAXIMO = 20;
@@ -48,6 +48,8 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
   const ventana = useRef(null);
   const [previa, setPrevia] = useState(false);
   const sucio = hayCambios(borrador, original);
+  const guardable = puedeGuardar(borrador, !hueco.campana);
+  const conRed = (borrador.html ?? '').trim() !== '';
 
   useEffect(() => {
     alCambiarSucio?.(sucio);
@@ -170,6 +172,9 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
         </label>
       </div>
       {borrador.piezas.length === 0 && <p>Este hueco no tiene imágenes.</p>}
+      {conRed && borrador.piezas.length > 0 && (
+        <p className="aa-aviso aa-ojo">Con código de red, la web enseña el código y no las imágenes.</p>
+      )}
       <ol className="aa-fichas">
         {borrador.piezas.map((pieza, indice) => (
           <FichaPieza
@@ -215,11 +220,13 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
         </details>
       )}
       <div className="aa-barra">
-        <span>{sucio ? 'Hay cambios sin guardar.' : 'Sin cambios.'}</span>
+        <span>
+          {!sucio ? 'Sin cambios.' : guardable ? 'Hay cambios sin guardar.' : 'Para guardar este hueco, añade al menos una imagen.'}
+        </span>
         <span>
           <button type="button" className="button" onClick={() => setPrevia(true)}>Vista previa</button>{' '}
           <button type="button" className="button" disabled={!sucio || guardando} onClick={descartar}>Descartar cambios</button>{' '}
-          <button type="button" className="button button-primary" disabled={!sucio || guardando} onClick={guardar}>
+          <button type="button" className="button button-primary" disabled={!sucio || !guardable || guardando} onClick={guardar}>
             {guardando ? 'Guardando…' : 'Guardar'}
           </button>
         </span>

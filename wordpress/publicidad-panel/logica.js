@@ -13,14 +13,25 @@ export function empresasDe(campana) {
   return [...new Set((campana?.piezas ?? []).map((pieza) => (pieza.empresa ?? '').trim()).filter(Boolean))];
 }
 
-/** Lo que se lee en el hueco del mapa: su empresa, «N empresas» o el nombre del código de red. */
+/**
+ * Lo que se lee en el hueco del mapa: su empresa, «N empresas» o el nombre del
+ * código de red. Con código de red manda el código, que es lo que enseña la web.
+ */
 export function resumenEmpresas(campana) {
   if (!campana) return '';
+  if ((campana.html ?? '').trim()) return (campana.anunciante ?? '').trim() || 'Código de red';
   const empresas = empresasDe(campana);
   if (empresas.length === 1) return empresas[0];
   if (empresas.length > 1) return `${empresas.length} empresas`;
-  if ((campana.html ?? '').trim()) return (campana.anunciante ?? '').trim() || 'Código de red';
   return '';
+}
+
+/**
+ * Un hueco libre sin imágenes ni código no tiene nada que guardar: el gestor no
+ * guarda huecos vacíos. Vaciar uno ocupado sí se guarda, porque lo deja libre.
+ */
+export function puedeGuardar(borrador, libre) {
+  return !(libre && !(borrador.piezas ?? []).length && !(borrador.html ?? '').trim());
 }
 
 const numeroDe = (id) => Number(id.split('-')[1]);

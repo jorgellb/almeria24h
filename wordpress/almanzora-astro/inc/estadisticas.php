@@ -336,7 +336,9 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
             sumar_empresa($contexto['fecha'], $hueco, $empresa, entero_suceso($elemento['vistasEmpresa'] ?? 0, 0, 20), $clics);
             continue;
         }
-        $vigentes = piezas_vigentes($campana, $contexto['fecha']);
+        // Sin imagen: con código de red la web solo enseña el código, así que la vista es de la red
+        // (su «Nombre para las estadísticas»); sin código, de la primera imagen que se ve.
+        $vigentes = trim((string) ($campana['html'] ?? '')) === '' ? piezas_vigentes($campana, $contexto['fecha']) : [];
         $empresa = $vigentes ? ($vigentes[0]['empresa'] ?? '') : ($campana['anunciante'] ?? '');
         sumar_empresa($contexto['fecha'], $hueco, texto_suceso($empresa, 120) ?? '', $impresiones, $clics);
     }

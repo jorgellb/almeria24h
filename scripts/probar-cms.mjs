@@ -389,11 +389,14 @@ test('publicidad: guardar un hueco valida, conserva los ids y no pisa a otro', {
     add_filter('map_meta_cap', fn ($caps, $cap) => $cap === 'unfiltered_html' ? ['do_not_allow'] : $caps, 10, 2);
     $h = $poner('der-1', ['campana' => ['anunciante' => 'Red', 'html' => '<i>nuevo</i>', 'piezas' => []], 'modificado' => 222]);
     $n = $poner('centro-9', ['campana' => null, 'modificado' => 0]);
+    // Sin permiso tampoco se borra el código de red mandando el hueco vacío.
+    $d = $poner('der-1', ['campana' => null, 'modificado' => $h->get_data()['campana']['modificado']]);
+    $queda = get_option('aa_astro_anuncios')['der-1']['html'] ?? null;
     $editor = get_users(['role' => 'editor', 'number' => 1, 'fields' => 'ID'])[0] ?? 0; wp_set_current_user($editor);
     $s = $poner('centro-5', ['campana' => null, 'modificado' => 0]); $wpdb->query('ROLLBACK');
     echo wp_json_encode([$a->get_status(), array_column($ad['campana']['piezas'], 'id'), $ad['campana']['modificado'] > 111, $b->get_status(),
-      $m->get_status(), $me['pieza'], $me['campo'], $h->get_status(), $h->get_data()['campana']['html'], $n->get_status(), $s->get_status()]);`);
-  assert.deepEqual(JSON.parse(salida), [200, ['pbbbbbb', 'paaaaaa'], true, 409, 400, 'pzzzzzz', 'destino', 200, '<i>guardado</i>', 404, 403]);
+      $m->get_status(), $me['pieza'], $me['campo'], $h->get_status(), $h->get_data()['campana']['html'], $n->get_status(), $d->get_status(), $queda, $s->get_status()]);`);
+  assert.deepEqual(JSON.parse(salida), [200, ['pbbbbbb', 'paaaaaa'], true, 409, 400, 'pzzzzzz', 'destino', 200, '<i>guardado</i>', 404, 200, '<i>guardado</i>', 403]);
 });
 
 test('portal: importar y exportar', { skip: !SSH }, () => {
@@ -531,6 +534,20 @@ test('estadísticas: cada imagen y cada empresa suman lo suyo', { skip: !SSH }, 
     [['centro-5', 'Dos', '1', '2'], ['centro-5', 'Uno', '1', '1'], ['der-1', 'Red', '3', '1']],
     { mes: { impresiones: 1, clics: 1 }, total: { impresiones: 1, clics: 1 } },
   ]);
+});
+
+test('estadísticas: con código de red, las vistas son de la red aunque haya imágenes', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\guardar_lote;
+    global $wpdb; $wpdb->query('START TRANSACTION'); $dia = gmmktime(10, 0, 0, 6, 16, 2030);
+    $foto = ['id' => 'paaaaaa', 'tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/f.jpg', 'empresa' => 'Foto',
+      'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    update_option('aa_astro_anuncios', ['der-2' => ['anunciante' => 'Red X', 'formato' => null, 'activo' => true, 'html' => '<ins></ins>',
+      'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 1, 'piezas' => [$foto]]]);
+    guardar_lote([['t' => 'anuncios', 'a' => [['slot' => 'der-2', 'impresiones' => 2, 'clics' => 1]]]], $dia);
+    $t = $wpdb->prefix . 'almanzora_';
+    $filas = $wpdb->get_results("select hueco, anunciante, impresiones, clics from {$t}anuncios where fecha = '2030-06-16' order by hueco, anunciante", ARRAY_N);
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($filas);`);
+  assert.deepEqual(JSON.parse(salida), [['der-2', 'Red X', '2', '1']]);
 });
 
 test('estadísticas: el panel lista cada empresa de cada hueco', { skip: !SSH }, () => {
