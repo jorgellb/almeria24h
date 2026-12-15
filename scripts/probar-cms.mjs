@@ -296,16 +296,61 @@ test('guardar_ajustes conserva lo anterior ante un valor inválido', { skip: !SS
   assert.equal(errores, 1);
 });
 
-test('publicidad: fechas, html, medios y rotación', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `use function Almanzora\\Astro\\{normalizar_anuncio, anuncio_vigente};
-    $a = normalizar_anuncio(['anunciante' => 'A', 'medios' => ['https://cms.actualidadalmanzora.es/x.jpg', 'javascript:alert(1)', 'https://youtu.be/dQw4w9WgXcQ', 'https://e.es/v.mp4'],
-      'html' => '<script>x</script>', 'rotacionMs' => 500, 'activo' => true, 'inicio' => '2026-12-10', 'fin' => '2026-12-20'], false);
-    $b = normalizar_anuncio(['html' => '<ins class="adsbygoogle"></ins>'], true);
-    $c = normalizar_anuncio(['html' => '<i>nuevo</i>'], false, '<i>guardado</i>');
-    echo wp_json_encode([array_column($a['medios'], 'tipo'), $a['html'], $a['rotacionMs'],
-      anuncio_vigente($a, '2026-12-09'), anuncio_vigente($a, '2026-12-10'), anuncio_vigente($a, '2026-12-20'), anuncio_vigente($a, '2026-12-21'),
-      anuncio_vigente(['activo' => false] + $a, '2026-12-15'), $b['html'] !== '', $c['html'], normalizar_anuncio(['anunciante' => 'Sin nada'], true)]);`);
-  assert.deepEqual(JSON.parse(salida), [['image', 'youtube', 'video'], '', 2000, false, true, true, false, false, true, '<i>guardado</i>', null]);
+test('publicidad: piezas con su empresa, su enlace y sus fechas', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{validar_hueco, pieza_vigente, piezas_vigentes, estado_hueco};
+    $p = fn ($x = []) => $x + ['id' => 'pabc123', 'tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/a.jpg',
+      'empresa' => 'Óptica', 'destino' => 'https://optica.example/', 'apertura' => 'auto', 'activa' => true];
+    $ok = validar_hueco('centro-5', ['formato' => 'pequeno', 'activo' => true, 'piezas' => [$p(),
+      $p(['id' => 'pdef456', 'destino' => '', 'sinEnlace' => true]),
+      $p(['id' => 'pghi789', 'tipo' => 'youtube', 'url' => 'https://youtu.be/dQw4w9WgXcQ', 'destino' => ''])]], false, [], true);
+    $sin = validar_hueco('izq-1', ['piezas' => [$p(['destino' => ''])]], false, [], true);
+    $mal = validar_hueco('izq-1', ['piezas' => [$p(['empresa' => '', 'destino' => 'javascript:alert(1)', 'inicio' => '2026-12-20', 'fin' => '2026-12-10'])]], false, [], true);
+    $veintiuna = validar_hueco('izq-1', ['piezas' => array_map(fn ($i) => $p(['id' => 'p' . str_pad((string) $i, 6, '0', STR_PAD_LEFT)]), range(1, 21))], false, [], true);
+    $red = validar_hueco('der-1', ['html' => '<i>nuevo</i>'], false, ['html' => '<i>guardado</i>'], true);
+    $f = $p(['inicio' => '2026-12-10', 'fin' => '2026-12-20']);
+    echo wp_json_encode([count($ok['errores']), array_column($ok['campana']['piezas'], 'id'), $ok['campana']['vueltaS'], $ok['campana']['rotacionMs'],
+      array_column($sin['errores'], 'campo'), array_column($sin['errores'], 'mensaje'), array_column($mal['errores'], 'campo'), array_column($veintiuna['errores'], 'campo'),
+      $red['campana']['html'],
+      pieza_vigente($f, '2026-12-09'), pieza_vigente($f, '2026-12-10'), pieza_vigente($f, '2026-12-20'), pieza_vigente($f, '2026-12-21'),
+      estado_hueco(null, '2026-12-15'), estado_hueco(['activo' => false] + $ok['campana'], '2026-12-15'),
+      estado_hueco(['piezas' => [$f]] + $ok['campana'], '2026-12-15'), estado_hueco($ok['campana'], '2026-12-15'),
+      count(piezas_vigentes(['activo' => false] + $ok['campana'], '2026-12-15'))]);`);
+  assert.deepEqual(JSON.parse(salida), [0, ['pabc123', 'pdef456', 'pghi789'], 40, 6000,
+    ['destino'], ['Falta el enlace. Pon la dirección de la empresa o marca «Sin enlace».'], ['empresa', 'destino', 'fechas'], ['piezas'],
+    '<i>guardado</i>', false, true, true, false, 'libre', 'parada', 'pronto', 'marcha', 0]);
+});
+
+test('publicidad: las campañas viejas pasan a fichas sin perder nada', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\convertir_campana_vieja;
+    $vieja = ['anunciante' => 'Variado', 'destino' => 'https://v.example/', 'apertura' => 'nueva', 'formato' => 'pequeno', 'html' => '', 'rotacionMs' => 6000,
+      'activo' => true, 'inicio' => '2026-12-01', 'fin' => '', 'medios' => [['tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/1.jpg'],
+      ['tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/2.jpg']]];
+    $a = convertir_campana_vieja('centro-5', $vieja); $b = convertir_campana_vieja('centro-5', $vieja);
+    $sin = convertir_campana_vieja('centro-1', ['anunciante' => 'Marau 9 aniv', 'destino' => '', 'medios' => ['https://cms.actualidadalmanzora.es/m.jpg']]);
+    $vivas = (array) get_option('aa_astro_anuncios', []); $copia = get_option('aa_astro_anuncios_v1');
+    $ids = array_merge(...array_map(fn ($c) => array_column($c['piezas'] ?? [], 'id'), array_values($vivas)));
+    echo wp_json_encode([array_column($a['piezas'], 'id') === array_column($b['piezas'], 'id'), count($a['piezas']),
+      array_values(array_unique(array_column($a['piezas'], 'empresa'))), $a['piezas'][0]['destino'], $a['piezas'][0]['apertura'], $a['piezas'][0]['inicio'],
+      $a['vueltaS'], $a['anunciante'], $sin['piezas'][0]['sinEnlace'], $sin['vueltaS'],
+      get_option('aa_astro_anuncios_forma'), is_array($copia) && count($copia) === count($vivas),
+      count(array_filter($ids, fn ($id) => preg_match('/^[a-z0-9]{6,20}$/', $id))) === count($ids)]);`);
+  assert.deepEqual(JSON.parse(salida), [true, 2, ['Variado'], 'https://v.example/', 'nueva', '2026-12-01', 10, 'Variado', true, 40, '2', true, true]);
+});
+
+test('publicidad: el portal publica las fichas y lo que entiende la web de antes', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
+    $p = fn ($x) => $x + ['tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/' . $x['id'] . '.jpg', 'destino' => '', 'sinEnlace' => false,
+      'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    $c = fn ($x) => $x + ['anunciante' => '', 'formato' => null, 'activo' => true, 'html' => '', 'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 1];
+    update_option('aa_astro_anuncios', [
+      'centro-5' => $c(['formato' => 'pequeno', 'vueltaS' => 30, 'piezas' => [$p(['id' => 'paaaaaa', 'empresa' => 'Uno', 'destino' => 'https://uno.example/']),
+        $p(['id' => 'pbbbbbb', 'empresa' => 'Dos', 'sinEnlace' => true]), $p(['id' => 'pcccccc', 'empresa' => 'Tres', 'fin' => '2020-01-01'])]]),
+      'izq-2' => $c(['piezas' => [$p(['id' => 'pdddddd', 'empresa' => 'Cuatro', 'activa' => false])]]),
+    ]);
+    $r = \\Almanzora\\Astro\\anuncios_publicos('2026-12-15'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([array_column($r['centro-5']['piezas'], 'id'), $r['centro-5']['anunciante'], $r['centro-5']['destino'], count($r['centro-5']['medios']),
+      $r['centro-5']['rotacionMs'], $r['centro-5']['vueltaS'], $r['centro-5']['activo'], $r['centro-5']['piezas'][1]['destino'], $r['izq-2']['activo'], $r['izq-2']['medios']]);`);
+  assert.deepEqual(JSON.parse(salida), [['paaaaaa', 'pbbbbbb'], 'Uno', 'https://uno.example/', 2, 30000, 30, true, '', false, []]);
 });
 
 test('portal: importar y exportar', { skip: !SSH }, () => {

@@ -2,10 +2,11 @@
 /**
  * Publicidad: los 22 huecos de la web (izq-1..7, der-1..7, centro-1..8).
  *
- * Cada campaña lleva creatividades de la biblioteca (imagen, vídeo o YouTube)
- * o el código HTML de una red, y su anunciante, enlace, apertura, rotación,
- * interruptor y fechas. Se guarda en la opción `aa_astro_anuncios` y sale en
- * GET /almanzora/v1/portal con `activo` ya evaluado para el día de hoy.
+ * Cada hueco guarda sus ajustes (formato, interruptor, código de red y
+ * velocidad) y una lista de piezas: una ficha por imagen, vídeo o YouTube, con
+ * su empresa, su enlace, sus fechas y su interruptor. Se guarda en la opción
+ * `aa_astro_anuncios` y sale en GET /almanzora/v1/portal solo con las piezas que
+ * se ven hoy, más los campos de la forma antigua que lee la web sin actualizar.
  */
 
 namespace Almanzora\Astro;
@@ -14,7 +15,10 @@ defined('ABSPATH') || exit;
 
 const APERTURAS = ['auto' => 'Automático', 'misma' => 'Esta pestaña', 'nueva' => 'Pestaña nueva'];
 const ROTACION_POR_DEFECTO = 6000;
+const VUELTA_POR_DEFECTO = 40;
 const MEDIOS_POR_HUECO = 20;
+const DIAS_AVISO_FIN = 7;
+const PATRON_PIEZA = '/^[a-z0-9]{6,20}$/';
 
 /** Los huecos con su rótulo, en el orden de la web. */
 function huecos(): array
@@ -54,77 +58,6 @@ function fecha_o_vacia($valor): string
     return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $valor, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $valor : '';
 }
 
-/**
- * La campaña saneada, o null si no queda nada que enseñar.
- *
- * Acepta también la forma antigua, con `medios` como lista de direcciones. El
- * código de red solo entra si $puede_html; si no, se conserva $html_guardado,
- * para que un editor sin `unfiltered_html` no lo borre ni lo cambie al guardar.
- */
-function normalizar_anuncio(array $bruto, bool $puede_html, string $html_guardado = ''): ?array
-{
-    $medios = [];
-    foreach ((array) ($bruto['medios'] ?? []) as $medio) {
-        $url = url_http(is_array($medio) ? ($medio['url'] ?? '') : $medio);
-        if ($url === '' || count($medios) >= MEDIOS_POR_HUECO) {
-            continue;
-        }
-        $pieza = ['tipo' => tipo_de_medio($url), 'url' => $url];
-        $poster = is_array($medio) ? url_http($medio['poster'] ?? '') : '';
-        if ($poster !== '') {
-            $pieza['poster'] = $poster;
-        }
-        $medios[] = $pieza;
-    }
-    $html = $puede_html ? trim((string) ($bruto['html'] ?? '')) : $html_guardado;
-    if (!$medios && $html === '') {
-        return null;
-    }
-    $apertura = (string) ($bruto['apertura'] ?? 'auto');
-    $formato = $bruto['formato'] ?? null;
-    $rotacion = is_numeric($bruto['rotacionMs'] ?? null) ? (int) $bruto['rotacionMs'] : ROTACION_POR_DEFECTO;
-    return [
-        'anunciante' => sanitize_text_field((string) ($bruto['anunciante'] ?? '')),
-        'destino' => url_http($bruto['destino'] ?? ''),
-        'apertura' => isset(APERTURAS[$apertura]) ? $apertura : 'auto',
-        'formato' => in_array($formato, ['ancho', 'pequeno'], true) ? $formato : null,
-        'medios' => $medios,
-        'html' => $html,
-        'rotacionMs' => max(2000, min(30000, $rotacion)),
-        'activo' => array_key_exists('activo', $bruto) ? filter_var($bruto['activo'], FILTER_VALIDATE_BOOLEAN) : true,
-        'inicio' => fecha_o_vacia($bruto['inicio'] ?? ''),
-        'fin' => fecha_o_vacia($bruto['fin'] ?? ''),
-    ];
-}
-
-/** Encendida y dentro de sus fechas; el primer y el último día cuentan. */
-function anuncio_vigente(array $anuncio, string $hoy): bool
-{
-    return !empty($anuncio['activo'])
-        && (empty($anuncio['inicio']) || $hoy >= $anuncio['inicio'])
-        && (empty($anuncio['fin']) || $hoy <= $anuncio['fin']);
-}
-
-/** Lo que va en `portal.anuncios`: lo guardado, con `activo` evaluado para $hoy. */
-function anuncios_publicos(string $hoy): array
-{
-    $huecos = huecos();
-    $publicos = [];
-    foreach ((array) get_option('aa_astro_anuncios', []) as $hueco => $guardado) {
-        if (!isset($huecos[$hueco]) || !is_array($guardado)) {
-            continue;
-        }
-        $anuncio = normalizar_anuncio($guardado, true);
-        if ($anuncio === null) {
-            continue;
-        }
-        $anuncio['formato'] = formato_de($hueco, $anuncio['formato']);
-        $anuncio['activo'] = anuncio_vigente($anuncio, $hoy);
-        $publicos[$hueco] = $anuncio;
-    }
-    return $publicos;
-}
-
 /** Solo los huecos centrales tienen formato; centro-1 es ancho de fábrica. */
 function formato_de(string $hueco, ?string $formato): ?string
 {
@@ -134,10 +67,280 @@ function formato_de(string $hueco, ?string $formato): ?string
     return $formato ?? ($hueco === 'centro-1' ? 'ancho' : 'pequeno');
 }
 
+/** Cómo pasan las piezas: en carrusel los centrales pequeños, con fundido los demás. */
+function movimiento_de(string $hueco, ?string $formato): string
+{
+    return formato_de($hueco, $formato) === 'pequeno' ? 'carrusel' : 'fundido';
+}
+
+function acotar(int $valor, int $minimo, int $maximo): int
+{
+    return max($minimo, min($maximo, $valor));
+}
+
+/** Milisegundos de ahora: la marca con la que la pantalla sabe si otro guardó entretanto. */
+function marca_de_guardado(): int
+{
+    return (int) round(microtime(true) * 1000);
+}
+
+function pieza_id_nuevo(): string
+{
+    return 'p' . bin2hex(random_bytes(5));
+}
+
 /**
- * Sustituye todas las campañas por las de $entrada (hueco => campaña).
+ * Una pieza saneada y sus errores (campo => mensaje), en el orden en que se enseñan.
  *
- * @return string[] errores para enseñar en la pantalla
+ * Las de YouTube no llevan enlace: al pinchar se reproduce el vídeo.
+ *
+ * @param array<string, true> $usados ids ya tomados en el hueco
+ * @return array{0: array, 1: array<string, string>}
+ */
+function normalizar_pieza(array $cruda, array $usados): array
+{
+    $id = is_string($cruda['id'] ?? null) ? $cruda['id'] : '';
+    if (!preg_match(PATRON_PIEZA, $id) || isset($usados[$id])) {
+        $id = pieza_id_nuevo();
+    }
+    $url = url_http($cruda['url'] ?? '');
+    $tipo = $url === '' ? 'image' : tipo_de_medio($url);
+    $youtube = $tipo === 'youtube';
+    $sin_enlace = !$youtube && filter_var($cruda['sinEnlace'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $destino_bruto = is_string($cruda['destino'] ?? null) ? trim($cruda['destino']) : '';
+    $apertura = (string) ($cruda['apertura'] ?? 'auto');
+    $pieza = ['id' => $id, 'tipo' => $tipo, 'url' => $url];
+    $poster = url_http($cruda['poster'] ?? '');
+    if ($poster !== '') {
+        $pieza['poster'] = $poster;
+    }
+    $pieza += [
+        'empresa' => sanitize_text_field((string) ($cruda['empresa'] ?? '')),
+        'destino' => $youtube || $sin_enlace ? '' : url_http($destino_bruto),
+        'sinEnlace' => $sin_enlace,
+        'apertura' => isset(APERTURAS[$apertura]) ? $apertura : 'auto',
+        'inicio' => fecha_o_vacia($cruda['inicio'] ?? ''),
+        'fin' => fecha_o_vacia($cruda['fin'] ?? ''),
+        'activa' => array_key_exists('activa', $cruda) ? filter_var($cruda['activa'], FILTER_VALIDATE_BOOLEAN) : true,
+    ];
+
+    $errores = [];
+    if ($pieza['empresa'] === '') {
+        $errores['empresa'] = 'Falta el nombre de la empresa.';
+    }
+    if ($url === '') {
+        $errores['url'] = 'La dirección de la imagen no es válida.';
+    }
+    if (!$youtube && !$sin_enlace) {
+        if ($destino_bruto === '') {
+            $errores['destino'] = 'Falta el enlace. Pon la dirección de la empresa o marca «Sin enlace».';
+        } elseif ($pieza['destino'] === '') {
+            $errores['destino'] = 'El enlace tiene que empezar por https:// o http://.';
+        }
+    }
+    if ($pieza['inicio'] !== '' && $pieza['fin'] !== '' && $pieza['fin'] < $pieza['inicio']) {
+        $errores['fechas'] = 'La fecha final es anterior a la inicial.';
+    }
+    return [$pieza, $errores];
+}
+
+/**
+ * Comprueba y sanea un hueco. Acepta también la campaña de antes (sin `piezas`).
+ *
+ * El código de red solo cambia con $puede_html; si no, se queda el de $guardado.
+ * En modo estricto (la pantalla) las piezas con error se quedan y quien llama
+ * no guarda; sin él (importar) se quitan. `campana` es null si no queda ni
+ * pieza ni código.
+ *
+ * @return array{campana: ?array, errores: list<array{pieza: ?string, campo: string, mensaje: string}>}
+ */
+function validar_hueco(string $hueco, array $bruto, bool $puede_html, array $guardado, bool $estricto): array
+{
+    if (!array_key_exists('piezas', $bruto)) {
+        $bruto = convertir_campana_vieja($hueco, $bruto);
+    }
+    $errores = [];
+    $lista = array_values(array_filter((array) $bruto['piezas'], 'is_array'));
+    if (count($lista) > MEDIOS_POR_HUECO) {
+        $errores[] = ['pieza' => null, 'campo' => 'piezas', 'mensaje' => 'Como mucho 20 imágenes por hueco.'];
+        if (!$estricto) {
+            $lista = array_slice($lista, 0, MEDIOS_POR_HUECO);
+        }
+    }
+    $piezas = [];
+    $usados = [];
+    foreach ($lista as $cruda) {
+        [$pieza, $fallos] = normalizar_pieza($cruda, $usados);
+        $usados[$pieza['id']] = true;
+        foreach ($fallos as $campo => $mensaje) {
+            $errores[] = ['pieza' => $pieza['id'], 'campo' => $campo, 'mensaje' => $mensaje];
+        }
+        if ($fallos && !$estricto) {
+            continue;
+        }
+        $piezas[] = $pieza;
+    }
+
+    $formato = $bruto['formato'] ?? null;
+    $html = $puede_html ? trim((string) ($bruto['html'] ?? '')) : (string) ($guardado['html'] ?? '');
+    $rotacion = is_numeric($bruto['rotacionMs'] ?? null) ? (int) $bruto['rotacionMs'] : ROTACION_POR_DEFECTO;
+    $vuelta = is_numeric($bruto['vueltaS'] ?? null) ? (int) $bruto['vueltaS'] : VUELTA_POR_DEFECTO;
+    $campana = [
+        'anunciante' => sanitize_text_field((string) ($bruto['anunciante'] ?? '')),
+        'formato' => str_starts_with($hueco, 'centro-') && in_array($formato, ['ancho', 'pequeno'], true) ? $formato : null,
+        'activo' => array_key_exists('activo', $bruto) ? filter_var($bruto['activo'], FILTER_VALIDATE_BOOLEAN) : true,
+        'html' => $html,
+        'rotacionMs' => acotar($rotacion, 2000, 30000),
+        'vueltaS' => acotar($vuelta, 10, 120),
+        'piezas' => $piezas,
+        'modificado' => (int) ($guardado['modificado'] ?? 0),
+    ];
+    return ['campana' => !$piezas && $html === '' ? null : $campana, 'errores' => $errores];
+}
+
+/**
+ * La campaña de antes (una empresa y un enlace para todo el hueco) en fichas.
+ *
+ * Cada imagen hereda la empresa, el enlace, la apertura y las fechas de su
+ * campaña; sin enlace, queda «Sin enlace». Los ids salen siempre iguales para
+ * los mismos datos. En carrusel se conserva la velocidad que tenía de verdad la
+ * web: los segundos de rotación, acotados a 10–120, eran los de cada vuelta.
+ */
+function convertir_campana_vieja(string $hueco, array $vieja): array
+{
+    $anunciante = sanitize_text_field((string) ($vieja['anunciante'] ?? ''));
+    $destino = url_http($vieja['destino'] ?? '');
+    $apertura = (string) ($vieja['apertura'] ?? 'auto');
+    $formato = in_array($vieja['formato'] ?? null, ['ancho', 'pequeno'], true) ? $vieja['formato'] : null;
+    $rotacion = is_numeric($vieja['rotacionMs'] ?? null) ? (int) $vieja['rotacionMs'] : ROTACION_POR_DEFECTO;
+    $piezas = [];
+    foreach (array_values((array) ($vieja['medios'] ?? [])) as $indice => $medio) {
+        $url = url_http(is_array($medio) ? ($medio['url'] ?? '') : $medio);
+        if ($url === '' || count($piezas) >= MEDIOS_POR_HUECO) {
+            continue;
+        }
+        $tipo = tipo_de_medio($url);
+        $pieza = ['id' => 'm' . substr(md5("$hueco|$indice|$url"), 0, 10), 'tipo' => $tipo, 'url' => $url];
+        $poster = is_array($medio) ? url_http($medio['poster'] ?? '') : '';
+        if ($poster !== '') {
+            $pieza['poster'] = $poster;
+        }
+        $piezas[] = $pieza + [
+            'empresa' => $anunciante !== '' ? $anunciante : 'Sin nombre',
+            'destino' => $tipo === 'youtube' ? '' : $destino,
+            'sinEnlace' => $tipo !== 'youtube' && $destino === '',
+            'apertura' => isset(APERTURAS[$apertura]) ? $apertura : 'auto',
+            'inicio' => fecha_o_vacia($vieja['inicio'] ?? ''),
+            'fin' => fecha_o_vacia($vieja['fin'] ?? ''),
+            'activa' => true,
+        ];
+    }
+    return [
+        'anunciante' => $anunciante,
+        'formato' => str_starts_with($hueco, 'centro-') ? $formato : null,
+        'activo' => array_key_exists('activo', $vieja) ? filter_var($vieja['activo'], FILTER_VALIDATE_BOOLEAN) : true,
+        'html' => trim((string) ($vieja['html'] ?? '')),
+        'rotacionMs' => acotar($rotacion, 2000, 30000),
+        'vueltaS' => movimiento_de($hueco, $formato) === 'carrusel' ? acotar((int) round($rotacion / 1000), 10, 120) : VUELTA_POR_DEFECTO,
+        'piezas' => $piezas,
+        'modificado' => 1,
+    ];
+}
+
+/** Encendida y dentro de sus fechas; el primer y el último día cuentan. */
+function pieza_vigente(array $pieza, string $hoy): bool
+{
+    return ($pieza['activa'] ?? true)
+        && (empty($pieza['inicio']) || $hoy >= $pieza['inicio'])
+        && (empty($pieza['fin']) || $hoy <= $pieza['fin']);
+}
+
+/** Las piezas que se ven hoy, en su orden; ninguna si el hueco está apagado. */
+function piezas_vigentes(array $campana, string $hoy): array
+{
+    if (!($campana['activo'] ?? true)) {
+        return [];
+    }
+    return array_values(array_filter((array) ($campana['piezas'] ?? []), fn ($pieza) => is_array($pieza) && pieza_vigente($pieza, $hoy)));
+}
+
+/** El color del hueco en el mapa. */
+function estado_hueco(?array $campana, string $hoy): string
+{
+    $html = trim((string) ($campana['html'] ?? '')) !== '';
+    if (!$campana || (empty($campana['piezas']) && !$html)) {
+        return 'libre';
+    }
+    $vigentes = piezas_vigentes($campana, $hoy);
+    if (!($campana['activo'] ?? true) || (!$vigentes && !$html)) {
+        return 'parada';
+    }
+    $dia = new \DateTimeImmutable($hoy);
+    foreach ($vigentes as $pieza) {
+        if (!empty($pieza['fin']) && $dia->diff(new \DateTimeImmutable($pieza['fin']))->days <= DIAS_AVISO_FIN) {
+            return 'pronto';
+        }
+    }
+    return 'marcha';
+}
+
+/** Un nombre que se entienda aunque la pieza se borre: el fichero o, en YouTube, la dirección. */
+function nombre_de_pieza(array $pieza): string
+{
+    $url = (string) ($pieza['url'] ?? '');
+    if (($pieza['tipo'] ?? '') === 'youtube') {
+        return $url;
+    }
+    $nombre = wp_basename((string) wp_parse_url($url, PHP_URL_PATH));
+    return $nombre !== '' ? $nombre : $url;
+}
+
+/**
+ * Lo que va en `portal.anuncios`: por hueco, las piezas que se ven hoy y, para
+ * la web sin actualizar, `medios` con todas ellas y la empresa y el enlace de la
+ * primera. En carrusel, `rotacionMs` lleva los milisegundos de cada vuelta, que
+ * es como la web de antes lee esa velocidad.
+ */
+function anuncios_publicos(string $hoy): array
+{
+    $huecos = huecos();
+    $publicos = [];
+    foreach ((array) get_option('aa_astro_anuncios', []) as $hueco => $guardada) {
+        if (!isset($huecos[$hueco]) || !is_array($guardada)) {
+            continue;
+        }
+        $campana = array_key_exists('piezas', $guardada) ? $guardada : convertir_campana_vieja($hueco, $guardada);
+        $html = trim((string) ($campana['html'] ?? ''));
+        if (empty($campana['piezas']) && $html === '') {
+            continue;
+        }
+        $formato = formato_de($hueco, $campana['formato'] ?? null);
+        $vigentes = piezas_vigentes($campana, $hoy);
+        $primera = $vigentes[0] ?? null;
+        $vuelta = (int) ($campana['vueltaS'] ?? VUELTA_POR_DEFECTO);
+        $publicos[$hueco] = [
+            'anunciante' => $primera ? $primera['empresa'] : (string) ($campana['anunciante'] ?? ''),
+            'destino' => $primera && empty($primera['sinEnlace']) ? (string) $primera['destino'] : '',
+            'apertura' => $primera['apertura'] ?? 'auto',
+            'formato' => $formato,
+            'medios' => array_map(fn ($pieza) => array_intersect_key($pieza, array_flip(['tipo', 'url', 'poster'])), $vigentes),
+            'html' => $html,
+            'rotacionMs' => movimiento_de($hueco, $formato) === 'carrusel' ? $vuelta * 1000 : (int) ($campana['rotacionMs'] ?? ROTACION_POR_DEFECTO),
+            'vueltaS' => $vuelta,
+            'activo' => ($campana['activo'] ?? true) && ($vigentes || $html !== ''),
+            'piezas' => array_map(fn ($pieza) => array_intersect_key($pieza, array_flip(['id', 'tipo', 'url', 'poster', 'empresa', 'apertura']))
+                + ['destino' => empty($pieza['sinEnlace']) ? (string) $pieza['destino'] : ''], $vigentes),
+        ];
+    }
+    return $publicos;
+}
+
+/**
+ * Sustituye todas las campañas por las de $entrada (hueco => campaña, en la
+ * forma nueva o en la de antes). Es lo que usa la importación del portal: las
+ * piezas con error se quitan y su motivo vuelve en la lista.
+ *
+ * @return string[] errores para enseñar
  */
 function guardar_anuncios(array $entrada, bool $puede_html): array
 {
@@ -153,19 +356,48 @@ function guardar_anuncios(array $entrada, bool $puede_html): array
         if (!is_array($bruto)) {
             continue;
         }
-        $anuncio = normalizar_anuncio($bruto, $puede_html, (string) ($guardados[$hueco]['html'] ?? ''));
-        if ($anuncio === null) {
-            continue;
+        $resultado = validar_hueco($hueco, $bruto, $puede_html, (array) ($guardados[$hueco] ?? []), false);
+        foreach ($resultado['errores'] as $error) {
+            $errores[] = sprintf('%s: %s', $huecos[$hueco], $error['mensaje']);
         }
-        $anuncio['formato'] = formato_de($hueco, $anuncio['formato']);
-        if ($anuncio['inicio'] !== '' && $anuncio['fin'] !== '' && $anuncio['fin'] < $anuncio['inicio']) {
-            $errores[] = sprintf('%s: la fecha final es anterior a la inicial, así que la campaña no se verá.', $huecos[$hueco]);
+        if ($resultado['campana'] !== null) {
+            $anuncios[$hueco] = ['modificado' => marca_de_guardado()] + $resultado['campana'];
         }
-        $anuncios[$hueco] = $anuncio;
     }
     update_option('aa_astro_anuncios', $anuncios, false);
+    update_option('aa_astro_anuncios_forma', '2');
     return $errores;
 }
+
+/**
+ * Pasa una sola vez las campañas de antes a fichas, guardando antes una copia
+ * tal cual en `aa_astro_anuncios_v1`. Devuelve si convirtió algo.
+ */
+function migrar_anuncios(): bool
+{
+    if (get_option('aa_astro_anuncios_forma') === '2') {
+        return false;
+    }
+    $actuales = get_option('aa_astro_anuncios', []);
+    $actuales = is_array($actuales) ? $actuales : [];
+    add_option('aa_astro_anuncios_v1', $actuales, '', false);
+    $nuevas = [];
+    $convertidas = false;
+    foreach ($actuales as $hueco => $campana) {
+        if (!is_array($campana)) {
+            continue;
+        }
+        if (!array_key_exists('piezas', $campana)) {
+            $campana = convertir_campana_vieja((string) $hueco, $campana);
+            $convertidas = true;
+        }
+        $nuevas[$hueco] = $campana;
+    }
+    update_option('aa_astro_anuncios', $nuevas, false);
+    update_option('aa_astro_anuncios_forma', '2');
+    return $convertidas;
+}
+add_action('init', __NAMESPACE__ . '\\migrar_anuncios', 5);
 
 /* ---------- Escritorio ---------- */
 
@@ -178,102 +410,17 @@ add_action('admin_menu', function () {
     });
 }, 11);
 
-add_action('admin_post_almanzora_publicidad', function () {
-    if (!current_user_can('manage_options')) {
-        wp_die('No tienes permiso para modificar la publicidad.', '', ['response' => 403]);
-    }
-    check_admin_referer('almanzora_publicidad');
-    $puede_html = current_user_can('unfiltered_html');
-    $datos = (array) (wp_unslash($_POST)['anuncios'] ?? []);
-    $guardados = (array) get_option('aa_astro_anuncios', []);
-    $entrada = [];
-    foreach (array_keys(huecos()) as $hueco) {
-        $fila = (array) ($datos[$hueco] ?? []);
-        // El cuadro de archivos no enseña los pósteres: se conservan los de cada dirección que siga.
-        $posteres = array_column((array) ($guardados[$hueco]['medios'] ?? []), 'poster', 'url');
-        $medios = [];
-        foreach (preg_split('/\R/', (string) ($fila['medios'] ?? '')) as $linea) {
-            $linea = trim($linea);
-            if ($linea !== '') {
-                $medios[] = ['url' => $linea, 'poster' => $posteres[$linea] ?? ''];
-            }
-        }
-        $segundos = is_numeric($fila['segundos'] ?? null) ? (float) $fila['segundos'] : ROTACION_POR_DEFECTO / 1000;
-        $entrada[$hueco] = [
-            'anunciante' => $fila['anunciante'] ?? '',
-            'destino' => $fila['destino'] ?? '',
-            'apertura' => $fila['apertura'] ?? 'auto',
-            'formato' => $fila['formato'] ?? null,
-            'medios' => $medios,
-            'html' => $fila['html'] ?? '',
-            'rotacionMs' => (int) round($segundos * 1000),
-            'activo' => !empty($fila['activo']),
-            'inicio' => $fila['inicio'] ?? '',
-            'fin' => $fila['fin'] ?? '',
-        ];
-    }
-    volver_con_avisos('almanzora-publicidad', guardar_anuncios($entrada, $puede_html));
-});
-
+/** La carcasa de la pantalla: el mapa y el editor los pinta su script. */
 function pantalla_publicidad(): void
 {
-    $anuncios = (array) get_option('aa_astro_anuncios', []);
-    $puede_html = current_user_can('unfiltered_html');
-    $hoy = wp_date('Y-m-d');
     ?>
     <div class="wrap">
         <h1>Publicidad</h1>
-        <?php avisos(); ?>
-        <p>Selecciona imágenes o vídeos de la biblioteca, o pega enlaces de YouTube. Varias piezas en un mismo hueco se alternan. Deja vacíos los archivos<?php echo $puede_html ? ' y el código' : ''; ?> para retirar la campaña.</p>
-        <?php if ($puede_html) : ?>
-            <p><strong>El código de red se inyecta tal cual en la web.</strong> Pega solo el que te dé la red publicitaria.</p>
+        <p>Pincha un hueco del mapa para ver y cambiar sus imágenes. Cada imagen lleva su empresa, su enlace y sus fechas.</p>
+        <?php if (current_user_can('unfiltered_html')) : ?>
+            <p class="description"><strong>Código de red.</strong> Si este código pone cookies (AdSense y otras redes), antes de activarlo hace falta el aviso de cookies: díselo a quien mantiene la web.</p>
         <?php endif; ?>
-        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-            <input type="hidden" name="action" value="almanzora_publicidad">
-            <?php wp_nonce_field('almanzora_publicidad'); ?>
-            <?php foreach (huecos() as $hueco => $nombre) :
-                $anuncio = is_array($anuncios[$hueco] ?? null) ? $anuncios[$hueco] : [];
-                $campo = 'anuncios[' . $hueco . ']';
-                $estado = !$anuncio ? 'Libre' : (anuncio_vigente($anuncio, $hoy) ? 'En marcha' : 'Parada o fuera de fechas');
-                $urls = array_map(fn ($m) => is_array($m) ? ($m['url'] ?? '') : (string) $m, (array) ($anuncio['medios'] ?? []));
-                ?>
-                <details class="card" style="max-width:880px">
-                    <summary style="cursor:pointer"><strong><?php echo esc_html($nombre); ?></strong> · <?php echo esc_html(($anuncio['anunciante'] ?? '') ?: 'Sin anunciante'); ?> · <?php echo esc_html($estado); ?></summary>
-                    <p>
-                        <label>Anunciante <input name="<?php echo esc_attr($campo); ?>[anunciante]" value="<?php echo esc_attr($anuncio['anunciante'] ?? ''); ?>"></label>
-                        <label>Enlace <input type="url" class="regular-text" name="<?php echo esc_attr($campo); ?>[destino]" value="<?php echo esc_attr($anuncio['destino'] ?? ''); ?>"></label>
-                        <label>Abrir en <select name="<?php echo esc_attr($campo); ?>[apertura]">
-                            <?php foreach (APERTURAS as $valor => $texto) : ?>
-                                <option value="<?php echo esc_attr($valor); ?>" <?php selected($anuncio['apertura'] ?? 'auto', $valor); ?>><?php echo esc_html($texto); ?></option>
-                            <?php endforeach; ?>
-                        </select></label>
-                    </p>
-                    <?php if (str_starts_with($hueco, 'centro-')) : ?>
-                        <p><label>Formato <select name="<?php echo esc_attr($campo); ?>[formato]">
-                            <option value="ancho" <?php selected(formato_de($hueco, $anuncio['formato'] ?? null), 'ancho'); ?>>Ancho 970 × 330</option>
-                            <option value="pequeno" <?php selected(formato_de($hueco, $anuncio['formato'] ?? null), 'pequeno'); ?>>Pequeño 300 × 250</option>
-                        </select></label></p>
-                    <?php endif; ?>
-                    <label>Archivos, una dirección por línea
-                        <textarea rows="3" class="large-text" name="<?php echo esc_attr($campo); ?>[medios]"><?php echo esc_textarea(implode("\n", $urls)); ?></textarea>
-                    </label>
-                    <button class="button aa-medios" type="button">Añadir de la biblioteca</button>
-                    <?php if ($puede_html) : ?>
-                        <p><label>Código de red (opcional)
-                            <textarea rows="3" class="large-text code" name="<?php echo esc_attr($campo); ?>[html]"><?php echo esc_textarea($anuncio['html'] ?? ''); ?></textarea>
-                        </label></p>
-                        <p class="description">Si este código pone cookies (AdSense y otras redes), antes de activarlo hace falta el aviso de cookies: díselo a quien mantiene la web.</p>
-                    <?php endif; ?>
-                    <p>
-                        <label>Segundos entre piezas <input type="number" min="2" max="30" step="1" name="<?php echo esc_attr($campo); ?>[segundos]" value="<?php echo esc_attr((string) (($anuncio['rotacionMs'] ?? ROTACION_POR_DEFECTO) / 1000)); ?>"></label>
-                        <label><input type="checkbox" name="<?php echo esc_attr($campo); ?>[activo]" value="1" <?php checked($anuncio['activo'] ?? true); ?>> Activa</label>
-                        <label>Desde <input type="date" name="<?php echo esc_attr($campo); ?>[inicio]" value="<?php echo esc_attr($anuncio['inicio'] ?? ''); ?>"></label>
-                        <label>Hasta <input type="date" name="<?php echo esc_attr($campo); ?>[fin]" value="<?php echo esc_attr($anuncio['fin'] ?? ''); ?>"></label>
-                    </p>
-                </details>
-            <?php endforeach; ?>
-            <?php submit_button('Guardar publicidad'); ?>
-        </form>
+        <div id="almanzora-publicidad">Cargando la publicidad…</div>
     </div>
     <?php
 }
