@@ -165,3 +165,34 @@ export function describirSerie(informe) {
   if (!informe.pico) return base;
   return `${base} El día más alto, ${fechaLarga(informe.pico.fecha)}, con ${numero(informe.pico.visitas)}.`;
 }
+
+let paises;
+let idiomas;
+
+/** «ES» → «España». Lo que no es un código de país se deja como llega. */
+export function nombrePais(codigo) {
+  paises ??= new Intl.DisplayNames(['es'], { type: 'region', fallback: 'code' });
+  try {
+    return paises.of(codigo);
+  } catch {
+    return codigo;
+  }
+}
+
+/** «es-ES» → «español de España». */
+export function nombreIdioma(codigo) {
+  idiomas ??= new Intl.DisplayNames(['es'], { type: 'language', fallback: 'code' });
+  try {
+    return idiomas.of(codigo);
+  } catch {
+    return codigo;
+  }
+}
+
+const GRUPOS_HUECO = { izq: 'Izquierda', der: 'Derecha', centro: 'Centro' };
+
+/** «izq-1» → «Izquierda 1», como en la pantalla de Publicidad. */
+export function nombreHueco(hueco) {
+  const [grupo, numero] = String(hueco).split('-');
+  return GRUPOS_HUECO[grupo] && numero ? `${GRUPOS_HUECO[grupo]} ${numero}` : hueco;
+}

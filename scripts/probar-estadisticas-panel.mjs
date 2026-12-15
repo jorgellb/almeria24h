@@ -6,10 +6,14 @@
 // Uso: node --test scripts/probar-estadisticas-panel.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   NOMBRE_DISPOSITIVO, anchoBarra, area, describirSerie, duracion, fechaCorta, fechaLarga, fraseHoras, horasPunta,
-  lineaHoy, lineaPeriodo, maximoComun, moverIndice, numero, porcentaje, rango, trazado, variacion,
+  lineaHoy, lineaPeriodo, maximoComun, moverIndice, nombreHueco, nombreIdioma, nombrePais, numero, porcentaje, rango, trazado, variacion,
 } from '../wordpress/estadisticas-panel/logica.js';
+import { informeEjemplo, informeVacio } from './fixtures/informe-estadisticas.mjs';
 
 /* ---------- Lógica ---------- */
 
@@ -123,4 +127,143 @@ test('descripción de la serie para lectores de pantalla', () => {
 
 test('nombres de los dispositivos', () => {
   assert.deepEqual(NOMBRE_DISPOSITIVO, { 'Móvil': 'Móvil', Escritorio: 'Ordenador', Tablet: 'Tableta' });
+});
+
+test('nombres de países e idiomas en español', () => {
+  assert.equal(nombrePais('ES'), 'España');
+  assert.equal(nombrePais('FR'), 'Francia');
+  assert.equal(nombrePais('Q!'), 'Q!');
+  assert.equal(nombreIdioma('es-ES'), 'español de España');
+  assert.equal(nombreIdioma('en'), 'inglés');
+  assert.equal(nombreIdioma('x!'), 'x!');
+  assert.equal(nombreHueco('izq-1'), 'Izquierda 1');
+  assert.equal(nombreHueco('centro-6'), 'Centro 6');
+  assert.equal(nombreHueco('raro'), 'raro');
+});
+
+/* ---------- Componentes ---------- */
+
+const raiz = new URL('../wordpress/estadisticas-panel/', import.meta.url);
+
+globalThis.wp = {
+  element: React,
+  apiFetch: () => {
+    throw new Error('no se pide en la prueba');
+  },
+};
+
+/** Un componente de la pantalla, compilado como lo compila el despliegue. */
+async function componente(fichero, nombre) {
+  const r = await build({
+    entryPoints: [new URL(fichero, raiz).pathname],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'neutral',
+    jsxFactory: 'wp.element.createElement',
+    jsxFragment: 'wp.element.Fragment',
+    loader: { '.css': 'empty' },
+  });
+  const modulo = await import('data:text/javascript;base64,' + Buffer.from(r.outputFiles[0].text).toString('base64'));
+  return modulo[nombre];
+}
+
+const Pantalla = await componente('Pantalla.jsx', 'Pantalla');
+const pintar = (props) => renderToStaticMarkup(React.createElement(Pantalla, props));
+const csv = { url: '/wp-admin/admin-post.php', nonce: 'n0nce', hoy: '2026-12-15' };
+
+test('el informe de ejemplo enseña cabecera, cifras y bloques', () => {
+  const html = pintar({ estado: 'listo', informe: informeEjemplo(), dias: 30, csv });
+  for (const t of ['ACTUALIDAD ALMANZORA · AUDIENCIA', 'Los últimos 30 días', '15 nov – 14 dic · frente a los 30 anteriores',
+    '47.012', '▲ 12,4 %', 'Se cuentan por día, sin cookies.', 'Visitas por día', 'Lo más leído', 'Secciones',
+    'De dónde llegan', 'Webs que enlazan', 'Campañas', 'A qué hora se lee', 'Más lectores a las 21 h y a las 8 h.',
+    'Dónde están', 'España', 'Huércal-Overa', 'Con qué leen', 'Publicidad', 'Descargar CSV de publicidad',
+    'Hoy, hasta las 21:40', 'Accidente en la A-7 a la altura de Cuevas', 'Ferretería López']) {
+    assert.ok(html.includes(t.replace(/&/g, '&amp;')), t);
+  }
+  assert.ok(!/NaN|Infinity|undefined/.test(html));
+});
+
+test('los gráficos llevan título y descripción para lectores de pantalla', () => {
+  const html = pintar({ estado: 'listo', informe: informeEjemplo(), dias: 30, csv });
+  const graficos = html.match(/<svg[^>]*role="img"/g) ?? [];
+  assert.ok(graficos.length >= 2, 'días y horas');
+  assert.ok(html.includes('<desc') && html.includes('El día más alto, domingo 6 dic, con 3.060.'));
+});
+
+test('lo más leído enseña diez y deja ver las 25', () => {
+  const html = pintar({ estado: 'listo', informe: informeEjemplo(), dias: 30, csv });
+  assert.ok(html.includes('Noticia de ejemplo número 10'));
+  assert.ok(!html.includes('Noticia de ejemplo número 11'));
+  assert.ok(html.includes('Ver las 25'));
+});
+
+test('sin comparación no hay flechas', () => {
+  const html = pintar({
+    estado: 'listo', dias: 30, csv,
+    informe: informeEjemplo({ anterior: { desde: '2026-10-16', hasta: '2026-11-14', comparable: false }, resumenAnterior: null, serieAnterior: null }),
+  });
+  assert.ok(html.includes('sin comparación todavía'));
+  assert.ok(!/[▲▼]/.test(html));
+  assert.ok(!html.includes('periodo anterior'));
+});
+
+test('bajar las sesiones de una sola página se pinta como bueno', () => {
+  const html = pintar({ estado: 'listo', informe: informeEjemplo(), dias: 30, csv });
+  // rebote 0,4123 frente a 0,43: baja 2 puntos y es buena noticia.
+  assert.match(html, /aa-est-bien[^>]*>▼ 2 pts/);
+});
+
+test('un periodo vacío dice «Todavía no hay datos» en cada bloque y explica el lugar y las campañas', () => {
+  const html = pintar({ estado: 'listo', informe: informeVacio(), dias: 30, csv });
+  assert.ok((html.match(/Todavía no hay datos/g) ?? []).length >= 8);
+  assert.ok(html.includes('Todavía no hay datos de lugar: llegarán cuando la web esté detrás de Cloudflare.'));
+  assert.ok(html.includes('Ninguna visita con etiquetas de campaña.'));
+  assert.ok(!/NaN|Infinity|undefined/.test(html));
+});
+
+test('los textos ajenos salen escapados', () => {
+  const largo = '<b>' + 'x'.repeat(300);
+  const html = pintar({
+    estado: 'listo', dias: 30, csv,
+    informe: informeEjemplo({
+      paginas: [{ ruta: '/a/', titulo: largo, seccion: 'Sucesos', visitas: 3, segundosMedia: 10, profundidadMedia: 50 }],
+      anunciantes: [{ anunciante: '<i>"Uno"</i>', impresiones: 3, clics: 1, ctr: 0.3333 }],
+    }),
+  });
+  assert.ok(html.includes('&lt;b&gt;'));
+  assert.ok(!html.includes('<b>x'));
+  assert.ok(!html.includes('<i>"Uno"'));
+});
+
+test('error con botón para reintentar, y cargando', () => {
+  assert.ok(pintar({ estado: 'error', dias: 30, csv }).includes('Volver a intentarlo'));
+  assert.ok(pintar({ estado: 'cargando', dias: 30, csv }).includes('Cargando las estadísticas'));
+});
+
+test('el selector marca el periodo elegido', () => {
+  const html = pintar({ estado: 'listo', informe: informeEjemplo({ dias: 7 }), dias: 7, csv });
+  assert.match(html, /aria-pressed="true"[^>]*>7 días/);
+  assert.ok(html.includes('Los últimos 7 días'));
+});
+
+test('el CSV lleva su acción, su nonce y sus fechas', () => {
+  const html = pintar({ estado: 'listo', informe: informeEjemplo(), dias: 30, csv });
+  for (const t of ['action="/wp-admin/admin-post.php"', 'value="almanzora_csv_publicidad"', 'name="_wpnonce" value="n0nce"',
+    'name="desde" value="2026-11-15"', 'name="hasta" value="2026-12-15"']) {
+    assert.ok(html.includes(t), t);
+  }
+});
+
+test('móvil, ordenador y tableta con sus nombres y porcentajes', () => {
+  const html = pintar({
+    estado: 'listo', dias: 30, csv,
+    informe: informeEjemplo({ dispositivos: { total: 100, sinDato: 0, filas: [{ etiqueta: 'Móvil', valor: 71 }, { etiqueta: 'Escritorio', valor: 24 }, { etiqueta: 'Tablet', valor: 5 }] } }),
+  });
+  for (const t of ['Móvil', 'Ordenador', 'Tableta', '71 %', '24 %', '5 %']) assert.ok(html.includes(t), t);
+});
+
+test('un reparto dice cuántas no tienen dato', () => {
+  const html = pintar({ estado: 'listo', informe: informeEjemplo(), dias: 30, csv });
+  assert.ok(html.includes('894 sin dato'));
 });
