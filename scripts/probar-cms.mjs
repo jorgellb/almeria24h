@@ -353,6 +353,49 @@ test('publicidad: el portal publica las fichas y lo que entiende la web de antes
   assert.deepEqual(JSON.parse(salida), [['paaaaaa', 'pbbbbbb'], 'Uno', 'https://uno.example/', 2, 30000, 30, true, '', false, []]);
 });
 
+test('publicidad: la API da los 22 huecos con su estado y sus cifras', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `${COMO_ADMIN} global $wpdb; $wpdb->query('START TRANSACTION');
+    $p = fn ($id, $empresa) => ['id' => $id, 'tipo' => 'image', 'url' => "https://cms.actualidadalmanzora.es/$id.jpg", 'empresa' => $empresa,
+      'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    update_option('aa_astro_anuncios', ['centro-5' => ['anunciante' => '', 'formato' => 'pequeno', 'activo' => true, 'html' => '', 'rotacionMs' => 6000,
+      'vueltaS' => 40, 'modificado' => 1, 'piezas' => [$p('paaaaaa', 'Uno'), $p('pbbbbbb', 'Dos')]]]);
+    \\Almanzora\\Astro\\guardar_lote([['t' => 'anuncios', 'a' => [
+      ['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
+      ['slot' => 'centro-5', 'pieza' => 'pbbbbbb', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1]]]], time());
+    $r = rest_do_request(new WP_REST_Request('GET', '/almanzora/v1/publicidad')); $d = $r->get_data();
+    $de = fn ($id) => array_values(array_filter($d['huecos'], fn ($h) => $h['id'] === $id))[0];
+    $editor = get_users(['role' => 'editor', 'number' => 1, 'fields' => 'ID'])[0] ?? 0; wp_set_current_user($editor);
+    $e = rest_do_request(new WP_REST_Request('GET', '/almanzora/v1/publicidad'))->get_status(); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$r->get_status(), count($d['huecos']), $de('centro-5')['movimiento'], $de('centro-5')['estado'],
+      array_keys((array) $de('centro-5')['cifras']), $de('izq-7')['estado'], $e]);`);
+  assert.deepEqual(JSON.parse(salida), [200, 22, 'carrusel', 'marcha', ['paaaaaa', 'pbbbbbb'], 'libre', 403]);
+});
+
+test('publicidad: guardar un hueco valida, conserva los ids y no pisa a otro', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `${COMO_ADMIN} global $wpdb; $wpdb->query('START TRANSACTION');
+    $p = fn ($id) => ['id' => $id, 'tipo' => 'image', 'url' => "https://cms.actualidadalmanzora.es/$id.jpg", 'empresa' => 'Uno',
+      'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    $c = ['anunciante' => '', 'formato' => 'pequeno', 'activo' => true, 'html' => '', 'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 111,
+      'piezas' => [$p('paaaaaa'), $p('pbbbbbb')]];
+    update_option('aa_astro_anuncios', ['centro-5' => $c, 'der-1' => ['anunciante' => 'Red', 'formato' => null, 'activo' => true, 'html' => '<i>guardado</i>',
+      'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 222, 'piezas' => []]]);
+    $poner = function ($hueco, $cuerpo) { $r = new WP_REST_Request('PUT', "/almanzora/v1/publicidad/$hueco");
+      $r->set_header('content-type', 'application/json'); $r->set_body(wp_json_encode($cuerpo)); return rest_do_request($r); };
+    $orden = ['piezas' => [$p('pbbbbbb'), $p('paaaaaa')]] + $c;
+    $a = $poner('centro-5', ['campana' => $orden, 'modificado' => 111]); $ad = $a->get_data();
+    $b = $poner('centro-5', ['campana' => $orden, 'modificado' => 111]);
+    $mal = ['piezas' => [$p('pbbbbbb'), ['destino' => ''] + $p('pzzzzzz')]] + $c;
+    $m = $poner('centro-5', ['campana' => $mal, 'modificado' => $ad['campana']['modificado']]); $me = $m->get_data()['data']['errores'][0];
+    add_filter('map_meta_cap', fn ($caps, $cap) => $cap === 'unfiltered_html' ? ['do_not_allow'] : $caps, 10, 2);
+    $h = $poner('der-1', ['campana' => ['anunciante' => 'Red', 'html' => '<i>nuevo</i>', 'piezas' => []], 'modificado' => 222]);
+    $n = $poner('centro-9', ['campana' => null, 'modificado' => 0]);
+    $editor = get_users(['role' => 'editor', 'number' => 1, 'fields' => 'ID'])[0] ?? 0; wp_set_current_user($editor);
+    $s = $poner('centro-5', ['campana' => null, 'modificado' => 0]); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$a->get_status(), array_column($ad['campana']['piezas'], 'id'), $ad['campana']['modificado'] > 111, $b->get_status(),
+      $m->get_status(), $me['pieza'], $me['campo'], $h->get_status(), $h->get_data()['campana']['html'], $n->get_status(), $s->get_status()]);`);
+  assert.deepEqual(JSON.parse(salida), [200, ['pbbbbbb', 'paaaaaa'], true, 409, 400, 'pzzzzzz', 'destino', 200, '<i>guardado</i>', 404, 403]);
+});
+
 test('portal: importar y exportar', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\{importar_portal, exportar_portal};
     global $wpdb; $wpdb->query('START TRANSACTION');
