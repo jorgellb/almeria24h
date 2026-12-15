@@ -367,7 +367,8 @@ test('publicidad: la API da los 22 huecos con su estado y sus cifras', { skip: !
     $editor = get_users(['role' => 'editor', 'number' => 1, 'fields' => 'ID'])[0] ?? 0; wp_set_current_user($editor);
     $e = rest_do_request(new WP_REST_Request('GET', '/almanzora/v1/publicidad'))->get_status(); $wpdb->query('ROLLBACK');
     echo wp_json_encode([$r->get_status(), count($d['huecos']), $de('centro-5')['movimiento'], $de('centro-5')['estado'],
-      array_keys((array) $de('centro-5')['cifras']), $de('izq-7')['estado'], $e]);`);
+      // Solo las dos de la prueba: el hueco real puede tener ya cifras de sus imágenes de verdad.
+      array_values(array_intersect(array_keys((array) $de('centro-5')['cifras']), ['paaaaaa', 'pbbbbbb'])), $de('izq-7')['estado'], $e]);`);
   assert.deepEqual(JSON.parse(salida), [200, 22, 'carrusel', 'marcha', ['paaaaaa', 'pbbbbbb'], 'libre', 403]);
 });
 
