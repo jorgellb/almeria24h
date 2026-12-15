@@ -99,14 +99,28 @@ async function abrirPortada({ proxy } = {}) {
   await manda('Runtime.enable');
   await manda('Page.enable');
   await manda('Page.navigate', { url: `${FRENTE}/` });
-  await espera(6000);
+  /* Se espera a que la isla de la radio esté viva, no un tiempo fijo: recién
+     desplegada la web tarda más, y un clic antes de eso se pierde y desfasa
+     toda la prueba (el «pausar» pasa a ser el play). */
+  const viva = `(() => { const a = document.querySelector('audio'); const isla = a && a.closest('astro-island'); return Boolean(isla && !isla.hasAttribute('ssr')); })()`;
+  for (let i = 0; i < 60 && !(await ev(viva)); i++) await espera(500);
+  assert.ok(await ev(viva), 'la isla de la radio se activó');
 
   return {
     conexiones,
     consola,
     /** Las direcciones distintas pedidas al directo, en orden: cada una es una conexión que abrió la web. */
     direcciones: () => [...new Map([...conexiones.values()].map((c) => [c.url, c])).values()],
-    pulsar: () => ev(`(() => { const b = document.querySelector('[aria-label="Escuchar la radio en directo"], [aria-label="Pausar la radio"]'); b.click(); return b.getAttribute('aria-label'); })()`),
+    /** Pulsa el botón y comprueba que el clic llegó: la etiqueta cambia de play a pausa o al revés. */
+    pulsar: async () => {
+      const boton = `document.querySelector('[aria-label="Escuchar la radio en directo"], [aria-label="Pausar la radio"]')`;
+      const antes = await ev(`${boton}.getAttribute('aria-label')`);
+      await ev(`${boton}.click()`);
+      let ahora = antes;
+      for (let i = 0; i < 20 && ahora === antes; i++) (await espera(250), (ahora = await ev(`${boton}.getAttribute('aria-label')`)));
+      assert.notEqual(ahora, antes, `el clic en «${antes}» llegó al reproductor`);
+      return ahora;
+    },
     estado: () => ev(`(() => { const a = document.querySelector('audio');
       const b = document.querySelector('[aria-label="Escuchar la radio en directo"], [aria-label="Pausar la radio"]');
       return { t: a.currentTime, pausado: a.paused, red: a.networkState, boton: b && b.getAttribute('aria-label'),
