@@ -29,7 +29,7 @@ Las noticias funcionan con la API REST de WordPress. Para gestionar las piezas e
 
 1. Prueba en una copia de WordPress. En **Plugins → Añadir plugin → Subir plugin** selecciona el ZIP y actívalo.
 2. En **Portada Astro**, los editores pueden elegir entre las siete maquetas de apertura y ordenar vídeos de YouTube. Para la noticia principal se usa la función de fijar de WordPress.
-3. Los administradores pueden cambiar los datos de contacto y gestionar 14 posiciones laterales y 8 centrales de publicidad. Selecciona una o varias imágenes o vídeos de la biblioteca y el destino del enlace. Guarda los cambios.
+3. Los administradores pueden cambiar los datos de contacto y gestionar la publicidad. En **Publicidad** sale un mapa con los 22 huecos (14 laterales y 8 centrales) coloreados según su estado. Al pinchar un hueco se abre su editor: cada imagen o vídeo tiene su ficha con la empresa, el enlace, dónde se abre, las fechas y sus vistas y clics del mes y desde que se puso. Las imágenes se añaden arrastrándolas desde el ordenador, eligiendo varias de la biblioteca o pegando un enlace de YouTube. Cada hueco se guarda por separado y la vista previa enseña el fundido o el carrusel antes de guardar.
 4. Activa `WORDPRESS_PORTAL=1` en la aplicación de Astro y reinicia el proceso. Se consultará `/wp-json/almanzora/v1/portal`. Todos los campos de este apartado son públicos.
 
 Los anuncios montados con Elementor se deben cargar en los espacios del nuevo diseño. El complemento no importa campañas ni admite código publicitario arbitrario. El visor PDF de la web anterior no forma parte del rediseño. Los PDF se pueden enlazar desde una noticia.
@@ -92,7 +92,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 | --- | --- | --- |
 | Portada | editores | Estilo de la portada y noticia fijada |
 | Ajustes | administradores | Logo, tiempo, datos públicos, contacto, datos legales y vídeos de la portada. Un campo vacío vuelve al valor de fábrica de la web |
-| Publicidad | administradores | Una campaña por hueco (22): anunciante, enlace, cómo se abre, imágenes o vídeos, rotación, fechas y apagado. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
+| Publicidad | administradores | Mapa de los 22 huecos con su estado y sus empresas. En cada hueco, hasta 20 imágenes o vídeos, cada uno con su ficha: empresa, enlace (o «Sin enlace»), cómo se abre, fechas, activa y sus vistas y clics. Las grandes pasan con fundido y las pequeñas en carrusel, con su velocidad; vista previa antes de guardar. Las cifras se cuentan por imagen y por empresa. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
 | Estadísticas | editores | Visitas, lo más leído, procedencia y publicidad por anunciante y hueco, con descarga en CSV |
 | Mensajes | editores | Lo que llega por el formulario de contacto, con su estado (nuevo, en curso, cerrado o descartado) y una nota interna. No se pueden crear a mano |
 

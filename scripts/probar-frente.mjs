@@ -104,6 +104,14 @@ test('la publicidad del gestor sale en el frente', async () => {
   assert.ok(slots.filter(s => s.active !== false && (s.html || s.media.length)).length >= 10);
 });
 
+test('cada imagen de la publicidad lleva su ficha', async () => {
+  const { slots } = JSON.parse((await pedir(FRENTE + '/api/ads.json')).cuerpo);
+  const media = slots.filter(s => s.active !== false).flatMap(s => s.media);
+  assert.ok(media.length >= 10);
+  assert.ok(media.every(m => /^[a-z0-9]{6,20}$/.test(m.id ?? '')), 'alguna imagen sin id');
+  assert.ok(media.some(m => m.href), 'ninguna imagen lleva su enlace');
+});
+
 test('una visita al frente llega a las estadísticas del gestor', { skip: !SSH }, async (t) => {
   // wp-cli del gestor. El gestor guarda la sesión cifrada con la sal del día: $s es «humo-frente» de hoy.
   const php = (codigo) => execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.sh', 'eval',
