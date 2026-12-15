@@ -22,7 +22,7 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const VERSION_BD = '4';
+const VERSION_BD = '5';
 const DIAS_VISITAS = 400;
 const DIAS_ANUNCIOS = 800;
 const DIAS_SALES = 7;
@@ -83,6 +83,41 @@ function crear_tablas(): void
   KEY fecha (fecha),
   KEY fecha_visitante (fecha,visitante),
   KEY sesion_ruta (sesion_id,ruta(191))
+) $juego;",
+        // Totales de cada día cerrado, para el informe (inc/estadisticas-informe.php):
+        // solo recuentos y sumas, sin visitantes ni sesiones. Se borran con la retención de las visitas.
+        'CREATE TABLE ' . tabla('dias') . " (
+  fecha date NOT NULL,
+  visitas int unsigned NOT NULL DEFAULT 0,
+  visitantes int unsigned NOT NULL DEFAULT 0,
+  lectura_suma bigint unsigned NOT NULL DEFAULT 0,
+  lectura_n int unsigned NOT NULL DEFAULT 0,
+  profundidad_suma bigint unsigned NOT NULL DEFAULT 0,
+  profundidad_n int unsigned NOT NULL DEFAULT 0,
+  sesiones int unsigned NOT NULL DEFAULT 0,
+  sesion_suma bigint unsigned NOT NULL DEFAULT 0,
+  sesion_n int unsigned NOT NULL DEFAULT 0,
+  paginas int unsigned NOT NULL DEFAULT 0,
+  rebotes int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (fecha)
+) $juego;",
+        'CREATE TABLE ' . tabla('dias_repartos') . " (
+  clave varchar(12) NOT NULL,
+  fecha date NOT NULL,
+  etiqueta varchar(255) NOT NULL DEFAULT '',
+  valor int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (clave,fecha,etiqueta)
+) $juego;",
+        'CREATE TABLE ' . tabla('dias_paginas') . " (
+  fecha date NOT NULL,
+  ruta varchar(300) NOT NULL,
+  visitas int unsigned NOT NULL DEFAULT 0,
+  lectura_suma bigint unsigned NOT NULL DEFAULT 0,
+  lectura_n int unsigned NOT NULL DEFAULT 0,
+  profundidad_suma bigint unsigned NOT NULL DEFAULT 0,
+  profundidad_n int unsigned NOT NULL DEFAULT 0,
+  ultima bigint unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (fecha,ruta)
 ) $juego;",
         'CREATE TABLE ' . tabla('anuncios') . " (
   fecha date NOT NULL,
@@ -418,6 +453,9 @@ function limpiar_estadisticas(string $hoy): void
     $antes = fn (int $dias) => (new \DateTimeImmutable($hoy))->modify("-$dias days")->format('Y-m-d');
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('visitas') . ' WHERE fecha < %s', $antes(DIAS_VISITAS)));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('sesiones') . ' WHERE fecha < %s', $antes(DIAS_VISITAS)));
+    foreach (['dias', 'dias_repartos', 'dias_paginas'] as $totales) {
+        $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla($totales) . ' WHERE fecha < %s', $antes(DIAS_VISITAS)));
+    }
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('anuncios') . ' WHERE fecha < %s', $antes(DIAS_ANUNCIOS)));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('anuncios_piezas') . ' WHERE fecha < %s', $antes(DIAS_ANUNCIOS)));
     $wpdb->query($wpdb->prepare(

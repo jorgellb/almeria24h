@@ -495,16 +495,17 @@ test('informe y CSV de estadísticas', { skip: !SSH }, () => {
     $ahora = gmmktime(10, 0, 0, 6, 15, 2030); $hoy = fecha_local($ahora); $h = str_repeat('b', 64);
     update_option('aa_astro_anuncios', ['der-2' => ['anunciante' => 'Anunciante "uno"; S.L.']]);
     guardar_lote([
-      ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/una/', 'huella' => $h, 'titulo' => 'Una', 'referenteTipo' => 'Redes', 'referente' => 'facebook.com'],
+      ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/una/', 'huella' => $h, 'titulo' => 'Una', 'seccion' => 'Cultura', 'referenteTipo' => 'Redes', 'referente' => 'facebook.com'],
       ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/dos/', 'huella' => $h, 'titulo' => 'Dos'],
       ['t' => 'salida', 'sesion' => 'inf-1', 'ruta' => '/una/', 'segundos' => 30, 'profundidad' => 50],
       ['t' => 'anuncios', 'a' => [['slot' => 'der-2', 'impresiones' => 10, 'clics' => 1]]],
     ], $ahora);
-    $i = informe_estadisticas(7, $hoy); $csv = csv_publicidad($hoy, $hoy); $wpdb->query('ROLLBACK');
+    // El informe acaba ayer: el día de los datos es el último de la serie.
+    $i = informe_estadisticas(7, '2030-06-16'); $csv = csv_publicidad($hoy, $hoy); $wpdb->query('ROLLBACK');
     $u = array_values(array_filter($i['paginas'], fn ($p) => $p['ruta'] === '/una/'))[0];
     $an = array_values(array_filter($i['anunciantes'], fn ($a) => str_starts_with($a['anunciante'], 'Anunciante')))[0];
     echo wp_json_encode([count($i['serie']), end($i['serie'])['fecha'] === $hoy, $u['segundosMedia'], $an['ctr'],
-      in_array('Redes', array_column($i['procedencias'], 'etiqueta'), true), substr($csv, 0, 3) === "\\xEF\\xBB\\xBF", explode("\\n", substr($csv, 3))[0],
+      in_array('Redes', array_column($i['procedencias']['filas'], 'etiqueta'), true), substr($csv, 0, 3) === "\\xEF\\xBB\\xBF", explode("\\n", substr($csv, 3))[0],
       str_contains($csv, '"Anunciante ""uno""; S.L."')]);`);
   assert.deepEqual(JSON.parse(salida), [7, true, 30, 0.1, true, true, 'fecha;hueco;anunciante;impresiones;clics', true]);
 });
@@ -575,7 +576,7 @@ test('estadísticas: el panel lista cada empresa de cada hueco', { skip: !SSH },
       ['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
       ['slot' => 'centro-5', 'pieza' => 'pbbbbbb', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
     ]]], $dia);
-    $i = informe_estadisticas(7, '2030-06-15'); $wpdb->query('ROLLBACK');
+    $i = informe_estadisticas(7, '2030-06-16'); $wpdb->query('ROLLBACK');
     $filas = array_values(array_filter($i['huecos'], fn ($f) => $f['hueco'] === 'centro-5'));
     echo wp_json_encode(array_map(fn ($f) => [$f['hueco'], $f['anunciante'], (int) $f['impresiones']], $filas));`);
   assert.deepEqual(JSON.parse(salida), [['centro-5', 'Dos', 1], ['centro-5', 'Uno', 1]]);
@@ -585,7 +586,7 @@ test('estadísticas: la tabla de empresas admite varias por hueco', { skip: !SSH
   const salida = wpcli('eval', `global $wpdb; $t = $wpdb->prefix . 'almanzora_';
     echo wp_json_encode([$wpdb->get_col("show keys from {$t}anuncios where Key_name = 'PRIMARY'", 4),
       (bool) $wpdb->get_var("show tables like '{$t}anuncios_piezas'"), get_option('almanzora_bd')]);`);
-  assert.deepEqual(JSON.parse(salida), [['fecha', 'hueco', 'anunciante'], true, '4']);
+  assert.deepEqual(JSON.parse(salida), [['fecha', 'hueco', 'anunciante'], true, '5']);
 });
 
 test('estadísticas: la sesión se corta a medianoche y no se guarda tal cual', { skip: !SSH }, () => {
@@ -607,14 +608,186 @@ test('informe: se guarda diez minutos, lleva el último título y tiene su índi
   const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas, informe_guardado};
     global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix;
     $dia = gmmktime(10, 0, 0, 6, 15, 2030); $h = str_repeat('d', 64);
-    guardar_lote([['t' => 'vista', 'sesion' => 'tit-1', 'ruta' => '/t/', 'huella' => $h, 'titulo' => 'Viejo'],
-      ['t' => 'vista', 'sesion' => 'tit-2', 'ruta' => '/t/', 'huella' => $h, 'titulo' => 'Nuevo']], $dia);
-    $t = array_values(array_filter(informe_estadisticas(7, '2030-06-15')['paginas'], fn ($f) => $f['ruta'] === '/t/'))[0]['titulo'];
-    $n = $wpdb->num_queries; informe_guardado(30, '2030-06-15'); $primera = $wpdb->num_queries - $n;
-    $n = $wpdb->num_queries; informe_guardado(30, '2030-06-15'); $segunda = $wpdb->num_queries - $n;
+    guardar_lote([['t' => 'vista', 'sesion' => 'tit-1', 'ruta' => '/t/', 'huella' => $h, 'titulo' => 'Viejo', 'seccion' => 'Cultura'],
+      ['t' => 'vista', 'sesion' => 'tit-2', 'ruta' => '/t/', 'huella' => $h, 'titulo' => 'Nuevo', 'seccion' => 'Cultura']], $dia);
+    $t = array_values(array_filter(informe_estadisticas(7, '2030-06-16')['paginas'], fn ($f) => $f['ruta'] === '/t/'))[0]['titulo'];
+    $n = $wpdb->num_queries; informe_guardado(30, '2030-06-16'); $primera = $wpdb->num_queries - $n;
+    $n = $wpdb->num_queries; informe_guardado(30, '2030-06-16'); $segunda = $wpdb->num_queries - $n;
     $indice = (bool) $wpdb->get_var("show index from {$p}almanzora_visitas where Key_name = 'fecha_visitante'");
     $wpdb->query('ROLLBACK'); echo wp_json_encode([$t, $primera > 0, $segunda, $indice]);`);
   assert.deepEqual(JSON.parse(salida), ['Nuevo', true, 0, true]);
+});
+
+// Las claves del informe que lee la pantalla (wordpress/estadisticas-panel): las mismas que el ejemplo de las pruebas.
+const CLAVES_INFORME = ['anterior', 'anunciantes', 'campanas', 'ciudades', 'desde', 'dias', 'dispositivos', 'generado', 'hasta',
+  'horas', 'hoy', 'huecos', 'idiomas', 'navegadores', 'paginas', 'paises', 'pico', 'procedencias', 'referentes', 'regiones',
+  'resumen', 'resumenAnterior', 'secciones', 'serie', 'serieAnterior', 'sistemas'];
+const CLAVES_RESUMEN = ['paginasPorSesion', 'profundidad', 'rebote', 'segundosLectura', 'segundosSesion', 'sesiones', 'visitantes', 'visitas'];
+
+test('las claves del informe de cms son las del ejemplo de la pantalla', async () => {
+  const { informeEjemplo } = await import('./fixtures/informe-estadisticas.mjs');
+  const ejemplo = informeEjemplo();
+  assert.deepEqual(Object.keys(ejemplo).sort(), CLAVES_INFORME);
+  assert.deepEqual(Object.keys(ejemplo.resumen).sort(), CLAVES_RESUMEN);
+});
+
+test('informe 2: periodo hasta ayer, anterior comparable y forma completa', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\informe_estadisticas;
+    global $wpdb; $wpdb->query('START TRANSACTION'); $i = informe_estadisticas(7, '2030-06-16'); $wpdb->query('ROLLBACK');
+    $orden = function ($a) { $k = array_keys($a ?? []); sort($k); return $k; };
+    echo wp_json_encode([$i['dias'], $i['desde'], $i['hasta'], $i['anterior'], $orden($i), $orden($i['resumen']), $orden($i['resumenAnterior']),
+      count($i['serie']), count($i['serieAnterior']), count($i['horas']), $i['serie'][0]['fecha'], $i['serieAnterior'][0]['fecha'],
+      (bool) preg_match('/^\\d\\d:\\d\\d$/', $i['generado']), $i['hoy']['fecha'], $i['pico']]);`);
+  assert.deepEqual(JSON.parse(salida), [7, '2030-06-09', '2030-06-15', { desde: '2030-06-02', hasta: '2030-06-08', comparable: true },
+    CLAVES_INFORME, CLAVES_RESUMEN, CLAVES_RESUMEN, 7, 7, 24, '2030-06-09', '2030-06-02', true, '2030-06-16', null]);
+});
+
+test('informe 2: 365 días nunca compara y un periodo antes de los datos tampoco', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\informe_estadisticas;
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    $a = informe_estadisticas(365, '2030-06-16');
+    $primera = $wpdb->get_var("select min(fecha) from {$wpdb->prefix}almanzora_visitas");
+    $b = informe_estadisticas(7, (new DateTimeImmutable($primera))->modify('+10 days')->format('Y-m-d'));
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$a['anterior']['comparable'], $a['resumenAnterior'], $a['serieAnterior'], count($a['serie']),
+      $b['anterior']['comparable'], $b['resumenAnterior'], $b['serieAnterior']]);`);
+  assert.deepEqual(JSON.parse(salida), [false, null, null, 365, false, null, null]);
+});
+
+test('informe 2: solo noticias en lo más leído, secciones y pico', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $h = str_repeat('e', 64); $l = [];
+    for ($n = 0; $n < 3; $n++) { $l[] = ['t' => 'vista', 'sesion' => "not-$n", 'ruta' => '/a/', 'huella' => $h, 'titulo' => 'Noticia A', 'seccion' => 'Sucesos']; }
+    for ($n = 0; $n < 5; $n++) { $l[] = ['t' => 'vista', 'sesion' => "por-$n", 'ruta' => '/', 'huella' => $h, 'titulo' => 'Portada']; }
+    guardar_lote($l, gmmktime(10, 0, 0, 6, 15, 2030));
+    $i = informe_estadisticas(7, '2030-06-16'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([array_map(fn ($p) => [$p['ruta'], $p['seccion'], $p['visitas'], $p['titulo']], $i['paginas']),
+      $i['secciones'], $i['pico'], $i['resumen']['visitas']]);`);
+  assert.deepEqual(JSON.parse(salida), [[['/a/', 'Sucesos', 3, 'Noticia A']],
+    { total: 3, sinDato: 0, filas: [{ etiqueta: 'Sucesos', valor: 3 }] },
+    { fecha: '2030-06-15', visitas: 8, titulo: 'Noticia A', ruta: '/a/' }, 8]);
+});
+
+test('informe 2: hora de Madrid en verano, en invierno y en el cambio de hora', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $h = str_repeat('f', 64);
+    $v = fn ($ts, $s) => guardar_lote([['t' => 'vista', 'sesion' => $s, 'ruta' => '/h/', 'huella' => $h]], $ts);
+    $v(gmmktime(10, 0, 0, 6, 15, 2030), 'h1'); $verano = informe_estadisticas(7, '2030-06-16')['horas'];
+    $v(gmmktime(10, 0, 0, 12, 15, 2030), 'h2'); $invierno = informe_estadisticas(7, '2030-12-16')['horas'];
+    $v(gmmktime(0, 30, 0, 10, 27, 2030), 'h3'); $v(gmmktime(1, 30, 0, 10, 27, 2030), 'h4');
+    $cambio = informe_estadisticas(7, '2030-10-30'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$verano, $invierno, $cambio['horas'], array_column($cambio['serie'], 'fecha'), $cambio['serie'][4]['visitas']]);`);
+  const [verano, invierno, cambio, fechas, dia27] = JSON.parse(salida);
+  const suma = (h) => h.reduce((a, b) => a + b, 0);
+  assert.equal(verano.length, 24);
+  assert.deepEqual([verano[12], suma(verano)], [1, 1], 'las 10:00 UTC de junio son las 12 en Madrid');
+  assert.deepEqual([invierno[11], suma(invierno)], [1, 1], 'las 10:00 UTC de diciembre son las 11 en Madrid');
+  assert.deepEqual([cambio[2], suma(cambio)], [2, 2], 'las 00:30 y la 01:30 UTC del 27 de octubre son las 2:30 en Madrid');
+  assert.deepEqual(fechas, ['2030-10-23', '2030-10-24', '2030-10-25', '2030-10-26', '2030-10-27', '2030-10-28', '2030-10-29']);
+  assert.equal(dia27, 2);
+});
+
+test('informe 2: repartos con total, sin dato y tope', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $h = str_repeat('a1', 32); $dia = gmmktime(10, 0, 0, 6, 15, 2030); $l = [];
+    foreach ([['ES', 'Móvil'], ['ES', 'Móvil'], ['FR', 'Escritorio'], [null, 'Tablet'], ['', null]] as $n => [$pais, $disp]) {
+      $l[] = ['t' => 'vista', 'sesion' => "pa-$n", 'ruta' => '/p/', 'huella' => $h, 'pais' => $pais, 'dispositivo' => $disp];
+    }
+    guardar_lote($l, $dia); $a = informe_estadisticas(7, '2030-06-16'); $l = [];
+    // Otra semana: los días cerrados se guardan en totales la primera vez que se piden.
+    for ($n = 0; $n < 5; $n++) { $l[] = ['t' => 'vista', 'sesion' => "sc-$n", 'ruta' => '/p/', 'huella' => $h]; }
+    for ($n = 0; $n < 20; $n++) { $l[] = ['t' => 'vista', 'sesion' => "ci-$n", 'ruta' => '/c/', 'huella' => $h, 'ciudad' => "Ciudad $n"]; }
+    guardar_lote($l, gmmktime(10, 0, 0, 7, 15, 2030)); $b = informe_estadisticas(7, '2030-07-16'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$a['paises'], $a['dispositivos'], $a['regiones'], count($b['ciudades']['filas']), $b['ciudades']['total'],
+      $b['ciudades']['sinDato'], $b['ciudades']['filas'][0]]);`);
+  assert.deepEqual(JSON.parse(salida), [
+    { total: 3, sinDato: 2, filas: [{ etiqueta: 'ES', valor: 2 }, { etiqueta: 'FR', valor: 1 }] },
+    { total: 4, sinDato: 1, filas: [{ etiqueta: 'Móvil', valor: 2 }, { etiqueta: 'Escritorio', valor: 1 }, { etiqueta: 'Tablet', valor: 1 }] },
+    { total: 0, sinDato: 5, filas: [] },
+    15, 20, 5, { etiqueta: 'Ciudad 0', valor: 1 },
+  ]);
+});
+
+test('informe 2: campañas y hoy', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $h = str_repeat('b2', 32);
+    guardar_lote([['t' => 'vista', 'sesion' => 'cam-1', 'ruta' => '/c/', 'huella' => $h, 'utmSource' => 'boletin', 'utmMedium' => 'email', 'utmCampaign' => 'navidad'],
+      ['t' => 'vista', 'sesion' => 'cam-2', 'ruta' => '/c/', 'huella' => $h, 'utmSource' => 'whatsapp']], gmmktime(10, 0, 0, 6, 15, 2030));
+    guardar_lote([['t' => 'vista', 'sesion' => 'hoy-1', 'ruta' => '/h/', 'huella' => $h],
+      ['t' => 'vista', 'sesion' => 'hoy-1', 'ruta' => '/i/', 'huella' => $h]], gmmktime(10, 0, 0, 6, 16, 2030));
+    $i = informe_estadisticas(7, '2030-06-16'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$i['campanas'], $i['hoy'], $i['resumen']['visitas']]);`);
+  assert.deepEqual(JSON.parse(salida), [
+    [{ fuente: 'boletin', medio: 'email', campana: 'navidad', sesiones: 1 }, { fuente: 'whatsapp', medio: null, campana: null, sesiones: 1 }],
+    { fecha: '2030-06-16', visitas: 2, visitantes: 1, sesiones: 1 }, 2,
+  ]);
+});
+
+test('informe 2: los días cerrados salen de los totales por día, sin datos de personas', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix . 'almanzora_'; $h = str_repeat('c3', 32);
+    guardar_lote([['t' => 'vista', 'sesion' => 'tot-1', 'ruta' => '/t1/', 'huella' => $h, 'titulo' => 'Uno', 'seccion' => 'Cultura', 'pais' => 'ES'],
+      ['t' => 'vista', 'sesion' => 'tot-1', 'ruta' => '/t2/', 'huella' => $h, 'titulo' => 'Dos', 'seccion' => 'Cultura'],
+      ['t' => 'salida', 'sesion' => 'tot-1', 'ruta' => '/t2/', 'segundos' => 40, 'profundidad' => 80]], gmmktime(18, 0, 0, 8, 14, 2030));
+    $a = informe_estadisticas(7, '2030-08-16');
+    $dias = (int) $wpdb->get_var("select count(*) from {$p}dias where fecha between '2030-08-02' and '2030-08-15'");
+    // Un día cerrado no se vuelve a leer: lo que llegara tarde no lo cambia.
+    guardar_lote([['t' => 'vista', 'sesion' => 'tot-2', 'ruta' => '/t3/', 'huella' => $h, 'seccion' => 'Cultura', 'pais' => 'FR']], gmmktime(19, 0, 0, 8, 14, 2030));
+    $b = informe_estadisticas(7, '2030-08-16');
+    $columnas = [];
+    foreach (['dias', 'dias_repartos', 'dias_paginas'] as $tabla) { $columnas = array_merge($columnas, $wpdb->get_col("show columns from {$p}$tabla")); }
+    $wpdb->query('ROLLBACK');
+    $quitar = fn ($i) => array_diff_key($i, ['generado' => 1]);
+    echo wp_json_encode([$dias, $quitar($a) == $quitar($b), $b['resumen']['visitas'], $b['resumen']['segundosLectura'], $b['paises']['filas'],
+      array_values(array_intersect($columnas, ['visitante', 'sesion_id', 'id'])), $b['horas'][20]]);`);
+  assert.deepEqual(JSON.parse(salida), [14, true, 2, 40, [{ etiqueta: 'ES', valor: 1 }], [], 2]);
+});
+
+test('estadísticas: los totales por día se borran con la retención', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix . 'almanzora_';
+    $wpdb->insert("{$p}dias", ['fecha' => '2020-01-01', 'visitas' => 1]);
+    $wpdb->insert("{$p}dias_repartos", ['clave' => 'pais', 'fecha' => '2020-01-01', 'etiqueta' => 'ES', 'valor' => 1]);
+    $wpdb->insert("{$p}dias_paginas", ['fecha' => '2020-01-01', 'ruta' => '/vieja/', 'visitas' => 1]);
+    \\Almanzora\\Astro\\limpiar_estadisticas(wp_date('Y-m-d'));
+    $quedan = (int) $wpdb->get_var("select count(*) from {$p}dias where fecha = '2020-01-01'")
+      + (int) $wpdb->get_var("select count(*) from {$p}dias_repartos where fecha = '2020-01-01'")
+      + (int) $wpdb->get_var("select count(*) from {$p}dias_paginas where fecha = '2020-01-01'");
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($quedan);`);
+  assert.equal(JSON.parse(salida), 0);
+});
+
+test('API del informe: sin sesión 401', async () => {
+  const r = await pedir('/wp-json/almanzora/v1/estadisticas/informe?dias=7');
+  assert.equal(r.status, 401);
+});
+
+test('API del informe: sin permiso 403, con permiso 200 y forma', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `${COMO_ADMIN} global $wpdb; $wpdb->query('START TRANSACTION');
+    $pedir = function ($dias) { $q = new WP_REST_Request('GET', '/almanzora/v1/estadisticas/informe'); $q->set_param('dias', $dias); return rest_do_request($q); };
+    $r = $pedir(7); $d = $r->get_data(); $raro = $pedir(15)->get_data()['dias'];
+    add_filter('user_has_cap', function ($caps) { unset($caps['edit_others_posts']); return $caps; });
+    $sin = $pedir(7)->get_status(); $wpdb->query('ROLLBACK');
+    $k = array_keys($d); sort($k);
+    $ayer = (new DateTimeImmutable(wp_date('Y-m-d')))->modify('-1 day')->format('Y-m-d');
+    echo wp_json_encode([$r->get_status(), $k, $d['dias'], $d['hasta'] === $ayer, $raro, $sin]);`);
+  assert.deepEqual(JSON.parse(salida), [200, CLAVES_INFORME, 7, true, 30, 403]);
+});
+
+test('la pantalla carga su JS, su CSS y sus fuentes', async () => {
+  for (const fichero of ['build/estadisticas.js', 'build/estadisticas.css', 'fuentes/playfair-display-700.woff2']) {
+    const r = await pedir('/wp-content/plugins/almanzora-astro/' + fichero);
+    assert.equal(r.status, 200, fichero);
+  }
+});
+
+test('la pantalla carga su JS y su CSS en el escritorio y pinta su carcasa', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `${COMO_ADMIN} \\Almanzora\\Astro\\registrar_pantalla_estadisticas();
+    ob_start(); \\Almanzora\\Astro\\pantalla_estadisticas(); $html = ob_get_clean();
+    echo wp_json_encode([wp_script_is('almanzora-estadisticas', 'enqueued'), wp_style_is('almanzora-estadisticas', 'enqueued'),
+      wp_scripts()->registered['almanzora-estadisticas']->deps, str_contains($html, 'id="almanzora-estadisticas"'),
+      (bool) preg_match('/data-csv-nonce="[a-f0-9]{10}"/', $html), str_contains($html, 'data-hoy="' . wp_date('Y-m-d') . '"'),
+      str_contains($html, 'admin-post.php')]);`);
+  assert.deepEqual(JSON.parse(salida), [true, true, ['wp-element', 'wp-api-fetch'], true, true, true, true]);
 });
 
 test('seguridad: Solid protege el acceso y bloquea a quien ataca, no al proxy', { skip: !SSH }, () => {
