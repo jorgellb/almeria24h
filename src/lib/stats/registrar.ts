@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { getPool } from '../db';
+import { getPool, readSlots } from '../db';
 import { ensureStatsSchema, limpiarAntiguas } from './schema';
 import { geoDe, leerAgente, leerProcedencia } from './agente';
 import { origenDe } from '../limitador';
@@ -214,6 +214,18 @@ export async function registrarAnuncios(sucesos: SucesoAnuncio[]): Promise<void>
   await ensureStatsSchema();
   const pool = getPool();
 
+  /*
+    El anunciante lo da la campaña del hueco, no el navegador del lector: desde
+    la publicidad por imagen el navegador ya no manda nombres, y un nombre
+    escrito por el lector tampoco debería acabar en las cifras de nadie.
+  */
+  let anunciantes = new Map<string, string | undefined>();
+  try {
+    anunciantes = new Map((await readSlots()).map((s) => [s.id, s.advertiser]));
+  } catch {
+    /* Sin campañas a mano se cuenta igual, sin nombre. */
+  }
+
   // Tope por lote: un cliente manipulado no puede inflar las cifras a placer.
   for (const suceso of sucesos.slice(0, 40)) {
     const slot = limpiar(suceso.slot, 40);
@@ -232,7 +244,7 @@ export async function registrarAnuncios(sucesos: SucesoAnuncio[]): Promise<void>
              -- El anunciante se refresca: si cambia la campaña a mitad de día,
              -- manda el último que se sirvió, no el que abrió la jornada.
              anunciante  = coalesce(excluded.anunciante, estadisticas_anuncios.anunciante)`,
-      [slot, limpiar(suceso.anunciante, 120), impresiones, clics]
+      [slot, limpiar(anunciantes.get(slot), 120), impresiones, clics]
     );
   }
 }

@@ -9,6 +9,8 @@ import {
   type AdSlot,
 } from '../data/ads';
 import { DOMINIO } from '../data/legal';
+import { contador } from '../lib/contadorAnuncios';
+import type { VistaAnuncio } from '../lib/anunciosVistos';
 
 /**
  * Pinta las piezas de un hueco: una imagen, un vídeo, o varias rotando.
@@ -27,15 +29,44 @@ import { DOMINIO } from '../data/legal';
  *    pausan al salir: catorce vídeos a la vez arruinarían la carga y la batería.
  *  - El vídeo va silenciado y con playsinline porque es la única forma de que
  *    un navegador permita la reproducción automática.
+ *  - Una vista se anota cuando el hueco está a la vista al menos a la mitad,
+ *    y solo de la imagen que se ve: es lo que se le factura al anunciante. Si
+ *    pasa a otra imagen con el hueco a la vista, se anota la nueva. El
+ *    contador (`lib/contadorAnuncios`) no repite la misma imagen en una página.
  */
 
 interface AdCreativeProps {
   slot: AdSlot;
 }
 
+/** Lo que se anota de una imagen: con id, la imagen y su empresa; sin id, solo el hueco. */
+const vistaDe = (slot: AdSlot, piece?: AdMedia): VistaAnuncio =>
+  piece?.id ? { slot: slot.id, pieza: piece.id, empresa: piece.advertiser ?? slot.advertiser } : { slot: slot.id };
+
 export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
   const pieces = slot.media;
   const [index, setIndex] = useState(0);
+  const caja = useRef<HTMLDivElement | null>(null);
+  const [aLaVista, setALaVista] = useState(false);
+
+  useEffect(() => {
+    const nodo = caja.current;
+    if (!nodo || !('IntersectionObserver' in window)) return;
+    const observador = new IntersectionObserver(
+      // La mitad visible: el estándar habitual para dar una impresión por buena.
+      ([entrada]) => setALaVista(entrada.isIntersecting && entrada.intersectionRatio >= 0.49),
+      { threshold: 0.5 }
+    );
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, []);
+
+  const actual = pieces[index];
+  useEffect(() => {
+    if (!aLaVista) return;
+    if (slot.html) contador.vista({ slot: slot.id });
+    else if (actual) contador.vista(vistaDe(slot, actual));
+  }, [aLaVista, actual, slot]);
 
   useEffect(() => {
     if (pieces.length <= 1) return;
@@ -67,7 +98,15 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
 
   if (slot.html) {
     /* Código de red publicitaria. Sólo pegar aquí redes de confianza. */
-    return <div className="w-full h-full" dangerouslySetInnerHTML={{ __html: slot.html }} />;
+    return (
+      <div
+        ref={caja}
+        className="w-full h-full"
+        // Los clics dentro de un iframe de la red no llegan aquí; los del resto, sí.
+        onClickCapture={() => contador.clic({ slot: slot.id })}
+        dangerouslySetInnerHTML={{ __html: slot.html }}
+      />
+    );
   }
 
   if (pieces.length === 0) return null;
@@ -81,7 +120,7 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
   const porPieza = pieces.some((piece) => piece.id);
 
   const body = (
-    <div className="relative w-full h-full overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900">
+    <div ref={caja} className="relative w-full h-full overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900">
       {pieces.map((piece, i) => {
         const visible = i === index;
         const advertiser = piece.advertiser ?? slot.advertiser;
@@ -98,7 +137,12 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
             inert={!visible}
           >
             {porPieza ? (
-              <Enlace href={piece.href ?? slot.href} destino={piece.destino ?? slot.destino} advertiser={advertiser}>
+              <Enlace
+                href={piece.href ?? slot.href}
+                destino={piece.destino ?? slot.destino}
+                advertiser={advertiser}
+                alPulsar={() => contador.clic(vistaDe(slot, piece))}
+              >
                 {contenido}
               </Enlace>
             ) : (
@@ -125,7 +169,7 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
 
   if (porPieza) return body;
   return (
-    <Enlace href={slot.href} destino={slot.destino} advertiser={slot.advertiser}>
+    <Enlace href={slot.href} destino={slot.destino} advertiser={slot.advertiser} alPulsar={() => contador.clic({ slot: slot.id })}>
       {body}
     </Enlace>
   );
@@ -148,8 +192,9 @@ const Enlace: React.FC<{
   href?: string;
   destino?: AdSlot['destino'];
   advertiser?: string;
+  alPulsar: () => void;
   children: React.ReactNode;
-}> = ({ href, destino, advertiser, children }) => {
+}> = ({ href, destino, advertiser, alPulsar, children }) => {
   if (!href) return <>{children}</>;
   const aqui = seAbreAqui(destino, href, DOMINIO);
   return (
@@ -165,6 +210,7 @@ const Enlace: React.FC<{
       rel={aqui ? 'sponsored' : 'noopener noreferrer sponsored'}
       className="block w-full h-full"
       aria-label={advertiser ? `Publicidad: ${advertiser}` : 'Publicidad'}
+      onClick={alPulsar}
     >
       {children}
     </a>

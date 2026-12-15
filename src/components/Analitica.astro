@@ -89,57 +89,19 @@
     };
 
     /*
-      Publicidad. Se cuenta una impresión por hueco y por página vista, cuando
-      entra de verdad en pantalla: contarla al pintar inflaría las cifras con
-      anuncios que el lector nunca llegó a ver, y eso es lo que se le factura a
-      un anunciante.
+      Publicidad. Las vistas y los clics los anota cada anuncio en el contador
+      de la pestaña (`window.almanzoraAnuncios`, de lib/contadorAnuncios.ts):
+      una vista por imagen y por página, cuando entra de verdad en pantalla.
+      Contarla al pintar inflaría las cifras con anuncios que el lector nunca
+      llegó a ver, y eso es lo que se le factura a un anunciante.
+
+      Aquí solo se envía lo pendiente, en trozos de 30 entradas para no pasar
+      del tamaño que admite /api/stats/registro.
     */
-    const anuncios = new Map();
-    let observador = null;
-
-    const apuntarAnuncio = (nodo, campo) => {
-      const slot = nodo.getAttribute('data-ad-slot');
-      if (!slot) return;
-      const actual = anuncios.get(slot) ?? {
-        slot,
-        anunciante: nodo.getAttribute('data-anunciante') || undefined,
-        impresiones: 0,
-        clics: 0,
-      };
-      actual[campo] += 1;
-      anuncios.set(slot, actual);
-    };
-
-    const vigilarAnuncios = () => {
-      if (observador) observador.disconnect();
-      if (!('IntersectionObserver' in window)) return;
-
-      observador = new IntersectionObserver(
-        (entradas) => {
-          for (const entrada of entradas) {
-            if (!entrada.isIntersecting) continue;
-            apuntarAnuncio(entrada.target, 'impresiones');
-            // Una vez contada, se deja de vigilar: no se cuenta dos veces por
-            // subir y bajar por la misma página.
-            observador.unobserve(entrada.target);
-          }
-        },
-        // La mitad visible: el estándar habitual para dar una impresión por buena.
-        { threshold: 0.5 }
-      );
-
-      document.querySelectorAll('[data-ad-slot]').forEach((n) => observador.observe(n));
-    };
-
-    document.addEventListener('click', (evento) => {
-      const anuncio = evento.target?.closest?.('[data-ad-slot]');
-      if (anuncio) apuntarAnuncio(anuncio, 'clics');
-    });
-
     const enviarAnuncios = () => {
-      if (anuncios.size === 0) return;
-      enviar({ t: 'anuncios', s: idSesion(), r: rutaActual, a: [...anuncios.values()] });
-      anuncios.clear();
+      for (const a of window.almanzoraAnuncios?.tomar() ?? []) {
+        enviar({ t: 'anuncios', s: idSesion(), r: rutaActual, a });
+      }
     };
 
     const marcarSalida = () => {
@@ -158,7 +120,6 @@
       desde = Date.now();
       enviadaSalida = false;
       profundidad = 0;
-      anuncios.clear();
 
       enviar({
         t: 'vista',
@@ -177,10 +138,6 @@
       });
 
       medirProfundidad();
-      // Los anuncios se piden en el navegador y tardan en aparecer, así que se
-      // vigila también un poco después de cargar.
-      vigilarAnuncios();
-      setTimeout(vigilarAnuncios, 2500);
     };
 
     // Pasivo: el navegador no espera a este código para desplazar la página.
@@ -194,6 +151,12 @@
       nueva se cierra el tiempo de la anterior.
     */
     document.addEventListener('astro:before-preparation', marcarSalida);
+    /*
+      Página nueva para la publicidad: justo tras cambiar el contenido, antes de
+      que los anuncios nuevos anoten nada. En «astro:page-load» sería tarde: un
+      anuncio de la página nueva puede haberse anotado ya y se perdería.
+    */
+    document.addEventListener('astro:after-swap', () => window.almanzoraAnuncios?.reiniciar());
     document.addEventListener('astro:page-load', () => {
       if (location.pathname === rutaActual && enviadaSalida === false) return;
       marcarVista();

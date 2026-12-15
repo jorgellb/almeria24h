@@ -40,7 +40,7 @@ export type SucesoWP =
       t: 'anuncios';
       sesion: string;
       ruta: string;
-      a: { slot: string; impresiones: number; clics: number }[];
+      a: { slot: string; pieza?: string; impresiones: number; clics: number; vistasEmpresa?: number }[];
     };
 
 export const LOTE_MS = 2000;

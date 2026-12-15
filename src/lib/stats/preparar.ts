@@ -24,18 +24,28 @@ const numero = (valor: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** El id de una imagen de la publicidad, como lo genera el gestor. */
+const PIEZA = /^[a-z0-9]{6,20}$/;
+
 /*
-  Solo huecos que existen y cada uno una vez. El anunciante no se manda: lo
-  escribiría el navegador del lector, y el gestor lo toma de la campaña.
+  Solo huecos que existen y cada hueco|imagen una vez. El anunciante no se
+  manda: lo escribiría el navegador del lector, y el gestor lo toma de la
+  campaña o de la ficha de la imagen. Una entrada con un id de imagen que no
+  vale se descarta entera; `vistasEmpresa` solo tiene sentido con imagen.
 */
 function anuncios(valor: unknown): Extract<SucesoWP, { t: 'anuncios' }>['a'] {
   if (!Array.isArray(valor)) return [];
   const vistos = new Set<string>();
   return valor.slice(0, 40).flatMap((e) => {
     if (!e || typeof e !== 'object' || typeof e.slot !== 'string') return [];
-    if (!isKnownSlotId(e.slot) || vistos.has(e.slot)) return [];
-    vistos.add(e.slot);
-    return [{ slot: e.slot, impresiones: numero(e.impresiones), clics: numero(e.clics) }];
+    if (!isKnownSlotId(e.slot)) return [];
+    const pieza = e.pieza === undefined ? undefined : typeof e.pieza === 'string' && PIEZA.test(e.pieza) ? e.pieza : null;
+    if (pieza === null) return [];
+    const clave = `${e.slot}|${pieza ?? ''}`;
+    if (vistos.has(clave)) return [];
+    vistos.add(clave);
+    const base = { slot: e.slot, impresiones: numero(e.impresiones), clics: numero(e.clics) };
+    return [pieza ? { ...base, pieza, vistasEmpresa: numero(e.vistasEmpresa) > 0 ? 1 : 0 } : base];
   });
 }
 
