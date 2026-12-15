@@ -74,7 +74,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
         'centro-5': { anunciante: 'Uno', destino: 'https://uno.example/', apertura: 'auto', formato: 'pequeno', html: '', rotacionMs: 30000, vueltaS: 30, activo: true,
                       medios: [{ tipo: 'image', url: 'https://example.org/uno.jpg' }, { tipo: 'image', url: 'https://example.org/dos.jpg' }],
                       piezas: [{ id: 'paaaaaa', tipo: 'image', url: 'https://example.org/uno.jpg', empresa: 'Uno', destino: 'https://uno.example/', apertura: 'auto' },
-                               { id: 'pbbbbbb', tipo: 'image', url: 'https://example.org/dos.jpg', empresa: 'Dos', destino: '', apertura: 'auto' }] },
+                               { id: 'pbbbbbb', tipo: 'image', url: 'https://example.org/dos.jpg', empresa: 'Dos', destino: '', apertura: 'auto' },
+                               { id: 'pcccccc', tipo: 'video', url: 'https://example.org/tres.mp4', poster: 'https://example.org/tres.jpg', empresa: 'Tres', destino: '', apertura: 'auto' }] },
       },
     });
     if (pathname === '/wp-json/almanzora/v1/vista-previa/11') {
@@ -229,7 +230,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal(por['centro-2'].formato, 'ancho');
   const c5 = por['centro-5'];
   assert.equal(c5.href, undefined);
-  assert.deepEqual(c5.media.map(m => [m.id, m.href, m.advertiser]), [['paaaaaa', 'https://uno.example/', 'Uno'], ['pbbbbbb', undefined, 'Dos']]);
+  assert.deepEqual(c5.media.map(m => [m.id, m.href, m.advertiser]), [['paaaaaa', 'https://uno.example/', 'Uno'], ['pbbbbbb', undefined, 'Dos'], ['pcccccc', undefined, 'Tres']]);
+  assert.deepEqual(c5.media.map(m => [m.type, m.poster]), [['image', undefined], ['image', undefined], ['video', 'https://example.org/tres.jpg']], 'el vídeo conserva su portada');
   assert.equal(c5.marquesinaS, 30);
   assert.equal(c5.advertiser, 'Uno');
   assert.equal(por['izq-1'].href, 'https://cliente.example/'); // la forma vieja sigue igual

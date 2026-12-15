@@ -23,7 +23,7 @@ interface CampanaWP {
   vueltaS?: number;
   activo?: boolean;
   // Desde la pantalla nueva: una ficha por imagen, ya filtrada a las que se ven hoy.
-  piezas?: { id?: string; tipo?: string; url?: string; empresa?: string; destino?: string; apertura?: string }[];
+  piezas?: { id?: string; tipo?: string; url?: string; poster?: string; empresa?: string; destino?: string; apertura?: string }[];
 }
 
 const APERTURAS: readonly string[] = ['auto', 'misma', 'nueva'] satisfies DestinoEnlace[];
@@ -78,9 +78,10 @@ function huecoDePiezas(slot: AdSlot, anuncio: CampanaWP, piezas: NonNullable<Cam
   const media = piezas.flatMap((pieza): AdMedia[] => {
     const url = urlHttp(pieza?.url);
     if (!url) return [];
+    const poster = urlHttp(pieza.poster);
     return [{
       type: tipoDe(pieza.tipo), url, id: pieza.id, href: urlHttp(pieza.destino), destino: apertura(pieza.apertura),
-      advertiser: pieza.empresa || undefined,
+      advertiser: pieza.empresa || undefined, ...(poster ? { poster } : {}),
     }];
   });
   return {

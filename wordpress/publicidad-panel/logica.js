@@ -119,6 +119,29 @@ export function piezaNueva({ tipo, url }) {
   return { id, tipo, url, empresa: '', destino: '', sinEnlace: false, apertura: 'auto', inicio: '', fin: '', activa: true };
 }
 
+/**
+ * Sube los ficheros uno a uno con `subirUno(fichero)`, que devuelve el medio de
+ * WordPress, y junta todos los motivos de rechazo para enseñarlos juntos (antes
+ * cada aviso pisaba el anterior y solo se veía el último). `alProgreso(i, total)`
+ * dice por cuál va. Devuelve `{ piezas, avisos }`.
+ */
+export async function subirFicheros(ficheros, subirUno, alProgreso = () => {}) {
+  const lista = [...ficheros];
+  const validos = lista.filter((f) => /^(image|video)\//.test(f.type));
+  const avisos = validos.length < lista.length ? ['Solo se pueden añadir imágenes y vídeos.'] : [];
+  const piezas = [];
+  for (const [i, fichero] of validos.entries()) {
+    alProgreso(i + 1, validos.length);
+    try {
+      const medio = await subirUno(fichero);
+      piezas.push(piezaNueva({ tipo: /^video\//.test(medio.mime_type ?? '') ? 'video' : 'image', url: medio.source_url }));
+    } catch (fallo) {
+      avisos.push(`${fichero.name}: ${fallo?.message || 'no se pudo subir.'}`);
+    }
+  }
+  return { piezas, avisos };
+}
+
 export function hayCambios(a, b) {
   return JSON.stringify(a) !== JSON.stringify(b);
 }

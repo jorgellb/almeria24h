@@ -367,7 +367,8 @@ function sumar_pieza(string $fecha, string $hueco, array $pieza, string $empresa
     }
     $wpdb->query($wpdb->prepare(
         'INSERT INTO ' . tabla('anuncios_piezas') . ' (fecha, hueco, pieza, empresa, imagen, impresiones, clics) VALUES (%s, %s, %s, %s, %s, %d, %d)
-         ON DUPLICATE KEY UPDATE impresiones = impresiones + VALUES(impresiones), clics = clics + VALUES(clics)',
+         ON DUPLICATE KEY UPDATE impresiones = impresiones + VALUES(impresiones), clics = clics + VALUES(clics),
+           empresa = VALUES(empresa), imagen = VALUES(imagen)',
         $fecha, $hueco, $pieza['id'], $empresa, mb_substr(nombre_de_pieza($pieza), 0, 255), $impresiones, $clics
     ));
 }

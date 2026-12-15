@@ -37,6 +37,15 @@ export interface ContadorAnuncios {
   reiniciar(): void;
 }
 
+/**
+ * Cómo compara el gestor los nombres de empresa (la tabla no distingue mayúsculas,
+ * tildes ni la ñ, y no cuenta los espacios del final): «Óptica » y «optica» son la
+ * misma fila, así que aquí también tienen que ser la misma empresa.
+ */
+function mismaEmpresa(nombre: string): string {
+  return nombre.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
 export function crearContador(trozo = 30): ContadorAnuncios {
   let vistas = new Set<string>();
   let empresas = new Set<string>();
@@ -65,7 +74,7 @@ export function crearContador(trozo = 30): ContadorAnuncios {
       actual.impresiones += 1;
       if (!v.pieza) return;
       // Sin nombre de empresa, cada imagen cuenta como la suya.
-      const empresa = `${v.slot}|${v.empresa ?? `#${v.pieza}`}`;
+      const empresa = `${v.slot}|${v.empresa ? mismaEmpresa(v.empresa) : `#${v.pieza}`}`;
       if (empresas.has(empresa)) return;
       empresas.add(empresa);
       actual.vistasEmpresa = 1;

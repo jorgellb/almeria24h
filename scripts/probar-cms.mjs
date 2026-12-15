@@ -1012,3 +1012,56 @@ test('publicidad: la pantalla carga su script compilado', { skip: !SSH }, () => 
       $s ? array_values(array_intersect(['wp-element', 'wp-api-fetch'], $s->deps)) : null, isset(wp_styles()->registered['almanzora-publicidad'])]);`);
   assert.deepEqual(JSON.parse(salida), [true, true, ['wp-element', 'wp-api-fetch'], true]);
 });
+
+test('estadísticas: una imagen renombrada el mismo día lleva el nombre nuevo en sus cifras', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\guardar_lote;
+    global $wpdb; $wpdb->query('START TRANSACTION'); $dia = gmmktime(10, 0, 0, 6, 17, 2030);
+    $c = fn ($empresa, $url) => ['centro-5' => ['anunciante' => '', 'formato' => 'pequeno', 'activo' => true, 'html' => '', 'rotacionMs' => 6000, 'vueltaS' => 40,
+      'modificado' => 1, 'piezas' => [['id' => 'paaaaaa', 'tipo' => 'image', 'url' => $url, 'empresa' => $empresa,
+      'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true]]]];
+    $lote = [['t' => 'anuncios', 'a' => [['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1]]]];
+    update_option('aa_astro_anuncios', $c('Variado', 'https://cms.actualidadalmanzora.es/vieja.jpg')); guardar_lote($lote, $dia);
+    update_option('aa_astro_anuncios', $c('Óptica Vera', 'https://cms.actualidadalmanzora.es/nueva.jpg')); guardar_lote($lote, $dia);
+    $fila = $wpdb->get_row("select empresa, imagen, impresiones from {$wpdb->prefix}almanzora_anuncios_piezas where fecha = '2030-06-17' and pieza = 'paaaaaa'", ARRAY_N);
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($fila);`);
+  assert.deepEqual(JSON.parse(salida), ['Óptica Vera', 'nueva.jpg', '2']);
+});
+
+test('publicidad: una campaña vieja que solo tenía código de red respeta sus fechas', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\convertir_campana_vieja;
+    $red = fn ($x) => convertir_campana_vieja('der-1', $x + ['anunciante' => 'Red', 'html' => '<ins></ins>', 'activo' => true])['activo'];
+    $hoy = wp_date('Y-m-d');
+    echo wp_json_encode([$red(['fin' => '2020-01-31']), $red(['inicio' => '2099-01-01']), $red(['inicio' => '2020-01-01', 'fin' => '2099-12-31']),
+      $red(['fin' => $hoy]), $red([]), convertir_campana_vieja('der-1', ['html' => '<ins></ins>', 'activo' => false])['activo']]);`);
+  assert.deepEqual(JSON.parse(salida), [false, false, true, true, true, false]);
+});
+
+test('publicidad: la copia de antes de convertir guarda la opción tal cual estaba', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
+    update_option('aa_astro_anuncios', 'roto', false); delete_option('aa_astro_anuncios_forma'); delete_option('aa_astro_anuncios_v1');
+    Almanzora\\Astro\\migrar_anuncios(); $copia = get_option('aa_astro_anuncios_v1'); $ahora = get_option('aa_astro_anuncios');
+    $wpdb->query('ROLLBACK'); echo wp_json_encode([$copia, $ahora]);`);
+  assert.deepEqual(JSON.parse(salida), ['roto', []]);
+});
+
+test('publicidad: un guardado espera a que acabe otro, para no pisarse', { skip: !SSH }, async () => {
+  // Otro guardado «en marcha»: un proceso que solo tiene cogido el cerrojo unos segundos, sin escribir nada.
+  const { execFile } = await import('node:child_process');
+  const cerrojo = `global $wpdb; $n = $wpdb->prefix . Almanzora\\Astro\\CERROJO_PUBLICIDAD;`;
+  const otro = new Promise((resolver) => execFile('ssh', [SSH, '/root/migracion-almanzora/wp.sh', 'eval',
+    `'${cerrojo} echo $wpdb->get_var($wpdb->prepare("SELECT GET_LOCK(%s, 5)", $n)); sleep(6); $wpdb->get_var($wpdb->prepare("SELECT RELEASE_LOCK(%s)", $n));'`],
+    { timeout: 120_000 }, (error, salida) => resolver(error ? 'error' : salida.trim())));
+  // Este guardado espera a ver el cerrojo cogido, guarda dentro de una transacción y la deshace.
+  const salida = wpcli('eval', `${COMO_ADMIN} ${cerrojo}
+    for ($i = 0; $i < 200 && !$wpdb->get_var($wpdb->prepare('SELECT IS_USED_LOCK(%s)', $n)); $i++) { usleep(100000); }
+    $visto = (bool) $wpdb->get_var($wpdb->prepare('SELECT IS_USED_LOCK(%s)', $n));
+    $wpdb->query('START TRANSACTION'); $m = (int) ((array) get_option('aa_astro_anuncios', []))['centro-8']['modificado'] ?? 0;
+    $r = new WP_REST_Request('PUT', '/almanzora/v1/publicidad/centro-8'); $r->set_header('content-type', 'application/json');
+    $r->set_body(wp_json_encode(['campana' => null, 'modificado' => $m])); $t = microtime(true); $s = rest_do_request($r)->get_status();
+    $espera = microtime(true) - $t; $wpdb->query('ROLLBACK'); echo wp_json_encode([$visto, $s, $espera]);`);
+  const [visto, estado, espera] = JSON.parse(salida);
+  assert.equal(await otro, '1', 'el otro proceso tuvo el cerrojo');
+  assert.ok(visto, 'el cerrojo estaba cogido al empezar a guardar');
+  assert.equal(estado, 200);
+  assert.ok(espera >= 2, `el guardado no esperó (${espera.toFixed(2)} s)`);
+});

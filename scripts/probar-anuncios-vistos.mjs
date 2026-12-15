@@ -58,3 +58,14 @@ test('lo pendiente sale en trozos de 30', () => {
   for (let i = 0; i < 65; i++) contador.vista({ slot: 'izq-1', pieza: `p${String(i).padStart(6, '0')}`, empresa: 'Uno' });
   assert.deepEqual(contador.tomar().map((trozo) => trozo.length), [30, 30, 5]);
 });
+
+test('la misma empresa con o sin tildes, mayúsculas o espacios al final cuenta una vez', () => {
+  // El gestor guarda la empresa en una tabla que no distingue «Óptica» de «optica »:
+  // si el navegador las contara aparte, esa fila sumaría dos vistas por página.
+  const contador = crearContador();
+  contador.vista({ slot: 'centro-5', pieza: 'paaaaaa', empresa: 'Óptica Vera' });
+  contador.vista({ slot: 'centro-5', pieza: 'pbbbbbb', empresa: 'optica vera ' });
+  contador.vista({ slot: 'centro-5', pieza: 'pcccccc', empresa: 'Ópticas Vera' });
+  const porPieza = Object.fromEntries(contador.tomar().flat().map((e) => [e.pieza, e.vistasEmpresa]));
+  assert.deepEqual(porPieza, { paaaaaa: 1, pbbbbbb: 0, pcccccc: 1 });
+});

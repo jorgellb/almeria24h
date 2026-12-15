@@ -235,11 +235,21 @@ function convertir_campana_vieja(string $hueco, array $vieja): array
             'activa' => true,
         ];
     }
+    $activo = array_key_exists('activo', $vieja) ? filter_var($vieja['activo'], FILTER_VALIDATE_BOOLEAN) : true;
+    $html = trim((string) ($vieja['html'] ?? ''));
+    // Con código de red la web enseña el código, y el hueco nuevo no tiene fechas: fuera de
+    // las de la campaña vieja (caducada o sin empezar) queda apagado, para que no salga.
+    $inicio = fecha_o_vacia($vieja['inicio'] ?? '');
+    $fin = fecha_o_vacia($vieja['fin'] ?? '');
+    $hoy = wp_date('Y-m-d');
+    if ($html !== '' && (($inicio !== '' && $hoy < $inicio) || ($fin !== '' && $hoy > $fin))) {
+        $activo = false;
+    }
     return [
         'anunciante' => $anunciante,
         'formato' => str_starts_with($hueco, 'centro-') ? $formato : null,
-        'activo' => array_key_exists('activo', $vieja) ? filter_var($vieja['activo'], FILTER_VALIDATE_BOOLEAN) : true,
-        'html' => trim((string) ($vieja['html'] ?? '')),
+        'activo' => $activo,
+        'html' => $html,
         'rotacionMs' => acotar($rotacion, 2000, 30000),
         'vueltaS' => movimiento_de($hueco, $formato) === 'carrusel' ? acotar((int) round($rotacion / 1000), 10, 120) : VUELTA_POR_DEFECTO,
         'piezas' => $piezas,
@@ -378,9 +388,9 @@ function migrar_anuncios(): bool
     if (get_option('aa_astro_anuncios_forma') === '2') {
         return false;
     }
-    $actuales = get_option('aa_astro_anuncios', []);
-    $actuales = is_array($actuales) ? $actuales : [];
-    add_option('aa_astro_anuncios_v1', $actuales, '', false);
+    $crudas = get_option('aa_astro_anuncios', []);
+    add_option('aa_astro_anuncios_v1', $crudas, '', false);
+    $actuales = is_array($crudas) ? $crudas : [];
     $nuevas = [];
     $convertidas = false;
     foreach ($actuales as $hueco => $campana) {

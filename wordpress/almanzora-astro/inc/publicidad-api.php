@@ -13,6 +13,9 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
+/** Cerrojo de MySQL (con el prefijo de la base) que ordena los guardados de huecos a la vez. */
+const CERROJO_PUBLICIDAD = 'almanzora_publicidad';
+
 add_action('rest_api_init', function () {
     $permiso = fn () => current_user_can('manage_options');
     register_rest_route('almanzora/v1', '/publicidad', [
@@ -75,6 +78,29 @@ function api_guardar_hueco(\WP_REST_Request $peticion)
     if (!is_array($datos) || !array_key_exists('campana', $datos) || !(is_array($datos['campana']) || $datos['campana'] === null)) {
         return new \WP_Error('almanzora_publicidad_invalida', 'Revisa los avisos de las imágenes antes de guardar.', ['status' => 400, 'errores' => []]);
     }
+    // Todo el guardado (leer, comprobar la marca y escribir) va con el cerrojo cogido: la opción
+    // guarda los 22 huecos juntos, y dos guardados a la vez de huecos distintos se pisarían.
+    global $wpdb;
+    $cerrojo = $wpdb->prefix . CERROJO_PUBLICIDAD;
+    if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 10)', $cerrojo)) !== 1) {
+        return new \WP_Error('almanzora_publicidad_ocupada',
+            'Otra persona está guardando la publicidad ahora mismo. Prueba otra vez en unos segundos.', ['status' => 503]);
+    }
+    try {
+        wp_cache_delete('aa_astro_anuncios', 'options');
+        return guardar_hueco_con_cerrojo($hueco, $datos);
+    } finally {
+        $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $cerrojo));
+    }
+}
+
+/**
+ * El guardado de un hueco, ya con el cerrojo cogido.
+ *
+ * @return array|\WP_Error
+ */
+function guardar_hueco_con_cerrojo(string $hueco, array $datos)
+{
     $guardadas = (array) get_option('aa_astro_anuncios', []);
     $actual = campana_guardada($guardadas, $hueco);
     $marca_actual = (int) ($actual['modificado'] ?? 0);

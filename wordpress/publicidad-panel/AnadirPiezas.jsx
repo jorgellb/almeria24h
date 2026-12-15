@@ -1,4 +1,4 @@
-import { piezaNueva, tipoDeMedio } from './logica.js';
+import { piezaNueva, subirFicheros, tipoDeMedio } from './logica.js';
 
 const esHttp = (valor) => /^https?:\/\/[^/\s]+/i.test(valor);
 
@@ -15,21 +15,14 @@ export function AnadirPiezas({ alAnadir, alAviso }) {
   const [encima, setEncima] = useState(false);
 
   async function subir(ficheros) {
-    const validos = [...ficheros].filter((f) => /^(image|video)\//.test(f.type));
-    if (validos.length < ficheros.length) alAviso('Solo se pueden añadir imágenes y vídeos.');
-    const piezas = [];
-    for (const [i, fichero] of validos.entries()) {
-      setSubiendo(`Subiendo ${i + 1} de ${validos.length}…`);
+    const subirUno = (fichero) => {
       const formulario = new FormData();
       formulario.append('file', fichero, fichero.name);
-      try {
-        const medio = await wp.apiFetch({ path: '/wp/v2/media', method: 'POST', body: formulario });
-        piezas.push(piezaNueva({ tipo: /^video\//.test(medio.mime_type ?? '') ? 'video' : 'image', url: medio.source_url }));
-      } catch (fallo) {
-        alAviso(`${fichero.name}: ${fallo?.message || 'no se pudo subir.'}`);
-      }
-    }
+      return wp.apiFetch({ path: '/wp/v2/media', method: 'POST', body: formulario });
+    };
+    const { piezas, avisos } = await subirFicheros(ficheros, subirUno, (i, total) => setSubiendo(`Subiendo ${i} de ${total}…`));
     setSubiendo('');
+    if (avisos.length) alAviso(avisos.join(' '));
     if (piezas.length) alAnadir(piezas, {});
   }
 

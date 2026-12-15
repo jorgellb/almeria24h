@@ -10,7 +10,7 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   TEXTOS_ESTADO, diasHasta, disposicion, hayCambios, medidasHueco, moverPieza, piezaNueva, piezasQueSeVen, proporcionEncaja, resumenEmpresas,
-  puedeGuardar, tipoDeMedio, validarPieza,
+  puedeGuardar, subirFicheros, tipoDeMedio, validarPieza,
 } from '../wordpress/publicidad-panel/logica.js';
 
 const raiz = new URL('../wordpress/publicidad-panel/', import.meta.url);
@@ -202,4 +202,17 @@ test('la pantalla compilada usa el React de WordPress (wp.element), no el del pr
   const js = readFileSync(new URL('../wordpress/almanzora-astro/build/publicidad.js', import.meta.url), 'utf8');
   assert.ok(js.includes('wp.element.createElement'), 'los elementos se crean con wp.element.createElement');
   assert.ok(!js.includes('react.transitional.element') && !js.includes('react.element'), 'no lleva dentro ningún React propio');
+});
+
+test('al subir varios ficheros se juntan todos los motivos de rechazo, no solo el último', async () => {
+  const fichero = (name, type) => ({ name, type });
+  const subirUno = async (f) => {
+    if (f.name !== 'bien.jpg') throw new Error('Ese archivo es demasiado grande.');
+    return { source_url: 'https://cms.example/bien.jpg', mime_type: 'image/jpeg' };
+  };
+  const { piezas, avisos } = await subirFicheros([fichero('bien.jpg', 'image/jpeg'), fichero('notas.txt', 'text/plain'),
+    fichero('enorme.jpg', 'image/jpeg'), fichero('otra.png', 'image/png')], subirUno);
+  assert.deepEqual(piezas.map((p) => [p.tipo, p.url]), [['image', 'https://cms.example/bien.jpg']]);
+  assert.deepEqual(avisos, ['Solo se pueden añadir imágenes y vídeos.', 'enorme.jpg: Ese archivo es demasiado grande.',
+    'otra.png: Ese archivo es demasiado grande.']);
 });

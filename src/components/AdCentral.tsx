@@ -158,10 +158,10 @@ const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
 
   return (
     /*
-      El marcador va AQUÍ y una sola vez, no en cada imagen. Analitica.astro
-      observa todo `[data-ad-slot]` para contar impresiones: repartido por las
-      piezas, un bloque de seis fotos apuntaría seis pases con un solo lector
-      delante y las cuentas del anunciante saldrían infladas.
+      El marcador del hueco va AQUÍ y una sola vez, no en cada imagen. Las vistas
+      no salen de él: cada `AdCreative` de la tira apunta la suya en el contador
+      (src/lib/contadorAnuncios.ts), que cuenta cada imagen una vez por página
+      aunque salga en las dos copias de la tira, y cada empresa una vez por hueco.
     */
     <div data-ad-slot={slot.id} data-anunciante={slot.advertiser} data-ad-formato="pequeno">
       <Etiqueta />
