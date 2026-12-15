@@ -129,11 +129,13 @@ export function fraseHoras(horas) {
 
 /** Mueve el día marcado del gráfico con el teclado, sin salirse. */
 export function moverIndice(i, tecla, n) {
+  // Un día marcado en un periodo más largo vuelve dentro de este al primer toque.
+  const j = Math.min(i, n - 1);
   if (tecla === 'Home') return 0;
   if (tecla === 'End') return n - 1;
-  if (tecla === 'ArrowLeft') return Math.max(0, i - 1);
-  if (tecla === 'ArrowRight') return Math.min(n - 1, Math.max(0, i + 1));
-  return i;
+  if (tecla === 'ArrowLeft') return Math.max(0, j - 1);
+  if (tecla === 'ArrowRight') return Math.min(n - 1, Math.max(0, j + 1));
+  return j;
 }
 
 /** El ancho de una barra en porcentaje del máximo, con un decimal. */

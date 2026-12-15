@@ -24,7 +24,7 @@ export function Pantalla({ estado, informe, dias, alCambiarDias, alReintentar, c
         <>
           <Cifras informe={informe} />
           <div className="aa-est-rejilla">
-            <GraficoDias informe={informe} />
+            <GraficoDias key={informe.dias} informe={informe} />
             <MasLeido paginas={informe.paginas} />
             <Secciones secciones={informe.secciones} />
             <Procedencia procedencias={informe.procedencias} referentes={informe.referentes} />

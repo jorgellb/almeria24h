@@ -22,7 +22,7 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const VERSION_BD = '5';
+const VERSION_BD = '6';
 const DIAS_VISITAS = 400;
 const DIAS_ANUNCIOS = 800;
 const DIAS_SALES = 7;
@@ -148,7 +148,24 @@ function crear_tablas(): void
   KEY creada (creada)
 ) $juego;",
     ]);
+    rehacer_totales_de_campanas();
     update_option('almanzora_bd', VERSION_BD, false);
+}
+
+/**
+ * En la versión 5 la campaña de los totales llevaba un separador que la
+ * colación no ve, y dos campañas distintas podían juntarse. Se borran esas
+ * filas y la marca de los días: se rehacen solas al pedir el informe y lo demás
+ * no se duplica (INSERT IGNORE). Son totales que salen de visitas y sesiones.
+ */
+function rehacer_totales_de_campanas(): void
+{
+    global $wpdb;
+    if (get_option('almanzora_bd') !== '5') {
+        return;
+    }
+    $wpdb->query('DELETE FROM ' . tabla('dias_repartos') . " WHERE clave = 'campana'");
+    $wpdb->query('DELETE FROM ' . tabla('dias'));
 }
 
 /**

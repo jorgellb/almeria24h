@@ -586,7 +586,7 @@ test('estadísticas: la tabla de empresas admite varias por hueco', { skip: !SSH
   const salida = wpcli('eval', `global $wpdb; $t = $wpdb->prefix . 'almanzora_';
     echo wp_json_encode([$wpdb->get_col("show keys from {$t}anuncios where Key_name = 'PRIMARY'", 4),
       (bool) $wpdb->get_var("show tables like '{$t}anuncios_piezas'"), get_option('almanzora_bd')]);`);
-  assert.deepEqual(JSON.parse(salida), [['fecha', 'hueco', 'anunciante'], true, '5']);
+  assert.deepEqual(JSON.parse(salida), [['fecha', 'hueco', 'anunciante'], true, '6']);
 });
 
 test('estadísticas: la sesión se corta a medianoche y no se guarda tal cual', { skip: !SSH }, () => {
@@ -721,6 +721,48 @@ test('informe 2: campañas y hoy', { skip: !SSH }, () => {
     [{ fuente: 'boletin', medio: 'email', campana: 'navidad', sesiones: 1 }, { fuente: 'whatsapp', medio: null, campana: null, sesiones: 1 }],
     { fecha: '2030-06-16', visitas: 2, visitantes: 1, sesiones: 1 }, 2,
   ]);
+});
+
+test('informe 2: campañas que solo cambian de sitio el medio no se juntan', { skip: !SSH }, () => {
+  // La colación de las tablas no ve el separador: «boletin, email, —» y «boletin, —, email» parecían iguales.
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $h = str_repeat('b4', 32);
+    guardar_lote([['t' => 'vista', 'sesion' => 'cs-1', 'ruta' => '/c/', 'huella' => $h, 'utmSource' => 'boletin', 'utmMedium' => 'email'],
+      ['t' => 'vista', 'sesion' => 'cs-2', 'ruta' => '/c/', 'huella' => $h, 'utmSource' => 'boletin', 'utmCampaign' => 'email']], gmmktime(10, 0, 0, 9, 15, 2030));
+    $i = informe_estadisticas(7, '2030-09-16'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode($i['campanas']);`);
+  assert.deepEqual(JSON.parse(salida), [
+    { fuente: 'boletin', medio: null, campana: 'email', sesiones: 1 }, { fuente: 'boletin', medio: 'email', campana: null, sesiones: 1 },
+  ]);
+});
+
+test('informe 2: si falla un total, el día no queda hecho y se repite la vez siguiente', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{asegurar_totales, guardar_lote};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix . 'almanzora_'; $h = str_repeat('b5', 32);
+    guardar_lote([['t' => 'vista', 'sesion' => 'fa-1', 'ruta' => '/f/', 'huella' => $h]], gmmktime(10, 0, 0, 10, 15, 2030));
+    // Se estropea la consulta de las horas, como si a MariaDB le faltara sitio para su tabla temporal.
+    $romper = fn ($q) => str_contains($q, "'hora'") ? 'INSERT INTO tabla_que_no_existe VALUES (1)' : $q;
+    add_filter('query', $romper); $wpdb->suppress_errors(true);
+    asegurar_totales('2030-10-15', '2030-10-15');
+    remove_filter('query', $romper); $wpdb->suppress_errors(false);
+    $hecho = (int) $wpdb->get_var("select count(*) from {$p}dias where fecha = '2030-10-15'");
+    asegurar_totales('2030-10-15', '2030-10-15');
+    $despues = [(int) $wpdb->get_var("select count(*) from {$p}dias where fecha = '2030-10-15'"),
+      (int) $wpdb->get_var("select sum(valor) from {$p}dias_repartos where clave = 'hora' and fecha = '2030-10-15'")];
+    $wpdb->query('ROLLBACK'); echo wp_json_encode([$hecho, $despues]);`);
+  assert.deepEqual(JSON.parse(salida), [0, [1, 1]]);
+});
+
+test('estadísticas: al pasar de la versión 5, las campañas de los totales se rehacen', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix . 'almanzora_';
+    $wpdb->insert("{$p}dias", ['fecha' => '2030-11-01', 'visitas' => 1]);
+    $wpdb->insert("{$p}dias_repartos", ['clave' => 'campana', 'fecha' => '2030-11-01', 'etiqueta' => 'vieja', 'valor' => 1]);
+    $wpdb->insert("{$p}dias_repartos", ['clave' => 'pais', 'fecha' => '2030-11-01', 'etiqueta' => 'ES', 'valor' => 1]);
+    update_option('almanzora_bd', '5', false); \\Almanzora\\Astro\\rehacer_totales_de_campanas();
+    $quedan = [(int) $wpdb->get_var("select count(*) from {$p}dias where fecha = '2030-11-01'"),
+      $wpdb->get_col("select clave from {$p}dias_repartos where fecha = '2030-11-01'")];
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($quedan);`);
+  assert.deepEqual(JSON.parse(salida), [0, ['pais']]);
 });
 
 test('informe 2: los días cerrados salen de los totales por día, sin datos de personas', { skip: !SSH }, () => {

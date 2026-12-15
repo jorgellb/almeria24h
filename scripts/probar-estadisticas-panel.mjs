@@ -92,6 +92,9 @@ test('el teclado no se sale del gráfico', () => {
   assert.equal(moverIndice(364, 'ArrowRight', 365), 364);
   assert.equal(moverIndice(5, 'ArrowRight', 365), 6);
   assert.equal(moverIndice(5, 'End', 365), 364);
+  // Marcado el último de 365 y pasado a 30 días: la flecha vuelve dentro del gráfico al primer toque.
+  assert.equal(moverIndice(364, 'ArrowLeft', 30), 28);
+  assert.equal(moverIndice(364, 'ArrowRight', 30), 29);
   assert.equal(moverIndice(5, 'Home', 365), 0);
   assert.equal(moverIndice(5, 'a', 365), 5);
   assert.equal(moverIndice(-1, 'ArrowRight', 7), 0);

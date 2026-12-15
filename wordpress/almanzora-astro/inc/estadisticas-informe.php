@@ -124,45 +124,63 @@ function tramos_sin_totales(string $desde, string $hasta): array
  * Guarda los totales de unos días ya cerrados, sacados de las visitas y las
  * sesiones. Todo va en SQL (nada calculado en PHP), así que se puede repetir
  * tal cual en otra base para medirlo (scripts/medir-informe.mjs). La fila de
- * `dias` va la última: marca el día como hecho. INSERT IGNORE: si dos informes
- * lo calculan a la vez, el segundo no duplica nada.
+ * `dias` va la última: marca el día como hecho, así que si falla cualquier
+ * consulta anterior se para ahí, se apunta en el registro de PHP y el día se
+ * vuelve a calcular la vez siguiente. INSERT IGNORE: lo que ya se guardó, o lo
+ * que guarde a la vez otro informe, no se duplica.
+ *
+ * La campaña va como «7:5:boletinemailnavidad»: los largos de la fuente y del
+ * medio y las tres partes seguidas. Con un separador invisible, la colación de
+ * las tablas daba por iguales «boletin, email, —» y «boletin, —, email».
  */
-function guardar_totales(string $desde, string $hasta): void
+function guardar_totales(string $desde, string $hasta): bool
 {
     global $wpdb;
     $v = tabla('visitas');
     $s = tabla('sesiones');
     $r = tabla('dias_repartos');
-    $rango = fn (string $sql) => $wpdb->prepare($sql, $desde, $hasta);
+    $hacer = function (string $sql) use ($wpdb, $desde, $hasta): bool {
+        if ($wpdb->query($wpdb->prepare($sql, $desde, $hasta)) !== false) {
+            return true;
+        }
+        error_log("Almanzora: no se guardaron los totales del $desde al $hasta: " . $wpdb->last_error);
+        return false;
+    };
+    $campana = "LEFT(CONCAT(CHAR_LENGTH(utm_source), ':', CHAR_LENGTH(COALESCE(utm_medium, '')), ':',
+        utm_source, COALESCE(utm_medium, ''), COALESCE(utm_campaign, '')), 255)";
 
     foreach (REPARTOS_DE_SESION as $clave => $columna) {
-        $wpdb->query($rango("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
+        $ok = $hacer("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
             SELECT '$clave', fecha, LEFT(COALESCE($columna, ''), 255), COUNT(*) FROM $s
-            WHERE fecha BETWEEN %s AND %s GROUP BY fecha, LEFT(COALESCE($columna, ''), 255)"));
+            WHERE fecha BETWEEN %s AND %s GROUP BY fecha, LEFT(COALESCE($columna, ''), 255)");
+        if (!$ok) {
+            return false;
+        }
     }
-    $wpdb->query($rango("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
+    $ok = $hacer("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
         SELECT 'seccion', fecha, seccion, COUNT(*) FROM $v
-        WHERE fecha BETWEEN %s AND %s AND seccion IS NOT NULL AND seccion <> '' GROUP BY fecha, seccion"));
-    // Fuente, medio y campaña juntos, separados por el carácter 31 (separador de unidades).
-    $wpdb->query($rango("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
-        SELECT 'campana', fecha, LEFT(CONCAT_WS(CHAR(31 USING utf8mb4), utm_source, COALESCE(utm_medium, ''), COALESCE(utm_campaign, '')), 255),
-            COUNT(*) FROM $s WHERE fecha BETWEEN %s AND %s AND utm_source IS NOT NULL AND utm_source <> ''
-        GROUP BY fecha, LEFT(CONCAT_WS(CHAR(31 USING utf8mb4), utm_source, COALESCE(utm_medium, ''), COALESCE(utm_campaign, '')), 255)"));
-    // La hora va en UTC («2030-06-15 10») y se pasa a la de Madrid al leerla (horas_de_madrid).
-    $wpdb->query($rango("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
+        WHERE fecha BETWEEN %s AND %s AND seccion IS NOT NULL AND seccion <> '' GROUP BY fecha, seccion")
+        && $hacer("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
+        SELECT 'campana', fecha, $campana, COUNT(*) FROM $s
+        WHERE fecha BETWEEN %s AND %s AND utm_source IS NOT NULL AND utm_source <> '' GROUP BY fecha, $campana")
+        // La hora va en UTC («2030-06-15 10») y se pasa a la de Madrid al leerla (horas_de_madrid).
+        && $hacer("INSERT IGNORE INTO $r (clave, fecha, etiqueta, valor)
         SELECT 'hora', fecha, DATE_FORMAT(creada_en, '%%Y-%%m-%%d %%H'), COUNT(*) FROM $v
-        WHERE fecha BETWEEN %s AND %s GROUP BY fecha, DATE_FORMAT(creada_en, '%%Y-%%m-%%d %%H')"));
-    $wpdb->query($rango('INSERT IGNORE INTO ' . tabla('dias_paginas') . " (fecha, ruta, visitas, lectura_suma, lectura_n,
+        WHERE fecha BETWEEN %s AND %s GROUP BY fecha, DATE_FORMAT(creada_en, '%%Y-%%m-%%d %%H')")
+        && $hacer('INSERT IGNORE INTO ' . tabla('dias_paginas') . " (fecha, ruta, visitas, lectura_suma, lectura_n,
             profundidad_suma, profundidad_n, ultima)
         SELECT fecha, ruta, COUNT(*), SUM(segundos), SUM(segundos > 0), SUM(profundidad), SUM(profundidad > 0), MAX(id) FROM $v
-        WHERE fecha BETWEEN %s AND %s AND seccion IS NOT NULL AND seccion <> '' GROUP BY fecha, ruta"));
+        WHERE fecha BETWEEN %s AND %s AND seccion IS NOT NULL AND seccion <> '' GROUP BY fecha, ruta");
+    if (!$ok) {
+        return false;
+    }
 
     $fechas = [];
     $utc = new \DateTimeZone('UTC');
     for ($dia = new \DateTimeImmutable($desde, $utc); $dia->format('Y-m-d') <= $hasta; $dia = $dia->modify('+1 day')) {
         $fechas[] = $wpdb->prepare('SELECT %s AS fecha', $dia->format('Y-m-d'));
     }
-    $wpdb->query($wpdb->prepare('INSERT IGNORE INTO ' . tabla('dias') . " (fecha, visitas, visitantes, lectura_suma, lectura_n,
+    $hecho = $wpdb->query($wpdb->prepare('INSERT IGNORE INTO ' . tabla('dias') . " (fecha, visitas, visitantes, lectura_suma, lectura_n,
             profundidad_suma, profundidad_n, sesiones, sesion_suma, sesion_n, paginas, rebotes)
         SELECT f.fecha, COALESCE(v.visitas, 0), COALESCE(v.visitantes, 0), COALESCE(v.lectura_suma, 0), COALESCE(v.lectura_n, 0),
             COALESCE(v.profundidad_suma, 0), COALESCE(v.profundidad_n, 0), COALESCE(s.sesiones, 0), COALESCE(s.sesion_suma, 0),
@@ -176,13 +194,23 @@ function guardar_totales(string $desde, string $hasta): void
             FROM $s WHERE fecha BETWEEN %s AND %s GROUP BY fecha) s ON s.fecha = f.fecha",
         $desde, $hasta, $desde, $hasta
     ));
+    if ($hecho === false) {
+        error_log("Almanzora: no se marcaron los días del $desde al $hasta: " . $wpdb->last_error);
+        return false;
+    }
+    return true;
 }
 
-/** Que todos los días cerrados de [$desde, $hasta] tengan sus totales. */
+/**
+ * Que todos los días cerrados de [$desde, $hasta] tengan sus totales. Si un
+ * tramo falla se para: lo que falte sale a cero y se repite en el próximo informe.
+ */
 function asegurar_totales(string $desde, string $hasta): void
 {
     foreach (tramos_sin_totales($desde, $hasta) as [$inicio, $fin]) {
-        guardar_totales($inicio, $fin);
+        if (!guardar_totales($inicio, $fin)) {
+            return;
+        }
     }
 }
 
@@ -301,15 +329,21 @@ function pico_estadisticas(array $serie): ?array
 /** Las campañas (fuente, medio y campaña) con más sesiones. */
 function campanas_estadisticas(string $desde, string $hasta, int $tope): array
 {
-    $campanas = array_map(function ($f) {
-        [$fuente, $medio, $campana] = array_pad(explode(chr(31), $f['etiqueta']), 3, '');
-        return [
-            'fuente' => $fuente,
+    $campanas = [];
+    foreach (filas_de_totales('campana', $desde, $hasta) as $f) {
+        // «7:5:boletinemailnavidad»: ver guardar_totales.
+        if (!preg_match('/^(\d+):(\d+):(.*)$/su', $f['etiqueta'], $m)) {
+            continue;
+        }
+        $medio = mb_substr($m[3], (int) $m[1], (int) $m[2]);
+        $campana = mb_substr($m[3], (int) $m[1] + (int) $m[2]);
+        $campanas[] = [
+            'fuente' => mb_substr($m[3], 0, (int) $m[1]),
             'medio' => $medio === '' ? null : $medio,
             'campana' => $campana === '' ? null : $campana,
             'sesiones' => (int) $f['valor'],
         ];
-    }, filas_de_totales('campana', $desde, $hasta));
+    }
     usort($campanas, fn ($a, $b) => [$b['sesiones'], $a['fuente'], (string) $a['medio'], (string) $a['campana']]
         <=> [$a['sesiones'], $b['fuente'], (string) $b['medio'], (string) $b['campana']]);
     return array_slice($campanas, 0, $tope);
