@@ -8,7 +8,11 @@
  * puede llevar la ciudad y el lugar). Del JPEG se conserva el perfil de color.
  * GD y no Imagick: GD está en el contenedor de la web y en el de wp-cli, y en
  * este último Imagick no lee ningún formato. Si una foto con GPS no se puede
- * limpiar, se rechaza: es preferible a publicar dónde vive alguien.
+ * limpiar, se rechaza: es preferible a publicar dónde vive alguien. Eso vale
+ * también para los formatos que no se limpian (HEIC del iPhone, AVIF, PNG,
+ * TIFF…): sin GPS entran tal cual, con GPS no. El título, el pie, el crédito y
+ * el copyright del IPTC de agencia se leen antes de limpiar y se le dan a
+ * WordPress, que los pone en el título y el pie del medio.
  */
 
 namespace Almanzora\Astro;
@@ -79,8 +83,14 @@ function gps_en_tiff(string $tiff): bool
         return false;
     }
     $entradas = unpack($corto, $tiff, $directorio)[1];
+    if ($entradas === 0 || $entradas > 1000) {
+        return false; // No es un directorio de verdad: un EXIF lleva unas decenas de entradas.
+    }
     for ($k = 0; $k < $entradas && $directorio + 14 + 12 * $k <= strlen($tiff); $k++) {
-        if (unpack($corto, $tiff, $directorio + 2 + 12 * $k)[1] === 0x8825) {
+        $entrada = $directorio + 2 + 12 * $k;
+        // La etiqueta GPS es un único LONG (o IFD) que apunta a su directorio.
+        if (unpack($corto, $tiff, $entrada)[1] === 0x8825 && in_array(unpack($corto, $tiff, $entrada + 2)[1], [4, 13], true)
+            && unpack($largo, $tiff, $entrada + 4)[1] === 1) {
             return true;
         }
     }
@@ -89,7 +99,9 @@ function gps_en_tiff(string $tiff): bool
 
 /**
  * La foto lleva alguna etiqueta de ubicación GPS. `exif_read_data` no lee un
- * WebP ni una foto dañada: por eso también se miran las cabeceras a mano.
+ * WebP ni una foto dañada: por eso también se miran las cabeceras a mano. En
+ * HEIC, AVIF, PNG o TIFF el EXIF va en una caja o un bloque propio: se busca su
+ * cabecera TIFF en todo el fichero, y el XMP por su texto.
  */
 function tiene_gps(string $ruta): bool
 {
@@ -102,10 +114,22 @@ function tiene_gps(string $ruta): bool
             return true;
         }
     }
-    foreach (bloques_de_metadatos((string) @file_get_contents($ruta)) as $bloque) {
+    $datos = (string) @file_get_contents($ruta);
+    foreach (bloques_de_metadatos($datos) as $bloque) {
         $tiff = str_starts_with($bloque, "Exif\0\0") ? substr($bloque, 6) : $bloque;
         if (gps_en_tiff($tiff) || str_contains($bloque, 'GPSLatitude')) {
             return true;
+        }
+    }
+    if (str_contains($datos, 'GPSLatitude')) {
+        return true;
+    }
+    foreach (["II*\0", "MM\0*"] as $cabecera) {
+        for ($desde = 0, $vistas = 0; $vistas < 64 && ($donde = strpos($datos, $cabecera, $desde)) !== false; $vistas++) {
+            if (gps_en_tiff(substr($datos, $donde, 65536))) {
+                return true;
+            }
+            $desde = $donde + 1;
         }
     }
     return false;
@@ -153,6 +177,21 @@ function con_perfil_de_color(string $jpeg, string $perfil): string
 }
 
 /**
+ * Si GD puede abrir la foto sin pasarse de memoria: unos 5 bytes por píxel, el
+ * doble si hay que girarla, más el fichero leído. Pasarse para PHP de golpe, y
+ * el original, con su GPS, se quedaría en uploads.
+ */
+function cabe_en_memoria(string $ruta, bool $girar): bool
+{
+    $medidas = @getimagesize($ruta);
+    [$ancho, $alto] = is_array($medidas) ? [(int) $medidas[0], (int) $medidas[1]] : [0, 0];
+    $limite = wp_convert_hr_to_bytes((string) ini_get('memory_limit'));
+    $necesaria = 2 * (int) @filesize($ruta) + $ancho * $alto * 5 * ($girar ? 2 : 1);
+    $cabe = $limite <= 0 || memory_get_usage() + $necesaria < $limite;
+    return (bool) apply_filters('almanzora_foto_cabe', $cabe, $ancho, $alto);
+}
+
+/**
  * Reescribe la foto derecha y sin metadatos, a calidad 90. Devuelve true si la
  * reescribió; si algo falla, false y el fichero queda como estaba.
  */
@@ -163,18 +202,22 @@ function limpiar_metadatos(string $ruta, string $tipo): bool
     }
     $temporal = $ruta . '.limpia';
     try {
+        // Lo mismo que hace WordPress antes de redimensionar: una foto de móvil ocupa mucho en memoria.
+        wp_raise_memory_limit('image');
+        $exif = $tipo === 'image/jpeg' ? @exif_read_data($ruta) : false;
+        $orientacion = (int) (is_array($exif) ? ($exif['Orientation'] ?? 1) : 1);
+        if (!cabe_en_memoria($ruta, $orientacion >= 3)) {
+            return false;
+        }
         $original = @file_get_contents($ruta);
         if ($original === false) {
             return false;
         }
-        // Lo mismo que hace WordPress antes de redimensionar: una foto de móvil ocupa mucho en memoria.
-        wp_raise_memory_limit('image');
         $imagen = @imagecreatefromstring($original);
         if ($imagen === false) {
             return false;
         }
-        $exif = $tipo === 'image/jpeg' ? @exif_read_data($ruta) : false;
-        $imagen = orientar($imagen, (int) (is_array($exif) ? ($exif['Orientation'] ?? 1) : 1));
+        $imagen = orientar($imagen, $orientacion);
         if ($imagen === false) {
             return false;
         }
@@ -203,19 +246,57 @@ function limpiar_metadatos(string $ruta, string $tipo): bool
     }
 }
 
+/**
+ * Los datos de agencia (IPTC) de cada fichero subido, leídos antes de limpiarlo.
+ * Con `$datos` los guarda; sin él, devuelve los de esa ruta.
+ */
+function datos_de_agencia(string $ruta, ?array $datos = null): array
+{
+    static $guardados = [];
+    if ($datos !== null) {
+        $guardados[$ruta] = $datos;
+    }
+    return $guardados[$ruta] ?? [];
+}
+
 add_filter('wp_handle_upload', function (array $subida) {
     $tipo = (string) ($subida['type'] ?? '');
-    if (isset($subida['error']) || empty($subida['file']) || !in_array($tipo, TIPOS_SIN_METADATOS, true)) {
+    if (isset($subida['error']) || empty($subida['file']) || !str_starts_with($tipo, 'image/')) {
         return $subida;
     }
-    limpiar_metadatos($subida['file'], $tipo);
+    $limpiable = in_array($tipo, TIPOS_SIN_METADATOS, true);
+    if ($tipo === 'image/jpeg') {
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+        $leidos = wp_read_image_metadata($subida['file']);
+        if (is_array($leidos)) {
+            datos_de_agencia($subida['file'], array_intersect_key($leidos, array_flip(['title', 'caption', 'credit', 'copyright', 'keywords'])));
+        }
+    }
+    if ($limpiable) {
+        limpiar_metadatos($subida['file'], $tipo);
+    }
     // Se comprueba siempre después: si queda GPS, por la razón que sea, la foto no entra.
     if (!tiene_gps($subida['file'])) {
         return $subida;
     }
     @unlink($subida['file']);
-    return ['error' => 'No se ha podido quitar la ubicación GPS de la foto. Pásala a JPEG o vuelve a intentarlo.'];
+    return ['error' => $limpiable
+        ? 'No se ha podido quitar la ubicación GPS de la foto. Pásala a JPEG (más pequeña, si es muy grande) y vuelve a subirla.'
+        : 'Esta foto lleva la ubicación GPS y en este formato no se puede quitar. Pásala a JPEG y vuelve a subirla.'];
 }, 5);
+
+// WordPress lee el título y el pie del fichero ya limpio: se le dan los de agencia guardados antes.
+add_filter('wp_read_image_metadata', function ($meta, $ruta) {
+    if (!is_array($meta)) {
+        return $meta;
+    }
+    foreach (datos_de_agencia((string) $ruta) as $campo => $valor) {
+        if (empty($meta[$campo]) && !empty($valor)) {
+            $meta[$campo] = $valor;
+        }
+    }
+    return $meta;
+}, 10, 2);
 
 /* ---------- Crédito y licencia ---------- */
 

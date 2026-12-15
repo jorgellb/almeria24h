@@ -49,7 +49,8 @@ add_action('init', function () {
         'show_ui' => true,
         'show_in_menu' => 'almanzora-astro',
         'show_in_rest' => false,
-        'supports' => [],
+        // false y no []: con [] WordPress añade título y editor, y el mensaje del lector se podría reescribir.
+        'supports' => false,
         'map_meta_cap' => true,
         'capabilities' => [
             'edit_posts' => $permiso,

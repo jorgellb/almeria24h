@@ -502,6 +502,12 @@ test('contacto: los mensajes solo los ven editores y administradores', { skip: !
   assert.deepEqual(JSON.parse(salida), [false, false, false, true, false]);
 });
 
+test('contacto: el mensaje del lector no se puede editar', { skip: !SSH }, () => {
+  // Sin título ni editor: la caja «Mensaje» lo enseña, y al cambiar el estado nada lo reescribe.
+  const salida = wpcli('eval', `echo wp_json_encode([post_type_supports('almanzora_mensaje', 'title'), post_type_supports('almanzora_mensaje', 'editor')]);`);
+  assert.deepEqual(JSON.parse(salida), [false, false]);
+});
+
 test('contacto: el aviso va al correo de Ajustes si es válido', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\aviso_contacto;
     global $wpdb; $wpdb->query('START TRANSACTION');
@@ -597,6 +603,73 @@ test('medios: una imagen dañada se sube si no lleva GPS y se rechaza si lo llev
   assert.equal(errorRota, false);
   assert.match(errorCortada ?? '', /GPS/);
   assert.match(errorWebp ?? '', /GPS/);
+});
+
+/** El TIFF del EXIF de la foto de prueba, con su GPS. */
+const tiffConGps = () => { const { fin, tiff } = bloqueExif(); return fotoMovil.subarray(tiff, fin); };
+/** Un TIFF mínimo sin GPS: solo la orientación. */
+const tiffSinGps = () => Buffer.from([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0]);
+/** Una caja ISOBMFF, como las de HEIC y AVIF. */
+function caja(tipo, ...partes) {
+  const cuerpo = Buffer.concat(partes.map((p) => (Buffer.isBuffer(p) ? p : Buffer.from(p, 'latin1'))));
+  const largo = Buffer.alloc(4); largo.writeUInt32BE(8 + cuerpo.length);
+  return Buffer.concat([largo, Buffer.from(tipo), cuerpo]);
+}
+/** Un HEIC sin imagen con el EXIF como lo guarda el iPhone: desplazamiento, «Exif\0\0» y el TIFF. */
+const heic = (tiff) => Buffer.concat([caja('ftyp', 'heic\0\0\0\0mif1heic'), caja('mdat', Buffer.from([0, 0, 0, 6]), 'Exif\0\0', tiff)]);
+/** Un AVIF sin imagen con la ubicación en su XMP. */
+const avifXmp = () => Buffer.concat([caja('ftyp', 'avif\0\0\0\0mif1avif'), caja('mdat',
+  '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="37,14.5N" exif:GPSLongitude="1,51.2W"/></rdf:RDF></x:xmpmeta>')]);
+/** Un PNG sin imagen con el EXIF en su bloque «eXIf». */
+function pngExif(tiff) {
+  const bloque = (tipo, datos) => { const l = Buffer.alloc(4); l.writeUInt32BE(datos.length); return Buffer.concat([l, Buffer.from(tipo), datos, Buffer.alloc(4)]); };
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), bloque('eXIf', tiff), bloque('IEND', Buffer.alloc(0))]);
+}
+
+test('medios: HEIC, AVIF o PNG con GPS se rechazan, y sin GPS entran', { skip: !SSH }, () => {
+  const b64 = (b) => b.toString('base64');
+  const salida = wpcli('eval', `$dir = get_temp_dir(); $azar = wp_generate_password(8, false);
+    $subir = function (string $nombre, string $datos, string $tipo) use ($dir, $azar) {
+      $ruta = $dir . "almanzora-$azar-$nombre"; file_put_contents($ruta, base64_decode($datos));
+      $r = apply_filters('wp_handle_upload', ['file' => $ruta, 'url' => '', 'type' => $tipo], 'upload');
+      $queda = file_exists($ruta); @unlink($ruta); return [$r['error'] ?? null, $queda];
+    };
+    echo wp_json_encode([$subir('a.heic', '${b64(heic(tiffConGps()))}', 'image/heic'), $subir('b.avif', '${b64(avifXmp())}', 'image/avif'),
+      $subir('c.png', '${b64(pngExif(tiffConGps()))}', 'image/png'), $subir('d.heic', '${b64(heic(tiffSinGps()))}', 'image/heic')]);`);
+  const [conHeic, conAvif, conPng, sinHeic] = JSON.parse(salida);
+  for (const [error, queda] of [conHeic, conAvif, conPng]) {
+    assert.match(error ?? '', /GPS/);
+    assert.equal(queda, false, 'el fichero con GPS se queda en el servidor');
+  }
+  assert.deepEqual(sinHeic, [null, true]);
+});
+
+test('medios: una foto demasiado grande para limpiarla entra si no lleva GPS y se rechaza si lo lleva', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `$dir = get_temp_dir(); $azar = wp_generate_password(8, false);
+    // Como si no cupiera en memoria: GD no la abre, porque se pararía PHP con el fichero ya en uploads.
+    add_filter('almanzora_foto_cabe', '__return_false');
+    $con = $dir . "almanzora-grande-$azar.jpg"; file_put_contents($con, base64_decode('${fotoMovil.toString('base64')}'));
+    $sin = $dir . "almanzora-grande-sin-$azar.jpg"; ob_start(); imagejpeg(imagecreatetruecolor(8, 8)); $antes = ob_get_clean(); file_put_contents($sin, $antes);
+    $subir = fn (string $ruta) => apply_filters('wp_handle_upload', ['file' => $ruta, 'url' => '', 'type' => 'image/jpeg'], 'upload');
+    $a = $subir($con); $b = $subir($sin); $quedaCon = file_exists($con); $igual = file_get_contents($sin) === $antes; @unlink($con); @unlink($sin);
+    echo wp_json_encode([$a['error'] ?? null, $quedaCon, $b['error'] ?? null, $igual]);`);
+  const [errorCon, quedaCon, errorSin, igual] = JSON.parse(salida);
+  assert.match(errorCon ?? '', /GPS/);
+  assert.equal(quedaCon, false);
+  assert.equal(errorSin, null);
+  assert.equal(igual, true, 'la foto sin GPS se ha tocado');
+});
+
+test('medios: el título y el pie de agencia (IPTC) llegan a WordPress aunque el fichero quede limpio', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\tiene_gps; require_once ABSPATH . 'wp-admin/includes/image.php';
+    $ruta = get_temp_dir() . 'almanzora-iptc-' . wp_generate_password(8, false) . '.jpg';
+    file_put_contents($ruta, base64_decode('${fotoMovil.toString('base64')}'));
+    $iptc = fn (int $campo, string $valor) => "\\x1C\\x02" . chr($campo) . pack('n', strlen($valor)) . $valor;
+    file_put_contents($ruta, iptcembed($iptc(5, 'Titular de agencia') . $iptc(120, 'Pie de EFE en Vera') . $iptc(110, 'EFE') . $iptc(116, 'EFE 2026'), $ruta));
+    $r = apply_filters('wp_handle_upload', ['file' => $ruta, 'url' => '', 'type' => 'image/jpeg'], 'upload');
+    $m = wp_read_image_metadata($ruta); getimagesize($ruta, $info); $gps = tiene_gps($ruta); unlink($ruta);
+    echo wp_json_encode([$r['error'] ?? null, $m['title'] ?? null, $m['caption'] ?? null, $m['credit'] ?? null, $m['copyright'] ?? null, isset($info['APP13']), $gps]);`);
+  assert.deepEqual(JSON.parse(salida), [null, 'Titular de agencia', 'Pie de EFE en Vera', 'EFE', 'EFE 2026', false, false]);
 });
 
 test('medios: crédito y licencia se guardan y el crédito llega a la noticia', { skip: !SSH }, () => {
