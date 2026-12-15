@@ -77,7 +77,7 @@ function validar_ajuste(string $clave, string $valor): ?string
             return preg_match('/^\d{1,3}$/', $limpio) && (int) $limpio >= $minimo && (int) $limpio <= $maximo
                 ? (string) (int) $limpio : null;
         case 'aemetMunicipio':
-            return preg_match('/^\d{5}$/', $limpio) ? $limpio : null;
+            return isset(MUNICIPIOS_TIEMPO[$limpio]) ? $limpio : null;
         case 'portadaEstilo':
             $limpio = strtolower($limpio);
             return isset(ESTILOS[$limpio]) ? $limpio : null;
@@ -306,6 +306,28 @@ function pantalla_portada(): void
     <?php
 }
 
+/*
+ * Los catorce municipios del mapa del tiempo, con su código INE. Son los únicos
+ * de los que la web tiene predicción: es la misma lista que
+ * src/data/municipiosTiempo.ts, y una prueba de cms comprueba que coinciden.
+ */
+const MUNICIPIOS_TIEMPO = [
+    '04016' => 'Antas',
+    '04022' => 'Bédar',
+    '04032' => 'Carboneras',
+    '04035' => 'Cuevas del Almanzora',
+    '04049' => 'Garrucha',
+    '04053' => 'Huércal-Overa',
+    '04048' => 'Los Gallardos',
+    '04059' => 'Lubrín',
+    '04064' => 'Mojácar',
+    '04075' => 'Pulpí',
+    '04086' => 'Sorbas',
+    '04089' => 'Taberno',
+    '04093' => 'Turre',
+    '04100' => 'Vera',
+];
+
 function campo_ajuste(string $clave, string $valor): void
 {
     $nombre = 'ajustes[' . $clave . ']';
@@ -316,6 +338,14 @@ function campo_ajuste(string $clave, string $valor): void
     }
     if ($clave === 'descripcionDiario') {
         printf('<textarea class="large-text" rows="3" name="%s">%s</textarea>', esc_attr($nombre), esc_textarea($valor));
+        return;
+    }
+    if ($clave === 'aemetMunicipio') {
+        printf('<select name="%s">', esc_attr($nombre));
+        foreach (MUNICIPIOS_TIEMPO as $codigo => $municipio) {
+            printf('<option value="%s"%s>%s</option>', esc_attr($codigo), selected($valor, $codigo, false), esc_html($municipio));
+        }
+        echo '</select>';
         return;
     }
     $tipo = ['contactoEmail' => 'email', 'contactoTelefono' => 'tel', 'legalRevision' => 'date'][$clave] ?? 'text';
@@ -342,7 +372,7 @@ function pantalla_ajustes(): void
                         <td>
                             <?php campo_ajuste($clave, (string) ($ajustes[$clave] ?? '')); ?>
                             <?php if ($clave === 'aemetMunicipio') : ?>
-                                <p class="description">Código INE de cinco cifras. Por ejemplo, 04013 Almería capital, 04100 Vera o 04053 Huércal-Overa.</p>
+                                <p class="description">El tiempo de la cabecera de la web. Sólo están los catorce municipios del mapa del tiempo, que son de los que hay predicción.</p>
                             <?php endif; ?>
                         </td>
                     </tr>

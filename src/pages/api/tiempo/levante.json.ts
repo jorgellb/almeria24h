@@ -7,19 +7,13 @@ export const prerender = false;
 /**
  * Predicción de los catorce municipios del Levante, para el mapa.
  *
- * Esta ruta era la más enrevesada del proyecto y ha quedado en veinte líneas.
+ * Esta ruta era la más enrevesada del proyecto: con AEMET hubo que montar una
+ * cola a cuentagotas y un mapa que volvía a preguntar hasta completarse. Ahora
+ * la predicción la trae `tiempoMet.ts` de MET Norway, que responde al momento
+ * con lo último que tenga y actualiza por detrás, así que aquí sólo se ordena.
  *
- * Antes hablaba con AEMET, que va en dos pasos y sólo admite dieciséis
- * peticiones por minuto: catorce municipios eran veintiocho peticiones y no
- * cabían. Hubo que montar una cola a cuentagotas, tiempos de descanso por tipo
- * de fallo, respuesta parcial, y un mapa que volvía a preguntar cada tres
- * segundos hasta completarse. Aun con todo eso, en producción llegó a servir
- * UNO de catorce.
- *
- * Ahora los catorce vienen en una sola petición a Open-Meteo, así que no hay
- * nada que encolar ni que reintentar: o están los catorce o no hay respuesta.
- * Se conserva la forma de la respuesta —`municipios`, `completo`— para no tocar
- * el mapa, y `completo` sigue significando lo mismo: los catorce puestos.
+ * `completo` significa lo de siempre: los catorce puestos. Si a alguno le
+ * falló MET, sale sin tiempo y el mapa vuelve a preguntar un par de veces.
  */
 export const GET: APIRoute = async () => {
   const prediccion = await predecirLevante();

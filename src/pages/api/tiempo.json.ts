@@ -7,10 +7,9 @@ export const prerender = false;
 /**
  * Predicción para la cabecera. Pública y de sólo lectura.
  *
- * Sale de la MISMA petición que alimenta el mapa del Levante: los catorce
- * municipios vienen juntos en una sola llamada a Open-Meteo y se guardan media
- * hora, así que la cabecera no cuesta ninguna petición extra. Antes cada visita
- * podía gastar una llamada a AEMET, que limita por clave.
+ * Sale de las MISMAS consultas que alimentan el mapa del Levante: los catorce
+ * municipios se piden a MET Norway y se guardan lo que dura su predicción, así
+ * que la cabecera no cuesta ninguna petición extra.
  *
  * El municipio se elige en el panel. Si el que hay configurado no está entre los
  * catorce del Levante se devuelve el primero, que es preferible a dejar la

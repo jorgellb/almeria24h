@@ -93,7 +93,7 @@ export const Tiempo: React.FC<{ className?: string }> = ({ className = '' }) => 
       </span>
 
       <span className="sr-only">
-        {tiempo.cielo ? `. Cielo: ${tiempo.cielo}.` : ''} Datos de Open-Meteo.
+        {tiempo.cielo ? `. Cielo: ${tiempo.cielo}.` : ''} Datos de MET Norway.
       </span>
     </span>
   );

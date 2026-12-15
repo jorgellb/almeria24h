@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { request } from 'node:https';
 import test from 'node:test';
+import { MUNICIPIOS_TIEMPO } from '../src/data/municipiosTiempo.ts';
 
 const CMS = (process.env.CMS_URL ?? 'https://cms.actualidadalmanzora.es').replace(/\/+$/, '');
 const FRENTE = (process.env.FRENTE ?? 'https://almerianoticias24h.es').replace(/\/+$/, '');
@@ -282,8 +283,20 @@ test('validar_ajuste sigue las reglas de Astro', { skip: !SSH }, () => {
     ${v('titularNif', 'b-04242731')}, ${v('titularNif', 'B-1')}, ${v('portadaContrasteColor', 'red')},
     ${v('portadaContrasteColor', '#AABBCC')}, ${v('aemetMunicipio', '4013')}, ${v('aemetMunicipio', '04013')},
     ${v('logoAltoEscritorio', '500')}, ${v('logoAltoEscritorio', '80')}, ${v('contactoEmail', '')},
-    ${v('legalRevision', '2026-02-30')}, ${v('portadaEstilo', 'cinta')}, ${v('portadaSlug', 'algo-valido')}]);`);
-  assert.deepEqual(JSON.parse(salida), ['B04242731', null, null, '#aabbcc', null, '04013', null, '80', '', null, 'cinta', null]);
+    ${v('legalRevision', '2026-02-30')}, ${v('portadaEstilo', 'cinta')}, ${v('portadaSlug', 'algo-valido')},
+    ${v('aemetMunicipio', '04064')}]);`);
+  // Almería capital (04013) ya no vale: no está en el mapa del tiempo.
+  assert.deepEqual(JSON.parse(salida), ['B04242731', null, null, '#aabbcc', null, null, null, '80', '', null, 'cinta', null, '04064']);
+});
+
+test('el municipio del tiempo se elige de una lista con los catorce del mapa', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `ob_start(); \\Almanzora\\Astro\\campo_ajuste('aemetMunicipio', '04064'); $h = ob_get_clean();
+    preg_match_all('/<option value="(\\d{5})"/', $h, $m);
+    echo wp_json_encode([str_contains($h, '<select'), $m[1], (bool) preg_match('/<option value="04064" selected/', $h)]);`);
+  const [esLista, codigos, elegido] = JSON.parse(salida);
+  assert.equal(esLista, true);
+  assert.deepEqual([...codigos].sort(), MUNICIPIOS_TIEMPO.map((m) => m.codigo).sort());
+  assert.equal(elegido, true);
 });
 
 test('guardar_ajustes conserva lo anterior ante un valor inválido', { skip: !SSH }, () => {

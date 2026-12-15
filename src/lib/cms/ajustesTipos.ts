@@ -12,6 +12,11 @@
  */
 
 import {
+  MUNICIPIO_TIEMPO_POR_DEFECTO,
+  MUNICIPIOS_TIEMPO,
+  validarMunicipioTiempo,
+} from '../../data/municipiosTiempo';
+import {
   COLOR_CONTRASTE_POR_DEFECTO,
   ESTILO_POR_DEFECTO,
   esColorValido,
@@ -120,13 +125,12 @@ export const LIMITES_AJUSTES: Record<AjusteNumerico, DefinicionAjuste> = {
 export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
   aemetMunicipio: {
     clave: 'aemet_municipio',
-    porDefecto: '04013', // Almería capital
+    porDefecto: MUNICIPIO_TIEMPO_POR_DEFECTO,
     /*
-      El código INE de municipio son exactamente cinco dígitos y los de Almería
-      empiezan por 04. Se filtra aquí para que un dedazo no acabe en una llamada
-      fallida a AEMET que dejaría la cabecera sin tiempo durante media hora.
+      Sólo uno de los catorce del mapa, que son los únicos de los que hay
+      predicción: ver data/municipiosTiempo.ts.
     */
-    validar: (valor) => (/^\d{5}$/.test(valor.trim()) ? valor.trim() : null),
+    validar: validarMunicipioTiempo,
   },
   portadaSlug: {
     clave: 'portada_slug',
@@ -283,23 +287,14 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
 };
 
 /**
- * Municipios de la zona de cobertura con su código INE, el que pide AEMET.
+ * Los municipios que se pueden elegir para el tiempo de la cabecera.
  *
- * Existe esta lista porque el código INE y el código postal son los dos de
+ * Existe una lista porque el código INE y el código postal son los dos de
  * cinco dígitos y se confunden con facilidad: escribir 04620 —el postal de
- * Vera— pasaba la validación y dejaba la cabecera sin tiempo, sin que nada
- * dijera por qué. Eligiéndolo de una lista, el error no puede darse.
+ * Vera— dejaba la cabecera sin tiempo, sin que nada dijera por qué. Es la de
+ * data/municipiosTiempo.ts; el nombre se queda por el panel antiguo.
  */
-export const MUNICIPIOS_AEMET: Array<{ codigo: string; nombre: string }> = [
-  { codigo: '04013', nombre: 'Almería capital' },
-  { codigo: '04100', nombre: 'Vera' },
-  { codigo: '04053', nombre: 'Huércal-Overa' },
-  { codigo: '04064', nombre: 'Mojácar' },
-  { codigo: '04049', nombre: 'Garrucha' },
-  { codigo: '04035', nombre: 'Cuevas del Almanzora' },
-  { codigo: '04075', nombre: 'Pulpí' },
-  { codigo: '04032', nombre: 'Carboneras' },
-];
+export const MUNICIPIOS_AEMET = MUNICIPIOS_TIEMPO;
 
 export const AJUSTES_POR_DEFECTO: AjustesSitio = {
   ...(Object.fromEntries(

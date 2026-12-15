@@ -26,6 +26,9 @@ export interface MunicipioMapa {
    * Hizo falta: «Los Gallardos» devuelve primero un homónimo de la provincia de
    * Granada, a setenta kilómetros, y con esa coordenada el mapa habría enseñado
    * el tiempo de otro pueblo sin que nadie lo notara.
+   *
+   * La predicción ya no sale de Open-Meteo sino de MET Norway, con estas
+   * mismas coordenadas.
    */
   lat: number;
   lon: number;

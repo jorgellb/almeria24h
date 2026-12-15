@@ -77,8 +77,11 @@ Variables de entorno:
 | `OPENROUTER_API_KEY` | Modo Servicio. Sin ella no aparece. |
 | `PUBLIC_RADIO_STREAM_URL` | URL HTTPS del stream (ver abajo). |
 
-> El tiempo ya no necesita clave: se pide a Open-Meteo. `AEMET_API_KEY` era de
-> cuando lo servía AEMET y no la lee nadie desde entonces.
+> El tiempo no necesita clave: se pide a MET Norway (`src/lib/tiempoMet.ts`), que
+> no tiene cupo diario por servidor. Open-Meteo, que se usó antes, sí lo tiene, y otra
+> aplicación de galeon lo agotaba. `AEMET_API_KEY` era de cuando lo servía AEMET,
+> no la lee nadie y la que hay está caducada. MET pide que la web se identifique:
+> lo hace con `SITE_URL`.
 
 > **`SITE_URL` tiene que estar disponible al construir, no sólo al arrancar.**
 > Es cuando Astro congela los canónicos, el RSS y el sitemap. En Coolify hay que

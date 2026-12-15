@@ -23,7 +23,7 @@ interface DiaTiempo {
   minima: number | null;
   cielo: string | null;
   icono: string;
-  lluvia: number | null;
+  lluviaMm: number | null;
 }
 
 interface Tiempo {
@@ -32,7 +32,8 @@ interface Tiempo {
   minima: number | null;
   cielo: string | null;
   icono: string;
-  lluvia?: number | null;
+  /** Litros por metro cuadrado previstos hoy. */
+  lluviaMm?: number | null;
   vientoKmh?: number | null;
   vientoDireccion?: string | null;
   humedadMax?: number | null;
@@ -72,37 +73,38 @@ export const MapaTiempo: React.FC = () => {
   const [llenando, setLlenando] = useState(true);
 
   /*
-    El servidor devuelve los catorce de una vez, así que en la práctica esto
-    pregunta una sola vez y termina.
+    El servidor contesta al momento con lo que tenga: sólo hace esperar la
+    primera vez, cuando la web acaba de arrancar y aún no ha preguntado a MET.
 
-    El sondeo se conserva por lo que era: con AEMET la respuesta llegaba a
-    trozos —veintiocho peticiones a cuentagotas contra un límite de dieciséis
-    por minuto— y el mapa se rellenaba a la vista. Ahora `completo` viene cierto
-    a la primera y el bucle no da una segunda vuelta; queda como red por si un
-    día el proveedor contesta a medias.
+    Si falta algún municipio —MET falló en ese punto—, se enseña lo que hay y
+    se vuelve a preguntar dos veces más, con calma, sin cartel de espera. Antes
+    se preguntaba cada tres segundos durante cuatro minutos, y como el servidor
+    salía a internet en cada pregunta, con el proveedor caído eso era insistirle
+    ochenta veces por cada visita.
   */
   useEffect(() => {
     let vivo = true;
     let reloj: ReturnType<typeof setTimeout>;
-    let vueltas = 0;
+    const ESPERAS = [15_000, 60_000];
+    let vuelta = 0;
 
     const preguntar = () => {
       fetch('/api/tiempo/levante.json', { cache: 'no-store' })
-        .then((r) => r.json())
+        .then((r) => {
+          if (!r.ok) throw new Error(`respuesta ${r.status}`);
+          return r.json();
+        })
         .then((d) => {
           if (!vivo) return;
-          setFilas(d.municipios ?? []);
-          vueltas += 1;
-          /*
-            Tope de seguridad. Con una sola petición esto se cumple en la primera
-            vuelta; el contador sólo evita un bucle eterno si algún día llegara una
-            respuesta coja una y otra vez.
-          */
-          if (d.completo || vueltas >= 80) {
-            setLlenando(false);
-            return;
-          }
-          reloj = setTimeout(preguntar, 3_000);
+          const municipios: Fila[] = d.municipios ?? [];
+          setFilas(municipios);
+          setLlenando(false);
+          setError(
+            municipios.some((m) => m.tiempo)
+              ? null
+              : 'La predicción no está disponible ahora mismo. Vuelve a intentarlo en unos minutos.'
+          );
+          if (!d.completo && vuelta < ESPERAS.length) reloj = setTimeout(preguntar, ESPERAS[vuelta++]);
         })
         .catch(() => {
           if (!vivo) return;
@@ -191,7 +193,7 @@ export const MapaTiempo: React.FC = () => {
             {llenando && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
             {llenando
               ? 'Consultando la predicción…'
-              : 'Pulsa un municipio para ver su predicción completa. Datos de Open-Meteo.'}
+              : 'Pulsa un municipio para ver su predicción completa. Datos de MET Norway.'}
           </figcaption>
         </figure>
 
@@ -383,7 +385,7 @@ const Ficha: React.FC<{ nombre: string; fila: Fila; onCerrar: () => void }> = ({
           </div>
 
           <dl className="grid grid-cols-2 gap-px border-y border-zinc-200 bg-zinc-200 dark:border-zinc-800 dark:bg-zinc-800">
-            <Dato icono={Droplets} etiqueta="Prob. lluvia" valor={t.lluvia != null ? `${t.lluvia}%` : '—'} />
+            <Dato icono={Droplets} etiqueta="Lluvia" valor={textoLluvia(t.lluviaMm)} />
             <Dato
               icono={Wind}
               etiqueta="Viento"
@@ -433,13 +435,20 @@ const Ficha: React.FC<{ nombre: string; fila: Fila; onCerrar: () => void }> = ({
           )}
 
           <p className="border-t border-zinc-200 px-4 py-2 text-[11px] text-zinc-500 dark:border-zinc-800">
-            Open-Meteo · {new Date(t.actualizado).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+            Datos de MET Norway · {new Date(t.actualizado).toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit' })}
           </p>
         </>
       )}
     </section>
   );
 };
+
+/*
+  MET no da la probabilidad de lluvia sino los litros previstos. Se dicen como
+  en un parte: «0,8 l/m²», y «Sin lluvia» cuando no cae nada.
+*/
+const textoLluvia = (mm: number | null | undefined) =>
+  mm == null ? '—' : mm === 0 ? 'Sin lluvia' : `${mm.toLocaleString('es-ES', { maximumFractionDigits: 1 })} l/m²`;
 
 const Dato: React.FC<{
   icono: typeof Sun;
