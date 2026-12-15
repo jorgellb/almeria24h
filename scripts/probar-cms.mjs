@@ -387,8 +387,9 @@ test('estadísticas: sin clave no se escribe', async () => {
 test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SSH }, () => {
   const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
     $h = str_repeat('a', 64); $ahora = time(); $p = $wpdb->prefix;
-    // El frente de pruebas ya suma impresiones reales a izq-1 hoy: se mide lo que añade este lote.
-    $izq = fn () => $wpdb->get_row("select impresiones, clics from {$p}almanzora_anuncios where hueco = 'izq-1' and fecha = '" . \\Almanzora\\Astro\\fecha_local($ahora) . "'", ARRAY_A) ?: ['impresiones' => 0, 'clics' => 0];
+    // Cada empresa tiene su fila en el hueco, y el frente de pruebas ya suma impresiones reales a izq-1 hoy:
+    // se mide lo que añade este lote a la fila de la empresa de la campaña.
+    $izq = fn () => $wpdb->get_row("select impresiones, clics from {$p}almanzora_anuncios where hueco = 'izq-1' and anunciante = 'Marca de prueba' and fecha = '" . \\Almanzora\\Astro\\fecha_local($ahora) . "'", ARRAY_A) ?: ['impresiones' => 0, 'clics' => 0];
     $antes = $izq();
     update_option('aa_astro_anuncios', ['izq-1' => ['anunciante' => 'Marca de prueba']]);
     $r = new WP_REST_Request('POST', '/almanzora/v1/estadisticas');
@@ -460,6 +461,57 @@ test('estadísticas: el anunciante sale de la campaña, no del lector', { skip: 
     $filas = $wpdb->get_results("select hueco, anunciante, impresiones from {$wpdb->prefix}almanzora_anuncios where fecha = '2030-06-15' order by hueco", ARRAY_N);
     $wpdb->query('ROLLBACK'); echo wp_json_encode($filas);`);
   assert.deepEqual(JSON.parse(salida), [['der-3', 'Marca', '2']]);
+});
+
+test('estadísticas: cada imagen y cada empresa suman lo suyo', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, cifras_de_hueco};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $dia = gmmktime(10, 0, 0, 6, 15, 2030);
+    $p = fn ($id, $empresa, $fichero) => ['id' => $id, 'tipo' => 'image', 'url' => "https://cms.actualidadalmanzora.es/$fichero", 'empresa' => $empresa,
+      'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    $c = fn ($x) => $x + ['anunciante' => '', 'formato' => null, 'activo' => true, 'html' => '', 'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 1, 'piezas' => []];
+    update_option('aa_astro_anuncios', ['centro-5' => $c(['formato' => 'pequeno', 'piezas' => [$p('paaaaaa', 'Uno', 'uno.jpg'), $p('pbbbbbb', 'Dos', 'dos.jpg'), $p('pcccccc', 'Uno', 'uno-b.jpg')]]),
+      'der-1' => $c(['anunciante' => 'Red', 'html' => '<ins></ins>'])]);
+    guardar_lote([['t' => 'anuncios', 'a' => [
+      ['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 1, 'vistasEmpresa' => 1],
+      ['slot' => 'centro-5', 'pieza' => 'pcccccc', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 0],
+      ['slot' => 'centro-5', 'pieza' => 'pbbbbbb', 'impresiones' => 1, 'clics' => 2, 'vistasEmpresa' => 1],
+      ['slot' => 'centro-5', 'pieza' => 'pzzzzzz', 'impresiones' => 5, 'clics' => 5, 'vistasEmpresa' => 1],
+      ['slot' => 'der-1', 'impresiones' => 3, 'clics' => 1],
+    ]]], $dia);
+    $t = $wpdb->prefix . 'almanzora_';
+    $piezas = $wpdb->get_results("select pieza, empresa, imagen, impresiones, clics from {$t}anuncios_piezas where fecha = '2030-06-15' order by pieza", ARRAY_N);
+    $empresas = $wpdb->get_results("select hueco, anunciante, impresiones, clics from {$t}anuncios where fecha = '2030-06-15' order by hueco, anunciante", ARRAY_N);
+    $cifras = cifras_de_hueco('centro-5', '2030-06-15'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$piezas, $empresas, $cifras['paaaaaa']]);`);
+  assert.deepEqual(JSON.parse(salida), [
+    [['paaaaaa', 'Uno', 'uno.jpg', '1', '1'], ['pbbbbbb', 'Dos', 'dos.jpg', '1', '2'], ['pcccccc', 'Uno', 'uno-b.jpg', '1', '0']],
+    [['centro-5', 'Dos', '1', '2'], ['centro-5', 'Uno', '1', '1'], ['der-1', 'Red', '3', '1']],
+    { mes: { impresiones: 1, clics: 1 }, total: { impresiones: 1, clics: 1 } },
+  ]);
+});
+
+test('estadísticas: el panel lista cada empresa de cada hueco', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $dia = gmmktime(10, 0, 0, 6, 15, 2030);
+    $p = fn ($id, $empresa) => ['id' => $id, 'tipo' => 'image', 'url' => "https://cms.actualidadalmanzora.es/$id.jpg", 'empresa' => $empresa,
+      'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    update_option('aa_astro_anuncios', ['centro-5' => ['anunciante' => '', 'formato' => 'pequeno', 'activo' => true, 'html' => '', 'rotacionMs' => 6000,
+      'vueltaS' => 40, 'modificado' => 1, 'piezas' => [$p('paaaaaa', 'Uno'), $p('pbbbbbb', 'Dos')]]]);
+    guardar_lote([['t' => 'anuncios', 'a' => [
+      ['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
+      ['slot' => 'centro-5', 'pieza' => 'pbbbbbb', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
+    ]]], $dia);
+    $i = informe_estadisticas(7, '2030-06-15'); $wpdb->query('ROLLBACK');
+    $filas = array_values(array_filter($i['huecos'], fn ($f) => $f['hueco'] === 'centro-5'));
+    echo wp_json_encode(array_map(fn ($f) => [$f['hueco'], $f['anunciante'], (int) $f['impresiones']], $filas));`);
+  assert.deepEqual(JSON.parse(salida), [['centro-5', 'Dos', 1], ['centro-5', 'Uno', 1]]);
+});
+
+test('estadísticas: la tabla de empresas admite varias por hueco', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $t = $wpdb->prefix . 'almanzora_';
+    echo wp_json_encode([$wpdb->get_col("show keys from {$t}anuncios where Key_name = 'PRIMARY'", 4),
+      (bool) $wpdb->get_var("show tables like '{$t}anuncios_piezas'"), get_option('almanzora_bd')]);`);
+  assert.deepEqual(JSON.parse(salida), [['fecha', 'hueco', 'anunciante'], true, '4']);
 });
 
 test('estadísticas: la sesión se corta a medianoche y no se guarda tal cual', { skip: !SSH }, () => {

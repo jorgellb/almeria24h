@@ -81,8 +81,8 @@ function informe_estadisticas(int $dias, string $hoy): array
         $wpdb->get_results($rango("SELECT anunciante, SUM(impresiones) AS impresiones, SUM(clics) AS clics FROM $a
             WHERE fecha BETWEEN %s AND %s GROUP BY anunciante ORDER BY impresiones DESC"), ARRAY_A));
     $huecos = array_map(fn ($f) => ['hueco' => $f['hueco'], 'anunciante' => $f['anunciante']] + $publicidad($f),
-        $wpdb->get_results($rango("SELECT hueco, SUBSTRING_INDEX(GROUP_CONCAT(anunciante ORDER BY fecha DESC SEPARATOR '\n'), '\n', 1) AS anunciante,
-            SUM(impresiones) AS impresiones, SUM(clics) AS clics FROM $a WHERE fecha BETWEEN %s AND %s GROUP BY hueco ORDER BY hueco"), ARRAY_A));
+        $wpdb->get_results($rango("SELECT hueco, anunciante, SUM(impresiones) AS impresiones, SUM(clics) AS clics FROM $a
+            WHERE fecha BETWEEN %s AND %s GROUP BY hueco, anunciante ORDER BY hueco, anunciante"), ARRAY_A));
 
     return [
         'dias' => $dias,

@@ -22,7 +22,7 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const VERSION_BD = '3';
+const VERSION_BD = '4';
 const DIAS_VISITAS = 400;
 const DIAS_ANUNCIOS = 800;
 const DIAS_SALES = 7;
@@ -42,6 +42,7 @@ function crear_tablas(): void
     global $wpdb;
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     $juego = $wpdb->get_charset_collate();
+    poner_clave_anuncios();
     dbDelta([
         'CREATE TABLE ' . tabla('sesiones') . " (
   id varchar(40) NOT NULL,
@@ -89,7 +90,19 @@ function crear_tablas(): void
   anunciante varchar(120) NOT NULL DEFAULT '',
   impresiones int unsigned NOT NULL DEFAULT 0,
   clics int unsigned NOT NULL DEFAULT 0,
-  PRIMARY KEY  (fecha,hueco)
+  PRIMARY KEY  (fecha,hueco,anunciante)
+) $juego;",
+        // Vistas y clics de cada imagen; la empresa y el nombre se copian al contar.
+        'CREATE TABLE ' . tabla('anuncios_piezas') . " (
+  fecha date NOT NULL,
+  hueco varchar(40) NOT NULL,
+  pieza varchar(20) NOT NULL,
+  empresa varchar(120) NOT NULL DEFAULT '',
+  imagen varchar(255) NOT NULL DEFAULT '',
+  impresiones int unsigned NOT NULL DEFAULT 0,
+  clics int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (fecha,hueco,pieza),
+  KEY hueco_pieza (hueco,pieza)
 ) $juego;",
         // La caché del asistente de los lectores (inc/asistente.php).
         'CREATE TABLE ' . tabla('asistente') . " (
@@ -101,6 +114,23 @@ function crear_tablas(): void
 ) $juego;",
     ]);
     update_option('almanzora_bd', VERSION_BD, false);
+}
+
+/**
+ * Hasta la versión 3, `anuncios` tenía una empresa por hueco y día. dbDelta no
+ * cambia claves primarias, así que se amplía aquí, antes de dbDelta. Las filas
+ * de antes valen tal cual.
+ */
+function poner_clave_anuncios(): void
+{
+    global $wpdb;
+    $tabla = tabla('anuncios');
+    if (!$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($tabla)))) {
+        return;
+    }
+    if ($wpdb->get_col("SHOW KEYS FROM $tabla WHERE Key_name = 'PRIMARY'", 4) === ['fecha', 'hueco']) {
+        $wpdb->query("ALTER TABLE $tabla DROP PRIMARY KEY, ADD PRIMARY KEY (fecha, hueco, anunciante)");
+    }
 }
 
 add_action('admin_init', function () {
@@ -273,9 +303,18 @@ function guardar_salida(array $s, array $contexto): bool
     return true;
 }
 
+/**
+ * Lo que el navegador vio de la publicidad en una página.
+ *
+ * Con `pieza`, la imagen tiene que estar en ese hueco: sus vistas y clics van a
+ * `anuncios_piezas`, y `vistasEmpresa` (una por hueco y página, la cuenta el
+ * navegador) y los clics, a la empresa de la ficha en `anuncios`. Sin `pieza`
+ * (una web sin actualizar o un código de red) cuenta para la empresa de la
+ * primera imagen que se ve hoy o, si no hay, para el anunciante del hueco. El
+ * nombre de la empresa nunca sale del navegador.
+ */
 function guardar_anuncios_vistos(array $s, array $contexto): bool
 {
-    global $wpdb;
     if (!is_array($s['a'] ?? null) || !array_is_list($s['a'])) {
         return false;
     }
@@ -287,17 +326,86 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
         }
         $impresiones = entero_suceso($elemento['impresiones'] ?? 0, 0, 20);
         $clics = entero_suceso($elemento['clics'] ?? 0, 0, 20);
-        if ($impresiones === 0 && $clics === 0) {
+        if (array_key_exists('pieza', $elemento)) {
+            $pieza = pieza_de_campana($campana, $elemento['pieza']);
+            if ($pieza === null) {
+                continue;
+            }
+            $empresa = texto_suceso($pieza['empresa'] ?? '', 120) ?? '';
+            sumar_pieza($contexto['fecha'], $hueco, $pieza, $empresa, $impresiones, $clics);
+            sumar_empresa($contexto['fecha'], $hueco, $empresa, entero_suceso($elemento['vistasEmpresa'] ?? 0, 0, 20), $clics);
             continue;
         }
-        $wpdb->query($wpdb->prepare(
-            'INSERT INTO ' . tabla('anuncios') . ' (fecha, hueco, anunciante, impresiones, clics) VALUES (%s, %s, %s, %d, %d)
-             ON DUPLICATE KEY UPDATE impresiones = impresiones + VALUES(impresiones), clics = clics + VALUES(clics),
-             anunciante = IF(VALUES(anunciante) = \'\', anunciante, VALUES(anunciante))',
-            $contexto['fecha'], $hueco, texto_suceso($campana['anunciante'] ?? '', 120) ?? '', $impresiones, $clics
-        ));
+        $vigentes = piezas_vigentes($campana, $contexto['fecha']);
+        $empresa = $vigentes ? ($vigentes[0]['empresa'] ?? '') : ($campana['anunciante'] ?? '');
+        sumar_empresa($contexto['fecha'], $hueco, texto_suceso($empresa, 120) ?? '', $impresiones, $clics);
     }
     return true;
+}
+
+/** La ficha con ese id en el hueco, o null. */
+function pieza_de_campana(array $campana, $id): ?array
+{
+    if (!is_string($id) || !preg_match(PATRON_PIEZA, $id)) {
+        return null;
+    }
+    foreach ((array) ($campana['piezas'] ?? []) as $pieza) {
+        if (is_array($pieza) && ($pieza['id'] ?? null) === $id) {
+            return $pieza;
+        }
+    }
+    return null;
+}
+
+function sumar_pieza(string $fecha, string $hueco, array $pieza, string $empresa, int $impresiones, int $clics): void
+{
+    global $wpdb;
+    if ($impresiones === 0 && $clics === 0) {
+        return;
+    }
+    $wpdb->query($wpdb->prepare(
+        'INSERT INTO ' . tabla('anuncios_piezas') . ' (fecha, hueco, pieza, empresa, imagen, impresiones, clics) VALUES (%s, %s, %s, %s, %s, %d, %d)
+         ON DUPLICATE KEY UPDATE impresiones = impresiones + VALUES(impresiones), clics = clics + VALUES(clics)',
+        $fecha, $hueco, $pieza['id'], $empresa, mb_substr(nombre_de_pieza($pieza), 0, 255), $impresiones, $clics
+    ));
+}
+
+function sumar_empresa(string $fecha, string $hueco, string $empresa, int $impresiones, int $clics): void
+{
+    global $wpdb;
+    if ($impresiones === 0 && $clics === 0) {
+        return;
+    }
+    $wpdb->query($wpdb->prepare(
+        'INSERT INTO ' . tabla('anuncios') . ' (fecha, hueco, anunciante, impresiones, clics) VALUES (%s, %s, %s, %d, %d)
+         ON DUPLICATE KEY UPDATE impresiones = impresiones + VALUES(impresiones), clics = clics + VALUES(clics)',
+        $fecha, $hueco, $empresa, $impresiones, $clics
+    ));
+}
+
+/**
+ * Las cifras de cada imagen de un hueco para el editor: este mes (desde el día
+ * 1 del mes de $hoy) y desde que se puso.
+ *
+ * @return array<string, array{mes: array{impresiones: int, clics: int}, total: array{impresiones: int, clics: int}}>
+ */
+function cifras_de_hueco(string $hueco, string $hoy): array
+{
+    global $wpdb;
+    $mes = substr($hoy, 0, 8) . '01';
+    $filas = $wpdb->get_results($wpdb->prepare(
+        'SELECT pieza, SUM(impresiones) AS i, SUM(clics) AS c, SUM(IF(fecha >= %s, impresiones, 0)) AS im, SUM(IF(fecha >= %s, clics, 0)) AS cm
+         FROM ' . tabla('anuncios_piezas') . ' WHERE hueco = %s AND fecha <= %s GROUP BY pieza',
+        $mes, $mes, $hueco, $hoy
+    ), ARRAY_A);
+    $cifras = [];
+    foreach ($filas as $fila) {
+        $cifras[$fila['pieza']] = [
+            'mes' => ['impresiones' => (int) $fila['im'], 'clics' => (int) $fila['cm']],
+            'total' => ['impresiones' => (int) $fila['i'], 'clics' => (int) $fila['c']],
+        ];
+    }
+    return $cifras;
 }
 
 /** Borra lo que pasa de la retención y las sales que ya no hacen falta. */
@@ -308,6 +416,7 @@ function limpiar_estadisticas(string $hoy): void
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('visitas') . ' WHERE fecha < %s', $antes(DIAS_VISITAS)));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('sesiones') . ' WHERE fecha < %s', $antes(DIAS_VISITAS)));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('anuncios') . ' WHERE fecha < %s', $antes(DIAS_ANUNCIOS)));
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('anuncios_piezas') . ' WHERE fecha < %s', $antes(DIAS_ANUNCIOS)));
     $wpdb->query($wpdb->prepare(
         "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
         $wpdb->esc_like('almanzora_sal_') . '%', 'almanzora_sal_' . $antes(DIAS_SALES)
