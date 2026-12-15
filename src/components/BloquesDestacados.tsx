@@ -500,7 +500,7 @@ const Fiestas: React.FC<BloqueProps> = ({ bloque, piezas }) => (
       colorLinea="border-white/30"
     />
 
-    <ul className="-mx-4 px-4 sm:mx-0 sm:px-0 flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-2 sm:pb-0">
+    <ul className="-mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:scroll-px-0 flex sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-2 sm:pb-0">
       {piezas.map((pieza) => (
         <li key={pieza.id} className="snap-start shrink-0 w-[42%] sm:w-auto">
           <PortadaCuadernillo pieza={pieza} />
