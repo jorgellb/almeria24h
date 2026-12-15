@@ -140,7 +140,7 @@ Reglas que fija el diseño:
 
 ---
 
-### Tarea 1: el front deja pasar lugar, sección e IP reales
+### Task 1 (Tarea 1): el front deja pasar lugar, sección e IP reales
 
 **Ficheros:** crear `src/lib/cloudflare.ts`, `scripts/probar-visitante.mjs`; cambiar
 `src/lib/limitador.ts:52-72`, `src/lib/stats/agente.ts` (`geoDe`), `src/components/Analitica.astro:131`,
@@ -200,7 +200,7 @@ test('geoDe sigue aceptando las de Vercel', () => {
 - [ ] **Paso 7: comprobar y guardar.** `npx astro check` sin errores nuevos; commit
   `feat: IP real tras Cloudflare, lugar de Cloudflare y sección de la noticia en las estadísticas`.
 
-### Tarea 2: la lógica de la pantalla
+### Task 2 (Tarea 2): la lógica de la pantalla
 
 **Ficheros:** crear `wordpress/estadisticas-panel/logica.js`, `scripts/probar-estadisticas-panel.mjs`;
 añadir este último a `test:unidades`.
@@ -274,7 +274,7 @@ test('línea de hoy', () => {
 - [ ] **Paso 4:** la misma orden → PASA; `npm run -s test:unidades` → todo PASA.
 - [ ] **Paso 5: commit** `feat(estadísticas): lógica de la pantalla nueva`.
 
-### Tarea 3: los componentes
+### Task 3 (Tarea 3): los componentes
 
 **Ficheros:** crear en `wordpress/estadisticas-panel/`: `index.jsx`, `App.jsx`, `Pantalla.jsx`,
 `Cabecera.jsx`, `Cifras.jsx`, `GraficoDias.jsx`, `MasLeido.jsx`, `Reparto.jsx`, `Campanas.jsx`,
@@ -351,7 +351,7 @@ test('móvil, ordenador y tableta con sus nombres y porcentajes', async () => {
 - [ ] **Paso 4:** la misma orden → PASA; `npm run -s test:unidades` → todo PASA.
 - [ ] **Paso 5: commit** `feat(estadísticas): componentes de la pantalla «Periódico»`.
 
-### Tarea 4: estilo, fuentes, compilación y fotos
+### Task 4 (Tarea 4): estilo, fuentes, compilación y fotos
 
 **Ficheros:** crear `wordpress/estadisticas-panel/estilos.css`, `wordpress/almanzora-astro/fuentes/`
 (woff2 + `OFL.txt`), `scripts/compilar-estadisticas.mjs`, `scripts/banco-estadisticas.mjs`; cambiar
@@ -385,7 +385,7 @@ test('móvil, ordenador y tableta con sus nombres y porcentajes', async () => {
   repetir.
 - [ ] **Paso 6: commit** `feat(estadísticas): estilo «Periódico», fuentes propias y compilación`.
 
-### Tarea 5: el informe ampliado y la API en cms
+### Task 5 (Tarea 5): el informe ampliado y la API en cms
 
 **Ficheros:** crear `wordpress/almanzora-astro/inc/estadisticas-informe.php`; cambiar
 `inc/estadisticas-panel.php` (quitar `informe_estadisticas`, `informe_guardado`, `ctr`, `tabla_recuento`,
@@ -450,7 +450,7 @@ test('la pantalla carga su JS y su CSS', ...);
   (`CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`) → todo PASA.
 - [ ] **Paso 5: commit** `feat(estadísticas): informe ampliado, API y pantalla nueva en el gestor`.
 
-### Tarea 6: medir con la escala del periódico
+### Task 6 (Tarea 6): medir con la escala del periódico
 
 **Ficheros:** crear `scripts/medir-informe.mjs`; cambiar `inc/estadisticas.php` (índices y `VERSION_BD`)
 solo si la medida lo pide.
@@ -472,7 +472,7 @@ solo si la medida lo pide.
 - [ ] **Paso 4:** apuntar la medida final (antes y después) en el mensaje de commit; parar y retirar el
   contenedor local. Commit `perf(estadísticas): …` solo si hubo cambio; si no, la medida va al registro.
 
-### Tarea 7: desplegar, comprobar en vivo y avisar
+### Task 7 (Tarea 7): desplegar, comprobar en vivo y avisar
 
 - [ ] **Paso 1:** subir la rama a GitHub (`wordpress-sin-cabeza` y `main`, avance rápido), redesplegar la
   web de prueba con `coolify_deploy.py` (túnel al 8000 y parado después) y `wordpress/cms/desplegar.sh`.

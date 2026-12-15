@@ -127,8 +127,11 @@
         r: rutaActual,
         ti: document.title,
         // La sección la declara la propia página: deducirla de la ruta no se
-        // puede, porque /noticia/<slug> no dice a qué sección pertenece.
-        se: document.querySelector('meta[name="seccion"]')?.content || null,
+        // puede, porque /noticia/<slug> no dice a qué sección pertenece. La
+        // noticia la declara como article:section; con ella el gestor distingue
+        // las noticias de la portada y los listados.
+        se: (document.querySelector('meta[name="seccion"]')
+          || document.querySelector('meta[property="article:section"]'))?.content || null,
         rf: document.referrer,
         us: params.get('utm_source'),
         um: params.get('utm_medium'),

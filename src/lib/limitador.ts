@@ -12,6 +12,9 @@
  * infraestructura y factura aparte.
  */
 
+import { isIP } from 'node:net';
+import { esDeCloudflare } from './cloudflare.ts';
+
 interface Ventana {
   hasta: number;
   cuenta: number;
@@ -66,9 +69,23 @@ export function origenDe(cabeceras: Headers): string {
     */
     const cadena = reenviada.split(',');
     const delProxy = cadena[cadena.length - 1].trim();
-    if (delProxy) return delProxy;
+    if (delProxy) return trasCloudflare(delProxy, cabeceras);
   }
-  return cabeceras.get('x-real-ip') ?? 'desconocido';
+  const real = cabeceras.get('x-real-ip');
+  return real ? trasCloudflare(real, cabeceras) : 'desconocido';
+}
+
+/*
+  Con Cloudflare delante, el salto que pone el proxy es un servidor de
+  Cloudflare: todos los lectores parecerían unos pocos y el límite de un lector
+  lo agotarían entre todos. Cloudflare dice quién es el lector en
+  `CF-Connecting-IP`, y solo se le cree cuando el salto es suyo: si la cabecera
+  llega por otro camino, la pudo escribir el propio visitante.
+*/
+function trasCloudflare(salto: string, cabeceras: Headers): string {
+  if (!esDeCloudflare(salto)) return salto;
+  const lector = cabeceras.get('cf-connecting-ip')?.trim() ?? '';
+  return isIP(lector) ? lector : salto;
 }
 
 export function consumir(clave: string, limite: Limite): Resultado {

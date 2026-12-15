@@ -122,13 +122,33 @@ test('una visita al frente llega a las estadísticas del gestor', { skip: !SSH }
   // Como sendBeacon: texto plano, con Origin y con un navegador de verdad (los robots no cuentan).
   const respuesta = await fetch(FRENTE + '/api/stats/registro', {
     method: 'POST',
-    headers: { origin: FRENTE, 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' },
-    body: JSON.stringify({ s: 'humo-frente', r: '/prueba-de-humo/', ti: 'Prueba de humo' }),
+    // Las cabeceras de lugar son las que pone Cloudflare; aquí las manda la prueba.
+    headers: { origin: FRENTE, 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      'cf-ipcountry': 'ES', 'cf-region': 'Andalusia', 'cf-ipcity': Buffer.from('Huércal-Overa').toString('latin1') },
+    body: JSON.stringify({ s: 'humo-frente', r: '/prueba-de-humo/', ti: 'Prueba de humo', se: 'Sucesos' }),
   });
   assert.equal(respuesta.status, 204);
   const hasta = Date.now() + 15_000;
   while (contar() === antes && Date.now() < hasta) await new Promise(r => setTimeout(r, 1000));
   assert.equal(contar(), antes + 1);
+  const guardada = JSON.parse(php('echo wp_json_encode($wpdb->get_row($wpdb->prepare("select s.pais, s.region, s.ciudad, v.seccion from {$p}visitas v join {$p}sesiones s on s.id = v.sesion_id where v.sesion_id = %s order by v.id desc limit 1", $s), ARRAY_A));'));
+  assert.deepEqual(guardada, { pais: 'ES', region: 'Andalusia', ciudad: 'Huércal-Overa', seccion: 'Sucesos' });
+});
+
+test('la noticia declara su sección y la analítica la lee', async () => {
+  const [ultima] = await json(CMS + '/wp-json/wp/v2/posts?per_page=1&_fields=slug');
+  const r = await pedir(`${FRENTE}/${ultima.slug}/`);
+  assert.equal(r.status, 200, ultima.slug);
+  assert.match(r.cuerpo, /<meta property="article:section" content="[^"]+"/);
+  assert.ok(r.cuerpo.includes(`meta[property="article:section"]`), 'el guion de analítica lee article:section');
+});
+
+test('las páginas legales dicen región y ciudad', async () => {
+  for (const ruta of ['/legal/politica-privacidad/', '/legal/politica-de-cookies/']) {
+    const r = await pedir(FRENTE + ruta);
+    assert.equal(r.status, 200, ruta);
+    assert.ok(r.cuerpo.replace(/\s+/g, ' ').includes('la región y la ciudad'), ruta);
+  }
 });
 
 /** wp-cli del gestor por SSH. El PHP va entre comillas simples: dentro, solo comillas dobles. */

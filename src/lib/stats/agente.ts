@@ -110,24 +110,37 @@ export function leerProcedencia(
 /*
   Cabeceras de geolocalización del borde.
 
-  Las ponía Vercel. En un servidor propio detrás de Coolify no las pone nadie,
-  así que país, región y ciudad salen vacíos y el desglose por procedencia del
-  panel se queda en blanco. No se inventa una alternativa aquí: hace falta un
-  proxy que resuelva la IP, y eso es una decisión de infraestructura.
-*/
-export function geoDe(cabeceras: Headers) {
-  const decodificar = (valor: string | null) => {
-    if (!valor) return null;
-    try {
-      return decodeURIComponent(valor);
-    } catch {
-      return valor;
-    }
-  };
+  Las pone Cloudflare con «Add visitor location headers» (`cf-ipcountry`,
+  `cf-region`, `cf-ipcity`) cuando la web está detrás de Cloudflare, y las ponía
+  Vercel con las suyas. Sin ninguna de las dos, país, región y ciudad quedan
+  vacíos. Solo se guarda el nombre, nunca la IP, y es aproximado: con datos
+  móviles mucha gente sale en la capital o en Madrid.
 
+  Cloudflare manda los nombres en UTF-8 tal cual y Node lee cada byte de una
+  cabecera como un carácter latin1: «Huércal» llega como «HuÃ©rcal». Vercel los
+  mandaba con %XX. Se deshacen las dos cosas.
+*/
+const PAISES_DESCONOCIDOS = new Set(['XX', 'T1']);
+
+function decodificar(valor: string | null): string | null {
+  if (!valor) return null;
+  let texto = valor;
+  if (/[\u0080-\u00ff]/.test(texto) && !/[^\u0000-\u00ff]/.test(texto)) {
+    const utf8 = Buffer.from(texto, 'latin1').toString('utf8');
+    if (!utf8.includes('\ufffd')) texto = utf8;
+  }
+  try {
+    return decodeURIComponent(texto);
+  } catch {
+    return texto;
+  }
+}
+
+export function geoDe(cabeceras: Headers) {
+  const pais = (cabeceras.get('cf-ipcountry') ?? cabeceras.get('x-vercel-ip-country'))?.trim().toUpperCase() || null;
   return {
-    pais: cabeceras.get('x-vercel-ip-country'),
-    region: decodificar(cabeceras.get('x-vercel-ip-country-region')),
-    ciudad: decodificar(cabeceras.get('x-vercel-ip-city')),
+    pais: pais && !PAISES_DESCONOCIDOS.has(pais) ? pais : null,
+    region: decodificar(cabeceras.get('cf-region') ?? cabeceras.get('x-vercel-ip-country-region')),
+    ciudad: decodificar(cabeceras.get('cf-ipcity') ?? cabeceras.get('x-vercel-ip-city')),
   };
 }
