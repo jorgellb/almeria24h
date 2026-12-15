@@ -404,11 +404,30 @@ add_action('init', __NAMESPACE__ . '\\migrar_anuncios', 5);
 add_action('admin_menu', function () {
     $pagina = add_submenu_page('almanzora-astro', 'Publicidad', 'Publicidad', 'manage_options', 'almanzora-publicidad',
         __NAMESPACE__ . '\\pantalla_publicidad');
-    add_action("load-$pagina", function () {
-        wp_enqueue_media();
-        wp_enqueue_script('almanzora-astro-medios', plugins_url('medios.js', dirname(__DIR__) . '/almanzora-astro.php'), ['media-editor'], '1.2.0', true);
-    });
+    add_action("load-$pagina", __NAMESPACE__ . '\\registrar_pantalla_publicidad');
 }, 11);
+
+/**
+ * Carga la pantalla compilada (scripts/compilar-publicidad.mjs). La versión es
+ * la fecha del fichero, para que el navegador no se quede con una vieja.
+ */
+function registrar_pantalla_publicidad(): void
+{
+    $base = dirname(__DIR__);
+    $script = "$base/build/publicidad.js";
+    if (!is_readable($script)) {
+        add_action('admin_notices', function () {
+            echo '<div class="notice notice-error"><p>Falta compilar la pantalla de publicidad (npm run build:publicidad).</p></div>';
+        });
+        return;
+    }
+    wp_enqueue_media();
+    $url = plugins_url('build/', "$base/almanzora-astro.php");
+    wp_enqueue_script('almanzora-publicidad', $url . 'publicidad.js', ['wp-element', 'wp-api-fetch'], (string) filemtime($script), true);
+    if (is_readable("$base/build/publicidad.css")) {
+        wp_enqueue_style('almanzora-publicidad', $url . 'publicidad.css', [], (string) filemtime("$base/build/publicidad.css"));
+    }
+}
 
 /** La carcasa de la pantalla: el mapa y el editor los pinta su script. */
 function pantalla_publicidad(): void

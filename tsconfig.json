@@ -5,7 +5,8 @@
     "**/*"
   ],
   "exclude": [
-    "dist"
+    "dist",
+    "wordpress"
   ],
   "compilerOptions": {
     "jsx": "react-jsx",

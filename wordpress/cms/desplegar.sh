@@ -41,5 +41,7 @@ docker exec "$C" rm -f /var/www/html/wp-content/mu-plugins/aaa-wp-cerber.php
 /root/migracion-almanzora/wp.sh eval-file - < "$D/cms/configurar.php"
 FIN
 )
+# La pantalla de publicidad se compila antes de copiar; si falla, no se despliega nada.
+npm run --silent build:publicidad
 tar czf - -C wordpress almanzora-astro almanzora-sin-cabeza cms/configurar.php cms/wp.sh | ssh "$SERVIDOR" "$REMOTO"
 echo "desplegado $VERSION"

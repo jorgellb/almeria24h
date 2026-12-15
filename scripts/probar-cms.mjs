@@ -987,3 +987,11 @@ test('publicidad: el código de red avisa de las cookies', { skip: !SSH }, () =>
   assert.ok(html.includes('Si este código pone cookies (AdSense y otras redes), antes de activarlo hace falta el aviso de cookies: díselo a quien mantiene la web.'),
     'falta el aviso de cookies junto al código de red');
 });
+
+test('publicidad: la pantalla carga su script compilado', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `${COMO_ADMIN} \\Almanzora\\Astro\\registrar_pantalla_publicidad();
+    $s = wp_scripts()->registered['almanzora-publicidad'] ?? null; $f = WP_PLUGIN_DIR . '/almanzora-astro/build/publicidad.js';
+    echo wp_json_encode([$s ? str_ends_with($s->src, '/build/publicidad.js') : null, $s && is_readable($f) && $s->ver === (string) filemtime($f),
+      $s ? array_values(array_intersect(['wp-element', 'wp-api-fetch'], $s->deps)) : null, isset(wp_styles()->registered['almanzora-publicidad'])]);`);
+  assert.deepEqual(JSON.parse(salida), [true, true, ['wp-element', 'wp-api-fetch'], true]);
+});

@@ -14,7 +14,9 @@
     "test:wordpress": "node --test scripts/probar-wordpress.mjs scripts/probar-wordpress-servicios.mjs",
     "test:cms": "node --test scripts/probar-cms.mjs",
     "astro": "astro",
-    "check": "astro check"
+    "check": "astro check",
+    "build:publicidad": "node scripts/compilar-publicidad.mjs",
+    "test:unidades": "node --test scripts/probar-publicidad-panel.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.0",
@@ -49,6 +51,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/sanitize-html": "^2.16.1",
+    "esbuild": "0.28.2",
     "typescript": "^6.0.3"
   }
 }
