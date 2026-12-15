@@ -20,7 +20,10 @@ interface CampanaWP {
   medios?: { tipo?: string; url?: string; poster?: string }[];
   html?: string;
   rotacionMs?: number;
+  vueltaS?: number;
   activo?: boolean;
+  // Desde la pantalla nueva: una ficha por imagen, ya filtrada a las que se ven hoy.
+  piezas?: { id?: string; tipo?: string; url?: string; empresa?: string; destino?: string; apertura?: string }[];
 }
 
 const APERTURAS: readonly string[] = ['auto', 'misma', 'nueva'] satisfies DestinoEnlace[];
@@ -67,21 +70,45 @@ export async function videosWP(): Promise<Video[]> {
   });
 }
 
+const apertura = (valor?: string) => (APERTURAS.includes(valor ?? '') ? (valor as DestinoEnlace) : undefined);
+const tipoDe = (valor?: string): AdMedia['type'] => (valor === 'video' || valor === 'youtube' ? valor : 'image');
+
+// Cada ficha trae su enlace y su empresa; el hueco ya no tiene enlace propio.
+function huecoDePiezas(slot: AdSlot, anuncio: CampanaWP, piezas: NonNullable<CampanaWP['piezas']>): AdSlot {
+  const media = piezas.flatMap((pieza): AdMedia[] => {
+    const url = urlHttp(pieza?.url);
+    if (!url) return [];
+    return [{
+      type: tipoDe(pieza.tipo), url, id: pieza.id, href: urlHttp(pieza.destino), destino: apertura(pieza.apertura),
+      advertiser: pieza.empresa || undefined,
+    }];
+  });
+  return {
+    ...slot, media, advertiser: media[0]?.advertiser ?? (anuncio.anunciante || undefined), href: undefined,
+    html: anuncio.html || undefined,
+    rotationMs: typeof anuncio.rotacionMs === 'number' ? anuncio.rotacionMs : undefined,
+    marquesinaS: typeof anuncio.vueltaS === 'number' ? anuncio.vueltaS : undefined,
+    active: anuncio.activo !== false,
+    formato: slot.formato && (anuncio.formato === 'ancho' ? 'ancho' : 'pequeno'),
+  };
+}
+
 export async function anunciosWP(): Promise<AdSlot[]> {
   const { anuncios } = await portal();
   return ALL_SLOTS.map(slot => {
     const anuncio = anuncios?.[slot.id];
     if (!anuncio) return slot;
+    if (Array.isArray(anuncio.piezas)) return huecoDePiezas(slot, anuncio, anuncio.piezas);
     const media = (Array.isArray(anuncio.medios) ? anuncio.medios : []).flatMap((medio): AdMedia[] => {
       const url = urlHttp(medio?.url);
       if (!url) return [];
-      const type = medio.tipo === 'video' || medio.tipo === 'youtube' ? medio.tipo : 'image';
+      const type = tipoDe(medio.tipo);
       const poster = urlHttp(medio.poster);
       return [poster ? { type, url, poster } : { type, url }];
     });
     return {
       ...slot, media, advertiser: anuncio.anunciante, href: urlHttp(anuncio.destino),
-      destino: APERTURAS.includes(anuncio.apertura ?? '') ? (anuncio.apertura as DestinoEnlace) : undefined,
+      destino: apertura(anuncio.apertura),
       html: anuncio.html || undefined,
       rotationMs: typeof anuncio.rotacionMs === 'number' ? anuncio.rotacionMs : undefined,
       active: anuncio.activo !== false,

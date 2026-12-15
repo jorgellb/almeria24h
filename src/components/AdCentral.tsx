@@ -153,7 +153,7 @@ const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
   // Con una sola pieza no hay nada que desplazar.
   const animar = piezas.length > 1;
   const duracion = marquesinaSegundos(
-    slot.rotationMs ? Math.round(slot.rotationMs / 1000) : undefined
+    slot.marquesinaS ?? (slot.rotationMs ? Math.round(slot.rotationMs / 1000) : undefined)
   );
 
   return (

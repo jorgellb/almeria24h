@@ -72,23 +72,44 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
 
   if (pieces.length === 0) return null;
 
+  /*
+    UN ENLACE POR IMAGEN. Desde la pantalla nueva del gestor cada imagen trae su
+    propio enlace y su empresa: en un mismo hueco pueden ir empresas distintas,
+    y cada clic tiene que llevar a la suya. Los huecos de antes (sin `id` en las
+    piezas) siguen con un solo enlace para todo el hueco, como siempre.
+  */
+  const porPieza = pieces.some((piece) => piece.id);
+
   const body = (
     <div className="relative w-full h-full overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-900">
-      {pieces.map((piece, i) => (
-        <div
-          key={`${piece.url}-${i}`}
-          className={`absolute inset-0 transition-opacity duration-700 ${
-            i === index ? 'opacity-100' : 'opacity-0'
-          }`}
-          /* Las piezas ocultas no deben ser alcanzables con el tabulador. */
-          aria-hidden={i !== index}
-        >
-          <Piece piece={piece} advertiser={slot.advertiser} isActive={i === index} />
-        </div>
-      ))}
+      {pieces.map((piece, i) => {
+        const visible = i === index;
+        const advertiser = piece.advertiser ?? slot.advertiser;
+        const contenido = <Piece piece={piece} advertiser={advertiser} isActive={visible} />;
+        return (
+          <div
+            key={`${piece.id ?? piece.url}-${i}`}
+            data-ad-pieza={piece.id}
+            className={`absolute inset-0 transition-opacity duration-700 ${
+              visible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+            /* Las piezas ocultas no se alcanzan con el tabulador ni con el ratón. */
+            aria-hidden={!visible}
+            inert={!visible}
+          >
+            {porPieza ? (
+              <Enlace href={piece.href ?? slot.href} destino={piece.destino ?? slot.destino} advertiser={advertiser}>
+                {contenido}
+              </Enlace>
+            ) : (
+              contenido
+            )}
+          </div>
+        );
+      })}
 
       {pieces.length > 1 && (
-        <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
+        <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5 pointer-events-none">
           {pieces.map((_, i) => (
             <span
               key={i}
@@ -102,24 +123,38 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
     </div>
   );
 
-  if (!slot.href) return body;
+  if (porPieza) return body;
+  return (
+    <Enlace href={slot.href} destino={slot.destino} advertiser={slot.advertiser}>
+      {body}
+    </Enlace>
+  );
+};
 
-  /*
-    DÓNDE SE ABRE, y por qué no es siempre en pestaña nueva.
-
-    Un banner que lleva fuera del periódico sí debe abrirse aparte: el lector
-    estaba leyendo algo y no hay que sacarlo de ahí. Pero varios banners llevan a
-    páginas de la propia casa —el aniversario de Maraú, sin ir más lejos—, y para
-    eso una pestaña nueva sobra: deja dos pestañas del mismo sitio abiertas y
-    rompe el botón de volver.
-
-    Por defecto lo decide la dirección. El panel puede forzarlo si hace falta.
-  */
-  const aqui = seAbreAqui(slot.destino, slot.href, DOMINIO);
-
+/**
+ * El enlace de un anuncio, o nada si no tiene.
+ *
+ * DÓNDE SE ABRE, y por qué no es siempre en pestaña nueva.
+ *
+ * Un banner que lleva fuera del periódico sí debe abrirse aparte: el lector
+ * estaba leyendo algo y no hay que sacarlo de ahí. Pero varios banners llevan a
+ * páginas de la propia casa —el aniversario de Maraú, sin ir más lejos—, y para
+ * eso una pestaña nueva sobra: deja dos pestañas del mismo sitio abiertas y
+ * rompe el botón de volver.
+ *
+ * Por defecto lo decide la dirección. El panel puede forzarlo si hace falta.
+ */
+const Enlace: React.FC<{
+  href?: string;
+  destino?: AdSlot['destino'];
+  advertiser?: string;
+  children: React.ReactNode;
+}> = ({ href, destino, advertiser, children }) => {
+  if (!href) return <>{children}</>;
+  const aqui = seAbreAqui(destino, href, DOMINIO);
   return (
     <a
-      href={slot.href}
+      href={href}
       target={aqui ? undefined : '_blank'}
       /*
         `sponsored` marca el enlace como publicidad, que es lo correcto de cara a
@@ -129,9 +164,9 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
       */
       rel={aqui ? 'sponsored' : 'noopener noreferrer sponsored'}
       className="block w-full h-full"
-      aria-label={slot.advertiser ? `Publicidad: ${slot.advertiser}` : 'Publicidad'}
+      aria-label={advertiser ? `Publicidad: ${advertiser}` : 'Publicidad'}
     >
-      {body}
+      {children}
     </a>
   );
 };

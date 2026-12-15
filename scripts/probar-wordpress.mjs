@@ -70,6 +70,11 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
                    medios: [{ tipo: 'image', url: 'https://example.org/cartel.jpg' }, { tipo: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ' }] },
         'der-1': { anunciante: 'Red', destino: '', apertura: 'auto', formato: null, medios: [], html: '<ins class="red"></ins>', rotacionMs: 6000, activo: true },
         'centro-2': { anunciante: 'Apagada', destino: '', apertura: 'auto', formato: 'ancho', medios: [{ tipo: 'image', url: 'https://example.org/b.jpg' }], html: '', rotacionMs: 6000, activo: false },
+        // La forma nueva: una ficha por imagen, con su empresa y su enlace, y los campos viejos al lado.
+        'centro-5': { anunciante: 'Uno', destino: 'https://uno.example/', apertura: 'auto', formato: 'pequeno', html: '', rotacionMs: 30000, vueltaS: 30, activo: true,
+                      medios: [{ tipo: 'image', url: 'https://example.org/uno.jpg' }, { tipo: 'image', url: 'https://example.org/dos.jpg' }],
+                      piezas: [{ id: 'paaaaaa', tipo: 'image', url: 'https://example.org/uno.jpg', empresa: 'Uno', destino: 'https://uno.example/', apertura: 'auto' },
+                               { id: 'pbbbbbb', tipo: 'image', url: 'https://example.org/dos.jpg', empresa: 'Dos', destino: '', apertura: 'auto' }] },
       },
     });
     if (pathname === '/wp-json/almanzora/v1/vista-previa/11') {
@@ -222,6 +227,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal(por['der-1'].html, '<ins class="red"></ins>');
   assert.equal(por['centro-2'].active, false);
   assert.equal(por['centro-2'].formato, 'ancho');
+  const c5 = por['centro-5'];
+  assert.equal(c5.href, undefined);
+  assert.deepEqual(c5.media.map(m => [m.id, m.href, m.advertiser]), [['paaaaaa', 'https://uno.example/', 'Uno'], ['pbbbbbb', undefined, 'Dos']]);
+  assert.equal(c5.marquesinaS, 30);
+  assert.equal(c5.advertiser, 'Uno');
+  assert.equal(por['izq-1'].href, 'https://cliente.example/'); // la forma vieja sigue igual
   assert.match(await html('/rss.xml'), /\/ensayo\//);
   const mapa = await html('/sitemap.xml');
   assert.match(mapa, /\/ensayo\//);

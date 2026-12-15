@@ -73,6 +73,15 @@ export interface AdMedia {
   url: string;
   /** Sólo para vídeo: imagen de portada mientras carga. */
   poster?: string;
+  /**
+   * Lo que trae cada imagen desde que el gestor guarda una ficha por imagen:
+   * su identificador (para contar sus vistas y clics), su enlace, dónde se abre
+   * y la empresa. Sin ellos, manda lo del hueco, como antes.
+   */
+  id?: string;
+  href?: string;
+  destino?: DestinoEnlace;
+  advertiser?: string;
 }
 
 /**
@@ -174,6 +183,8 @@ export interface AdSlot {
    * o si es una de las pequeñas que van pasando.
    */
   formato?: FormatoCentral;
+  /** Segundos por vuelta del carrusel de los huecos pequeños del centro. */
+  marquesinaS?: number;
 }
 
 function buildRail(side: 'izq' | 'der'): AdSlot[] {
