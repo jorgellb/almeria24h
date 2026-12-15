@@ -375,7 +375,8 @@ test('estadísticas: medianoche de Madrid y sal diaria', { skip: !SSH }, () => {
 test('informe y CSV de estadísticas', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas, csv_publicidad, fecha_local};
     global $wpdb; $wpdb->query('START TRANSACTION');
-    $ahora = time(); $hoy = fecha_local($ahora); $h = str_repeat('b', 64);
+    // Un día sin tráfico real: el frente de pruebas ya suma impresiones de verdad al día de hoy.
+    $ahora = gmmktime(10, 0, 0, 6, 15, 2030); $hoy = fecha_local($ahora); $h = str_repeat('b', 64);
     update_option('aa_astro_anuncios', ['der-2' => ['anunciante' => 'Anunciante "uno"; S.L.']]);
     guardar_lote([
       ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/una/', 'huella' => $h, 'titulo' => 'Una', 'referenteTipo' => 'Redes', 'referente' => 'facebook.com'],
@@ -695,6 +696,9 @@ test('páginas: convertir guarda bloques, aparta a Elementor y no se repite', { 
     global $wpdb; $wpdb->query('START TRANSACTION');
     // Nada sale a la red: si algo lo intenta (el aviso de Rank Math a IndexNow), queda apuntado.
     $salidas = []; add_filter('pre_http_request', function ($pre, $args, $url) use (&$salidas) { $salidas[] = $url; return new WP_Error('prueba', 'sin red'); }, 10, 3);
+    // Desde la tarea 10 la página ya está convertida: aquí vuelve a como la dejó Elementor (sin la marca ni los bloques).
+    update_post_meta(23127, '_elementor_edit_mode', 'builder'); delete_post_meta(23127, '_almanzora_convertida');
+    $wpdb->update($wpdb->posts, ['post_content' => ''], ['ID' => 23127]); clean_post_cache(23127);
     $primera = convertir_pagina(23127, true); $segunda = convertir_pagina(23127, true);
     $contenido = get_post_field('post_content', 23127); $modo = get_post_meta(23127, '_elementor_edit_mode', true);
     $datos = get_post_meta(23127, '_elementor_data', true) !== '';
@@ -711,7 +715,8 @@ test('páginas: el listado público solo trae páginas de bloques', async () => 
   assert.equal(r.status, 200);
   const slugs = JSON.parse(r.cuerpo).map((p) => p.slug);
   assert.ok(slugs.includes('aviso-legal'), 'falta aviso-legal');
-  assert.ok(!slugs.includes('feria-de-vera-2026'), 'sale una página que sigue en Elementor');
+  // marau-9-aniversario no se puede convertir: se queda siempre en Elementor.
+  assert.ok(!slugs.includes('marau-9-aniversario'), 'sale una página que sigue en Elementor');
   assert.ok(!slugs.includes('themencode-pdf-viewer'), 'sale una página clásica');
 });
 
