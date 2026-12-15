@@ -191,3 +191,15 @@ test('un hueco libre no se guarda sin imágenes ni código', () => {
   assert.equal(puedeGuardar(campana([pieza('pa00001', 'Uno')]), true), true);
   assert.equal(puedeGuardar(campana([], { html: '<ins></ins>' }), true), true);
 });
+
+test('la pantalla compilada usa el React de WordPress (wp.element), no el del proyecto', async () => {
+  // WordPress trae su propio React (18 en cms); si el script lleva dentro la forma de crear
+  // elementos del React del proyecto (19), WordPress no los entiende y la pantalla se queda
+  // en «Cargando la publicidad…».
+  const { execFileSync } = await import('node:child_process');
+  const { readFileSync } = await import('node:fs');
+  execFileSync(process.execPath, [new URL('./compilar-publicidad.mjs', import.meta.url).pathname], { stdio: 'pipe' });
+  const js = readFileSync(new URL('../wordpress/almanzora-astro/build/publicidad.js', import.meta.url), 'utf8');
+  assert.ok(js.includes('wp.element.createElement'), 'los elementos se crean con wp.element.createElement');
+  assert.ok(!js.includes('react.transitional.element') && !js.includes('react.element'), 'no lleva dentro ningún React propio');
+});
