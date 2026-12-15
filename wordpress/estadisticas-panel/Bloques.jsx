@@ -68,6 +68,9 @@ const ORDEN_DISPOSITIVOS = ['Móvil', 'Escritorio', 'Tablet'];
 
 export function ConQueLeen({ dispositivos, navegadores, sistemas, idiomas }) {
   const valor = (etiqueta) => dispositivos.filas.find((f) => f.etiqueta === etiqueta)?.valor ?? 0;
+  if (![dispositivos, navegadores, sistemas, idiomas].some((r) => r.total || r.sinDato)) {
+    return <Bloque titulo="Con qué leen" ancho><Vacio /></Bloque>;
+  }
   return (
     <Bloque titulo="Con qué leen" ancho>
       {dispositivos.total ? (
@@ -127,10 +130,16 @@ function TablaPublicidad({ filas, conHueco }) {
 export function Publicidad({ anunciantes, huecos, desde, csv }) {
   return (
     <Bloque titulo="Publicidad" ancho>
-      <h3 className="aa-est-subtitulo">Por anunciante</h3>
-      <TablaPublicidad filas={anunciantes} />
-      <h3 className="aa-est-subtitulo">Por hueco</h3>
-      <TablaPublicidad filas={huecos} conHueco />
+      {anunciantes.length || huecos.length ? (
+        <>
+          <h3 className="aa-est-subtitulo">Por anunciante</h3>
+          <TablaPublicidad filas={anunciantes} />
+          <h3 className="aa-est-subtitulo">Por hueco</h3>
+          <TablaPublicidad filas={huecos} conHueco />
+        </>
+      ) : (
+        <Vacio />
+      )}
       <form className="aa-est-csv" method="post" action={csv.url}>
         <input type="hidden" name="action" value="almanzora_csv_publicidad" />
         <input type="hidden" name="_wpnonce" value={csv.nonce} />

@@ -267,3 +267,23 @@ test('un reparto dice cuántas no tienen dato', () => {
   const html = pintar({ estado: 'listo', informe: informeEjemplo(), dias: 30, csv });
   assert.ok(html.includes('894 sin dato'));
 });
+
+/* ---------- Compilación ---------- */
+
+test('la compilación no pide nada fuera de cms', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { readFileSync, readdirSync, existsSync } = await import('node:fs');
+  execFileSync(process.execPath, [new URL('./compilar-estadisticas.mjs', import.meta.url).pathname], { stdio: 'pipe' });
+  const build = new URL('../wordpress/almanzora-astro/build/', import.meta.url);
+  const js = readFileSync(new URL('estadisticas.js', build), 'utf8');
+  const css = readFileSync(new URL('estadisticas.css', build), 'utf8');
+  assert.ok(!/https?:\/\//.test(js), 'el JS no pide nada fuera');
+  assert.ok(!/https?:\/\//.test(css), 'el CSS no pide nada fuera');
+  const fuentes = new URL('../wordpress/almanzora-astro/fuentes/', import.meta.url);
+  const ficheros = readdirSync(fuentes).filter((f) => f.endsWith('.woff2'));
+  assert.ok(ficheros.length >= 4, 'Playfair, Inter e IBM Plex Mono');
+  for (const f of ficheros) assert.ok(css.includes(`url(../fuentes/${f})`) || css.includes(`url("../fuentes/${f}")`), f);
+  for (const [, f] of css.matchAll(/url\("?\.\.\/fuentes\/([^")]+)"?\)/g)) assert.ok(existsSync(new URL(f, fuentes)), f);
+  assert.ok(readdirSync(fuentes).some((f) => f.startsWith('OFL')), 'la licencia va con las fuentes');
+  assert.match(css, /\.aa-est\b/);
+});
