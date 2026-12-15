@@ -30,3 +30,84 @@ export function disposicion(huecos) {
   const de = (grupo) => huecos.filter((hueco) => hueco.grupo === grupo).sort((a, b) => numeroDe(a.id) - numeroDe(b.id));
   return { izq: de('izq'), centro: de('centro'), der: de('der') };
 }
+
+const esHttp = (valor) => {
+  try {
+    const url = new URL(valor);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname !== '';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Los avisos que bloquean el guardado de una ficha: las mismas reglas, el mismo
+ * orden y los mismos mensajes que validar_hueco() en el gestor.
+ */
+export function validarPieza(pieza) {
+  const avisos = [];
+  const youtube = pieza.tipo === 'youtube';
+  if (!(pieza.empresa ?? '').trim()) avisos.push({ campo: 'empresa', mensaje: 'Falta el nombre de la empresa.' });
+  if (!esHttp((pieza.url ?? '').trim())) avisos.push({ campo: 'url', mensaje: 'La dirección de la imagen no es válida.' });
+  if (!youtube && !pieza.sinEnlace) {
+    const destino = (pieza.destino ?? '').trim();
+    if (!destino) {
+      avisos.push({ campo: 'destino', mensaje: 'Falta el enlace. Pon la dirección de la empresa o marca «Sin enlace».' });
+    } else if (!esHttp(destino)) {
+      avisos.push({ campo: 'destino', mensaje: 'El enlace tiene que empezar por https:// o http://.' });
+    }
+  }
+  if (pieza.inicio && pieza.fin && pieza.fin < pieza.inicio) {
+    avisos.push({ campo: 'fechas', mensaje: 'La fecha final es anterior a la inicial.' });
+  }
+  return avisos;
+}
+
+/** El tamaño del hueco en la web: lateral 300×600, central ancho 970×330, central pequeño 300×250. */
+export function medidasHueco(grupo, formato) {
+  if (grupo !== 'centro') return { ancho: 300, alto: 600 };
+  return formato === 'ancho' ? { ancho: 970, alto: 330 } : { ancho: 300, alto: 250 };
+}
+
+/** Si la imagen tiene la forma del hueco (un 15 % de margen); si no, se verá con bandas. */
+export function proporcionEncaja(ancho, alto, grupo, formato) {
+  const hueco = medidasHueco(grupo, formato);
+  return Math.abs(ancho / alto / (hueco.ancho / hueco.alto) - 1) <= 0.15;
+}
+
+/** Días de $hoy a $fecha (Y-m-d), o null sin fecha. */
+export function diasHasta(fecha, hoy) {
+  if (!fecha) return null;
+  return Math.round((Date.parse(`${fecha}T00:00:00Z`) - Date.parse(`${hoy}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Una copia de la lista con el elemento $desde movido a $hasta. */
+export function moverPieza(lista, desde, hasta) {
+  const copia = [...lista];
+  const [pieza] = copia.splice(desde, 1);
+  copia.splice(hasta, 0, pieza);
+  return copia;
+}
+
+/** Como tipo_de_medio() del gestor: YouTube, vídeo por la extensión o imagen. */
+export function tipoDeMedio(url) {
+  let direccion;
+  try {
+    direccion = new URL(url);
+  } catch {
+    return 'image';
+  }
+  if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(direccion.hostname)) return 'youtube';
+  return /\.(mp4|webm|mov)$/i.test(direccion.pathname) ? 'video' : 'image';
+}
+
+/** Una ficha nueva, con un id que no cambia aunque se reordene. */
+export function piezaNueva({ tipo, url }) {
+  const bytes = crypto.getRandomValues(new Uint8Array(5));
+  const id = 'p' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return { id, tipo, url, empresa: '', destino: '', sinEnlace: false, apertura: 'auto', inicio: '', fin: '', activa: true };
+}
+
+export function hayCambios(a, b) {
+  return JSON.stringify(a) !== JSON.stringify(b);
+}

@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { TEXTOS_ESTADO, disposicion, resumenEmpresas } from '../wordpress/publicidad-panel/logica.js';
+import {
+  TEXTOS_ESTADO, diasHasta, disposicion, hayCambios, moverPieza, piezaNueva, proporcionEncaja, resumenEmpresas, tipoDeMedio, validarPieza,
+} from '../wordpress/publicidad-panel/logica.js';
 
 const raiz = new URL('../wordpress/publicidad-panel/', import.meta.url);
 
@@ -85,4 +87,59 @@ test('el mapa enseña los 22 huecos, sus empresas y la leyenda', async () => {
   assert.ok(html.includes('Centro 5'));
   assert.ok(html.includes('3 empresas'));
   for (const texto of Object.values(TEXTOS_ESTADO)) assert.ok(html.includes(texto), `falta «${texto}» en la leyenda`);
+});
+
+test('los avisos de una ficha son los del gestor', () => {
+  assert.deepEqual(validarPieza(pieza('pa00001', '', { destino: 'javascript:x' })).map((a) => a.campo), ['empresa', 'destino']);
+  assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { destino: '' })).map((a) => a.mensaje),
+    ['Falta el enlace. Pon la dirección de la empresa o marca «Sin enlace».']);
+  assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { tipo: 'youtube', url: 'https://youtu.be/x', destino: '' })), []);
+  assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { destino: '', sinEnlace: true })), []);
+  assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { inicio: '2026-12-20', fin: '2026-12-10' })).map((a) => a.campo), ['fechas']);
+});
+
+test('el tamaño de la imagen se compara con el del hueco', () => {
+  assert.equal(proporcionEncaja(300, 250, 'centro', 'pequeno'), true);
+  assert.equal(proporcionEncaja(728, 90, 'centro', 'pequeno'), false);
+  assert.equal(proporcionEncaja(1160, 400, 'centro', 'ancho'), true);
+  assert.equal(proporcionEncaja(300, 600, 'izq', null), true);
+});
+
+test('fechas, orden, tipo, piezas nuevas y cambios', () => {
+  assert.equal(diasHasta('2026-12-20', '2026-12-15'), 5);
+  assert.equal(diasHasta('', '2026-12-15'), null);
+  const lista = ['a', 'b', 'c'];
+  assert.deepEqual(moverPieza(lista, 2, 0), ['c', 'a', 'b']);
+  assert.deepEqual(lista, ['a', 'b', 'c']);
+  assert.equal(tipoDeMedio('https://youtu.be/x'), 'youtube');
+  assert.equal(tipoDeMedio('https://e.es/v.mp4'), 'video');
+  assert.equal(tipoDeMedio('https://e.es/a.jpg'), 'image');
+  const nueva = piezaNueva({ tipo: 'image', url: 'https://e.es/a.jpg' });
+  assert.match(nueva.id, /^p[a-f0-9]{10}$/);
+  assert.deepEqual({ ...nueva, id: '' }, { id: '', tipo: 'image', url: 'https://e.es/a.jpg', empresa: '', destino: '', sinEnlace: false,
+    apertura: 'auto', inicio: '', fin: '', activa: true });
+  assert.equal(hayCambios({ a: 1 }, { a: 1 }), false);
+  assert.equal(hayCambios({ a: 1 }, { a: 2 }), true);
+});
+
+test('el editor enseña una ficha por imagen, con sus avisos y sus cifras', async () => {
+  const App = await componente('App.jsx', 'App');
+  const datos = datosDePrueba({
+    'centro-5': {
+      estado: 'marcha',
+      campana: campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos', { destino: '' }), pieza('pa00003', 'Tres')], { formato: 'pequeno' }),
+      cifras: { pa00001: { mes: { impresiones: 12, clics: 3 }, total: { impresiones: 40, clics: 5 } } },
+    },
+  });
+  const html = renderToStaticMarkup(React.createElement(App, {
+    datosIniciales: datos, elegidoInicial: 'centro-5', medidasIniciales: { pa00002: { ancho: 728, alto: 90 } },
+  }));
+  assert.ok(html.includes('Falta el enlace. Pon la dirección de la empresa o marca «Sin enlace».'));
+  assert.ok(html.includes('La imagen mide 728×90 y el hueco es 300×250: se verá con bandas.'));
+  assert.equal(html.match(/>Empresa</g)?.length, 3);
+  assert.ok(html.includes('Este mes: 12 vistas · 3 clics'));
+  assert.ok(html.includes('Desde que se puso: 40 vistas · 5 clics'));
+  assert.ok(html.includes('Segundos por vuelta del carrusel'));
+  assert.ok(html.includes('>Guardar<'));
+  assert.ok(html.includes('Añadir imágenes'));
 });

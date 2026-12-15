@@ -1,0 +1,222 @@
+import { AnadirPiezas } from './AnadirPiezas.jsx';
+import { FichaPieza } from './FichaPieza.jsx';
+import { hayCambios, moverPieza, validarPieza } from './logica.js';
+
+const MAXIMO = 20;
+
+function campanaInicial(hueco) {
+  return (
+    hueco.campana ?? {
+      anunciante: '', formato: hueco.grupo === 'centro' ? hueco.formato : null, activo: true, html: '', rotacionMs: 6000, vueltaS: 40, piezas: [],
+    }
+  );
+}
+
+/** Mide las imágenes y vídeos que aún no tienen medidas. */
+function medir(piezas, medidas, setMedidas) {
+  for (const pieza of piezas) {
+    if (medidas[pieza.id] || pieza.tipo === 'youtube') continue;
+    const guardar = (ancho, alto) => ancho && alto && setMedidas((m) => ({ ...m, [pieza.id]: { ancho, alto } }));
+    if (pieza.tipo === 'video') {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.onloadedmetadata = () => guardar(video.videoWidth, video.videoHeight);
+      video.src = pieza.url;
+    } else {
+      const imagen = new Image();
+      imagen.onload = () => guardar(imagen.naturalWidth, imagen.naturalHeight);
+      imagen.src = pieza.url;
+    }
+  }
+}
+
+/**
+ * El editor de un hueco: sus ajustes, una ficha por imagen, añadir imágenes y
+ * el código de red. Guarda el hueco entero; si otra persona lo guardó mientras
+ * estaba abierto, el gestor lo rechaza y aquí se ofrece recargarlo.
+ */
+export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiarSucio, alGuardar, alRecargar }) {
+  const { useEffect, useRef, useState } = wp.element;
+  const original = useRef(campanaInicial(hueco)).current;
+  const [borrador, setBorrador] = useState(original);
+  const [medidas, setMedidas] = useState(medidasIniciales ?? {});
+  const [errores, setErrores] = useState({});
+  const [aviso, setAviso] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const desde = useRef(null);
+  const sucio = hayCambios(borrador, original);
+
+  useEffect(() => {
+    alCambiarSucio?.(sucio);
+  }, [sucio]);
+  useEffect(() => medir(borrador.piezas, medidas, setMedidas), [borrador.piezas]);
+
+  const formato = hueco.grupo === 'centro' ? (borrador.formato ?? hueco.formato) : null;
+  const carrusel = formato === 'pequeno';
+  const poner = (cambios) => setBorrador((b) => ({ ...b, ...cambios }));
+  const ponerPiezas = (cambiar) => setBorrador((b) => ({ ...b, piezas: cambiar(b.piezas) }));
+
+  function anadir(nuevas, medidasNuevas) {
+    const caben = nuevas.slice(0, MAXIMO - borrador.piezas.length);
+    if (caben.length < nuevas.length) setAviso({ tipo: 'error', texto: 'Como mucho 20 imágenes por hueco: no se han añadido todas.' });
+    setMedidas((m) => ({ ...m, ...medidasNuevas }));
+    ponerPiezas((piezas) => [...piezas, ...caben]);
+  }
+
+  const arrastre = {
+    empezar(evento, indice) {
+      desde.current = indice;
+      evento.dataTransfer.effectAllowed = 'move';
+      evento.dataTransfer.setData('text/plain', String(indice));
+    },
+    terminar() {
+      desde.current = null;
+    },
+    encima(evento) {
+      if (desde.current !== null) evento.preventDefault();
+    },
+    soltar(evento, indice) {
+      if (desde.current === null) return;
+      evento.preventDefault();
+      const origen = desde.current;
+      desde.current = null;
+      if (origen !== indice) ponerPiezas((piezas) => moverPieza(piezas, origen, indice));
+    },
+  };
+
+  function descartar() {
+    setBorrador(original);
+    setErrores({});
+    setAviso(null);
+  }
+
+  async function guardar() {
+    if (borrador.piezas.some((pieza) => validarPieza(pieza).length)) {
+      setAviso({ tipo: 'error', texto: 'Revisa los avisos de las imágenes antes de guardar.' });
+      return;
+    }
+    setGuardando(true);
+    setAviso(null);
+    const vacia = !borrador.piezas.length && !(borrador.html ?? '').trim();
+    try {
+      const nuevo = await wp.apiFetch({
+        path: `/almanzora/v1/publicidad/${hueco.id}`,
+        method: 'PUT',
+        data: { campana: vacia ? null : borrador, modificado: hueco.campana?.modificado ?? 0 },
+      });
+      alGuardar(nuevo, 'Guardado. La web lo enseñará en un minuto como mucho.');
+    } catch (fallo) {
+      if (fallo?.code === 'almanzora_publicidad_conflicto') {
+        setAviso({ tipo: 'conflicto', texto: fallo.message });
+      } else if (fallo?.code === 'almanzora_publicidad_invalida') {
+        const porPieza = {};
+        for (const error of fallo.data?.errores ?? []) (porPieza[error.pieza ?? ''] ??= []).push(error);
+        setErrores(porPieza);
+        setAviso({ tipo: 'error', texto: [fallo.message, ...(porPieza[''] ?? []).map((e) => e.mensaje)].join(' ') });
+      } else {
+        setAviso({ tipo: 'error', texto: fallo?.message || 'No se pudo guardar. Prueba otra vez.' });
+      }
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const clase = { exito: 'notice-success', conflicto: 'notice-warning', error: 'notice-error' };
+  return (
+    <section className="aa-editor" aria-label={`Editor del hueco ${hueco.nombre}`}>
+      <h2>Editor del hueco · {hueco.nombre}</h2>
+      {aviso && (
+        <div className={`notice inline ${clase[aviso.tipo]}`}>
+          <p>{aviso.texto}</p>
+          {aviso.tipo === 'conflicto' && (
+            <p>
+              <button type="button" className="button" onClick={alRecargar}>Recargar este hueco</button>
+            </p>
+          )}
+        </div>
+      )}
+      <div className="aa-ajustes">
+        {hueco.grupo === 'centro' && (
+          <label>
+            <span>Formato</span>
+            <select value={formato} onChange={(e) => poner({ formato: e.target.value })}>
+              <option value="ancho">Ancho 970 × 330 (las imágenes pasan con fundido)</option>
+              <option value="pequeno">Pequeño 300 × 250 (las imágenes pasan en carrusel)</option>
+            </select>
+          </label>
+        )}
+        {carrusel ? (
+          <label>
+            <span>Segundos por vuelta del carrusel</span>
+            <input type="number" min="10" max="120" step="1" value={borrador.vueltaS} onChange={(e) => poner({ vueltaS: Number(e.target.value) })} />
+          </label>
+        ) : (
+          <label>
+            <span>Segundos entre imágenes</span>
+            <input
+              type="number" min="2" max="30" step="1" value={borrador.rotacionMs / 1000}
+              onChange={(e) => poner({ rotacionMs: Math.round(Number(e.target.value) * 1000) })}
+            />
+          </label>
+        )}
+        <label className="aa-casilla">
+          <input type="checkbox" checked={borrador.activo} onChange={(e) => poner({ activo: e.target.checked })} /> Hueco activo
+        </label>
+      </div>
+      {borrador.piezas.length === 0 && <p>Este hueco no tiene imágenes.</p>}
+      <ol className="aa-fichas">
+        {borrador.piezas.map((pieza, indice) => (
+          <FichaPieza
+            key={pieza.id}
+            pieza={pieza}
+            indice={indice}
+            total={borrador.piezas.length}
+            hoy={hoy}
+            medida={medidas[pieza.id]}
+            cifras={hueco.cifras?.[pieza.id]}
+            grupo={hueco.grupo}
+            formato={formato}
+            erroresServidor={errores[pieza.id] ?? []}
+            cambiar={(campo, valor) => ponerPiezas((piezas) => piezas.map((p, i) => (i === indice ? { ...p, [campo]: valor } : p)))}
+            mover={(de, a) => ponerPiezas((piezas) => moverPieza(piezas, de, a))}
+            quitar={() => ponerPiezas((piezas) => piezas.filter((_, i) => i !== indice))}
+            arrastre={arrastre}
+          />
+        ))}
+      </ol>
+      {borrador.piezas.length < MAXIMO ? (
+        <AnadirPiezas alAnadir={anadir} alAviso={(texto) => setAviso({ tipo: 'error', texto })} />
+      ) : (
+        <p>Este hueco ya tiene 20 imágenes, el máximo.</p>
+      )}
+      {(puedeHtml || borrador.html) && (
+        <details className="aa-red">
+          <summary>Código de red{borrador.html ? ' (hay código puesto)' : ''}</summary>
+          {puedeHtml ? (
+            <>
+              <label>
+                <span>Código de la red de anuncios</span>
+                <textarea rows="4" className="large-text code" value={borrador.html} onChange={(e) => poner({ html: e.target.value })} />
+              </label>
+              <label>
+                <span>Nombre para las estadísticas</span>
+                <input type="text" value={borrador.anunciante} onChange={(e) => poner({ anunciante: e.target.value })} />
+              </label>
+            </>
+          ) : (
+            <p>Este hueco tiene código de una red. Solo lo puede cambiar quien tenga permiso para publicar HTML sin filtrar.</p>
+          )}
+        </details>
+      )}
+      <div className="aa-barra">
+        <span>{sucio ? 'Hay cambios sin guardar.' : 'Sin cambios.'}</span>
+        <span>
+          <button type="button" className="button" disabled={!sucio || guardando} onClick={descartar}>Descartar cambios</button>{' '}
+          <button type="button" className="button button-primary" disabled={!sucio || guardando} onClick={guardar}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </button>
+        </span>
+      </div>
+    </section>
+  );
+}
