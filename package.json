@@ -16,7 +16,7 @@
     "astro": "astro",
     "check": "astro check",
     "build:publicidad": "node scripts/compilar-publicidad.mjs",
-    "test:unidades": "node --test scripts/probar-publicidad-panel.mjs scripts/probar-anuncios-web.mjs scripts/probar-anuncios-vistos.mjs"
+    "test:unidades": "node --test scripts/probar-publicidad-panel.mjs scripts/probar-anuncios-web.mjs scripts/probar-anuncios-vistos.mjs scripts/probar-audios.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.0",

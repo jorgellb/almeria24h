@@ -1,8 +1,9 @@
 import { decodeHTML } from 'entities';
 import { CATEGORIAS, PRIORIDAD_CATEGORIAS, WORDPRESS_A_SLUG, normalizarNombre } from '../../data/categorias';
 import { sanitizeBody, toPlainText } from '../cms/sanitize';
+import { audiosConPermiso } from '../audiosConPermiso';
 import type { Categoria, Entrada, Relacionada } from '../cms/types';
-import { coleccion, esPublico, fechaUTC, leerWP, urlHttp } from './cliente';
+import { coleccion, esPublico, fechaUTC, leerWP, urlHttp, wordpress } from './cliente';
 
 interface Termino {
   id: number;
@@ -102,9 +103,10 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     entradilla: datos?.entradilla
       || textoWP(p.excerpt.rendered).replace(/\s*(?:\[…\]|…\s*Leer más)\s*$/i, '') || null,
     // Se admiten los bloques de Gutenberg, audios y vídeos con el filtro del diario.
-    cuerpoHtml: cuerpo ? sanitizeBody(cuerpo.replace(
+    // Los audios de cms se piden con permiso: sin él, el reproductor no los oye (ver audiosConPermiso).
+    cuerpoHtml: cuerpo ? audiosConPermiso(sanitizeBody(cuerpo.replace(
       /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
-    )) : '',
+    )), wordpress ? [new URL(wordpress).origin] : []) : '',
     imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
     imagenAlt: textoWP(imagen?.alt_text) || null,
     imagenPie: textoWP(imagen?.caption?.rendered) || null,

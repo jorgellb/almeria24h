@@ -85,6 +85,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 - `GET` y `POST almanzora/v1/asistente`, la caché del asistente de los lectores, también con la clave. La llave lleva una huella del texto: si la redacción corrige una noticia, su explicación y sus traducciones se rehacen. Lo que lleva un año sin escribirse se borra;
 - `POST almanzora/v1/medios/<id>/alt` y `…/transcripcion`, los botones de la biblioteca de medios, para quien puede editar ese medio. El texto alternativo lo escribe Astro (`POST /api/gestor/alt`, con la clave y una copia de la foto a 768 px); la transcripción va a Groq (Whisper) con `ALMANZORA_TRANSCRIPCION_CLAVE`, que se pone a mano en Coolify. Sin esa clave el botón dice «Falta la clave de transcripción»;
 - el cierre de `/wp/v2/users` a quien no tiene sesión.
+- el permiso para que la web pida los audios (`Access-Control-Allow-Origin: *`) en las descargas del podcast. Los ficheros de audio lo llevan desde el Apache (`zz-almanzora-audios.conf` en `wordpress/cms/compose.yaml`). Sin él, el reproductor de la web no oye los audios de cms y no suena nada.
 
 **El menú «Almanzora» del escritorio** tiene cinco pantallas:
 

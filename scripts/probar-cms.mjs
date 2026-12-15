@@ -1065,3 +1065,23 @@ test('publicidad: un guardado espera a que acabe otro, para no pisarse', { skip:
   assert.equal(estado, 200);
   assert.ok(espera >= 2, `el guardado no esperó (${espera.toFixed(2)} s)`);
 });
+
+test('los audios se pueden oír y medir desde la web, que está en otro dominio', async () => {
+  // El reproductor de la web pasa el sonido por un analizador para pintar las barras.
+  // Sin este permiso el navegador le da silencio y no se oye nada (15-dic).
+  const origen = { origin: FRENTE };
+  const [ep] = JSON.parse((await pedir('/wp-json/wp/v2/podcast?per_page=1&_fields=id,meta,download_link')).cuerpo);
+  const descarga = await pedir(new URL(ep.download_link).pathname, { cabeceras: origen });
+  assert.equal(descarga.status, 302);
+  assert.equal(descarga.headers['access-control-allow-origin'], '*', 'la descarga del episodio');
+  const mp3 = new URL(ep.meta.audio_file).pathname;
+  const entero = await pedir(mp3, { metodo: 'HEAD', cabeceras: origen });
+  assert.equal(entero.status, 200);
+  assert.equal(entero.headers['access-control-allow-origin'], '*', 'el MP3');
+  const trozo = await pedir(mp3, { cabeceras: { ...origen, range: 'bytes=0-1023' } });
+  assert.equal(trozo.status, 206);
+  assert.equal(trozo.headers['access-control-allow-origin'], '*', 'el MP3 por trozos, como lo pide el navegador');
+  // El permiso es solo para los audios: el resto de cms sigue cerrado a otras webs.
+  assert.equal((await pedir('/wp-login.php', { cabeceras: origen })).headers['access-control-allow-origin'], undefined);
+  assert.equal((await pedir('/wp-includes/images/blank.gif', { metodo: 'HEAD', cabeceras: origen })).headers['access-control-allow-origin'], undefined);
+});

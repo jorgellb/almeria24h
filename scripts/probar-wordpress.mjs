@@ -117,6 +117,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     res.writeHead(404).end();
   });
 
+  // Un audio subido a cms: se pide con permiso para que el reproductor pueda medirlo y se oiga.
+  noticia.content.rendered += `<audio controls src="${wp}/wp-content/uploads/2025/01/corte.mp3"></audio>`;
   process.env.WORDPRESS_URL = wp;
   process.env.WORDPRESS_PORTAL = '1';
   process.env.ALMANZORA_CLAVE = 'clave-de-prueba';
@@ -177,6 +179,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(articulo, /Firma de prueba/);
   assert.match(articulo, /https:\/\/example.org\/foto.jpg/);
   assert.match(articulo, /<audio[^>]+corte\.ogg/);
+  // Sin permiso, el reproductor no oye los audios de cms (otro dominio) y no suena nada (15-dic).
+  const audios = [...articulo.matchAll(/<audio\b[^>]*>/g)].map((m) => m[0]);
+  const conPermiso = (fragmento) => audios.find((a) => a.includes(fragmento))?.includes('crossorigin="anonymous"');
+  assert.equal(conPermiso(`${wp}/wp-content/uploads/2025/01/corte.mp3`), true, 'el audio de cms');
+  assert.equal(conPermiso('/podcast-download/8/'), true, 'el informativo del día');
+  assert.equal(conPermiso('https://example.org/corte.ogg'), false, 'un audio de otro sitio no se toca: sin su permiso no cargaría');
   assert.match(articulo, /rel="canonical" href="https?:\/\/[^/]+\/ensayo\/"/);
   const completaHtml = await html('/completa/');
   assert.match(completaHtml, /<title>Título SEO propio<\/title>/);

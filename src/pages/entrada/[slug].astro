@@ -314,7 +314,7 @@ if (!esVistaPrevia) {
                 <a href={`/podcast/${podcast.slug}`} class="hover:underline">{podcast.titulo}</a>
               </p>
               {/* La ruta de descarga cuenta la escucha; ReproductorAudio viste este audio como los del cuerpo. */}
-              <audio controls preload="none" src={`/podcast-download/${podcast.id}/${podcast.slug}.mp3`} title={podcast.titulo}></audio>
+              <audio controls preload="none" crossorigin="anonymous" src={`/podcast-download/${podcast.id}/${podcast.slug}.mp3`} title={podcast.titulo}></audio>
             </aside>
           )}
           {bloques.map((bloque, indice) => (

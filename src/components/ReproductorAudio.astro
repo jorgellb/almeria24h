@@ -469,21 +469,43 @@
       /* ---------- espectro, con el sonido de verdad ---------- */
 
       /*
+        EL SONIDO NO DEPENDE DE LAS BARRAS.
+
         Un `MediaElementSource` desvía la salida del elemento al grafo de Web
-        Audio: a partir de ahí, si el grafo no llega al altavoz NO SE OYE NADA.
-        Por eso todo va en un try y, si algo se tuerce a medias, lo primero es
-        conectar la fuente directamente a la salida. Antes el espectro que la
-        noticia.
+        Audio: a partir de ahí, si el grafo no da sonido NO SE OYE NADA. Y da
+        silencio en dos casos: con el contexto suspendido y con un audio de otro
+        dominio pedido sin permiso (CORS), al que el navegador entrega ceros. Lo
+        segundo pasó el 15-dic con TODOS los audios: desde que vienen de cms ya
+        no son de la propia web, y ni los informativos ni los de las noticias
+        se oían.
+
+        Por eso solo se engancha un audio pedido con permiso (`crossorigin`, ver
+        src/lib/audiosConPermiso.ts), cuando YA está sonando —si ha empezado a
+        sonar así, el permiso estaba— y con el contexto en marcha. En cualquier
+        otro caso suena sin barras. Y si algo se tuerce a medias, lo primero es
+        conectar la fuente directamente a la salida. Antes el sonido que el
+        espectro.
       */
+      function prepararContexto() {
+        // Se crea al pulsar: el navegador solo deja arrancar el audio tras un gesto.
+        if (contexto || contextoImposible || !audio.crossOrigin) return;
+        // El prefijo de Safari no está en los tipos del navegador.
+        const AC = window.AudioContext
+          || /** @type {{ webkitAudioContext?: typeof AudioContext }} */ (window).webkitAudioContext;
+        if (!AC) { contextoImposible = true; return; }
+        try { contexto = new AC(); } catch { contextoImposible = true; }
+      }
+
       function engancharAnalizador() {
-        if (analizador || contextoImposible || audio.dataset.enganchado === '1') return;
+        if (analizador || contextoImposible || !contexto || !audio.crossOrigin || audio.dataset.enganchado === '1') return;
+        if (contexto.state !== 'running') {
+          contexto.resume().then(() => {
+            if (contexto.state === 'running' && !audio.paused) engancharAnalizador();
+          }, () => undefined);
+          return;
+        }
         let fuente = null;
         try {
-          // El prefijo de Safari no está en los tipos del navegador.
-          const AC = window.AudioContext
-            || /** @type {{ webkitAudioContext?: typeof AudioContext }} */ (window).webkitAudioContext;
-          if (!AC) { contextoImposible = true; return; }
-          contexto = contexto || new AC();
           fuente = contexto.createMediaElementSource(audio);
           audio.dataset.enganchado = '1';
           const an = contexto.createAnalyser();
@@ -493,6 +515,7 @@
           an.connect(contexto.destination);
           analizador = an;
           datos = new Uint8Array(an.frequencyBinCount);
+          if (!sinMovimiento.matches && !animando && !audio.paused) animando = requestAnimationFrame(pintarEspectro);
         } catch {
           contextoImposible = true;
           analizador = null;
@@ -540,12 +563,17 @@
 
       /* ---------- mandos ---------- */
 
+      let quiereSonar = false;
       botón.addEventListener('click', () => {
         if (audio.paused) {
-          engancharAnalizador();
+          quiereSonar = true;
+          prepararContexto();
           if (contexto && contexto.state === 'suspended') contexto.resume().catch(() => undefined);
           audio.play().catch(() => undefined);
-        } else audio.pause();
+        } else {
+          quiereSonar = false;
+          audio.pause();
+        }
       });
 
       $('.repro-atras').addEventListener('click', () => {
@@ -598,6 +626,21 @@
       };
       audio.addEventListener('pause', parar);
       audio.addEventListener('ended', parar);
+      // Ya suena: ahora se sabe que el permiso estaba y se pueden medir las barras.
+      audio.addEventListener('playing', engancharAnalizador);
+
+      /*
+        Si un audio pedido con permiso no carga —el sitio no lo da—, se vuelve a
+        pedir sin él y suena sin barras. Una sola vez, y nunca con el analizador
+        ya enganchado: sin permiso, enganchado, no se oiría.
+      */
+      audio.addEventListener('error', () => {
+        if (!audio.crossOrigin || audio.dataset.sinPermiso === '1' || audio.dataset.enganchado === '1') return;
+        audio.dataset.sinPermiso = '1';
+        audio.removeAttribute('crossorigin');
+        audio.load();
+        if (quiereSonar) audio.play().catch(() => undefined);
+      });
 
       /*
         La duración de partida, si la página ya la sabe.

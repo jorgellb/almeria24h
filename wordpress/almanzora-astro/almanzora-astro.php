@@ -24,6 +24,7 @@ require_once __DIR__ . '/inc/asistente.php';
 require_once __DIR__ . '/inc/medios.php';
 require_once __DIR__ . '/inc/medios-ia.php';
 require_once __DIR__ . '/inc/paginas.php';
+require_once __DIR__ . '/inc/audios.php';
 
 // El estilo del lateral de ACF en el editor (antes, el snippet 7 de Code Snippets).
 add_action('admin_enqueue_scripts', function (string $pantalla) {

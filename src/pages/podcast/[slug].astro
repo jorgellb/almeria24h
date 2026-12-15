@@ -117,7 +117,8 @@ Astro.response.headers.set(
           ClientRouter deja sin fuente al navegar sin recargar.
         */}
         <div id="cuerpo-lectura" class="cuerpo-entrada font-news-body mt-6 max-w-4xl">
-          <audio controls preload="none" src={audio}
+          {/* Con permiso: el reproductor lo mide y la descarga acaba en cms, otro dominio (ver audiosConPermiso). */}
+          <audio controls preload="none" crossorigin="anonymous" src={audio}
             data-duracion={episodio.duracionS ?? undefined}></audio>
           <p>{descripcion}</p>
         </div>
