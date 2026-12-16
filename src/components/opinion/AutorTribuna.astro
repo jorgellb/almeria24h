@@ -1,0 +1,121 @@
+---
+/**
+ * Quién firma, al pie de la columna: el retrato, el nombre y la nota del
+ * asterisco entera («Alfonso García es alcalde de Vera.»), que en cms va como
+ * último párrafo y aquí sale del cuerpo para no leerse dos veces.
+ */
+interface Props {
+  firma: string;
+  nota: string | null;
+  retrato: string | null;
+}
+
+const { firma, nota, retrato } = Astro.props;
+const iniciales = firma
+  .split(/\s+/)
+  .filter((p) => p && !/^(de|del|la|las|los|y)$/i.test(p))
+  .slice(0, 2)
+  .map((p) => p[0]!.toUpperCase())
+  .join('');
+---
+
+<aside class="autor" aria-label="Quién firma esta tribuna">
+  {
+    retrato ? (
+      <img class="autor-foto" src={retrato} alt={`Retrato de ${firma}`} loading="lazy" />
+    ) : (
+      <span class="autor-foto autor-iniciales" aria-hidden="true">{iniciales}</span>
+    )
+  }
+  <div>
+    <p class="autor-ante">Firma esta tribuna</p>
+    <p class="autor-nombre">{firma}</p>
+    {nota && <p class="autor-nota">{nota}</p>}
+    <a class="autor-mas" href="/seccion/opinion">Más tribunas en Opinión <span aria-hidden="true">→</span></a>
+  </div>
+</aside>
+
+<style>
+  .autor {
+    --acento: #92400e;
+    --acento-tenue: rgb(120 53 15 / 0.22);
+    --gris: #57534e;
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-top: 48px;
+    padding: 26px 0 0;
+    border-top: 3px double var(--acento-tenue);
+  }
+  :global(.dark) .autor {
+    --acento: #f59e0b;
+    --acento-tenue: rgb(254 243 199 / 0.18);
+    --gris: #a8a29e;
+  }
+  .autor-foto {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 30%;
+    box-shadow: 0 0 0 1px var(--acento-tenue), 0 0 0 5px transparent, 0 0 0 6px var(--acento-tenue);
+  }
+  .autor-iniciales {
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--acento) 9%, transparent);
+    font: italic 900 1.6rem/1 var(--font-serif-title);
+    color: var(--acento);
+  }
+  .autor-ante {
+    margin: 0;
+    font: 500 10.5px/1.3 var(--font-util);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--acento);
+  }
+  .autor-nombre {
+    margin: 6px 0 0;
+    font: italic 700 1.65rem/1.15 var(--font-serif-title);
+  }
+  .autor-nota {
+    margin: 8px 0 0;
+    max-width: 46rem;
+    font: italic 300 16px/1.6 var(--font-news-body);
+    color: var(--gris);
+  }
+  .autor-mas {
+    display: inline-block;
+    margin-top: 14px;
+    font: 600 13px/1.3 var(--font-sans);
+    letter-spacing: 0.04em;
+    color: var(--acento);
+  }
+  .autor-mas:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .autor-mas span {
+    display: inline-block;
+    transition: transform 0.2s ease;
+  }
+  .autor-mas:hover span {
+    transform: translateX(3px);
+  }
+  @media (min-width: 768px) {
+    .autor {
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 26px;
+    }
+    .autor-foto {
+      width: 88px;
+      height: 88px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .autor-mas span {
+      transition: none;
+    }
+  }
+</style>

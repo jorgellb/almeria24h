@@ -80,6 +80,9 @@ export interface Entrada extends SeoMeta {
   cuerpoHtml: string;
   imagenUrl?: string | null;
   imagenPie?: string | null;
+  /** Medidas del original de la foto destacada: en Opinión dicen si es el retrato de quien firma. */
+  imagenAncho?: number | null;
+  imagenAlto?: number | null;
   /** Qué se ve en la imagen, para quien no la ve. Ver `schema.ts`. */
   imagenAlt?: string | null;
   /** Autor o agencia de la foto principal (Medios → Crédito, en el gestor). */

@@ -18,7 +18,7 @@ interface Imagen {
   source_url?: string;
   alt_text?: string;
   caption?: Texto;
-  media_details?: { sizes?: Record<string, { source_url?: string }> };
+  media_details?: { width?: number; height?: number; sizes?: Record<string, { source_url?: string }> };
 }
 /** Campo `almanzora` del plugin del gestor: ACF y Rank Math con forma fija. */
 interface DatosAlmanzora {
@@ -112,6 +112,8 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
     imagenAlt: textoWP(imagen?.alt_text) || null,
     imagenPie: textoWP(imagen?.caption?.rendered) || null,
+    imagenAncho: imagen?.media_details?.width ?? null,
+    imagenAlto: imagen?.media_details?.height ?? null,
     imagenCredito: textoWP(datos?.fotoCredito ?? '') || null,
     // La firma escrita en la noticia manda sobre el autor de PublishPress.
     autor: datos?.firma || autores || null,

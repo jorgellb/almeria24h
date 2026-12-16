@@ -1,0 +1,298 @@
+---
+/**
+ * La cabecera de una columna de Opinión.
+ *
+ * Su seña es el sello: el retrato pequeño y redondo de quien firma, rodeado
+ * por un anillo con su nombre, metido DENTRO del titular. El título, en la
+ * cursiva de la sección, rodea el sello siguiendo su curva (`shape-outside`),
+ * así que foto, nombre y titular se leen como una sola pieza. Al entrar, el
+ * anillo gira hasta su sitio; con «reducir movimiento», ya está quieto.
+ *
+ * Hereda lo de la sección (TribunaOpinion.tsx): ocre, titular en cursiva,
+ * fecha en monoespaciada, filetes finos. El retrato nunca se agranda: los de
+ * cms miden 120 px y a todo el ancho se pixelaban.
+ */
+interface Props {
+  titulo: string;
+  firma: string | null;
+  quienEs: string | null;
+  /** El retrato de quien firma; sin él, el sello lleva sus iniciales. */
+  retrato: string | null;
+  fechaISO?: string | null;
+  fechaCorta: string;
+}
+
+const { titulo, firma, quienEs, retrato, fechaISO, fechaCorta } = Astro.props;
+
+/* El anillo: la leyenda da la vuelta justa (textLength) sea cual sea el nombre. */
+const R_TEXTO = 84;
+const VUELTA = Number((2 * Math.PI * R_TEXTO).toFixed(2));
+const unidad = `${(firma ?? 'Actualidad Almanzora').toUpperCase()} · OPINIÓN · `;
+const veces = Math.max(1, Math.round(48 / unidad.length));
+const leyenda = unidad.repeat(veces);
+const cuerpoLetra = Math.min(15, Math.max(9.5, 660 / leyenda.length)).toFixed(1);
+const ARCO = `M100 ${100 - R_TEXTO}a${R_TEXTO} ${R_TEXTO} 0 1 1 0 ${2 * R_TEXTO}a${R_TEXTO} ${R_TEXTO} 0 1 1 0 ${-2 * R_TEXTO}`;
+
+const iniciales = (firma ?? '')
+  .split(/\s+/)
+  .filter((p) => p && !/^(de|del|la|las|los|y)$/i.test(p))
+  .slice(0, 2)
+  .map((p) => p[0]!.toUpperCase())
+  .join('');
+---
+
+<header class="tribuna">
+  <div class="tribuna-ante">
+    <a href="/seccion/opinion">Tribuna</a>
+    <span class="tribuna-hilo" aria-hidden="true"></span>
+    {fechaISO ? <time datetime={fechaISO}>{fechaCorta}</time> : <span>{fechaCorta}</span>}
+  </div>
+
+  <div class="tribuna-cabeza">
+    <div class="sello" aria-hidden="true">
+      {
+        retrato ? (
+          <img class="sello-foto" src={retrato} alt="" loading="eager" fetchpriority="high" />
+        ) : (
+          <span class:list={['sello-foto sello-vacio', { 'sello-comillas': !iniciales }]}>{iniciales || '“'}</span>
+        )
+      }
+      <svg class="sello-anillo" viewBox="0 0 200 200">
+        <defs><path id="sello-arco" d={ARCO} /></defs>
+        <circle cx="100" cy="100" r="99" class="sello-borde" />
+        <circle cx="100" cy="100" r="70" class="sello-borde" />
+        <text class="sello-texto" font-size={cuerpoLetra}>
+          <textPath href="#sello-arco" textLength={VUELTA} lengthAdjust="spacing">{leyenda}</textPath>
+        </text>
+      </svg>
+    </div>
+
+    <h1 class="tribuna-titulo">{titulo}</h1>
+
+    {
+      firma && (
+        <p class="tribuna-firma">
+          <span class="tribuna-raya" aria-hidden="true" />
+          <span class="tribuna-nombre">{firma}</span>
+          {quienEs && <span class="tribuna-quien">{quienEs}</span>}
+        </p>
+      )
+    }
+
+    <div class="tribuna-meta"><slot /></div>
+  </div>
+</header>
+
+<style>
+  .tribuna {
+    --acento: #92400e;
+    --acento-tenue: rgb(120 53 15 / 0.22);
+    --tinta: #1c1917;
+    --gris: #57534e;
+    color: var(--tinta);
+    margin-bottom: 30px;
+    padding-bottom: 22px;
+    border-bottom: 3px double var(--acento-tenue);
+  }
+  :global(.dark) .tribuna {
+    --acento: #f59e0b;
+    --acento-tenue: rgb(254 243 199 / 0.18);
+    --tinta: #f4f4f5;
+    --gris: #a8a29e;
+  }
+
+  .tribuna-ante {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font: 500 11px/1 var(--font-util);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gris);
+  }
+  .tribuna-ante a {
+    color: var(--acento);
+    font-weight: 500;
+  }
+  .tribuna-ante a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .tribuna-hilo {
+    flex: 1;
+    height: 1px;
+    background: var(--acento-tenue);
+  }
+
+  /* El sello flota dentro del titular y el texto lo rodea por su curva. */
+  .tribuna-cabeza {
+    display: flow-root;
+    margin-top: 22px;
+  }
+  .sello {
+    --lado: 116px;
+    position: relative;
+    float: left;
+    width: var(--lado);
+    height: var(--lado);
+    margin: 2px 16px 8px -4px;
+    shape-outside: circle(50%);
+    shape-margin: 12px;
+    color: var(--acento);
+  }
+  .sello-foto {
+    position: absolute;
+    inset: 17%;
+    width: 66%;
+    height: 66%;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 30%;
+    box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.45);
+    animation: aparece 0.9s ease-out both;
+  }
+  .sello-vacio {
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--acento) 9%, transparent);
+    font: italic 900 2rem/1 var(--font-serif-title);
+    color: var(--acento);
+    box-shadow: none;
+  }
+  /* Sin firma, unas comillas: es la tribuna del periódico. */
+  .sello-comillas {
+    font-size: 3.4rem;
+    padding-top: 0.32em;
+  }
+  .sello-anillo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    animation: gira 1.6s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+  }
+  .sello-borde {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 0.8;
+    opacity: 0.45;
+  }
+  .sello-texto {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    fill: currentColor;
+  }
+  @keyframes gira {
+    from {
+      transform: rotate(-150deg);
+      opacity: 0;
+    }
+    to {
+      transform: rotate(0);
+      opacity: 1;
+    }
+  }
+  @keyframes aparece {
+    from {
+      transform: scale(0.9);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  .tribuna-titulo {
+    margin: 0;
+    font-family: var(--font-serif-title);
+    font-style: italic;
+    font-weight: 700;
+    font-size: clamp(2.05rem, 1.3rem + 3.4vw, 4.4rem);
+    line-height: 1.06;
+    letter-spacing: -0.012em;
+    text-wrap: pretty;
+  }
+
+  .tribuna-firma {
+    margin: 18px 0 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    align-items: center;
+  }
+  .tribuna-raya {
+    width: 28px;
+    height: 2px;
+    background: var(--acento);
+  }
+  .tribuna-nombre {
+    font: 700 13px/1.3 var(--font-sans);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--acento);
+  }
+  .tribuna-quien {
+    grid-column: 2;
+    margin-top: 3px;
+    font: italic 300 15px/1.45 var(--font-news-body);
+    color: var(--gris);
+  }
+
+  .tribuna-meta {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--gris);
+  }
+  .tribuna-meta:empty {
+    display: none;
+  }
+
+  @media (min-width: 768px) {
+    .sello {
+      --lado: 156px;
+      margin: 0 26px 10px -6px;
+      shape-margin: 16px;
+    }
+    .sello-vacio {
+      font-size: 2.8rem;
+    }
+    .sello-comillas {
+      font-size: 4.6rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .sello {
+      --lado: 184px;
+      margin-right: 32px;
+    }
+    .tribuna-firma {
+      margin-top: 22px;
+    }
+  }
+
+  /* La capitular: la columna empieza como en el papel. */
+  :global(.cuerpo-tribuna > p:first-of-type::first-letter) {
+    float: left;
+    margin: 0.07em 0.1em 0 0;
+    font-family: var(--font-serif-title);
+    font-weight: 900;
+    font-size: 4.4em;
+    line-height: 0.8;
+    color: #92400e;
+  }
+  :global(.dark .cuerpo-tribuna > p:first-of-type::first-letter) {
+    color: #f59e0b;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sello-anillo,
+    .sello-foto {
+      animation: none;
+    }
+  }
+</style>

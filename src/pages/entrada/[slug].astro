@@ -19,6 +19,9 @@ import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
 import { podcastDelDia } from '../../lib/wordpress/podcastDelDia';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
+import { esRetrato, leerColumna } from '../../lib/opinion';
+import CabeceraTribuna from '../../components/opinion/CabeceraTribuna.astro';
+import AutorTribuna from '../../components/opinion/AutorTribuna.astro';
 
 /*
   Se renderiza en el servidor y no en el build: una entrada recién publicada
@@ -71,6 +74,19 @@ const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
 const esDeMancomunidad = suyas.some((c) => c.slug === SLUG_MANCOMUNIDAD);
 
 /*
+  Las columnas de Opinión tienen cabecera propia (CabeceraTribuna): la firma
+  escrita en el primer párrafo y la nota del asterisco salen del cuerpo para
+  pintarse arriba y al pie, y el retrato va pequeño en el sello en vez de
+  estirarse a todo el ancho. Una foto del tema, apaisada, sigue siendo foto.
+*/
+const columna = suyas.some((c) => c.slug === 'opinion')
+  ? leerColumna(dividirEnBloques(entrada.cuerpoHtml), entrada.autor)
+  : null;
+const retrato =
+  columna && entrada.imagenUrl && esRetrato(entrada.imagenAncho, entrada.imagenAlto) ? entrada.imagenUrl : null;
+const firmaVisible = columna ? columna.firma : entrada.autor;
+
+/*
   Relacionadas del pie.
 
   Manda lo elegido a mano en el panel. Si no se eligió nada, se caen las
@@ -118,7 +134,7 @@ const descripcion =
   El cuerpo se trocea en bloques de primer nivel para poder intercalar
   publicidad sin partir por dentro de una lista o una cita.
 */
-const bloques = dividirEnBloques(entrada.cuerpoHtml);
+const bloques = columna ? columna.bloques : dividirEnBloques(entrada.cuerpoHtml);
 
 /*
   SIN TOPE DE ANUNCIOS. Estaba en tres, y con un anuncio por bloque ese tope
@@ -144,6 +160,10 @@ const fecha = entrada.publicadaEn ? new Date(entrada.publicadaEn) : null;
 const fechaLegible = fecha
   ? fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
   : '';
+/* La de la Tribuna, en monoespaciada: «06 jun 2026», como en la sección. */
+const fechaCorta = fecha
+  ? fecha.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Europe/Madrid' })
+  : '';
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -154,7 +174,7 @@ const jsonLd = {
   datePublished: entrada.publicadaEn,
   dateModified: entrada.editadaEn,
   inLanguage: 'es-ES',
-  author: { '@type': 'Person', name: entrada.autor ?? 'Redacción de Actualidad Almanzora' },
+  author: { '@type': 'Person', name: firmaVisible ?? 'Redacción de Actualidad Almanzora' },
   publisher: { '@type': 'Organization', name: 'Actualidad Almanzora' },
 };
 
@@ -219,46 +239,62 @@ if (!esVistaPrevia) {
       </nav>
 
       <article>
-        <header class="space-y-4 border-b-2 border-zinc-950 dark:border-zinc-100 pb-6">
-          {esDeMancomunidad && <SelloMancomunidad variante="banda" />}
-          <h1 class="font-serif-title text-[2rem] md:text-[3.25rem] font-black leading-[1.08]">
-            {entrada.titulo}
-          </h1>
-
-          {/*
-            LA ENTRADILLA NO SE PINTA AQUÍ.
-
-            Es el resumen que se lee FUERA: en las secciones, en la portada, en
-            los resultados de búsqueda y en la descripción que se manda a
-            Google. Dentro de la noticia sobra, porque es el primer párrafo del
-            cuerpo repetido: medido sobre las 1.507 publicadas, en 1.502 la
-            entradilla es literalmente el arranque del artículo. El lector abría
-            la noticia y leía el mismo párrafo dos veces seguidas.
-
-            De las cinco que no coincidían, dos eran restos del gestor viejo
-            —«Esto es el extracto, se puede utilizar como subtítulo»— y una un
-            pie de foto metido en el campo equivocado.
-          */}
-
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
-            {entrada.autor && <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>}
-            {fecha && <time datetime={entrada.publicadaEn}>{fechaLegible}</time>}
+        {columna ? (
+          <>
+            {esDeMancomunidad && <SelloMancomunidad variante="banda" />}
+            <CabeceraTribuna
+              titulo={entrada.titulo}
+              firma={columna.firma}
+              quienEs={columna.quienEs}
+              retrato={retrato}
+              fechaISO={entrada.publicadaEn}
+              fechaCorta={fechaCorta}
+            >
+              <EscucharEntrada titulo={entrada.titulo} client:idle />
+            </CabeceraTribuna>
+          </>
+        ) : (
+          <header class="space-y-4 border-b-2 border-zinc-950 dark:border-zinc-100 pb-6">
+            {esDeMancomunidad && <SelloMancomunidad variante="banda" />}
+            <h1 class="font-serif-title text-[2rem] md:text-[3.25rem] font-black leading-[1.08]">
+              {entrada.titulo}
+            </h1>
 
             {/*
-              Escuchar la noticia, justo al lado de la fecha.
+              LA ENTRADILLA NO SE PINTA AQUÍ.
 
-              Va aquí y no en una barra aparte porque es donde el lector mira
-              antes de decidir si se pone a leer: si en ese momento ve que
-              puede escucharla, la escucha; abajo del todo ya no serviría.
+              Es el resumen que se lee FUERA: en las secciones, en la portada, en
+              los resultados de búsqueda y en la descripción que se manda a
+              Google. Dentro de la noticia sobra, porque es el primer párrafo del
+              cuerpo repetido: medido sobre las 1.507 publicadas, en 1.502 la
+              entradilla es literalmente el arranque del artículo. El lector abría
+              la noticia y leía el mismo párrafo dos veces seguidas.
 
-              `client:idle` y no `client:load`: es una comodidad, no el
-              contenido, y no debe competir por la carga con el artículo.
+              De las cinco que no coincidían, dos eran restos del gestor viejo
+              —«Esto es el extracto, se puede utilizar como subtítulo»— y una un
+              pie de foto metido en el campo equivocado.
             */}
-            <EscucharEntrada titulo={entrada.titulo} client:idle />
-          </div>
-        </header>
 
-        {entrada.imagenUrl && (
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+              {entrada.autor && <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>}
+              {fecha && <time datetime={entrada.publicadaEn}>{fechaLegible}</time>}
+
+              {/*
+                Escuchar la noticia, justo al lado de la fecha.
+
+                Va aquí y no en una barra aparte porque es donde el lector mira
+                antes de decidir si se pone a leer: si en ese momento ve que
+                puede escucharla, la escucha; abajo del todo ya no serviría.
+
+                `client:idle` y no `client:load`: es una comodidad, no el
+                contenido, y no debe competir por la carga con el artículo.
+              */}
+              <EscucharEntrada titulo={entrada.titulo} client:idle />
+            </div>
+          </header>
+        )}
+
+        {entrada.imagenUrl && !retrato && (
           <figure class="my-6 space-y-2">
             {/*
               El `alt` de la foto de apertura: manda la descripción escrita por
@@ -306,7 +342,7 @@ if (!esVistaPrevia) {
           Y el lector sigue teniendo el botón de tamaño de letra: a 22 o 27 px
           la línea se acorta sola.
         */}
-        <div id="cuerpo-lectura" class="cuerpo-entrada cuerpo-lectura font-news-body">
+        <div id="cuerpo-lectura" class:list={['cuerpo-entrada cuerpo-lectura font-news-body', { 'cuerpo-tribuna': columna }]}>
           {podcast && (
             <aside class="podcast-del-dia not-prose mb-8 border-l-4 border-brand-600 pl-4" aria-label="Podcast del día">
               <p class="text-xs font-bold uppercase tracking-wide text-brand-700 dark:text-brand-300 mb-1">Podcast del día</p>
@@ -326,6 +362,8 @@ if (!esVistaPrevia) {
             </>
           ))}
         </div>
+
+        {columna?.firma && <AutorTribuna firma={columna.firma} nota={columna.nota} retrato={retrato} />}
 
         {suyas.length > 0 && (
           <footer class="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 flex flex-wrap gap-2">
