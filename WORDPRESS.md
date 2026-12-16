@@ -173,6 +173,21 @@ FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
 | `SIN_INDEXAR` | `1`: toda respuesta lleva `X-Robots-Tag: noindex, nofollow`. Se quita el día del cambio |
 | `ALMANZORA_CLAVE` | La misma que la del gestor (`SERVICE_PASSWORD_64_ALMANZORA` del servicio). Sin ella, el frente no cuenta visitas |
 
+## Traer lo nuevo de la web de siempre
+
+Mientras la redacción siga publicando en actualidadalmanzora.es, cms se pone al día con:
+
+```sh
+node wordpress/cms/traer-del-original.mjs --lote /tmp/lote.json --simular                     # probar sin guardar
+node wordpress/cms/traer-del-original.mjs --lote /tmp/lote.json --copia --ficheros --aplicar  # de verdad
+```
+
+- Trae noticias, podcasts (informativos y agenda cultural), fotos, audios, páginas y cuadernillos cambiados desde la última vez (`wp almanzora original desde`), y el orden de «Entradas → Ordenar» de todo lo publicado. Lo borrado del todo en el original va a la papelera de cms; si fueran más de 25, no se tira nada y se avisa.
+- Del original solo lee (consultas SELECT y un tar a la salida). `--copia` guarda antes la base de cms en `/root/migracion-almanzora/db/cms-antes-de-traer-<fecha>.sql.gz` en galeon.
+- Hasta el ID 23661 (la copia del 14-dic) cada pieza tiene el mismo número en los dos; lo posterior entra con un número nuevo de cms y se apunta su origen en `_almanzora_origen`, así que repetir no duplica.
+- No pisa lo que cms ha cambiado por su cuenta: las páginas convertidas a bloques, lo editado en cms después que en el original (sale en «saltadas»), los datos de medios (`almanzora_*`) y el texto alternativo si el original no trae ninguno.
+- No trae comentarios, usuarios nuevos ni ajustes. El día del cambio se pasa una última vez con la redacción ya parada.
+
 ## Antes de cambiar el tráfico
 
 - Confirma que la portada muestra la última noticia y que fijar, desfijar, editar y retirar una noticia de ensayo actualiza la copia.

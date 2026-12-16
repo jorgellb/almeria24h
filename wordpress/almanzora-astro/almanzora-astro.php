@@ -26,6 +26,7 @@ require_once __DIR__ . '/inc/medios.php';
 require_once __DIR__ . '/inc/medios-ia.php';
 require_once __DIR__ . '/inc/paginas.php';
 require_once __DIR__ . '/inc/audios.php';
+require_once __DIR__ . '/inc/original.php';
 
 // El estilo del lateral de ACF en el editor (antes, el snippet 7 de Code Snippets).
 add_action('admin_enqueue_scripts', function (string $pantalla) {
@@ -37,4 +38,5 @@ add_action('admin_enqueue_scripts', function (string $pantalla) {
 if (defined('WP_CLI') && WP_CLI) {
     require_once __DIR__ . '/inc/portal-cli.php';
     require_once __DIR__ . '/inc/paginas-cli.php';
+    require_once __DIR__ . '/inc/original-cli.php';
 }

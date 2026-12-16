@@ -499,6 +499,71 @@ test('portada: la apertura se elige en Almanzora → Portada y, si no, manda «E
   assert.deepEqual(JSON.parse(salida), [true, false, true, true, true, true, true, true, true, false, true, true, true, false, true]);
 });
 
+test('original: trae lo nuevo de la web de siempre con números nuevos y sin duplicar al repetir (16-dic)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\aplicar_original; use const Almanzora\\Astro\\LIMITE_COPIA;
+    global $wpdb; $wpdb->query('START TRANSACTION'); $hoy = gmdate('Y-m-d H:i:s');
+    $e = (int) $wpdb->get_var($wpdb->prepare("select ID from {$wpdb->posts} where post_type = 'post' and post_status = 'publish' and ID <= %d order by ID desc limit 1", LIMITE_COPIA));
+    update_post_meta($e, '_almanzora_prueba', 'sigue');
+    $convertida = (int) $wpdb->get_var("select post_id from {$wpdb->postmeta} where meta_key = '_almanzora_convertida' limit 1");
+    // Una foto compartida con datos que solo escribe cms (derechos y texto alternativo).
+    $foto = (int) $wpdb->get_var($wpdb->prepare("select ID from {$wpdb->posts} where post_type = 'attachment' and ID <= %d order by ID desc limit 1", LIMITE_COPIA));
+    update_post_meta($foto, '_wp_attachment_image_alt', 'Alt escrito en cms');
+    update_post_meta($foto, 'almanzora_estado', 'revisada');
+    $sucesos = (int) get_term_by('slug', 'sucesos-cat', 'category')->term_id;
+    $fila = fn (array $x) => $x + ['post_author' => 1, 'post_date' => $hoy, 'post_date_gmt' => $hoy, 'post_content' => '', 'post_title' => '',
+      'post_excerpt' => '', 'post_status' => 'publish', 'comment_status' => 'closed', 'ping_status' => 'closed', 'post_password' => '',
+      'post_name' => '', 'to_ping' => '', 'pinged' => '', 'post_modified' => $hoy, 'post_modified_gmt' => $hoy, 'post_content_filtered' => '',
+      'post_parent' => 0, 'guid' => '', 'menu_order' => 0, 'post_type' => 'post', 'post_mime_type' => '', 'comment_count' => 0];
+    $www = 'https://www.actualidadalmanzora.es/wp-content/uploads/2026/12/prueba-sincro.jpg';
+    $lote = ['version' => 1, 'hasta' => $hoy,
+      'piezas' => [
+        ['ID' => $e, 'fila' => $fila(array_merge((array) $wpdb->get_row($wpdb->prepare("select * from {$wpdb->posts} where ID = %d", $e), ARRAY_A),
+          ['post_title' => 'Título traído del original', 'post_modified_gmt' => $hoy])),
+          'meta' => [['entradilla_noticia', 'Entradilla traída']], 'terminos' => ['category' => ['noticias-cat']]],
+        ['ID' => 99000001, 'fila' => $fila(['post_title' => 'Nueva del original', 'post_name' => 'nueva-del-original-prueba', 'guid' => 'https://www.actualidadalmanzora.es/?p=99000001',
+          'post_content' => '<!-- wp:image {"id":99000002,"sizeSlug":"large"} --><figure><img src="' . $www . '" class="wp-image-99000002"/></figure><!-- /wp:image --><p>Ver <a href="https://www.actualidadalmanzora.es/otra/">otra</a></p>']),
+          'meta' => [['_thumbnail_id', '99000002'], ['posts_relacionados', serialize(['99000003', (string) $e])], ['_posts_relacionados', 'field_prueba'],
+            ['respuesta_noticia', '99000003'], ['audio_file', $www], ['_almanzora_origen', '1']],
+          'terminos' => ['category' => ['noticias-cat'], 'post_tag' => ['etiqueta-de-prueba-sincro']]],
+        ['ID' => 99000002, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 99000001, 'post_mime_type' => 'image/jpeg',
+          'post_title' => 'prueba-sincro', 'guid' => $www]),
+          'meta' => [['_wp_attached_file', '2026/12/prueba-sincro.jpg'], ['_wp_attachment_metadata', serialize(['file' => '2026/12/prueba-sincro.jpg', 'sizes' => []])]], 'terminos' => []],
+        ['ID' => 99000003, 'fila' => $fila(['post_title' => 'Otra nueva', 'post_name' => 'otra-nueva-prueba']),
+          'meta' => [['rank_math_primary_category', '9001']], 'terminos' => ['category' => ['sucesos-cat']]],
+        ['ID' => $foto, 'fila' => $fila(array_merge((array) $wpdb->get_row($wpdb->prepare("select * from {$wpdb->posts} where ID = %d", $foto), ARRAY_A), ['post_modified_gmt' => $hoy])),
+          'meta' => [['_wp_attached_file', (string) get_post_meta($foto, '_wp_attached_file', true)]], 'terminos' => []],
+        ['ID' => $convertida, 'fila' => $fila(['post_type' => 'page', 'post_title' => 'Página cambiada en el original']), 'meta' => [], 'terminos' => []],
+      ],
+      'definiciones' => ['post_tag' => ['etiqueta-de-prueba-sincro' => ['name' => 'Etiqueta de prueba', 'padre' => '', 'desc' => '']]],
+      'terminos_por_id' => ['9001' => ['category', 'sucesos-cat']],
+      'orden' => ['99000001' => -5, (string) $e => -4]];
+    $r1 = aplicar_original($lote);
+    $id = fn (int $origen) => (int) $wpdb->get_var($wpdb->prepare("select post_id from {$wpdb->postmeta} where meta_key = '_almanzora_origen' and meta_value = %s", $origen));
+    [$n1, $a, $n3] = [$id(99000001), $id(99000002), $id(99000003)];
+    $contenido = get_post_field('post_content', $n1);
+    $datos = [$r1['nuevas'], $r1['actualizadas'], array_column($r1['saltadas'], 'id') === [$convertida],
+      $n1 > LIMITE_COPIA && $n1 !== 99000001, get_post_thumbnail_id($n1) === $a, (int) get_post_field('post_parent', $a) === $n1,
+      str_contains($contenido, 'wp-image-' . $a) && str_contains($contenido, '"id":' . $a) && !str_contains($contenido, '99000002'),
+      str_contains($contenido, 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/prueba-sincro.jpg'),
+      str_contains($contenido, 'https://www.actualidadalmanzora.es/otra/'),
+      get_post_meta($n1, 'posts_relacionados', true) === [(string) $n3, (string) $e], (int) get_post_meta($n1, 'respuesta_noticia', true) === $n3,
+      get_post_meta($n1, 'audio_file', true) === 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/prueba-sincro.jpg',
+      get_post_field('guid', $a) === $www, get_post_meta($n1, '_almanzora_origen', true) === '99000001',
+      (int) get_post_field('menu_order', $n1), (int) get_post_field('menu_order', $e),
+      get_post_field('post_title', $e), get_post_meta($e, 'entradilla_noticia', true), get_post_meta($e, '_almanzora_prueba', true),
+      has_term('etiqueta-de-prueba-sincro', 'post_tag', $n1), has_term('sucesos-cat', 'category', $n3),
+      get_post_field('post_title', $convertida) !== 'Página cambiada en el original',
+      get_post_meta($foto, '_wp_attachment_image_alt', true), get_post_meta($foto, 'almanzora_estado', true),
+      (int) get_post_meta($n3, 'rank_math_primary_category', true) === $sucesos];
+    $r2 = aplicar_original($lote);
+    $veces = (int) $wpdb->get_var("select count(*) from {$wpdb->postmeta} where meta_key = '_almanzora_origen' and meta_value = '99000001'");
+    $datos = array_merge($datos, [$r2['nuevas'], $id(99000001) === $n1, $veces, get_post_thumbnail_id($n1) === $a]);
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode($datos);`);
+  assert.deepEqual(JSON.parse(salida), [3, 2, true, true, true, true, true, true, true, true, true, true, true, true, -5, -4,
+    'Título traído del original', 'Entradilla traída', 'sigue', true, true, true, 'Alt escrito en cms', 'revisada', true, 0, true, 1, true]);
+});
+
 test('portal: importar y exportar', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\{importar_portal, exportar_portal};
     global $wpdb; $wpdb->query('START TRANSACTION');
