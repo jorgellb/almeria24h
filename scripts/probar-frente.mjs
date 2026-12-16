@@ -223,6 +223,9 @@ test('el libro de la feria de Cuevas se monta con su PDF a trozos', async () => 
   assert.equal(r.status, 200);
   assert.match(r.cuerpo, /<div class="wp-block-file almanzora-flipbook" data-pdf="\/pdf\/2026\/11\/fiestascuevas2026\.pdf">/);
   assert.doesNotMatch(r.cuerpo, /Preparando cuadernillo/, 'queda el esqueleto del visor del plugin');
+  // Debajo del título, solo el libro: la portada del cuadernillo no se repite encima (16-dic).
+  const articulo = r.cuerpo.slice(r.cuerpo.indexOf('<article'), r.cuerpo.indexOf('almanzora-flipbook'));
+  assert.doesNotMatch(articulo, /<img\b/, 'sale una foto entre el título y el libro');
   const trozo = await pedir(`${FRENTE}/pdf/2026/11/fiestascuevas2026.pdf`, { range: 'bytes=0-1023' });
   assert.equal(trozo.status, 206);
   assert.match(String(trozo.headers['content-range']), /^bytes 0-1023\/\d{6,}$/);
