@@ -102,3 +102,17 @@ test('la tribuna: la silueta de relleno no hace de retrato', () => {
   ]);
   assert.equal(datos.get('a').retrato, null);
 });
+
+test('la fecha de una columna es la de Madrid, también en un servidor en UTC', async () => {
+  const antes = process.env.TZ;
+  process.env.TZ = 'UTC';
+  try {
+    const { fechaDeColumna, anioDeColumna } = await import('../src/lib/fechaDeColumna.ts');
+    // «Viaje al país de los sueños»: 23:03 UTC del 27 es ya el 28 en Almería.
+    assert.equal(fechaDeColumna('2022-01-27T23:03:00Z'), '28 ene 2022');
+    assert.equal(anioDeColumna('2025-12-31T23:30:00Z'), 2026);
+    assert.equal(fechaDeColumna('2026-06-06T10:00:00Z'), '06 jun 2026');
+  } finally {
+    process.env.TZ = antes;
+  }
+});

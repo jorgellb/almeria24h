@@ -187,3 +187,4 @@ export function armarTribuna(columnas: readonly ColumnaCruda[]): Map<string, Dat
   });
   return datos;
 }
+

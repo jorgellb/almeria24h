@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import type { DatosColumna } from '../lib/tribuna';
+import { anioDeColumna as anio, fechaDeColumna as fechaCorta } from '../lib/fechaDeColumna';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, useReveladas, POR_TANDA } from './MostrarMas';
@@ -47,11 +48,6 @@ interface Columna {
 
 const RESPALDO = '/img/placeholder-almeria.svg';
 const SIN_DATOS: Record<string, DatosColumna> = {};
-
-const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
-
-const anio = (iso: string) => new Date(iso).getFullYear();
 
 /** Iniciales para cuando no hay retrato. */
 const iniciales = (nombre: string | null) =>
