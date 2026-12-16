@@ -540,6 +540,12 @@ test('original: trae lo nuevo de la web de siempre con números nuevos y sin dup
           'meta' => [['_wp_attached_file', '2026/12/bien.jpg'], ['_wp_attachment_metadata', serialize(['file' => '/etc/passwd', 'sizes' => []])]], 'terminos' => []],
         ['ID' => 99000006, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg']),
           'meta' => [['_wp_attached_file', '2026/12/bien.jpg'], ['_wp_attachment_metadata', serialize(['file' => '2026/12/bien.jpg', 'sizes' => ['thumbnail' => ['file' => '../../../x.php']]])]], 'terminos' => []],
+        ['ID' => 99000007, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg']),
+          'meta' => [['_wp_attached_file', '2026/12/bien.jpg'], ['_wp_attachment_metadata', serialize(['file' => '2026/12/bien.jpg', 'original_image' => '../../wp-config.php'])]], 'terminos' => []],
+        ['ID' => 99000008, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg']),
+          'meta' => [['_wp_attached_file', '2026/12/bien.jpg'], ['_wp_attachment_metadata', serialize(['file' => '2026/12/bien.jpg', 'sizes' => ['large' => ['file' => 'bien-1024.jpg', 'sources' => ['image/webp' => ['file' => '../../x.webp']]]]])]], 'terminos' => []],
+        ['ID' => 99000009, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg']),
+          'meta' => [['_wp_attached_file', '2026/12/bien.jpg'], ['_wp_attachment_backup_sizes', serialize(['full-orig' => ['file' => '../../../etc/passwd']])]], 'terminos' => []],
       ],
       'definiciones' => ['post_tag' => ['etiqueta-de-prueba-sincro' => ['name' => 'Etiqueta de prueba', 'padre' => '', 'desc' => '']]],
       'terminos_por_id' => ['9001' => ['category', 'sucesos-cat']],
@@ -548,8 +554,8 @@ test('original: trae lo nuevo de la web de siempre con números nuevos y sin dup
     $id = fn (int $origen) => (int) $wpdb->get_var($wpdb->prepare("select post_id from {$wpdb->postmeta} where meta_key = '_almanzora_origen' and meta_value = %s", $origen));
     [$n1, $a, $n3] = [$id(99000001), $id(99000002), $id(99000003)];
     $contenido = get_post_field('post_content', $n1);
-    $datos = [$r1['nuevas'], $r1['actualizadas'], array_column($r1['saltadas'], 'id') === [$convertida, 99000004, 99000005, 99000006],
-      $id(99000004) + $id(99000005) + $id(99000006),
+    $datos = [$r1['nuevas'], $r1['actualizadas'], array_column($r1['saltadas'], 'id') === [$convertida, 99000004, 99000005, 99000006, 99000007, 99000008, 99000009],
+      $id(99000004) + $id(99000005) + $id(99000006) + $id(99000007) + $id(99000008) + $id(99000009),
       $n1 > LIMITE_COPIA && $n1 !== 99000001, get_post_thumbnail_id($n1) === $a, (int) get_post_field('post_parent', $a) === $n1,
       str_contains($contenido, 'wp-image-' . $a) && str_contains($contenido, '"id":' . $a) && !str_contains($contenido, '99000002'),
       str_contains($contenido, 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/prueba-sincro.jpg'),

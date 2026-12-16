@@ -85,29 +85,41 @@ function ruta_segura(string $ruta): bool
 }
 
 /**
- * La ruta rara de una foto o fichero (la de `_wp_attached_file`, la de sus datos
- * o la de alguno de sus tamaños), o null si todas se quedan dentro de uploads.
- * Una pieza con una ruta rara no se trae: apuntaría a un fichero de fuera.
+ * La ruta rara de una foto o fichero, o null si todas se quedan dentro de
+ * uploads. Una pieza con una ruta rara no se trae: apuntaría a un fichero de
+ * fuera (wp-config.php…). `_wp_attached_file` y `file` son rutas relativas a
+ * uploads; el resto (tamaños, sus formatos, la imagen original, las copias de
+ * edición) son nombres que WordPress pega a la carpeta de la foto.
  */
 function ruta_rara(array $pieza): ?string
 {
     foreach ((array) ($pieza['meta'] ?? []) as [$clave, $valor]) {
         $rutas = [];
+        $nombres = [];
         if ($clave === '_wp_attached_file') {
             $rutas[] = (string) $valor;
         } elseif ($clave === '_wp_attachment_metadata' && is_array($datos = deserializar((string) $valor))) {
-            if (isset($datos['file'])) {
-                $rutas[] = (string) $datos['file'];
-            }
+            $rutas[] = (string) ($datos['file'] ?? '');
+            $nombres[] = (string) ($datos['original_image'] ?? '');
             foreach ((array) ($datos['sizes'] ?? []) as $tamano) {
-                // Los tamaños son solo un nombre, en la carpeta de la foto.
-                $nombre = (string) ($tamano['file'] ?? '');
-                $rutas[] = str_contains($nombre, '/') || str_contains($nombre, '\\') ? '/' . $nombre : $nombre;
+                $nombres[] = (string) ($tamano['file'] ?? '');
+                foreach ((array) ($tamano['sources'] ?? []) as $formato) {
+                    $nombres[] = (string) ($formato['file'] ?? '');
+                }
+            }
+        } elseif ($clave === '_wp_attachment_backup_sizes' && is_array($copias = deserializar((string) $valor))) {
+            foreach ($copias as $copia) {
+                $nombres[] = (string) ($copia['file'] ?? '');
             }
         }
         foreach ($rutas as $ruta) {
             if ($ruta !== '' && !ruta_segura($ruta)) {
                 return $ruta;
+            }
+        }
+        foreach ($nombres as $nombre) {
+            if ($nombre !== '' && (!ruta_segura($nombre) || str_contains($nombre, '/'))) {
+                return $nombre;
             }
         }
     }

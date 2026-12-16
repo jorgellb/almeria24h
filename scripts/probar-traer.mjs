@@ -1,7 +1,11 @@
 // Pruebas de wordpress/cms/traer-del-original.mjs: qué carpetas mira y qué ficheros copia.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carpetasDelLote, separarFicheros } from '../wordpress/cms/traer-del-original.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { carpetasDelLote, guionDeEscritura, separarFicheros } from '../wordpress/cms/traer-del-original.mjs';
 
 const foto = (ID, fichero) => ({ ID, fila: { post_type: 'attachment' }, meta: [['_wp_attached_file', fichero]] });
 
@@ -31,4 +35,20 @@ test('copia fotos, audios, vídeos y PDF; deja fuera lo que no es contenido', ()
     './backup/2026/12/pateras.jpg', './2026/12/cuadernillo.pdf', './2026/12/video.mp4',
   ]);
   assert.deepEqual(fuera, ['./2026/12/shell.php', './2026/12/foto.jpg.php', './2026/12/.htaccess', './2026/12/raro.phtml', './2026/12/datos.json']);
+});
+
+test('al desempaquetar en cms solo quedan ficheros normales: ni enlaces ni .php', (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'probar-traer-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const origen = join(base, 'origen');
+  const destino = join(base, 'uploads');
+  mkdirSync(join(origen, '2026/12'), { recursive: true });
+  mkdirSync(join(destino, '2026/12'), { recursive: true });
+  writeFileSync(join(origen, '2026/12/pateras.jpg'), 'foto');
+  writeFileSync(join(origen, '2026/12/colado.php'), '<?php');
+  symlinkSync('/etc/hostname', join(origen, '2026/12/enlace.jpg'));
+  writeFileSync(join(destino, '2026/12/ya-estaba.jpg'), 'vieja');
+  const tar = execFileSync('tar', ['cf', '-', '-C', origen, '2026/12/pateras.jpg', '2026/12/colado.php', '2026/12/enlace.jpg']);
+  execFileSync('sh', ['-c', guionDeEscritura(destino)], { input: tar });
+  assert.deepEqual(readdirSync(join(destino, '2026/12')).sort(), ['pateras.jpg', 'ya-estaba.jpg']);
 });

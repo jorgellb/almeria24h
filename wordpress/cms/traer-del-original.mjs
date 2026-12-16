@@ -17,7 +17,7 @@
  * a la salida estándar. Lo que se hace con el lote está en
  * wordpress/almanzora-astro/inc/original.php (`wp almanzora original aplicar`).
  */
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -49,6 +49,27 @@ export function separarFicheros(nombres) {
     fuera: nombres.filter((n) => !CONTENIDO.test(n)),
   };
 }
+
+/**
+ * El guion (sh) que desempaqueta en `destino` el tar que llega por la entrada.
+ * Primero en una carpeta aparte, donde se borra todo lo que no sea un fichero o
+ * una carpeta normal (un enlace podría apuntar a wp-config.php), y después se
+ * copia a uploads. Sin comillas simples: va dentro de `sh -c '…'`.
+ */
+export function guionDeEscritura(destino) {
+  return [
+    'set -e',
+    'T=$(mktemp -d)',
+    'tar xf - -C "$T" --no-same-owner --exclude="*.php*" --exclude="*.phtml" --exclude=".htaccess" --exclude=".user.ini"',
+    'find "$T" ! -type f ! -type d -print -delete',
+    `cp -R --preserve=timestamps "$T"/. "${destino}"/`,
+    'find "$T" -delete',
+  ].join('; ');
+}
+
+/** Espera a que acabe un proceso; falla si no acaba bien. */
+const fin = (proceso, nombre) =>
+  new Promise((bien, mal) => proceso.on('close', (codigo) => (codigo === 0 ? bien() : mal(new Error(`${nombre} acabó con ${codigo}`)))));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await principal();
 
@@ -175,11 +196,13 @@ async function principal() {
     const { copiar, fuera } = separarFicheros(nombres);
     if (fuera.length) console.log('No se copian (no son fotos, audios, vídeos ni PDF):', fuera);
     if (copiar.length) {
-      const escribir = `sudo -n docker exec -i -u www-data ${WP_CMS} tar xf - -C /var/www/html/wp-content/uploads`
-        + ` --no-same-owner --no-overwrite-dir --exclude='*.php*' --exclude='*.phtml' --exclude='.htaccess' --exclude='.user.ini'`;
-      execSync(`ssh almanzora "cd ${UPLOADS_ORIGINAL} && tar cf - --null -T -" | ssh galeon "${escribir}"`, {
-        input: copiar.join('\0'), stdio: ['pipe', 'inherit', 'inherit'], shell: '/bin/bash',
+      // Del original a cms sin pasar por un shell local: la lista entra por la entrada del tar.
+      const leer = spawn('ssh', ['almanzora', `cd ${UPLOADS_ORIGINAL} && tar cf - --null -T -`], { stdio: ['pipe', 'pipe', 'inherit'] });
+      const escribir = spawn('ssh', ['galeon', `sudo -n docker exec -i -u www-data ${WP_CMS} sh -c '${guionDeEscritura('/var/www/html/wp-content/uploads')}'`], {
+        stdio: [leer.stdout, 'inherit', 'inherit'],
       });
+      leer.stdin.end(copiar.join('\0'));
+      await Promise.all([fin(leer, 'la lectura del original'), fin(escribir, 'la escritura en cms')]);
     }
     console.log(`Ficheros copiados a cms: ${copiar.length}.`);
   }
