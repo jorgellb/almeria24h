@@ -527,121 +527,6 @@ test('portada: la apertura se elige en Almanzora → Portada y, si no, manda «E
   assert.deepEqual(JSON.parse(salida), [true, false, true, true, true, true, true, true, true, false, true, true, true, false, true]);
 });
 
-test('escaleta: sin la clave de Astro no se reparte, no se guarda y no se apunta un fallo', async () => {
-  for (const cabeceras of [{}, { 'x-almanzora-clave': 'mala' }]) {
-    for (const ruta of ['/wp-json/almanzora/v1/escaleta/siguiente', '/wp-json/almanzora/v1/escaleta/1', '/wp-json/almanzora/v1/escaleta/1/fallo']) {
-      assert.equal((await pedir(ruta, { metodo: 'POST', cabeceras })).status, 401, ruta);
-    }
-  }
-});
-
-/*
-  Un episodio de prueba, escrito a mano en la tabla para no despertar los ganchos de
-  los plugins del podcast. Va dentro de la transacción de cada prueba.
-*/
-const EPISODIO_DE_PRUEBA = `global $wpdb; $wpdb->query('START TRANSACTION');
-  $ahora = current_time('mysql'); $ahoraGmt = current_time('mysql', true);
-  $wpdb->insert($wpdb->posts, ['post_author' => 1, 'post_date' => $ahora, 'post_date_gmt' => $ahoraGmt, 'post_modified' => $ahora,
-    'post_modified_gmt' => $ahoraGmt, 'post_title' => 'Informativo de prueba', 'post_name' => 'informativo-de-prueba-escaleta',
-    'post_status' => 'publish', 'post_type' => 'podcast', 'post_content' => '', 'post_excerpt' => '', 'to_ping' => '', 'pinged' => '',
-    'post_content_filtered' => '']);
-  $ep = (int) $wpdb->insert_id; clean_post_cache($ep);
-  update_post_meta($ep, 'audio_file', 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/prueba-escaleta.mp3');
-  update_post_meta($ep, 'duration', '0:10:00'); update_post_meta($ep, 'filesize_raw', '7200000');
-  $pedir = function (string $metodo, string $ruta, ?array $cuerpo = null, bool $clave = true) {
-    $r = new WP_REST_Request($metodo, $ruta);
-    if ($clave) $r->set_header('X-Almanzora-Clave', getenv('ALMANZORA_CLAVE'));
-    if ($cuerpo !== null) { $r->set_header('Content-Type', 'application/json'); $r->set_body(wp_json_encode($cuerpo)); }
-    return rest_do_request($r);
-  };
-  $buena = ['duracion' => 600, 'modelos' => ['audio' => 'whisper-large-v3-turbo', 'texto' => 'google/gemini-2.5-flash'],
-    'temas' => [['t' => 0, 'titulo' => 'Sintonía y titulares', 'resumen' => ''], ['t' => 95, 'titulo' => 'Vera aprueba el presupuesto', 'resumen' => 'Con los votos del gobierno.']],
-    'frases' => [[0, 'Buenas tardes.'], [95, 'En Vera, el pleno aprueba el presupuesto.']]];`;
-
-test('escaleta: reparte la emisión más nueva sin escaleta una sola vez y guarda lo que vuelve (16-dic)', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `${EPISODIO_DE_PRUEBA}
-    $primera = $pedir('POST', '/almanzora/v1/escaleta/siguiente', [])->get_data();
-    $segunda = $pedir('POST', '/almanzora/v1/escaleta/siguiente', [])->get_data();
-    $guardar = $pedir('POST', "/almanzora/v1/escaleta/$ep", $buena);
-    $otra = $pedir('POST', "/almanzora/v1/escaleta/$ep", $buena)->get_status();
-    $publica = $pedir('GET', "/almanzora/v1/escaleta/$ep", null, false);
-    update_post_meta($ep, '_almanzora_transcripcion_oculta', '1');
-    $oculta = $pedir('GET', "/almanzora/v1/escaleta/$ep", null, false)->get_data();
-    $turno = get_post_meta($ep, '_almanzora_escaleta_turno', true);
-    $wpdb->query('ROLLBACK');
-    echo wp_json_encode([$primera['id'] === $ep, $primera['audio'], $primera['duracion'], $primera['titulo'], ($segunda['id'] ?? 0) !== $ep,
-      $guardar->get_status(), $otra, $publica->get_status(), $publica->get_data()['temas'], $publica->get_data()['frases'],
-      $publica->get_headers()['Cache-Control'] ?? '', $oculta['frases'], $oculta['oculta'], $turno], JSON_UNESCAPED_UNICODE);`);
-  assert.deepEqual(JSON.parse(salida), [
-    true, 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/prueba-escaleta.mp3', 600, 'Informativo de prueba', true,
-    200, 409, 200,
-    [{ t: 0, titulo: 'Sintonía y titulares', resumen: '' }, { t: 95, titulo: 'Vera aprueba el presupuesto', resumen: 'Con los votos del gobierno.' }],
-    [[0, 'Buenas tardes.'], [95, 'En Vera, el pleno aprueba el presupuesto.']],
-    'public, max-age=300', [], true, '',
-  ]);
-});
-
-test('escaleta: lo malformado no se guarda y el HTML se queda fuera (16-dic)', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `${EPISODIO_DE_PRUEBA}
-    $estados = [];
-    foreach ([['temas' => []], ['temas' => 'x'], ['frases' => 'x'], ['frases' => array_fill(0, 7000, [1, 'a'])], ['duracion' => -1]] as $mal) {
-      $estados[] = $pedir('POST', "/almanzora/v1/escaleta/$ep", array_merge($buena, $mal))->get_status();
-    }
-    $estados[] = $pedir('POST', '/almanzora/v1/escaleta/999999999', $buena)->get_status();
-    $sucia = $buena; $sucia['temas'][] = ['t' => 9999, 'titulo' => 'Fuera de la emisión'];
-    $sucia['temas'][1]['titulo'] = '<script>x</script>Vera <b>aprueba</b>'; $sucia['frases'][] = ['nope', 'sin tiempo']; $sucia['frases'][] = [300, '<img src=x onerror=y>Garrucha.'];
-    $estados[] = $pedir('POST', "/almanzora/v1/escaleta/$ep", $sucia)->get_status();
-    $d = $pedir('GET', "/almanzora/v1/escaleta/$ep", null, false)->get_data();
-    $wpdb->query('ROLLBACK');
-    echo wp_json_encode([$estados, array_column($d['temas'], 'titulo'), $d['frases']], JSON_UNESCAPED_UNICODE);`);
-  assert.deepEqual(JSON.parse(salida), [
-    [400, 400, 400, 400, 400, 404, 200],
-    ['Sintonía y titulares', 'Vera aprueba'],
-    [[0, 'Buenas tardes.'], [95, 'En Vera, el pleno aprueba el presupuesto.'], [300, 'Garrucha.']],
-  ]);
-});
-
-test('escaleta: un fallo se apunta, tres dejan la emisión y soltar no cuenta como fallo (16-dic)', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `${EPISODIO_DE_PRUEBA}
-    // Todas las demás, ya con escaleta, para que la siguiente sea siempre la de prueba.
-    $wpdb->query($wpdb->prepare("insert into {$wpdb->postmeta} (post_id, meta_key, meta_value)
-      select ID, '_almanzora_escaleta', '{}' from {$wpdb->posts} p where post_type = 'podcast' and ID <> %d
-      and not exists (select 1 from {$wpdb->postmeta} m where m.post_id = p.ID and m.meta_key = '_almanzora_escaleta')", $ep));
-    $siguiente = fn () => $pedir('POST', '/almanzora/v1/escaleta/siguiente', [])->get_data()['id'] ?? null;
-    $r = [$siguiente()];
-    $r[] = $pedir('POST', "/almanzora/v1/escaleta/$ep/fallo", ['mensaje' => 'Groq dijo 429', 'contar' => false])->get_status();
-    $r[] = (int) get_post_meta($ep, '_almanzora_escaleta_fallos', true);
-    for ($i = 0; $i < 3; $i++) { $r[] = $siguiente(); $pedir('POST', "/almanzora/v1/escaleta/$ep/fallo", ['mensaje' => "fallo $i <b>x</b>"]); }
-    $r[] = (int) get_post_meta($ep, '_almanzora_escaleta_fallos', true);
-    $r[] = get_post_meta($ep, '_almanzora_escaleta_error', true);
-    $r[] = $siguiente();
-    $r[] = $pedir('POST', '/almanzora/v1/escaleta/siguiente', [])->get_status();
-    $wpdb->query('ROLLBACK');
-    echo wp_json_encode(array_map(fn ($x) => $x === $ep ? 'prueba' : $x, $r), JSON_UNESCAPED_UNICODE);`);
-  assert.deepEqual(JSON.parse(salida), ['prueba', 200, 0, 'prueba', 'prueba', 'prueba', 3, 'fallo 2 x', null, 204]);
-});
-
-test('escaleta: la de una emisión sin publicar o sin escaleta no se ve (16-dic)', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `${EPISODIO_DE_PRUEBA}
-    $r = [$pedir('GET', "/almanzora/v1/escaleta/$ep", null, false)->get_status()];
-    $pedir('POST', "/almanzora/v1/escaleta/$ep", $buena);
-    $wpdb->update($wpdb->posts, ['post_status' => 'draft'], ['ID' => $ep]); clean_post_cache($ep);
-    $r[] = $pedir('GET', "/almanzora/v1/escaleta/$ep", null, false)->get_status();
-    $wpdb->query('ROLLBACK'); echo wp_json_encode($r);`);
-  assert.deepEqual(JSON.parse(salida), [404, 404]);
-});
-
-test('escaleta: en la ficha de cms se lee y se corrige como líneas «minuto | titular | resumen» (16-dic)', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `use function Almanzora\\Astro\\escaleta_de_lineas; use function Almanzora\\Astro\\escaleta_a_lineas;
-    $temas = escaleta_de_lineas("0:00 | Sintonía\\n 1:05 |  Vera aprueba el presupuesto | Con los votos del gobierno \\nlínea sin minuto\\n1:02:03 | Larga\\n99:00 | Fuera\\n0:30 | <b>Antes</b>", 4000);
-    echo wp_json_encode([$temas, escaleta_a_lineas($temas)], JSON_UNESCAPED_UNICODE);`);
-  assert.deepEqual(JSON.parse(salida), [
-    [{ t: 0, titulo: 'Sintonía', resumen: '' }, { t: 30, titulo: 'Antes', resumen: '' },
-      { t: 65, titulo: 'Vera aprueba el presupuesto', resumen: 'Con los votos del gobierno' }, { t: 3723, titulo: 'Larga', resumen: '' }],
-    '0:00 | Sintonía\n0:30 | Antes\n1:05 | Vera aprueba el presupuesto | Con los votos del gobierno\n1:02:03 | Larga',
-  ]);
-});
-
 test('original: lo editado en cms se respeta también en las pasadas siguientes (16-dic)', { skip: !SSH }, () => {
   // Pasó el 16-dic: Jorge cambió en cms la foto de la noticia del alcalde de Garrucha; la primera
   // pasada la saltó, pero la segunda —ya con la edición antes de «la última vez»— le devolvió la del original.
@@ -1443,25 +1328,29 @@ test('medios IA: el texto alternativo se pide al frente con la clave y una foto 
   assert.deepEqual(JSON.parse(salida), [200, 'Un pastor con ovejas', true, true, true, true, true, 'Un pastor con ovejas', true]);
 });
 
-test('medios IA: transcribir pide la clave, rechaza lo grande y guarda el texto', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `use function Almanzora\\Astro\\transcribir_audio;
-    foreach (['CLAVE', 'URL', 'MODELO'] as $v) putenv("ALMANZORA_TRANSCRIPCION_$v");
+test('medios IA: transcribir pide el texto a la web con la clave, rechaza lo grande y lo guarda (16-dic)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{transcribir_audio, frente};
     global $wpdb; $wpdb->query('START TRANSACTION'); ${COMO_ADMIN}
     $dir = get_temp_dir(); $azar = wp_generate_password(8, false);
     $peque = $dir . "almanzora-audio-$azar.mp3"; file_put_contents($peque, str_repeat("\\0", 1024));
-    $grande = $dir . "almanzora-grande-$azar.mp3"; $f = fopen($grande, 'w'); ftruncate($f, 26 * 1048576); fclose($f);
+    $grande = $dir . "almanzora-grande-$azar.mp3"; $f = fopen($grande, 'w'); ftruncate($f, 19 * 1048576); fclose($f);
     $alta = fn (string $ruta) => wp_insert_attachment(['post_mime_type' => 'audio/mpeg', 'post_title' => 'Audio', 'post_status' => 'inherit'], $ruta);
-    $a = $alta($peque); $b = $alta($grande);
-    $respuesta = '{"text":"Hola desde el pleno"}'; ${FALSO_HTTP}
+    $a = $alta($peque); $b = $alta($grande); $direccion = wp_get_attachment_url($a);
+    $respuesta = '{"texto":"Hola desde el pleno"}'; ${FALSO_HTTP}
     $estado = fn ($r) => is_wp_error($r) ? (int) ($r->get_error_data()['status'] ?? 0) : 200;
-    $sin = $estado(transcribir_audio($a));
-    putenv('ALMANZORA_TRANSCRIPCION_CLAVE=prueba');
-    $g = $estado(transcribir_audio($b)); $p = $estado(transcribir_audio($a));
+    $guardado = (string) getenv('ALMANZORA_FRENTE'); putenv('ALMANZORA_FRENTE');
+    $sin = $estado(transcribir_audio($a)); $sinLlamar = $visto === null;
+    putenv("ALMANZORA_FRENTE=$guardado");
+    $g = $estado(transcribir_audio($b)); $sinSubir = $visto === null;
+    $p = $estado(transcribir_audio($a));
     $descripcion = get_post_field('post_content', $a);
-    $wpdb->query('ROLLBACK'); @unlink($peque); @unlink($grande); putenv('ALMANZORA_TRANSCRIPCION_CLAVE');
-    echo wp_json_encode([$sin, $g, $p, $descripcion, ($visto[0] ?? '') === 'https://api.groq.com/openai/v1/audio/transcriptions',
-      ($visto[1]['headers']['Authorization'] ?? '') === 'Bearer prueba', str_contains((string) ($visto[1]['body'] ?? ''), 'whisper-large-v3-turbo')]);`);
-  assert.deepEqual(JSON.parse(salida), [503, 413, 200, 'Hola desde el pleno', true, true, true]);
+    $cuerpo = json_decode((string) ($visto[1]['body'] ?? ''), true);
+    $clave = hash_equals((string) getenv('ALMANZORA_CLAVE'), (string) ($visto[1]['headers']['x-almanzora-clave'] ?? ''));
+    $wpdb->query('ROLLBACK'); @unlink($peque); @unlink($grande);
+    echo wp_json_encode([$sin, $sinLlamar, $g, $sinSubir, $p, $descripcion, ($visto[0] ?? '') === frente() . '/api/gestor/transcribir',
+      $clave, ($cuerpo['audio'] ?? null) === $direccion, stripos(wp_json_encode($visto), 'groq') === false]);`);
+  // Sin la web configurada no se llama a nadie; lo que pasa de 18 MB no se sube.
+  assert.deepEqual(JSON.parse(salida), [503, true, 413, true, 200, 'Hola desde el pleno', true, true, true, true]);
 });
 
 test('medios IA: más de 60 peticiones por minuto se frenan', { skip: !SSH }, () => {

@@ -86,3 +86,11 @@ export function puntosEnCirculo(cuantos: number, radio: number, centro = 150): A
     ];
   });
 }
+
+/** Un tiempo de emisión como se lee: «1:05», «1:29:09». */
+export function reloj(segundos: number): string {
+  const s = Number.isFinite(segundos) && segundos > 0 ? Math.floor(segundos) : 0;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}:${dos(m)}:${dos(s % 60)}` : `${m}:${dos(s % 60)}`;
+}

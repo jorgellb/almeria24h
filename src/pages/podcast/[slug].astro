@@ -4,11 +4,8 @@ import { aJsonLd } from '../../lib/jsonLd';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import EstudioEmision from '../../components/podcast/EstudioEmision.astro';
-import EscaletaEmision from '../../components/podcast/EscaletaEmision.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { episodioPorSlug, episodiosPublicos } from '../../lib/cms/episodios';
-import { escaletaDe } from '../../lib/cms/escaleta';
-import { descripcionConTemas } from '../../lib/escaleta/texto';
 import { descripcionDe } from '../../lib/podcastFeed';
 
 /*
@@ -31,13 +28,8 @@ if (!yaTocaba) {
   return new Response(null, { status: 404, statusText: 'Episodio no encontrado' });
 }
 
-/* La escaleta, si ya está hecha. Sin ella la ficha se ve entera, sin esa parte. */
-const escaleta = await escaletaDe(episodio.id);
-const temas = escaleta?.temas ?? [];
-const duracionS = episodio.duracionS || (escaleta?.duracion ? Math.round(escaleta.duracion) : null);
-
-/* Para buscadores, los temas de verdad en vez de la frase de siempre. */
-const descripcion = descripcionConTemas(descripcionDe(episodio), temas);
+const duracionS = episodio.duracionS || null;
+const descripcion = descripcionDe(episodio);
 const audio = `/podcast-download/${episodio.id}/${episodio.slug}.mp3`;
 
 const fecha = episodio.publicadoEn ? new Date(episodio.publicadoEn) : null;
@@ -51,7 +43,6 @@ const PROGRAMA: Record<string, string> = {
   otro: 'Emisión',
 };
 const programa = PROGRAMA[episodio.tipo] ?? 'Emisión';
-const nombreEscaleta = episodio.tipo === 'agenda' ? 'Cartelera' : 'Escaleta';
 
 /*
   Para seguir escuchando sin volver al índice: el anterior y el siguiente DEL
@@ -68,6 +59,14 @@ const mismoDia = episodio.tipo === 'otro'
   ? null
   : todos.find((e) => e.id !== episodio.id && e.tipo !== episodio.tipo && e.tipo !== 'otro' && dia(e.publicadoEn) === dia(episodio.publicadoEn)) ?? null;
 const megas = episodio.bytes ? Math.round(episodio.bytes / 1048576) : null;
+
+/* Los cartuchos de «Sigue escuchando», cada uno con el color de su programa. */
+const cartuchos = [
+  masViejo && { href: `/podcast/${masViejo.slug}`, rotulo: `${programa} anterior`, nombre: masViejo.titulo, cinta: masViejo.tipo },
+  masNuevo && { href: `/podcast/${masNuevo.slug}`, rotulo: `${programa} siguiente`, nombre: masNuevo.titulo, cinta: masNuevo.tipo },
+  mismoDia && { href: `/podcast/${mismoDia.slug}`, rotulo: 'Del mismo día', nombre: mismoDia.titulo, cinta: mismoDia.tipo },
+  { href: '/podcast', rotulo: 'Todas las emisiones', nombre: 'El podcast de Radio Actualidad', cinta: 'todas' },
+].filter((c): c is { href: string; rotulo: string; nombre: string; cinta: string } => Boolean(c));
 
 /*
   Ficha de audio para los buscadores. Es un episodio de podcast de verdad, con su
@@ -87,15 +86,6 @@ const jsonLd = {
     contentSize: episodio.bytes ?? undefined,
   },
   partOfSeries: { '@type': 'PodcastSeries', name: 'Actualidad Almanzora' },
-  /* Los temas, como fragmentos con su segundo de inicio y de final. */
-  hasPart: temas.length
-    ? temas.map((tema, i) => ({
-        '@type': 'Clip',
-        name: tema.titulo,
-        startOffset: Math.floor(tema.t),
-        endOffset: Math.floor(temas[i + 1]?.t ?? duracionS ?? tema.t),
-      }))
-    : undefined,
 };
 
 Astro.response.headers.set(
@@ -121,7 +111,6 @@ Astro.response.headers.set(
         <a href="/podcast" class="font-bold text-brand-600 hover:underline dark:text-brand-500">PODCAST</a>
       </nav>
 
-      {/* Un solo bloque para el estudio y la escaleta: el script los une por `data-emision`. */}
       <article class="emision" data-emision data-programa={episodio.tipo}>
         <EstudioEmision
           audio={audio}
@@ -129,62 +118,30 @@ Astro.response.headers.set(
           programa={programa}
           fechaLarga={fechaLarga}
           duracionS={duracionS}
-          temas={temas}
-          nombreEscaleta={nombreEscaleta}
         />
 
-        <div class:list={['mt-12 grid gap-12', { 'lg:grid-cols-[minmax(0,1fr)_17rem]': escaleta }]}>
-          {escaleta && (
-            <div class="min-w-0">
-              <EscaletaEmision
-                temas={temas}
-                frases={escaleta.frases}
-                oculta={escaleta.oculta}
-                editada={escaleta.editada}
-                nombre={nombreEscaleta}
-              />
-            </div>
-          )}
-
-          <aside class:list={['seguir', { 'seguir-ancho': !escaleta }]} aria-label="Sigue escuchando">
-            <p class="seguir-titulo">Sigue escuchando</p>
-            <ul>
-              {masViejo && (
-                <li>
-                  <a href={`/podcast/${masViejo.slug}`}>
-                    <span class="seguir-rotulo">{programa} anterior</span>
-                    <span class="seguir-nombre">{masViejo.titulo}</span>
-                  </a>
-                </li>
-              )}
-              {masNuevo && (
-                <li>
-                  <a href={`/podcast/${masNuevo.slug}`}>
-                    <span class="seguir-rotulo">{programa} siguiente</span>
-                    <span class="seguir-nombre">{masNuevo.titulo}</span>
-                  </a>
-                </li>
-              )}
-              {mismoDia && (
-                <li>
-                  <a href={`/podcast/${mismoDia.slug}`}>
-                    <span class="seguir-rotulo">Del mismo día</span>
-                    <span class="seguir-nombre">{mismoDia.titulo}</span>
-                  </a>
-                </li>
-              )}
-              <li>
-                <a href="/podcast">
-                  <span class="seguir-rotulo">Todas las emisiones</span>
-                  <span class="seguir-nombre">El podcast de Radio Actualidad</span>
-                </a>
-              </li>
-            </ul>
+        {/* La cartuchera: cada emisión, un cartucho con su etiqueta escrita. */}
+        <section class="cartuchera" aria-labelledby="seguir-titulo">
+          <div class="cartuchera-cabeza">
+            <h2 id="seguir-titulo">Sigue escuchando</h2>
             <a href={audio} download class="descargar">
               Descargar el MP3{megas && <span> · {megas} MB</span>}
             </a>
-          </aside>
-        </div>
+          </div>
+          <ul class="cartuchos">
+            {cartuchos.map((c) => (
+              <li>
+                <a href={c.href} class="cartucho" data-cinta={c.cinta}>
+                  <span class="cartucho-etiqueta">
+                    <span class="cartucho-rotulo">{c.rotulo}</span>
+                    <span class="cartucho-nombre">{c.nombre}</span>
+                  </span>
+                  <span class="cartucho-ventana" aria-hidden="true"><span class="cartucho-bobina"></span></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       </article>
     </div>
 
@@ -252,68 +209,144 @@ Astro.response.headers.set(
     --tinta: #ffc25c;
   }
 
-  .seguir {
-    align-self: start;
+  .cartuchera {
+    margin-top: 56px;
   }
-  @media (min-width: 1024px) {
-    .seguir:not(.seguir-ancho) {
-      position: sticky;
-      top: 1.5rem;
-    }
-  }
-  .seguir-titulo {
-    margin: 0;
-    padding-bottom: 10px;
+  .cartuchera-cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding-bottom: 14px;
     border-bottom: 2px solid currentColor;
-    font: 600 11px/1.4 var(--font-util);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
   }
-  .seguir ul {
+  .cartuchera h2 {
     margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .seguir-ancho ul {
-    display: grid;
-    gap: 0 32px;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  }
-  .seguir li a {
-    display: block;
-    padding: 14px 0;
-    border-bottom: 1px solid rgb(24 24 27 / 0.1);
-  }
-  :global(.dark) .seguir li a {
-    border-bottom-color: rgb(255 255 255 / 0.1);
-  }
-  .seguir-rotulo {
-    display: block;
-    font: 500 10px/1.4 var(--font-util);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--tinta);
-  }
-  .seguir-nombre {
-    display: block;
-    margin-top: 4px;
     font-family: var(--font-serif-title);
-    font-weight: 700;
-    font-size: 1.05rem;
-    line-height: 1.3;
-    transition: color 0.2s;
-  }
-  .seguir li a:hover .seguir-nombre {
-    color: var(--tinta);
+    font-weight: 800;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    line-height: 1.1;
   }
   .descargar {
-    display: inline-block;
-    margin-top: 18px;
     font: 500 12px/1.4 var(--font-util);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
   .descargar:hover {
     color: var(--tinta);
+  }
+  .cartuchos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 22px;
+    margin: 26px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  /*
+    Un cartucho de cuñas: caja de plástico negro, etiqueta de papel con la
+    franja del programa y la ventanita por la que se ve la cinta. Al pasar por
+    encima asoma de la cartuchera, como cuando se va a meter en el lector.
+  */
+  .cartucho {
+    --franja: #8f99a5;
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 12px;
+    height: 100%;
+    padding: 12px 12px 14px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #2a2d33, #16181c);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 2px 0 #0a0b0d,
+      0 14px 24px -16px rgb(0 0 0 / 0.75);
+    transition:
+      transform 0.25s cubic-bezier(0.3, 0.7, 0.4, 1),
+      box-shadow 0.25s;
+  }
+  .cartucho[data-cinta='informativo'] {
+    --franja: #e5372a;
+  }
+  .cartucho[data-cinta='agenda'] {
+    --franja: #f0a020;
+  }
+  .cartucho[data-cinta='todas'] {
+    --franja: #4d94f0;
+  }
+  .cartucho:hover,
+  .cartucho:focus-visible {
+    transform: translateY(-6px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 2px 0 #0a0b0d,
+      0 22px 30px -16px rgb(0 0 0 / 0.8);
+  }
+  .cartucho:focus-visible {
+    outline: 2px solid var(--franja);
+    outline-offset: 3px;
+  }
+  .cartucho-etiqueta {
+    display: block;
+    padding: 12px 14px 14px 18px;
+    border-radius: 3px;
+    color: #1d1a16;
+    background:
+      linear-gradient(90deg, var(--franja) 0 7px, transparent 7px),
+      repeating-linear-gradient(180deg, transparent 0 21px, rgb(64 110 170 / 0.16) 21px 22px),
+      #f6f0e2;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  }
+  .cartucho-rotulo {
+    display: block;
+    font: 600 10px/1.4 var(--font-util);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--franja) 70%, #000);
+  }
+  .cartucho-nombre {
+    display: block;
+    margin-top: 6px;
+    font-family: var(--font-serif-title);
+    font-weight: 700;
+    font-size: 1.08rem;
+    line-height: 1.25;
+  }
+  .cartucho-ventana {
+    position: relative;
+    display: block;
+    height: 22px;
+    margin: 0 18%;
+    border-radius: 3px;
+    overflow: hidden;
+    background: #07080a;
+    box-shadow:
+      inset 0 2px 4px rgb(0 0 0 / 0.9),
+      0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  /* La cinta marrón enrollada en su bobina, que gira un poco al asomar. */
+  .cartucho-bobina {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 56px;
+    height: 56px;
+    margin: -28px 0 0 -28px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, #0b0c0e 0 7px, #c9ccd1 7px 9px, transparent 9px),
+      repeating-radial-gradient(circle, #4a2f1d 0 1px, #5e3b24 1px 2px);
+    transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+  .cartucho:hover .cartucho-bobina {
+    transform: rotate(160deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cartucho,
+    .cartucho-bobina {
+      transition: none;
+    }
   }
 </style>

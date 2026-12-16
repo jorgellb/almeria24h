@@ -3,10 +3,10 @@
  * El asistente en la biblioteca de medios: «Sugerir texto alternativo» en las
  * fotos y «Transcribir» en los audios.
  *
- * El texto alternativo lo escribe Astro (`/api/gestor/alt`), que ya sabe hablar
- * con el modelo: el gestor solo le manda una copia pequeña de la foto con la
- * clave compartida. La transcripción va directa al servicio de Whisper (Groq por
- * defecto) con su propia clave. Las dos guardan lo que reciben, y quien está
+ * Los dos los hace Astro, que ya habla con OpenRouter: el gestor le manda, con la
+ * clave compartida, una copia pequeña de la foto (`/api/gestor/alt`) o la
+ * dirección del audio en las subidas (`/api/gestor/transcribir`). cms no guarda
+ * la clave de ningún proveedor. Los dos guardan lo que reciben, y quien está
  * delante lo revisa.
  */
 
@@ -14,7 +14,7 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const MAX_AUDIO_BYTES = 26214400; // 25 MB: lo que admite el servicio de transcripción.
+const MAX_AUDIO_BYTES = 18874368; // 18 MB: en base64 son 24, lo que cabe en una petición a OpenRouter.
 const MAX_FOTO_IA = 400000;        // El mismo tope que aplica Astro al `data:` de la foto.
 const LIMITE_IA = 60;              // Peticiones por minuto y usuario: cada una cuesta dinero.
 
@@ -117,16 +117,20 @@ function sugerir_alt(int $id)
     return ['alt' => $alt];
 }
 
-/** Manda el audio al servicio de transcripción y guarda el texto en su descripción. */
+/**
+ * Pide a Astro la transcripción de un audio y la guarda en su descripción.
+ * La web baja el audio de las subidas y lo pasa a OpenRouter: cms no guarda la
+ * clave de ningún proveedor, solo la compartida.
+ */
 function transcribir_audio(int $id)
 {
     $tipo = (string) get_post_mime_type($id);
     if (!str_starts_with($tipo, 'audio/')) {
         return new \WP_Error('almanzora_ia', 'Solo se pueden transcribir audios.', ['status' => 400]);
     }
-    $clave = (string) getenv('ALMANZORA_TRANSCRIPCION_CLAVE');
-    if ($clave === '') {
-        return new \WP_Error('almanzora_ia', 'Falta la clave de transcripción.', ['status' => 503]);
+    $clave = (string) getenv('ALMANZORA_CLAVE');
+    if (frente() === '' || $clave === '') {
+        return new \WP_Error('almanzora_ia', 'Falta la dirección de la web o la clave compartida.', ['status' => 503]);
     }
     $ruta = get_attached_file($id);
     if (!$ruta || !is_readable($ruta)) {
@@ -135,56 +139,36 @@ function transcribir_audio(int $id)
     $bytes = (int) filesize($ruta);
     if ($bytes > MAX_AUDIO_BYTES) {
         $megas = number_format_i18n(ceil($bytes / 1048576));
-        return new \WP_Error('almanzora_ia', "El audio pesa $megas MB y el servicio admite 25.", ['status' => 413]);
+        return new \WP_Error('almanzora_ia', "El audio pesa $megas MB y el servicio admite 18.", ['status' => 413]);
     }
-    $audio = file_get_contents($ruta);
-    if ($audio === false) {
-        return new \WP_Error('almanzora_ia', 'No se ha podido leer el audio.', ['status' => 500]);
-    }
-
-    $limite = 'almanzora-' . wp_generate_password(24, false);
-    $campos = [
-        'model' => getenv('ALMANZORA_TRANSCRIPCION_MODELO') ?: 'whisper-large-v3-turbo',
-        'language' => 'es',
-        'response_format' => 'json',
-    ];
-    $cuerpo = '';
-    foreach ($campos as $nombre => $valor) {
-        $cuerpo .= "--$limite\r\nContent-Disposition: form-data; name=\"$nombre\"\r\n\r\n$valor\r\n";
-    }
-    // El servicio reconoce el formato por la extensión del nombre.
-    $fichero = sanitize_file_name(wp_basename($ruta));
-    $cuerpo .= "--$limite\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$fichero\"\r\n"
-        . "Content-Type: $tipo\r\n\r\n" . $audio . "\r\n--$limite--\r\n";
-    unset($audio);
-
     // Un audio largo tarda: que PHP no corte antes que la espera de la petición.
     if (function_exists('set_time_limit')) {
         @set_time_limit(300);
     }
-    $respuesta = wp_remote_post(getenv('ALMANZORA_TRANSCRIPCION_URL') ?: 'https://api.groq.com/openai/v1/audio/transcriptions', [
-        'timeout' => 240,
-        'headers' => ['Authorization' => 'Bearer ' . $clave, 'Content-Type' => "multipart/form-data; boundary=$limite"],
-        'body' => $cuerpo,
+    $respuesta = wp_remote_post(frente() . '/api/gestor/transcribir', [
+        'timeout' => 270,
+        'headers' => ['content-type' => 'application/json', 'x-almanzora-clave' => $clave],
+        'body' => wp_json_encode(['audio' => wp_get_attachment_url($id)]),
     ]);
-    unset($cuerpo);
     if (is_wp_error($respuesta)) {
-        return new \WP_Error('almanzora_ia', 'El servicio de transcripción no ha contestado. Inténtalo otra vez.', ['status' => 502]);
+        return new \WP_Error('almanzora_ia', 'La web no ha contestado. Inténtalo otra vez en un momento.', ['status' => 502]);
     }
     $codigo = (int) wp_remote_retrieve_response_code($respuesta);
     $datos = json_decode((string) wp_remote_retrieve_body($respuesta), true);
-    $texto = is_array($datos) ? sanitize_textarea_field((string) ($datos['text'] ?? '')) : '';
-    if ($codigo !== 200 || trim($texto) === '') {
-        $motivo = $codigo === 429
-            ? 'El servicio de transcripción está saturado. Espera un minuto.'
-            : 'No se ha podido transcribir el audio. Inténtalo otra vez.';
-        return new \WP_Error('almanzora_ia', $motivo, ['status' => 502]);
+    $texto = is_array($datos) ? trim(sanitize_textarea_field((string) ($datos['texto'] ?? ''))) : '';
+    if ($codigo !== 200 || $texto === '') {
+        $motivo = match ($codigo) {
+            429 => 'Se han pedido demasiadas transcripciones seguidas. Espera un minuto.',
+            413 => 'El audio pasa de 18 MB, lo que admite el servicio.',
+            default => 'No se ha podido transcribir el audio. Inténtalo otra vez.',
+        };
+        return new \WP_Error('almanzora_ia', $motivo, ['status' => $codigo === 413 ? 413 : 502]);
     }
-    $guardado = wp_update_post(['ID' => $id, 'post_content' => trim($texto)], true);
+    $guardado = wp_update_post(['ID' => $id, 'post_content' => $texto], true);
     if (is_wp_error($guardado)) {
         return new \WP_Error('almanzora_ia', 'No se ha podido guardar la transcripción.', ['status' => 500]);
     }
-    return ['texto' => trim($texto)];
+    return ['texto' => $texto];
 }
 
 /** Quien puede editar el medio, y sin pasarse de LIMITE_IA por minuto. */

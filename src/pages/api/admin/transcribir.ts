@@ -4,11 +4,8 @@ import { requireAdmin } from '../../../lib/adminAuth';
 import { consumir, origenDe } from '../../../lib/limitador';
 import { ensureCmsSchema } from '../../../lib/cms/schema';
 import { CARPETA, guardarTranscripcion, audiosSinTranscribir } from '../../../lib/cms/medios';
-import {
-  transcribir,
-  hayClaveTranscripcion,
-  SinClaveTranscripcion,
-} from '../../../lib/medios/transcribir';
+import { SinClaveError } from '../../../lib/asistente/openrouter';
+import { transcribir, hayClaveTranscripcion } from '../../../lib/medios/transcribir';
 
 export const prerender = false;
 
@@ -51,7 +48,7 @@ export const POST: APIRoute = async (context) => {
 
   if (!hayClaveTranscripcion()) {
     return json(
-      { error: 'La transcripción no está configurada: falta TRANSCRIPCION_API_KEY.' },
+      { error: 'La transcripción no está configurada: falta OPENROUTER_API_KEY.' },
       503
     );
   }
@@ -82,7 +79,7 @@ export const POST: APIRoute = async (context) => {
     await guardarTranscripcion(ruta, texto);
     return json({ texto, duracion });
   } catch (error) {
-    if (error instanceof SinClaveTranscripcion) {
+    if (error instanceof SinClaveError) {
       return json({ error: 'La transcripción no está configurada.' }, 503);
     }
     console.error('[api/transcribir]', (error as Error).message);

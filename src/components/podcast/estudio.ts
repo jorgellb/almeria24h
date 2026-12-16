@@ -1,30 +1,28 @@
-import { cifrasDelReloj, ledsEncendidos, segmentosDe } from '../../lib/escaleta/reloj';
-import { reloj, temaEn } from '../../lib/escaleta/texto';
+import { cifrasDelReloj, ledsEncendidos, reloj, segmentosDe } from '../../lib/radio/reloj';
+import { anguloDeAguja, enReposo, fraccionDeNivel, moverAguja, PIVOTE_VU, type Aguja } from '../../lib/radio/vumetro';
 import { alCambiarLaRadio, radioSuena, setRadioState } from '../../lib/radioStore';
 
 /**
- * El estudio de la ficha de cada emisión: el reloj, el piloto, los mandos, el
- * medidor y la escaleta que sigue al audio.
+ * El estudio de la ficha de cada emisión: el reloj, el piloto, la mesa con sus
+ * vúmetros, las teclas y la cinta.
  *
  * Mismas reglas que el reproductor de las noticias (ReproductorAudio.astro):
- * - El medidor es el sonido DE VERDAD (`AnalyserNode`). Sin Web Audio o sin
- *   permiso CORS se queda apagado: no se inventa nada.
- * - El sonido nunca depende del medidor: solo se engancha un audio pedido con
- *   permiso, cuando ya suena y con el contexto en marcha; si falla a medias se
- *   conecta la fuente directa a la salida.
- * - Si el audio con permiso no carga, se pide sin él una vez y suena sin medidor.
+ * - Los vúmetros miden el sonido DE VERDAD (`AnalyserNode`). Sin Web Audio o
+ *   sin permiso CORS las agujas se quedan en reposo: no se inventa nada.
+ * - El sonido nunca depende de los vúmetros: solo se engancha un audio pedido
+ *   con permiso, cuando ya suena y con el contexto en marcha; si falla a medias
+ *   se conecta la fuente directa a la salida.
+ * - Si el audio con permiso no carga, se pide sin él una vez y suena sin medir.
  * - El ClientRouter monta la página en un documento inerte y el `<audio>` llega
  *   rendido (networkState 3): se le pide que vuelva a cargar.
  *
  * La radio en directo de la barra de abajo y la emisión no suenan a la vez:
- * la que empieza calla a la otra.
+ * la que empieza calla a la otra. La tecla «Directo» de la mesa la pone.
  */
 
 const VELOCIDADES = [1, 1.25, 1.5, 2];
 const SALTO = 15;
-const ANCHO_VUMETRO = 300;
-/** Cuánto deja de seguir la escaleta al audio después de que el oyente la mueva. */
-const SIN_SEGUIR_MS = 8000;
+const GIRO = `${PIVOTE_VU.x} ${PIVOTE_VU.y}`;
 
 function iniciar(raiz: HTMLElement): (() => void) | undefined {
   if (raiz.dataset.listo === '1') return;
@@ -36,34 +34,24 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   const estudio: HTMLElement = estudioHallado;
   const audio: HTMLAudioElement = audioHallado;
   const uno = <T extends Element>(selector: string) => estudio.querySelector<T>(selector);
-  const todos = <T extends Element>(selector: string) => [...raiz.querySelectorAll<T>(selector)];
+  const todos = <T extends Element>(selector: string) => [...estudio.querySelectorAll<T>(selector)];
 
   const play = uno<HTMLButtonElement>('[data-play]');
   const atras = uno<HTMLButtonElement>('[data-atras]');
   const alante = uno<HTMLButtonElement>('[data-alante]');
   const velocidad = uno<HTMLButtonElement>('[data-velocidad]');
+  const directo = uno<HTMLButtonElement>('[data-directo]');
   const silencio = uno<HTMLButtonElement>('[data-silencio]');
   const volumen = uno<HTMLInputElement>('[data-volumen]');
   const avance = uno<HTMLInputElement>('[data-avance]');
   const ahora = uno<HTMLElement>('[data-ahora]');
   const queda = uno<HTMLElement>('[data-queda]');
-  const etiquetaSuena = uno<HTMLElement>('[data-etiqueta-suena]');
-  const temaActual = uno<HTMLElement>('[data-tema-actual]');
   const arco = uno<SVGCircleElement>('[data-arco]');
-  const nivel = uno<SVGRectElement>('[data-nivel]');
-  const pico = uno<SVGRectElement>('[data-pico]');
   const leds = todos<SVGCircleElement>('[data-led]');
   const cifras = todos<SVGGElement>('[data-cifra]').map((g) => ({
     segmentos: [...g.querySelectorAll<SVGPolygonElement>('[data-s]')],
   }));
-  const marcas = todos<SVGElement>('[data-marca]');
-
-  const botonesTema = todos<HTMLButtonElement>('[data-tema]');
-  const temas = botonesTema.map((b) => ({ t: Number(b.dataset.ir), titulo: b.dataset.titulo ?? '' }));
-  const lista = raiz.querySelector<HTMLElement>('[data-escaleta]');
-  const transcripcion = raiz.querySelector<HTMLDetailsElement>('details[data-transcripcion]');
-  const parrafos = todos<HTMLElement>('[data-parrafo]');
-  const tiemposParrafo = parrafos.map((p) => ({ t: Number(p.dataset.t) }));
+  const agujas = todos<SVGGElement>('[data-aguja]');
 
   const conHoras = estudio.dataset.horas === '1';
   const declarada = Number(estudio.dataset.duracion);
@@ -97,15 +85,15 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
 
   /*
     Al entrar, el anillo se enciende entero una vez, como un reloj de estudio
-    al darle corriente, y se queda en el segundo que toca. Es el único
-    movimiento que no viene del audio; con «reducir movimiento», no se hace.
+    al darle corriente, y se queda en el segundo que toca. Va con las luces de
+    la sala (CSS); con «reducir movimiento», no se hace.
   */
   function encender() {
     if (sinMovimiento.matches || !leds.length) return;
     encendiendo = true;
-    const inicio = performance.now();
+    const inicio = performance.now() + 350;
     const paso = (instante: number) => {
-      const parte = (instante - inicio) / 900;
+      const parte = Math.max(0, instante - inicio) / 900;
       const n = Math.min(leds.length, Math.floor(parte * leds.length));
       leds.forEach((led, i) => led.classList.toggle('on', i < n));
       if (parte < 1.15 && audio.paused && audio.currentTime === 0) {
@@ -118,59 +106,7 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     requestAnimationFrame(paso);
   }
 
-  /* ---------- la escaleta ---------- */
-
-  let tocadaEn = 0;
-  const tocada = () => {
-    tocadaEn = Date.now();
-  };
-  lista?.addEventListener('wheel', tocada, { passive: true });
-  lista?.addEventListener('touchmove', tocada, { passive: true });
-  lista?.addEventListener('keydown', tocada);
-
-  /* Solo se mueve la propia lista, y solo si tiene scroll: la página no salta nunca. */
-  function seguir(i: number) {
-    if (!lista || i < 0 || audio.paused) return;
-    if (lista.scrollHeight <= lista.clientHeight + 4) return;
-    if (Date.now() - tocadaEn < SIN_SEGUIR_MS) return;
-    const fila = botonesTema[i]?.closest('li');
-    if (!fila) return;
-    lista.scrollTo({ top: Math.max(0, fila.offsetTop - 12), behavior: sinMovimiento.matches ? 'auto' : 'smooth' });
-  }
-
-  /* Hasta que el oyente pulsa, no suena nada: ningún tema está «en el aire». */
-  let empezado = false;
-  let temaPintado = -2;
-  function pintarTema(t: number) {
-    const i = empezado ? temaEn(temas, t) : -1;
-    if (i === temaPintado) return;
-    temaPintado = i;
-    botonesTema.forEach((boton, j) => {
-      const fila = boton.closest('li');
-      fila?.classList.toggle('actual', j === i);
-      fila?.classList.toggle('pasado', j < i);
-      if (j === i) boton.setAttribute('aria-current', 'true');
-      else boton.removeAttribute('aria-current');
-    });
-    marcas.forEach((marca, j) => marca.classList.toggle('actual', j === i));
-    if (temaActual && etiquetaSuena) {
-      etiquetaSuena.hidden = i < 0;
-      if (i >= 0) temaActual.textContent = temas[i].titulo;
-    }
-    seguir(i);
-  }
-
-  let parrafoPintado = -2;
-  function pintarParrafo(t: number) {
-    if (!empezado || !transcripcion?.open || !parrafos.length) return;
-    const i = temaEn(tiemposParrafo, t);
-    if (i === parrafoPintado) return;
-    parrafos[parrafoPintado]?.classList.remove('sonando');
-    parrafoPintado = i;
-    parrafos[i]?.classList.add('sonando');
-  }
-
-  /* ---------- el avance ---------- */
+  /* ---------- la cinta ---------- */
 
   let arrastrando = false;
   function pintarAvance(t: number) {
@@ -190,8 +126,6 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     const t = audio.currentTime;
     pintarReloj(t);
     pintarAvance(t);
-    pintarTema(t);
-    pintarParrafo(t);
     if ('mediaSession' in navigator && Number.isFinite(audio.duration)) {
       try {
         navigator.mediaSession.setPositionState({
@@ -223,16 +157,15 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   avance?.addEventListener('change', soltar);
   avance?.addEventListener('pointerup', soltar);
 
-  /* ---------- el medidor de nivel ---------- */
+  /* ---------- los vúmetros ---------- */
 
   let contexto: AudioContext | null = null;
   let contextoImposible = false;
-  let analizador: AnalyserNode | null = null;
+  let analizadores: AnalyserNode[] = [];
   let muestras: Float32Array<ArrayBuffer> | null = null;
   let animando = 0;
-  let nivelAnterior = 0;
-  let picoNivel = 0;
-  let picoDesde = 0;
+  let anterior = 0;
+  let fisica: Aguja[] = agujas.map(() => ({ pos: 0, vel: 0 }));
 
   function prepararContexto() {
     // Se crea al pulsar: el navegador solo deja arrancar el audio tras un gesto.
@@ -250,8 +183,15 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     }
   }
 
+  /*
+    La fuente va directa a la salida —el sonido no pasa por los medidores— y,
+    aparte, a un divisor con un analizador por canal. Los analizadores acaban en
+    una ganancia a cero para que el navegador los mantenga vivos sin sumar nada.
+  */
   function engancharAnalizador() {
-    if (analizador || contextoImposible || !contexto || !audio.crossOrigin || audio.dataset.enganchado === '1') return;
+    if (analizadores.length || contextoImposible || !contexto || !audio.crossOrigin || audio.dataset.enganchado === '1') {
+      return;
+    }
     if (contexto.state !== 'running') {
       contexto.resume().then(
         () => {
@@ -265,16 +205,25 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     try {
       fuente = contexto.createMediaElementSource(audio);
       audio.dataset.enganchado = '1';
-      const an = contexto.createAnalyser();
-      an.fftSize = 1024;
-      fuente.connect(an);
-      an.connect(contexto.destination);
-      analizador = an;
-      muestras = new Float32Array(an.fftSize);
-      if (!sinMovimiento.matches && !animando && !audio.paused) animando = requestAnimationFrame(pintarNivel);
+      fuente.connect(contexto.destination);
+      const divisor = contexto.createChannelSplitter(2);
+      const mudo = contexto.createGain();
+      mudo.gain.value = 0;
+      mudo.connect(contexto.destination);
+      fuente.connect(divisor);
+      const nuevos = [0, 1].map((canal) => {
+        const an = contexto!.createAnalyser();
+        an.fftSize = 2048;
+        divisor.connect(an, canal);
+        an.connect(mudo);
+        return an;
+      });
+      analizadores = nuevos;
+      muestras = new Float32Array(nuevos[0].fftSize);
+      arrancarAgujas();
     } catch {
       contextoImposible = true;
-      analizador = null;
+      analizadores = [];
       try {
         if (fuente && contexto) fuente.connect(contexto.destination);
       } catch {
@@ -283,39 +232,45 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     }
   }
 
-  function apagarNivel() {
-    nivelAnterior = 0;
-    picoNivel = 0;
-    nivel?.setAttribute('width', '0');
-    pico?.setAttribute('x', '-20');
-  }
-
-  /*
-    Nivel en decibelios, como un medidor de mesa: de −48 dB a 0. Sube al
-    momento y baja despacio, que es como se lee un nivel; el pico se queda un
-    segundo arriba.
-  */
-  function pintarNivel(instante: number) {
-    if (!analizador || !muestras || audio.paused) {
-      animando = 0;
-      apagarNivel();
-      return;
-    }
-    analizador.getFloatTimeDomainData(muestras);
+  function rmsDe(an: AnalyserNode | undefined): number {
+    if (!an || !muestras) return 0;
+    an.getFloatTimeDomainData(muestras);
     let suma = 0;
     for (const m of muestras) suma += m * m;
-    const rms = Math.sqrt(suma / muestras.length);
-    const db = rms > 0 ? 20 * Math.log10(rms) : -100;
-    const medido = Math.min(1, Math.max(0, (db + 48) / 48));
-    const valor = medido > nivelAnterior ? medido : Math.max(medido, nivelAnterior - 0.018);
-    nivelAnterior = valor;
-    if (valor >= picoNivel || instante - picoDesde > 1000) {
-      picoNivel = valor;
-      picoDesde = instante;
+    return Math.sqrt(suma / muestras.length);
+  }
+
+  function pintarAgujas() {
+    agujas.forEach((aguja, i) => {
+      aguja.setAttribute('transform', `rotate(${anguloDeAguja(fisica[i]?.pos ?? 0).toFixed(2)} ${GIRO})`);
+    });
+  }
+
+  function moverAgujas(instante: number) {
+    const dt = anterior ? (instante - anterior) / 1000 : 1 / 60;
+    anterior = instante;
+    let objetivos = [0, 0];
+    if (analizadores.length && !audio.paused) {
+      const izquierdo = rmsDe(analizadores[0]);
+      let derecho = rmsDe(analizadores[1]);
+      // Un MP3 en mono llega solo por el primer canal: es la misma señal en los dos.
+      if (derecho === 0 && izquierdo > 0) derecho = izquierdo;
+      objetivos = [fraccionDeNivel(izquierdo), fraccionDeNivel(derecho)];
     }
-    nivel?.setAttribute('width', (valor * ANCHO_VUMETRO).toFixed(1));
-    pico?.setAttribute('x', picoNivel > 0.02 ? String(Math.min(ANCHO_VUMETRO - 2, Math.floor(picoNivel * 30) * 10)) : '-20');
-    animando = requestAnimationFrame(pintarNivel);
+    fisica = fisica.map((aguja, i) => moverAguja(aguja, objetivos[i] ?? 0, dt));
+    pintarAgujas();
+    if (audio.paused && fisica.every(enReposo)) {
+      animando = 0;
+      anterior = 0;
+      return;
+    }
+    animando = requestAnimationFrame(moverAgujas);
+  }
+
+  function arrancarAgujas() {
+    if (sinMovimiento.matches || animando || !analizadores.length || !agujas.length) return;
+    anterior = 0;
+    animando = requestAnimationFrame(moverAgujas);
   }
 
   /* ---------- mandos ---------- */
@@ -323,10 +278,6 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   let quiereSonar = false;
   const sonar = () => {
     quiereSonar = true;
-    if (!empezado) {
-      empezado = true;
-      temaPintado = -2;
-    }
     prepararContexto();
     if (contexto?.state === 'suspended') contexto.resume().catch(() => undefined);
     audio.play().catch(() => undefined);
@@ -356,6 +307,13 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     velocidad.textContent = `${VELOCIDADES[iVelocidad]}×`.replace('.', ',');
   });
 
+  // El directo de la barra de abajo: la emisión se calla al ponerlo (ver alCambiarLaRadio).
+  directo?.addEventListener('click', () => {
+    quiereSonar = false;
+    if (!audio.paused) audio.pause();
+    setRadioState({ isPlaying: true });
+  });
+
   const pintarVolumen = () => {
     const v = audio.muted ? 0 : audio.volume;
     if (volumen) {
@@ -376,45 +334,19 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   });
   pintarVolumen();
 
-  /* Cualquier minuto de la página —escaleta, transcripción— lleva a su sitio y suena. */
-  const irA = (evento: Event) => {
-    const boton = (evento.target as Element | null)?.closest<HTMLElement>('[data-ir]');
-    if (!boton || !raiz.contains(boton)) return;
-    const t = Number(boton.dataset.ir);
-    if (!Number.isFinite(t)) return;
-    audio.currentTime = t;
-    pintar();
-    if (audio.paused) sonar();
-  };
-  raiz.addEventListener('click', irA);
-
-  transcripcion?.addEventListener('toggle', () => {
-    parrafoPintado = -2;
-    parrafos.forEach((p) => p.classList.remove('sonando'));
-    pintarParrafo(audio.currentTime);
-  });
-
   /* ---------- lo que dice el audio ---------- */
 
   audio.addEventListener('play', () => {
-    if (!empezado) {
-      empezado = true;
-      temaPintado = -2;
-      pintarTema(audio.currentTime);
-      pintarParrafo(audio.currentTime);
-    }
     estudio.dataset.estado = 'sonando';
     play?.setAttribute('aria-label', 'Pausar');
     // La radio en directo se calla: no suenan dos cosas a la vez.
     if (radioSuena()) setRadioState({ isPlaying: false });
-    if (analizador && !sinMovimiento.matches && !animando) animando = requestAnimationFrame(pintarNivel);
+    arrancarAgujas();
   });
   const parar = () => {
     estudio.dataset.estado = 'parado';
     play?.setAttribute('aria-label', 'Escuchar');
-    if (animando) cancelAnimationFrame(animando);
-    animando = 0;
-    apagarNivel();
+    // Las agujas caen al reposo con su inercia; el bucle se para solo.
   };
   audio.addEventListener('pause', parar);
   audio.addEventListener('ended', parar);
@@ -478,6 +410,7 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   }
 
   pintar();
+  pintarAgujas();
   encender();
 
   return () => {

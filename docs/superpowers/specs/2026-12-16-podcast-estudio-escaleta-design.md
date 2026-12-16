@@ -1,5 +1,16 @@
 # Fichas de informativo y agenda: el estudio y la escaleta
 
+> **Retirado el 16-dic (17:26).** Jorge no quiere que se analice el audio ni que
+> se haga escaleta: «solo quiero un diseño espectacular cuando entramos a cada
+> informativo o agenda, quiero un mundo espectacular como si entraras en una
+> radio». Se quitó todo lo de la escaleta (trabajador, servicios, metas, prueba)
+> y la ficha pasó a ser un estudio entero: pared de espuma con el piloto «En el
+> aire», reloj, pecera con el título, micro con el cubo del 105.6 y la mesa con
+> dos vúmetros de aguja que miden el sonido real, canales, máster, teclas y
+> cinta (`EstudioEmision.astro`, `estudio.ts`, `src/lib/radio/`). La
+> transcripción de Groq también se quitó: la de Medios va por OpenRouter a
+> través de la web (`/api/gestor/transcribir`). Lo de abajo queda como historia.
+
 Jorge, 16-dic: «cuando entramos en un informativo o agenda, veo pobre el diseño
 […] podemos mejorar espectacularmente el diseño de cada una de las plantillas
 internas de cada informativo y de cada agenda, con animaciones SVG, ambiente

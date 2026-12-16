@@ -2,18 +2,22 @@
 /**
  * El estudio: la cabecera de la ficha de cada informativo y cada agenda.
  *
- * Su seña es el reloj de cualquier locutorio —el anillo de 60 LED de los
- * segundos y las cifras de siete segmentos con los segmentos apagados a la
- * vista—, que aquí da el tiempo de emisión de lo que suena. Alrededor, el arco
- * del avance con una marca por cada tema de la escaleta.
+ * Al entrar se está dentro de Radio Actualidad: la pared de espuma con el
+ * piloto «En el aire» —apagado hasta que suena—, el reloj de cualquier
+ * locutorio, la pecera con el título detrás del cristal y el micro con su cubo
+ * del 105.6. Delante, la mesa: dos vúmetros de aguja movidos por el sonido de
+ * verdad, los canales, el máster (el volumen), las teclas y la cinta.
+ *
+ * Al cargar, el estudio se enciende como cuando se entra por la mañana: las
+ * luces parpadean, las agujas hacen su barrido y el anillo del reloj se llena.
+ * Con «reducir movimiento», nada de eso.
  *
  * Todo se dibuja en el servidor; el navegador solo enciende y apaga
  * (estudio.ts). Los estilos que cambian van por clases o por el CSSOM: la
  * política de seguridad no admite el atributo `style`.
  */
-import type { Tema } from '../../lib/escaleta/texto';
-import { reloj } from '../../lib/escaleta/texto';
-import { cifrasDelReloj, poligonosDeCifra, puntosEnCirculo, SEGMENTOS, segmentosDe } from '../../lib/escaleta/reloj';
+import { cifrasDelReloj, poligonosDeCifra, puntosEnCirculo, reloj, SEGMENTOS, segmentosDe } from '../../lib/radio/reloj';
+import { anguloDeAguja, fraccionDeVU, GIRO_AGUJA, PIVOTE_VU } from '../../lib/radio/vumetro';
 
 interface Props {
   audio: string;
@@ -21,31 +25,24 @@ interface Props {
   programa: string;
   fechaLarga: string;
   duracionS: number | null;
-  temas: Tema[];
-  nombreEscaleta: string;
 }
 
-const { audio, titulo, programa, fechaLarga, duracionS, temas, nombreEscaleta } = Astro.props;
+const { audio, titulo, programa, fechaLarga, duracionS } = Astro.props;
+
+/* «Informativo 15/12/2026»: el nombre en la letra de la casa y la fecha en la del rótulo. */
+const partes = /^(.*?)\s+(\d{1,2}\/\d{1,2}\/\d{2,4})$/.exec(titulo.trim());
+const nombre = partes ? partes[1] : titulo;
+const fechaCorta = partes ? partes[2] : '';
+
+/* ---------- el reloj ---------- */
 
 const C = 150;
 const conHoras = (duracionS ?? 0) >= 3600;
 const total = duracionS ? reloj(duracionS) : '';
-
 const leds = puntosEnCirculo(60, 127);
 const horas = puntosEnCirculo(12, 113);
 const R_ARCO = 99;
 const VUELTA = Number((2 * Math.PI * R_ARCO).toFixed(2));
-
-/* Una marca por tema, en su minuto. Sin duración no se sabe dónde va. */
-const marcas = duracionS
-  ? temas.map((tema) => {
-      const a = (Math.min(tema.t, duracionS) / duracionS) * Math.PI * 2 - Math.PI / 2;
-      const punto = (r: number) => [C + r * Math.cos(a), C + r * Math.sin(a)].map((v) => v.toFixed(2));
-      const [x1, y1] = punto(90);
-      const [x2, y2] = punto(108);
-      return { x1, y1, x2, y2, linea: ((Math.min(tema.t, duracionS) / duracionS) * 1000).toFixed(1) };
-    })
-  : [];
 
 /* Las cifras: «0:00:00» si la emisión pasa de la hora, «00:00» si no. */
 const formato = cifrasDelReloj(0, conHoras);
@@ -64,8 +61,83 @@ const piezas = [...formato].map((c) => {
 const ancho = cursor - 5;
 const desplazar = `translate(${(C - (ancho * ESCALA) / 2).toFixed(2)} ${(C - (36 * ESCALA) / 2 + 4).toFixed(2)}) scale(${ESCALA})`;
 
-/* El medidor: 30 LED; los seis últimos, la zona caliente. */
-const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente: i >= 24 }));
+/* ---------- los vúmetros ---------- */
+
+const { x: PX, y: PY } = PIVOTE_VU;
+const enArco = (grados: number, r: number) => {
+  const a = (grados * Math.PI) / 180;
+  return [(PX + r * Math.sin(a)).toFixed(2), (PY - r * Math.cos(a)).toFixed(2)];
+};
+const arcoVU = (desde: number, hasta: number, r: number) => {
+  const [x1, y1] = enArco(desde, r);
+  const [x2, y2] = enArco(hasta, r);
+  return `M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`;
+};
+const CERO = anguloDeAguja(fraccionDeVU(0));
+const MARCAS_VU = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3].map((vu) => {
+  const g = anguloDeAguja(fraccionDeVU(vu));
+  const [x1, y1] = enArco(g, 90);
+  const [x2, y2] = enArco(g, vu === 0 || vu === -20 || vu === 3 ? 101 : 98);
+  const [tx, ty] = enArco(g, 108);
+  return { x1, y1, x2, y2, tx, ty, roja: vu > 0, texto: String(Math.abs(vu)) };
+});
+const MENORES_VU = [-15, -8.5, -6, -4, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((vu) => {
+  const g = anguloDeAguja(fraccionDeVU(vu));
+  const [x1, y1] = enArco(g, 90);
+  const [x2, y2] = enArco(g, 95);
+  return { x1, y1, x2, y2, roja: vu > 0 };
+});
+/* La escala de abajo, en tanto por ciento de la tensión: 100 es 0 VU. */
+const PORCENTAJES = [0, 20, 40, 60, 80, 100].map((p) => {
+  const [tx, ty] = enArco(anguloDeAguja((p / 100) * fraccionDeVU(0)), 76);
+  return { tx, ty, texto: String(p) };
+});
+const ARCO_NEGRO = arcoVU(-GIRO_AGUJA, CERO, 90);
+const ARCO_ROJO = arcoVU(CERO, GIRO_AGUJA, 90);
+const ARCO_ROJO_GRUESO = arcoVU(CERO, GIRO_AGUJA, 92.5);
+const ARCO_PORCENTAJE = arcoVU(-GIRO_AGUJA, CERO, 84);
+const PUNTA_Y = (PY - 104).toFixed(2);
+const REPOSO = `rotate(${-GIRO_AGUJA} ${PX} ${PY})`;
+
+/* ---------- los canales de la mesa (decorado) ---------- */
+
+const pomo = (cx: number, cy: number, r: number, grados: number) => {
+  const a = (grados * Math.PI) / 180;
+  return { cx, cy, r, x2: (cx + (r - 2) * Math.sin(a)).toFixed(2), y2: (cy - (r - 2) * Math.cos(a)).toFixed(2) };
+};
+const CANALES = [
+  { nombre: 'MIC 1', fader: 0.78, ganancia: 40, pan: 0, vivo: true },
+  { nombre: 'MIC 2', fader: 0.34, ganancia: -10, pan: -25, vivo: false },
+  { nombre: 'MIC 3', fader: 0.12, ganancia: 5, pan: 25, vivo: false },
+  { nombre: 'MIC 4', fader: 0, ganancia: -20, pan: 0, vivo: false },
+  { nombre: 'TELÉF. 1', fader: 0.08, ganancia: 20, pan: 0, vivo: false },
+  { nombre: 'TELÉF. 2', fader: 0, ganancia: 20, pan: 0, vivo: false },
+  { nombre: 'EXTERIOR', fader: 0.42, ganancia: -5, pan: 0, vivo: false },
+  { nombre: 'CUÑAS', fader: 0.2, ganancia: -35, pan: 0, vivo: false },
+  { nombre: 'MÚSICA', fader: 0.55, ganancia: 15, pan: 10, vivo: false },
+  { nombre: 'PC', fader: 0.3, ganancia: 0, pan: 0, vivo: false },
+].map((canal, i) => {
+  const x = 4 + i * 64;
+  return {
+    ...canal,
+    x,
+    medio: x + 29,
+    gan: pomo(x + 29, 42, 10, canal.ganancia * 3),
+    panor: pomo(x + 29, 74, 7, canal.pan * 3),
+    tapa: (118 + (1 - canal.fader) * 86).toFixed(1),
+  };
+});
+const ESCALA_FADER = Array.from({ length: 11 }, (_, i) => 118 + 7 + i * 8.6);
+
+/* ---------- la cinta: una marca cada 5 o 10 minutos ---------- */
+
+const pasoMinutos = !duracionS ? 0 : duracionS > 3600 ? 10 : duracionS > 1200 ? 5 : 1;
+const marcasCinta = pasoMinutos
+  ? Array.from({ length: Math.floor((duracionS ?? 0) / (pasoMinutos * 60)) }, (_, i) => ({
+      x: (((i + 1) * pasoMinutos * 60) / (duracionS ?? 1)) * 1000,
+      larga: ((i + 1) * pasoMinutos) % (pasoMinutos * 3) === 0,
+    })).filter((m) => m.x < 994)
+  : [];
 ---
 
 <section
@@ -76,147 +148,264 @@ const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente
   data-horas={conHoras ? '1' : '0'}
   data-titulo={titulo}
   data-programa={programa}
-  aria-label="Reproductor de la emisión"
+  aria-label="Estudio de Radio Actualidad: reproductor de la emisión"
 >
-  <div class="cabecera">
-    <span class="piloto" aria-hidden="true">En el aire</span>
-    <p class="rotulo">
-      <span>{programa}</span><span class="punto">·</span><span>105.6 FM</span>
-      {total && <><span class="punto">·</span><span>{total}</span></>}
-    </p>
-  </div>
+  <div class="sala">
+    <div class="pared">
+      <div class="piloto" aria-hidden="true"><span>En el aire</span></div>
 
-  <div class="cuerpo">
-    <div class="reloj">
-      <svg viewBox="0 0 300 300" role="img" aria-label={`Reloj de estudio: tiempo de emisión${total ? ` de ${total}` : ''}`}>
+      <div class="reloj">
+        <svg viewBox="0 0 300 300" role="img" aria-label={`Reloj de estudio: tiempo de emisión${total ? ` de ${total}` : ''}`}>
+          <defs>
+            <radialGradient id="estudio-bisel" cx="50%" cy="35%" r="70%">
+              <stop offset="0%" stop-color="#3a414b" />
+              <stop offset="55%" stop-color="#1b2027" />
+              <stop offset="100%" stop-color="#07090b" />
+            </radialGradient>
+            <filter id="estudio-brillo" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2.4" result="difuso" />
+              <feMerge><feMergeNode in="difuso" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <circle cx={C} cy={C} r="149" fill="url(#estudio-bisel)" />
+          <circle cx={C} cy={C} r="140" class="esfera" />
+          <circle cx={C} cy={C} r="140" class="cristal" />
+          <g filter="url(#estudio-brillo)">
+            {leds.map(([x, y], i) => <circle data-led cx={x} cy={y} r={i % 5 === 0 ? 3.6 : 3} class:list={['led', { on: i === 0 }]} />)}
+            {horas.map(([x, y]) => <circle cx={x} cy={y} r="2.6" class="hora" />)}
+          </g>
+          <circle cx={C} cy={C} r={R_ARCO} class="arco-pista" />
+          <circle
+            data-arco
+            data-vuelta={VUELTA}
+            cx={C}
+            cy={C}
+            r={R_ARCO}
+            class="arco"
+            stroke-dasharray={VUELTA}
+            stroke-dashoffset={VUELTA}
+            transform={`rotate(-90 ${C} ${C})`}
+          />
+          <text x={C} y="108" text-anchor="middle" class="rotulo-reloj">EMISIÓN</text>
+          <g transform={desplazar} filter="url(#estudio-brillo)">
+            {piezas.map((pieza) =>
+              pieza.tipo === 'dos' ? (
+                <g transform={`translate(${pieza.x} 0)`} class="dos-puntos">
+                  <rect x="2" y="9" width="4" height="4" rx="1" />
+                  <rect x="2" y="23" width="4" height="4" rx="1" />
+                </g>
+              ) : (
+                <g data-cifra transform={`translate(${pieza.x} 0)`}>
+                  {SEGMENTOS.map((s) => <polygon data-s={s} points={poligonos[s]} class:list={['seg', { on: pieza.on.includes(s) }]} />)}
+                </g>
+              )
+            )}
+          </g>
+          {total && <text x={C} y="200" text-anchor="middle" class="rotulo-reloj">DE {total}</text>}
+        </svg>
+      </div>
+
+      <div class="pecera">
+        <p class="rotulo"><span>{programa}</span><span class="punto">·</span><span>Radio Actualidad 105.6 FM</span></p>
+        <h1>
+          <span class="titulo-nombre">{nombre}</span>
+          {fechaCorta && <span class="titulo-fecha">{fechaCorta}</span>}
+        </h1>
+        {fechaLarga && <p class="fecha">{fechaLarga}{total && <span class="duracion"> · {total}</span>}</p>}
+      </div>
+
+      <svg class="micro" viewBox="0 0 240 390" aria-hidden="true">
         <defs>
-          <radialGradient id="estudio-bisel" cx="50%" cy="35%" r="70%">
-            <stop offset="0%" stop-color="#3a414b" />
-            <stop offset="55%" stop-color="#1b2027" />
-            <stop offset="100%" stop-color="#07090b" />
+          <linearGradient id="micro-metal" x1="0" x2="1">
+            <stop offset="0" stop-color="#0b0d10" />
+            <stop offset="0.5" stop-color="#262b33" />
+            <stop offset="0.78" stop-color="#535c68" />
+            <stop offset="1" stop-color="#14171c" />
+          </linearGradient>
+          <linearGradient id="micro-brazo" x1="0" x2="1">
+            <stop offset="0" stop-color="#101215" />
+            <stop offset="0.6" stop-color="#3d444e" />
+            <stop offset="1" stop-color="#121418" />
+          </linearGradient>
+          <radialGradient id="micro-espuma" cx="0.38" cy="0.32" r="0.85">
+            <stop offset="0" class="espuma-luz" />
+            <stop offset="0.55" class="espuma-media" />
+            <stop offset="1" class="espuma-sombra" />
           </radialGradient>
-          <filter id="estudio-brillo" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2.4" result="difuso" />
-            <feMerge><feMergeNode in="difuso" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
+          <pattern id="micro-poros" width="4" height="4" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.8" fill="rgb(0 0 0 / 0.38)" />
+            <circle cx="3" cy="3" r="0.6" fill="rgb(255 255 255 / 0.07)" />
+          </pattern>
         </defs>
-
-        <circle cx={C} cy={C} r="149" fill="url(#estudio-bisel)" />
-        <circle cx={C} cy={C} r="140" class="esfera" />
-        <circle cx={C} cy={C} r="140" class="cristal" />
-
-        <g filter="url(#estudio-brillo)">
-          {leds.map(([x, y], i) => <circle data-led cx={x} cy={y} r={i % 5 === 0 ? 3.6 : 3} class:list={['led', { on: i === 0 }]} />)}
-          {horas.map(([x, y]) => <circle cx={x} cy={y} r="2.6" class="hora" />)}
+        <path d="M238 -12 L198 124" stroke="url(#micro-brazo)" stroke-width="10" stroke-linecap="round" fill="none" />
+        <path d="M224 -12 L188 112" stroke="#08090b" stroke-width="2.5" fill="none" />
+        <path d="M229 6 l-9 3 l7 6 l-9 3 l7 6 l-9 3 l7 6 l-9 3 l7 6 l-9 3" class="muelle" />
+        <circle cx="196" cy="126" r="11" fill="#20242a" stroke="#4b535e" stroke-width="1.5" />
+        <circle cx="196" cy="126" r="3.5" fill="#5a636f" />
+        <path d="M196 126 L148 200" stroke="url(#micro-brazo)" stroke-width="8" stroke-linecap="round" fill="none" />
+        <g transform="translate(148 200) rotate(30)">
+          <path d="M-31 4 V56 M31 4 V56" stroke="#2b3038" stroke-width="6" stroke-linecap="round" fill="none" />
+          <circle cx="-31" cy="40" r="5" fill="#46505b" />
+          <circle cx="31" cy="40" r="5" fill="#46505b" />
+          <rect x="-22" y="-4" width="44" height="126" rx="14" fill="url(#micro-metal)" />
+          <path d="M17 6 V112" stroke="rgb(255 255 255 / 0.16)" stroke-width="1.5" fill="none" />
+          <polygon class="bandera-lado" points="37,60 49,52 49,110 37,118" />
+          <polygon class="bandera-arriba" points="-37,60 -25,52 49,52 37,60" />
+          <rect class="bandera" x="-37" y="60" width="74" height="58" />
+          <rect class="bandera-franja" x="-37" y="60" width="74" height="9" />
+          <text x="0" y="96" class="bandera-cifra" text-anchor="middle">105.6</text>
+          <text x="0" y="110" class="bandera-nombre" text-anchor="middle">RADIO ACTUALIDAD</text>
+          <rect x="-30" y="117" width="60" height="98" rx="30" fill="url(#micro-espuma)" />
+          <rect x="-30" y="117" width="60" height="98" rx="30" fill="url(#micro-poros)" />
+          <path d="M23 132 Q33 166 23 202" stroke="rgb(255 255 255 / 0.2)" stroke-width="2" fill="none" stroke-linecap="round" />
         </g>
-
-        <circle cx={C} cy={C} r={R_ARCO} class="arco-pista" />
-        <circle
-          data-arco
-          data-vuelta={VUELTA}
-          cx={C}
-          cy={C}
-          r={R_ARCO}
-          class="arco"
-          stroke-dasharray={VUELTA}
-          stroke-dashoffset={VUELTA}
-          transform={`rotate(-90 ${C} ${C})`}
-        />
-        {marcas.map((m) => <line data-marca x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} class="marca" />)}
-
-        <text x={C} y="108" text-anchor="middle" class="rotulo-reloj">EMISIÓN</text>
-        <g transform={desplazar} filter="url(#estudio-brillo)">
-          {piezas.map((pieza) =>
-            pieza.tipo === 'dos' ? (
-              <g transform={`translate(${pieza.x} 0)`} class="dos-puntos">
-                <rect x="2" y="9" width="4" height="4" rx="1" />
-                <rect x="2" y="23" width="4" height="4" rx="1" />
-              </g>
-            ) : (
-              <g data-cifra transform={`translate(${pieza.x} 0)`}>
-                {SEGMENTOS.map((s) => <polygon data-s={s} points={poligonos[s]} class:list={['seg', { on: pieza.on.includes(s) }]} />)}
-              </g>
-            )
-          )}
-        </g>
-        {total && <text x={C} y="200" text-anchor="middle" class="rotulo-reloj">DE {total}</text>}
       </svg>
     </div>
 
     <div class="mesa">
-      <h1>{titulo}</h1>
-      {fechaLarga && <p class="fecha">{fechaLarga}</p>}
+      <div class="puente">
+        <div class="vumetros" aria-hidden="true">
+          {['L', 'R'].map((canal) => (
+            <svg class="vu" viewBox="0 0 200 130">
+              <defs>
+                <radialGradient id={`vu-cara-${canal}`} cx="50%" cy="85%" r="95%">
+                  <stop offset="0" stop-color="#fff7dc" />
+                  <stop offset="0.6" stop-color="#f1dea6" />
+                  <stop offset="1" stop-color="#c9a95f" />
+                </radialGradient>
+                <linearGradient id={`vu-cristal-${canal}`} x1="0" y1="0" x2="0.6" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity="0.5" />
+                  <stop offset="0.35" stop-color="#fff" stop-opacity="0.08" />
+                  <stop offset="0.36" stop-color="#fff" stop-opacity="0" />
+                </linearGradient>
+                <clipPath id={`vu-ventana-${canal}`}><rect x="9" y="9" width="182" height="104" rx="3" /></clipPath>
+              </defs>
+              <rect x="0" y="0" width="200" height="130" rx="7" class="vu-caja" />
+              <g clip-path={`url(#vu-ventana-${canal})`}>
+                <rect x="9" y="9" width="182" height="104" fill={`url(#vu-cara-${canal})`} />
+                <rect x="9" y="9" width="182" height="104" class="vu-luz" />
+                <path d={ARCO_NEGRO} class="vu-arco" />
+                <path d={ARCO_ROJO} class="vu-arco vu-rojo" />
+                <path d={ARCO_ROJO_GRUESO} class="vu-arco-grueso" />
+                <path d={ARCO_PORCENTAJE} class="vu-arco vu-fino" />
+                {MARCAS_VU.map((m) => <line x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} class:list={['vu-marca', { 'vu-rojo': m.roja }]} />)}
+                {MENORES_VU.map((m) => <line x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} class:list={['vu-menor', { 'vu-rojo': m.roja }]} />)}
+                {MARCAS_VU.map((m) => (
+                  <text x={m.tx} y={m.ty} text-anchor="middle" dominant-baseline="middle" class:list={['vu-cifra', { 'vu-cifra-roja': m.roja }]}>{m.texto}</text>
+                ))}
+                {PORCENTAJES.map((p) => <text x={p.tx} y={p.ty} text-anchor="middle" dominant-baseline="middle" class="vu-por">{p.texto}</text>)}
+                <text x="24" y="36" class="vu-signo">−</text>
+                <text x="176" y="36" class="vu-signo vu-cifra-roja" text-anchor="end">+</text>
+                <text x="100" y="92" text-anchor="middle" class="vu-letras">VU</text>
+                <text x="18" y="104" class="vu-canal">{canal}</text>
+                <g class="aguja-arranque">
+                  <g data-aguja transform={REPOSO}>
+                    <line x1={PX + 1.5} y1={PY} x2={PX + 1.5} y2={PUNTA_Y} class="aguja-sombra" />
+                    <line x1={PX} y1={PY} x2={PX} y2={PUNTA_Y} class="aguja" />
+                  </g>
+                </g>
+                <rect x="9" y="9" width="182" height="104" fill={`url(#vu-cristal-${canal})`} />
+              </g>
+              <rect x="9" y="104" width="182" height="9" class="vu-pie" />
+              <circle cx="100" cy="113" r="16" class="vu-eje" />
+              <circle cx="6" cy="6" r="1.8" class="tornillo" />
+              <circle cx="194" cy="6" r="1.8" class="tornillo" />
+              <circle cx="6" cy="124" r="1.8" class="tornillo" />
+              <circle cx="194" cy="124" r="1.8" class="tornillo" />
+            </svg>
+          ))}
+        </div>
+        <div class="pantalla">
+          <span class="pantalla-rotulo">Emisión</span>
+          <span class="pantalla-rotulo">Queda</span>
+          <span class="pantalla-cifra" data-ahora>0:00</span>
+          <span class="pantalla-cifra" data-queda>{total ? `−${total}` : '—'}</span>
+        </div>
+      </div>
 
-      <p class="suena">
-        <span class="etiqueta" data-etiqueta-suena hidden>Suena</span>
-        <span data-tema-actual>
-          {temas.length > 0 ? `Elige un tema de la ${nombreEscaleta.toLowerCase()} para ir a su minuto.` : ''}
-        </span>
-      </p>
+      <svg class="canales" viewBox="0 0 644 232" aria-hidden="true">
+        <defs>
+          <radialGradient id="canal-pomo" cx="40%" cy="35%" r="70%">
+            <stop offset="0" stop-color="#5b636e" />
+            <stop offset="1" stop-color="#121419" />
+          </radialGradient>
+          <linearGradient id="canal-tapa" x1="0" x2="1">
+            <stop offset="0" stop-color="#9aa1ab" />
+            <stop offset="0.45" stop-color="#e9ecf0" />
+            <stop offset="0.5" stop-color="#5b626c" />
+            <stop offset="0.55" stop-color="#e9ecf0" />
+            <stop offset="1" stop-color="#8b929c" />
+          </linearGradient>
+        </defs>
+        {CANALES.map((canal) => (
+          <g class:list={['canal', { 'canal-vivo': canal.vivo }]}>
+            <rect x={canal.x} y="0" width="58" height="232" rx="3" class="canal-fondo" />
+            <text x={canal.medio} y="15" text-anchor="middle" class="canal-nombre">{canal.nombre}</text>
+            <circle cx={canal.gan.cx} cy={canal.gan.cy} r={canal.gan.r} fill="url(#canal-pomo)" class="canal-pomo" />
+            <line x1={canal.gan.cx} y1={canal.gan.cy} x2={canal.gan.x2} y2={canal.gan.y2} class="canal-raya" />
+            <text x={canal.medio} y="62" text-anchor="middle" class="canal-chico">GAIN</text>
+            <circle cx={canal.panor.cx} cy={canal.panor.cy} r={canal.panor.r} fill="url(#canal-pomo)" class="canal-pomo" />
+            <line x1={canal.panor.cx} y1={canal.panor.cy} x2={canal.panor.x2} y2={canal.panor.y2} class="canal-raya" />
+            <rect x={canal.x + 13} y="90" width="32" height="15" rx="2" class="canal-on" />
+            <text x={canal.medio} y="100.5" text-anchor="middle" class="canal-on-texto">ON</text>
+            {ESCALA_FADER.map((y, i) => <line x1={canal.x + 8} y1={y} x2={canal.x + (i % 5 === 0 ? 17 : 14)} y2={y} class="canal-escala" />)}
+            <rect x={canal.medio - 2} y="118" width="4" height="100" rx="2" class="canal-ranura" />
+            <rect x={canal.medio - 14} y={canal.tapa} width="28" height="14" rx="2" fill="url(#canal-tapa)" class="canal-tapa" />
+          </g>
+        ))}
+      </svg>
 
-      <div class="mandos">
-        <button type="button" class="boton-play" data-play aria-label="Escuchar">
+      <div class="master">
+        <span class="serigrafia">Master</span>
+        <div class="fader-caja">
+          <input type="range" class="fader" data-volumen min="0" max="100" value="100" aria-label="Volumen" />
+        </div>
+        <button type="button" class="tecla tecla-chica" data-silencio aria-label="Silenciar">
+          <svg class="icono-alto" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" /><path class="onda" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+          </svg>
+          <svg class="icono-mudo" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" /><path class="onda" d="m16.5 9.5 5 5m0-5-5 5" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="teclas">
+        <button type="button" class="tecla tecla-play" data-play aria-label="Escuchar">
           <svg class="icono-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
           <svg class="icono-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" /></svg>
+          <span class="serigrafia" aria-hidden="true">Play</span>
         </button>
-        <button type="button" class="boton" data-atras aria-label="Retroceder 15 segundos">−15</button>
-        <button type="button" class="boton" data-alante aria-label="Avanzar 15 segundos">+15</button>
-        <button type="button" class="boton" data-velocidad aria-label="Velocidad de reproducción">1×</button>
-        <div class="volumen">
-          <button type="button" class="boton-icono" data-silencio aria-label="Silenciar">
-            <svg class="icono-alto" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" /><path class="onda" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
-            </svg>
-            <svg class="icono-mudo" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" /><path class="onda" d="m16.5 9.5 5 5m0-5-5 5" />
-            </svg>
-          </button>
-          <input type="range" data-volumen min="0" max="100" value="100" aria-label="Volumen" />
-        </div>
+        <button type="button" class="tecla" data-atras aria-label="Retroceder 15 segundos">−15</button>
+        <button type="button" class="tecla" data-alante aria-label="Avanzar 15 segundos">+15</button>
+        <button type="button" class="tecla" data-velocidad aria-label="Velocidad de reproducción">1×</button>
+        <button type="button" class="tecla tecla-directo" data-directo aria-label="Escuchar el directo de Radio Actualidad">
+          <span>Directo</span><small>105.6</small>
+        </button>
       </div>
 
-      <div class="linea">
-        <div class="pista">
-          <input
-            type="range"
-            class="avance"
-            data-avance
-            min="0"
-            max="1000"
-            step="1"
-            value="0"
-            aria-label="Avance de la emisión"
-            aria-valuetext={`0:00 de ${total || '—'}`}
-          />
-          {marcas.length > 0 && (
-            <svg class="marcas-linea" viewBox="0 0 1000 14" preserveAspectRatio="none" aria-hidden="true">
-              {marcas.map((m) => <rect x={Number(m.linea) - 1.5} y="0" width="3" height="14" />)}
-            </svg>
-          )}
-        </div>
-        <div class="tiempos">
-          <span data-ahora>0:00</span>
-          <span data-queda>{total ? `−${total}` : ''}</span>
-        </div>
-      </div>
-
-      <div class="vumetro" aria-hidden="true">
-        <span class="vu-rotulo">Nivel</span>
-        <svg viewBox="0 0 300 10" preserveAspectRatio="none">
-          <defs>
-            <clipPath id="estudio-nivel"><rect data-nivel x="0" y="0" width="0" height="10" /></clipPath>
-          </defs>
-          <g class="vu-apagado">{SEGMENTOS_VU.map((s) => <rect x={s.x} y="0" width="8" height="10" />)}</g>
-          <g clip-path="url(#estudio-nivel)">
-            {SEGMENTOS_VU.map((s) => <rect x={s.x} y="0" width="8" height="10" class:list={['vu-led', { caliente: s.caliente }]} />)}
-          </g>
-          <rect data-pico x="-20" y="0" width="8" height="10" class="vu-pico" />
-        </svg>
+      <div class="cinta">
+        {marcasCinta.length > 0 && (
+          <svg class="cinta-marcas" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true">
+            {marcasCinta.map((m) => <rect x={(m.x - 1).toFixed(1)} y={m.larga ? 0 : 5} width="2" height={m.larga ? 12 : 7} />)}
+          </svg>
+        )}
+        <input
+          type="range"
+          class="avance"
+          data-avance
+          min="0"
+          max="1000"
+          step="1"
+          value="0"
+          aria-label="Avance de la emisión"
+          aria-valuetext={`0:00 de ${total || '—'}`}
+        />
       </div>
     </div>
   </div>
 
-  {/* Con permiso: el medidor lo mide y la descarga acaba en cms, otro dominio (ver audiosConPermiso). */}
+  {/* Con permiso: los vúmetros lo miden y la descarga acaba en cms, otro dominio (ver audiosConPermiso). */}
   <audio data-audio preload="none" crossorigin="anonymous" src={audio} data-duracion={duracionS ?? undefined}></audio>
   <noscript><p class="sin-js"><a href={audio}>Escuchar el audio (MP3)</a></p></noscript>
 </section>
@@ -227,69 +416,132 @@ const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente
 
 <style>
   .estudio {
+    --metal-1: #2b3038;
+    --metal-2: #15181d;
     position: relative;
     isolation: isolate;
     overflow: hidden;
     color: var(--marfil);
-    background-color: var(--panel);
-    /*
-      Espuma acústica de pirámide: cada baldosa son cuatro caras con luz
-      distinta. Encima, una viñeta que oscurece los bordes para que el texto se
-      lea sobre la textura.
-    */
-    background-image:
-      radial-gradient(130% 100% at 30% 40%, transparent 0 35%, rgb(0 0 0 / 0.62) 100%),
-      conic-gradient(from 45deg, var(--espuma-1) 0 25%, var(--espuma-3) 0 50%, var(--espuma-2) 0 75%, var(--espuma-3) 0);
-    background-size: auto, 24px 24px;
-    border-radius: 4px;
+    border-radius: 8px;
+    background: var(--panel-hondo);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.06),
-      0 28px 60px -32px rgb(0 0 0 / 0.75);
+      0 1px 0 rgb(255 255 255 / 0.04),
+      0 50px 90px -50px rgb(0 0 0 / 0.85);
   }
-  /* Con el piloto encendido, su luz se derrama sobre el panel. */
-  .estudio::before {
+
+  .sala {
+    position: relative;
+  }
+  /* Al entrar, las luces del techo arrancan como fluorescentes: un par de parpadeos y luz. */
+  .sala::before {
     content: '';
     position: absolute;
     inset: 0;
-    z-index: -1;
-    background: radial-gradient(45% 55% at 6% 0%, color-mix(in srgb, var(--led) 22%, transparent), transparent 70%);
+    z-index: 6;
+    background: #020304;
+    pointer-events: none;
     opacity: 0;
-    transition: opacity 0.8s ease;
+    animation: luces 1.6s ease-out both;
   }
-  .estudio[data-estado='sonando']::before {
+  @keyframes luces {
+    0% {
+      opacity: 1;
+    }
+    22% {
+      opacity: 0.92;
+    }
+    26% {
+      opacity: 0.35;
+    }
+    30% {
+      opacity: 0.85;
+    }
+    40% {
+      opacity: 0.3;
+    }
+    44% {
+      opacity: 0.6;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  /* En el aire, la luz roja del piloto tiñe la sala. */
+  .sala::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: radial-gradient(55% 42% at 50% 0%, color-mix(in srgb, var(--led) 30%, transparent), transparent 72%);
+    mix-blend-mode: screen;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  [data-estado='sonando'] .sala::after {
     opacity: 1;
   }
 
-  .cabecera {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 16px;
-    padding: 18px 22px 0;
+  /* ---------- la pared ---------- */
+
+  .pared {
+    position: relative;
+    display: grid;
+    grid-template-areas: 'piloto' 'pecera' 'reloj';
+    gap: 20px;
+    padding: 22px 16px 30px;
+    background:
+      radial-gradient(80% 70% at 50% -12%, rgb(255 233 196 / 0.14), transparent 70%),
+      linear-gradient(180deg, transparent 62%, rgb(0 0 0 / 0.5)),
+      conic-gradient(from 45deg, var(--espuma-1) 0 25%, var(--espuma-3) 0 50%, var(--espuma-2) 0 75%, var(--espuma-3) 0);
+    background-size:
+      auto,
+      auto,
+      26px 26px;
   }
+
   .piloto {
-    font: 700 11px/1 var(--font-sans);
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    padding: 8px 12px 7px;
-    border-radius: 3px;
-    color: color-mix(in srgb, var(--led) 38%, #000);
-    background: linear-gradient(180deg, var(--led-apagado), color-mix(in srgb, var(--led-apagado) 70%, #000));
-    border: 1px solid color-mix(in srgb, var(--led) 25%, #000);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-    transition:
-      background-color 0.2s,
-      color 0.2s,
-      box-shadow 0.4s;
-  }
-  [data-estado='sonando'] .piloto {
-    color: var(--piloto-texto);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--led) 85%, #fff), var(--led));
-    border-color: color-mix(in srgb, var(--led) 70%, #fff);
+    grid-area: piloto;
+    justify-self: center;
+    padding: 5px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #454b54, #16191e);
     box-shadow:
-      0 0 14px color-mix(in srgb, var(--led) 80%, transparent),
-      0 0 40px color-mix(in srgb, var(--led) 45%, transparent);
-    animation: encendido 0.45s steps(1, end) 1;
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      0 12px 26px -10px rgb(0 0 0 / 0.9);
+  }
+  .piloto span {
+    display: block;
+    padding: 11px 26px 10px;
+    border-radius: 3px;
+    font: 800 15px/1 var(--font-sans);
+    letter-spacing: 0.34em;
+    text-indent: 0.34em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--led) 30%, #000);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--led-apagado) 75%, #2a2a2a), var(--led-apagado));
+    box-shadow: inset 0 0 14px rgb(0 0 0 / 0.65);
+    transition:
+      color 0.25s,
+      background 0.25s,
+      box-shadow 0.5s,
+      text-shadow 0.5s;
+  }
+  [data-estado='sonando'] .piloto span {
+    color: var(--piloto-texto);
+    background: radial-gradient(
+      130% 160% at 50% 45%,
+      color-mix(in srgb, var(--led) 62%, #fff),
+      var(--led) 55%,
+      color-mix(in srgb, var(--led) 72%, #000)
+    );
+    text-shadow: 0 0 10px color-mix(in srgb, var(--piloto-texto) 55%, transparent);
+    box-shadow:
+      inset 0 0 10px rgb(255 255 255 / 0.25),
+      0 0 22px color-mix(in srgb, var(--led) 85%, transparent),
+      0 0 80px color-mix(in srgb, var(--led) 55%, transparent);
+    animation: encendido 0.5s steps(1, end) 1;
   }
   /* El parpadeo de un tubo al encenderse: una vez, no un latido. */
   @keyframes encendido {
@@ -300,55 +552,23 @@ const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente
       opacity: 1;
     }
     40% {
-      opacity: 0.55;
+      opacity: 0.5;
     }
     60% {
       opacity: 1;
     }
   }
-  .rotulo {
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    font: 500 11px/1.4 var(--font-util);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--apagado);
-  }
-  .punto {
-    opacity: 0.5;
-  }
 
-  .cuerpo {
-    display: grid;
-    gap: 26px;
-    padding: 20px 22px 26px;
+  /* El reloj, colgado en la pared. */
+  .reloj {
+    grid-area: reloj;
+    justify-self: center;
+    width: min(100%, 230px);
+    filter: drop-shadow(0 20px 22px rgb(0 0 0 / 0.7));
   }
-  @media (min-width: 768px) {
-    .cuerpo {
-      grid-template-columns: 290px minmax(0, 1fr);
-      align-items: center;
-      gap: 40px;
-      padding: 22px 36px 36px;
-    }
-  }
-  @media (min-width: 1024px) {
-    .cuerpo {
-      grid-template-columns: 330px minmax(0, 1fr);
-      gap: 56px;
-    }
-  }
-
   .reloj svg {
     display: block;
-    width: min(100%, 290px);
-    margin-inline: auto;
-  }
-  @media (min-width: 1024px) {
-    .reloj svg {
-      width: 100%;
-    }
+    width: 100%;
   }
   .esfera {
     fill: #040506;
@@ -385,17 +605,6 @@ const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente
     opacity: 0.88;
     transition: stroke-dashoffset 0.35s linear;
   }
-  .marca {
-    stroke: rgb(243 237 226 / 0.32);
-    stroke-width: 1.4;
-    transition:
-      stroke 0.3s,
-      stroke-width 0.3s;
-  }
-  .marca.actual {
-    stroke: var(--led);
-    stroke-width: 2.6;
-  }
   .seg {
     fill: var(--led-apagado);
     transition: fill 0.12s;
@@ -413,259 +622,759 @@ const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente
     fill: var(--apagado);
   }
 
-  .mesa {
-    min-width: 0;
+  /* La pecera: el cristal que da al control, con sus luces al fondo. */
+  .pecera {
+    grid-area: pecera;
+    position: relative;
+    overflow: hidden;
+    padding: 26px 22px 28px;
+    border-radius: 10px;
+    background:
+      radial-gradient(circle at 14% 68%, rgb(255 196 110 / 0.22), transparent 9%),
+      radial-gradient(circle at 27% 82%, rgb(255 255 255 / 0.08), transparent 11%),
+      radial-gradient(circle at 70% 74%, rgb(120 196 255 / 0.16), transparent 10%),
+      radial-gradient(circle at 86% 62%, color-mix(in srgb, var(--led) 28%, transparent), transparent 8%),
+      radial-gradient(circle at 52% 92%, rgb(130 255 170 / 0.12), transparent 12%),
+      linear-gradient(180deg, #090c11, #101722 58%, #0b1016);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.08),
+      inset 0 0 0 6px #0a0c0f,
+      inset 0 0 0 7px rgb(255 255 255 / 0.1),
+      inset 0 24px 50px rgb(0 0 0 / 0.55),
+      0 20px 34px -20px rgb(0 0 0 / 0.95);
   }
-  h1 {
+  /* Los medidores de la mesa del técnico, al otro lado del cristal. */
+  .pecera::before {
+    content: '';
+    position: absolute;
+    left: 9%;
+    bottom: 13px;
+    width: 34%;
+    height: 3px;
+    background: repeating-linear-gradient(90deg, rgb(130 255 170 / 0.55) 0 3px, transparent 3px 8px);
+    filter: blur(0.7px);
+    opacity: 0.45;
+  }
+  /* El reflejo del cristal. */
+  .pecera::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      112deg,
+      transparent 28%,
+      rgb(255 255 255 / 0.07) 36%,
+      transparent 44%,
+      transparent 63%,
+      rgb(255 255 255 / 0.045) 67%,
+      transparent 72%
+    );
+  }
+  .rotulo {
+    position: relative;
     margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font: 500 10.5px/1.4 var(--font-util);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--apagado);
+  }
+  .rotulo span:first-child {
+    color: var(--led);
+  }
+  .punto {
+    display: none;
+    opacity: 0.5;
+  }
+  .duracion {
+    white-space: nowrap;
+  }
+  .pecera h1 {
+    position: relative;
+    margin: 14px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.05em 0.32em;
     font-family: var(--font-serif-title);
-    font-weight: 900;
-    font-size: clamp(1.9rem, 1.1rem + 2.6vw, 3.25rem);
-    line-height: 1.04;
+    font-weight: 800;
+    font-size: clamp(2.1rem, 8vw, 4.4rem);
+    line-height: 1;
     letter-spacing: -0.01em;
-    color: var(--marfil);
-    text-wrap: balance;
+    color: #fbf7ef;
+    text-shadow: 0 2px 28px rgb(0 0 0 / 0.7);
+    overflow-wrap: anywhere;
+  }
+  .titulo-fecha {
+    font-family: var(--font-util);
+    font-weight: 500;
+    font-size: 0.56em;
+    letter-spacing: 0.02em;
+    color: var(--led);
+    text-shadow:
+      0 0 12px color-mix(in srgb, var(--led) 70%, transparent),
+      0 0 2px color-mix(in srgb, var(--led) 60%, #fff);
+    font-variant-numeric: tabular-nums;
   }
   .fecha {
-    margin: 10px 0 0;
-    font: 400 0.95rem/1.4 var(--font-sans);
-    color: var(--apagado);
+    position: relative;
+    margin: 14px 0 0;
+    font: 400 15px/1.4 var(--font-sans);
+    color: color-mix(in srgb, var(--marfil) 72%, transparent);
   }
   .fecha::first-letter {
     text-transform: uppercase;
   }
-  .suena {
-    margin: 18px 0 0;
-    min-height: 2.9em;
-    font: 400 0.95rem/1.45 var(--font-news-body);
-    color: color-mix(in srgb, var(--marfil) 82%, transparent);
-  }
-  .etiqueta {
-    margin-right: 8px;
-    padding: 3px 7px 2px;
-    border-radius: 2px;
-    font: 700 10px/1 var(--font-util);
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--piloto-texto);
-    background: var(--led);
-    vertical-align: 2px;
-  }
-  .etiqueta[hidden] {
+
+  /* El micro, colgado de su brazo, con el cubo de la emisora. */
+  .micro {
     display: none;
   }
+  .muelle {
+    fill: none;
+    stroke: #5d6672;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+  }
+  .bandera {
+    fill: #f4efe4;
+  }
+  .bandera-franja {
+    fill: var(--led);
+  }
+  .bandera-lado {
+    fill: #b9b2a3;
+  }
+  .bandera-arriba {
+    fill: #fffaf0;
+  }
+  .bandera-cifra {
+    font-family: var(--font-serif-title);
+    font-weight: 800;
+    font-size: 22px;
+    fill: #121418;
+  }
+  .bandera-nombre {
+    font-family: var(--font-util);
+    font-size: 5.6px;
+    letter-spacing: 0.08em;
+    fill: #3b3f46;
+  }
+  .espuma-luz {
+    stop-color: color-mix(in srgb, var(--led) 62%, #222);
+  }
+  .espuma-media {
+    stop-color: color-mix(in srgb, var(--led) 38%, #0b0b0b);
+  }
+  .espuma-sombra {
+    stop-color: color-mix(in srgb, var(--led) 14%, #020202);
+  }
 
-  .mandos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+  /* ---------- la mesa ---------- */
+
+  .mesa {
+    position: relative;
+    display: grid;
+    grid-template-areas: 'teclas' 'cinta' 'puente' 'master';
+    gap: 18px;
+    padding: 22px 16px 20px;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 46px),
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.014) 0 1px, transparent 1px 3px),
+      linear-gradient(180deg, var(--metal-1), var(--metal-2));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+  }
+  /* El canto de la mesa, de nogal, entre la pared y los mandos. */
+  .mesa::before {
+    content: '';
+    position: absolute;
+    inset: -12px 0 auto;
+    height: 12px;
+    background: linear-gradient(180deg, #24170e, #5a3a24 70%, #6b4a30);
+    clip-path: polygon(2.5% 0, 97.5% 0, 100% 100%, 0 100%);
+    box-shadow: 0 -10px 24px rgb(0 0 0 / 0.55);
+  }
+
+  .puente {
+    grid-area: puente;
+    display: grid;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #0c0e12, #181b21);
+    box-shadow:
+      inset 0 2px 10px rgb(0 0 0 / 0.75),
+      0 1px 0 rgb(255 255 255 / 0.07);
+  }
+  .vumetros {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 10px;
-    margin-top: 18px;
   }
-  button {
+  .vu {
+    display: block;
+    width: 100%;
+  }
+  .vu-caja {
+    fill: #1d2026;
+    stroke: #000;
+    stroke-width: 1;
+  }
+  .vu-luz {
+    fill: #fff6d0;
+    opacity: 0;
+    transition: opacity 0.8s;
+  }
+  [data-estado='sonando'] .vu-luz {
+    opacity: 0.22;
+  }
+  .vu-arco {
+    fill: none;
+    stroke: #1b1712;
+    stroke-width: 1;
+  }
+  .vu-fino {
+    stroke-width: 0.6;
+    opacity: 0.7;
+  }
+  .vu-arco-grueso {
+    fill: none;
+    stroke: #c8291c;
+    stroke-width: 4;
+  }
+  .vu-marca {
+    stroke: #1b1712;
+    stroke-width: 1.2;
+  }
+  .vu-menor {
+    stroke: #1b1712;
+    stroke-width: 0.8;
+  }
+  .vu-marca.vu-rojo,
+  .vu-menor.vu-rojo,
+  .vu-arco.vu-rojo {
+    stroke: #c8291c;
+  }
+  .vu-cifra {
+    font: 600 9px var(--font-sans);
+    fill: #1b1712;
+  }
+  .vu-cifra-roja {
+    fill: #c8291c;
+  }
+  .vu-por {
+    font: 500 5.5px var(--font-sans);
+    fill: #4a4134;
+  }
+  .vu-signo {
+    font: 600 12px var(--font-sans);
+    fill: #1b1712;
+  }
+  .vu-letras {
+    font-family: var(--font-serif-title);
+    font-style: italic;
+    font-weight: 700;
+    font-size: 21px;
+    fill: #1b1712;
+  }
+  .vu-canal {
+    font: 600 8px var(--font-util);
+    fill: #5a5042;
+  }
+  .aguja {
+    stroke: #121212;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .aguja-sombra {
+    stroke: rgb(0 0 0 / 0.18);
+    stroke-width: 1.6;
+  }
+  /* Al encender la mesa, las agujas hacen su barrido de prueba. */
+  .aguja-arranque {
+    transform-box: view-box;
+    transform-origin: 100px 134px;
+    animation: barrido 1.5s cubic-bezier(0.3, 0.7, 0.4, 1) 0.45s both;
+  }
+  @keyframes barrido {
+    0% {
+      transform: rotate(0deg);
+    }
+    38% {
+      transform: rotate(84deg);
+    }
+    52% {
+      transform: rotate(78deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+  .vu-pie {
+    fill: #1d2026;
+  }
+  .vu-eje {
+    fill: #0d0f12;
+    stroke: #2c3038;
+  }
+  .tornillo {
+    fill: #4b525c;
+  }
+
+  .pantalla {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 16px;
+    align-content: center;
+    padding: 10px 14px 11px;
+    border-radius: 4px;
+    background: #050608;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.06),
+      inset 0 4px 14px rgb(0 0 0 / 0.9);
+  }
+  .pantalla-rotulo {
+    font: 500 9px/1.2 var(--font-util);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--apagado);
+  }
+  .pantalla-cifra {
+    font: 500 22px/1.1 var(--font-util);
+    font-variant-numeric: tabular-nums;
+    color: var(--led);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--led) 65%, transparent);
+  }
+
+  .canales {
+    display: none;
+  }
+  .canal-fondo {
+    fill: rgb(255 255 255 / 0.025);
+    stroke: rgb(0 0 0 / 0.55);
+  }
+  .canal-nombre {
+    font: 600 8px var(--font-util);
+    letter-spacing: 0.08em;
+    fill: #cfd4db;
+  }
+  .canal-chico {
+    font: 500 5.5px var(--font-util);
+    letter-spacing: 0.12em;
+    fill: #7d8590;
+  }
+  .canal-pomo {
+    stroke: #050608;
+  }
+  .canal-raya {
+    stroke: #e8ecf1;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+  .canal-on {
+    fill: #262a31;
+    stroke: #050608;
+    transition: fill 0.3s;
+  }
+  .canal-on-texto {
+    font: 700 7px var(--font-util);
+    fill: #6c737d;
+    transition: fill 0.3s;
+  }
+  [data-estado='sonando'] .canal-vivo .canal-on {
+    fill: var(--led);
+  }
+  [data-estado='sonando'] .canal-vivo .canal-on-texto {
+    fill: var(--piloto-texto);
+  }
+  .canal-escala {
+    stroke: rgb(255 255 255 / 0.28);
+    stroke-width: 0.8;
+  }
+  .canal-ranura {
+    fill: #030405;
+  }
+  .canal-tapa {
+    stroke: #0b0c0e;
+    stroke-width: 0.8;
+  }
+
+  .serigrafia {
+    font: 600 9.5px/1 var(--font-util);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #aeb5be;
+  }
+
+  /* El máster: el volumen. En el móvil, tumbado. */
+  .master {
+    grid-area: master;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .fader-caja {
+    position: relative;
+    height: 44px;
+  }
+  .fader {
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
     cursor: pointer;
+    --nivel: 100%;
   }
-  button:focus-visible,
-  input:focus-visible {
-    outline: 2px solid var(--marfil);
-    outline-offset: 3px;
+  .fader::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--marfil) 55%, transparent) var(--nivel), #030405 var(--nivel));
+    box-shadow:
+      inset 0 1px 2px rgb(0 0 0 / 0.9),
+      0 1px 0 rgb(255 255 255 / 0.08);
   }
-  .boton-play {
-    width: 64px;
-    height: 64px;
-    margin-right: 6px;
+  .fader::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: #030405;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.9);
+  }
+  .fader::-moz-range-progress {
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--marfil) 55%, transparent);
+  }
+  .fader::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 34px;
+    margin-top: -14px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #8b929c, #eef1f4 44%, #3d434b 50%, #eef1f4 56%, #9aa1ab);
+    box-shadow: 0 4px 8px rgb(0 0 0 / 0.65);
+  }
+  .fader::-moz-range-thumb {
+    width: 16px;
+    height: 34px;
+    border: 0;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #8b929c, #eef1f4 44%, #3d434b 50%, #eef1f4 56%, #9aa1ab);
+    box-shadow: 0 4px 8px rgb(0 0 0 / 0.65);
+  }
+  .fader:focus-visible {
+    outline: 2px solid var(--led);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+
+  /* Las teclas: las de un reproductor de cuñas, con su luz. */
+  .teclas {
+    grid-area: teclas;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tecla {
+    position: relative;
     display: grid;
     place-items: center;
-    border-radius: 50%;
-    border: 0;
-    color: var(--panel-hondo);
-    background: var(--marfil);
+    min-height: 50px;
+    padding: 0;
+    border: 1px solid #000;
+    border-radius: 6px;
+    font: 600 14px/1 var(--font-util);
+    color: #dfe3e8;
+    background: linear-gradient(180deg, #3d434c, #23272e);
     box-shadow:
-      0 0 0 5px rgb(255 255 255 / 0.06),
-      0 12px 26px -10px rgb(0 0 0 / 0.8);
+      inset 0 1px 0 rgb(255 255 255 / 0.2),
+      0 4px 0 #0a0b0e,
+      0 7px 12px rgb(0 0 0 / 0.5);
+    cursor: pointer;
     transition:
-      transform 0.15s ease,
-      background-color 0.25s;
+      transform 0.08s,
+      box-shadow 0.08s,
+      background 0.25s,
+      color 0.25s;
   }
-  .boton-play:hover {
-    transform: scale(1.05);
+  .tecla:hover {
+    background: linear-gradient(180deg, #474e58, #282c34);
   }
-  [data-estado='sonando'] .boton-play {
-    color: var(--piloto-texto);
-    background: var(--led);
+  .tecla:active {
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 1px 0 #0a0b0e,
+      0 2px 5px rgb(0 0 0 / 0.5);
   }
-  .boton-play svg {
-    width: 28px;
-    height: 28px;
+  .tecla:focus-visible {
+    outline: 2px solid var(--led);
+    outline-offset: 3px;
+  }
+  .tecla svg {
+    width: 20px;
+    height: 20px;
     fill: currentColor;
   }
+  .tecla-play {
+    grid-column: 1 / -1;
+    grid-template-columns: auto auto;
+    gap: 10px;
+    min-height: 64px;
+  }
+  .tecla-play svg {
+    width: 26px;
+    height: 26px;
+  }
+  .tecla-play .serigrafia {
+    color: inherit;
+    font-size: 12px;
+  }
   .icono-pausa,
+  .icono-mudo {
+    display: none;
+  }
+  [data-estado='sonando'] .tecla-play {
+    color: var(--piloto-texto);
+    background: radial-gradient(120% 120% at 50% 30%, color-mix(in srgb, var(--led) 70%, #fff), var(--led) 60%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0 4px 0 #0a0b0e,
+      0 0 26px color-mix(in srgb, var(--led) 60%, transparent);
+  }
   [data-estado='sonando'] .icono-play {
     display: none;
   }
   [data-estado='sonando'] .icono-pausa {
     display: block;
   }
-  .boton {
-    height: 40px;
-    min-width: 50px;
-    padding: 0 12px;
-    border-radius: 999px;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    background: rgb(255 255 255 / 0.04);
-    color: var(--marfil);
-    font: 600 13px/1 var(--font-util);
-    transition: border-color 0.2s;
+  .tecla-directo {
+    align-content: center;
+    gap: 3px;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
-  .boton:hover {
-    border-color: rgb(255 255 255 / 0.45);
+  .tecla-directo small {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: var(--led);
   }
-  .volumen {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: 4px;
+  .tecla-chica {
+    width: 44px;
+    min-height: 40px;
   }
-  .boton-icono {
-    width: 40px;
-    height: 40px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--marfil);
-  }
-  .boton-icono svg {
-    width: 22px;
-    height: 22px;
-    fill: currentColor;
-  }
-  .boton-icono .onda {
+  .tecla-chica svg {
+    width: 18px;
+    height: 18px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
     stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .icono-mudo,
-  .mudo .icono-alto {
+  .tecla-chica.mudo .icono-alto {
     display: none;
   }
-  .mudo .icono-mudo {
+  .tecla-chica.mudo .icono-mudo {
     display: block;
-  }
-  [data-volumen] {
-    width: 92px;
-    accent-color: var(--marfil);
-  }
-  /* En el teléfono el volumen es el del aparato (iOS ni deja tocarlo): fuera. */
-  @media (max-width: 639px) {
-    .volumen {
-      display: none;
-    }
   }
 
-  .linea {
-    margin-top: 22px;
-  }
-  .pista {
+  /* La cinta: el avance de la emisión, con una marca cada pocos minutos. */
+  .cinta {
+    grid-area: cinta;
     position: relative;
+    height: 36px;
+  }
+  .cinta-marcas {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    top: 0;
+    width: calc(100% - 6px);
+    height: 9px;
+  }
+  .cinta-marcas rect {
+    fill: rgb(255 255 255 / 0.22);
   }
   .avance {
-    display: block;
+    position: absolute;
+    inset: 6px 0 0;
     width: 100%;
-    height: 22px;
+    height: 30px;
     margin: 0;
     appearance: none;
     background: transparent;
     cursor: pointer;
+    --avance: 0%;
   }
   .avance::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(
-      to right,
-      var(--led) var(--avance, 0%),
-      rgb(255 255 255 / 0.14) var(--avance, 0%)
-    );
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--led) var(--avance), #040506 var(--avance));
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.9),
+      0 1px 0 rgb(255 255 255 / 0.08);
   }
   .avance::-moz-range-track {
-    height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(
-      to right,
-      var(--led) var(--avance, 0%),
-      rgb(255 255 255 / 0.14) var(--avance, 0%)
-    );
+    height: 8px;
+    border-radius: 4px;
+    background: #040506;
+  }
+  .avance::-moz-range-progress {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--led);
   }
   .avance::-webkit-slider-thumb {
     appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border-radius: 50%;
-    background: var(--marfil);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--led) 35%, transparent);
+    width: 6px;
+    height: 26px;
+    margin-top: -9px;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.5),
+      0 0 12px var(--led);
   }
   .avance::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
+    width: 6px;
+    height: 26px;
     border: 0;
-    border-radius: 50%;
-    background: var(--marfil);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--led) 35%, transparent);
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 0 12px var(--led);
   }
-  /* Las marcas de los temas, alineadas con el recorrido del tirador (7 px a cada lado). */
-  .marcas-linea {
-    position: absolute;
-    left: 7px;
-    top: 4px;
-    width: calc(100% - 14px);
-    height: 14px;
-    pointer-events: none;
-    fill: rgb(243 237 226 / 0.55);
-  }
-  .tiempos {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
-    font: 500 12px/1 var(--font-util);
-    color: var(--apagado);
-    font-variant-numeric: tabular-nums;
+  .avance:focus-visible {
+    outline: 2px solid var(--led);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 
-  .vumetro {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 18px;
-    max-width: 380px;
+  /* ---------- a partir de tableta ---------- */
+
+  @media (min-width: 768px) {
+    .pared {
+      grid-template-columns: 220px minmax(0, 1fr);
+      grid-template-areas: 'reloj piloto' 'reloj pecera';
+      gap: 22px 30px;
+      padding: 28px 30px 34px;
+      align-items: center;
+    }
+    .reloj {
+      width: 100%;
+    }
+    .pecera {
+      padding: 32px 34px 34px;
+    }
+    .punto {
+      display: inline;
+    }
+    .mesa {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: 'puente puente' 'teclas master' 'cinta cinta';
+      padding: 24px 30px 22px;
+      gap: 20px 28px;
+    }
+    .puente {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    .vumetros {
+      max-width: 440px;
+    }
+    .master {
+      align-self: center;
+    }
   }
-  .vu-rotulo {
-    font: 600 9px/1 var(--font-util);
-    letter-spacing: 0.28em;
-    text-transform: uppercase;
-    color: var(--apagado);
-  }
-  .vumetro svg {
-    flex: 1;
-    height: 9px;
-  }
-  .vu-apagado rect {
-    fill: rgb(255 255 255 / 0.07);
-  }
-  .vu-led {
-    fill: var(--marfil);
-  }
-  .vu-led.caliente,
-  .vu-pico {
-    fill: var(--led);
+
+  /* ---------- escritorio: el estudio entero ---------- */
+
+  @media (min-width: 1100px) {
+    .pared {
+      grid-template-columns: 250px minmax(0, 1fr) 200px;
+      grid-template-areas: 'reloj piloto micro' 'reloj pecera micro';
+      padding: 30px 0 38px 40px;
+    }
+    .micro {
+      display: block;
+      grid-area: micro;
+      align-self: start;
+      width: 250px;
+      margin: -30px 0 -60px -70px;
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(-14px 22px 18px rgb(0 0 0 / 0.65));
+    }
+    .pecera {
+      padding: 40px 120px 42px 44px;
+    }
+    .mesa {
+      grid-template-columns: minmax(0, 1fr) 70px 300px;
+      grid-template-areas: 'puente puente puente' 'canales master teclas' 'cinta cinta cinta';
+      gap: 22px 28px;
+      padding: 26px 40px 24px;
+    }
+    .puente {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding: 12px 14px;
+    }
+    .vumetros {
+      grid-template-columns: 250px 250px;
+      max-width: none;
+    }
+    .pantalla {
+      align-self: stretch;
+      padding: 14px 24px;
+    }
+    .pantalla-cifra {
+      font-size: 38px;
+    }
+    .canales {
+      display: block;
+      grid-area: canales;
+      width: 100%;
+      height: auto;
+      align-self: center;
+    }
+    /* El máster de pie, como en la mesa. */
+    .master {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      align-self: stretch;
+      gap: 10px;
+    }
+    .fader-caja {
+      width: 44px;
+      height: 170px;
+    }
+    .fader {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 170px;
+      margin: -22px 0 0 -85px;
+      transform: rotate(-90deg);
+    }
+    .teclas {
+      align-self: center;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: 56px;
+    }
+    .tecla-play {
+      grid-column: 1 / -1;
+      grid-row: span 2;
+    }
   }
 
   .sin-js {
     margin: 0;
     padding: 0 22px 22px;
-    font-family: var(--font-sans);
+    font: 500 14px var(--font-sans);
   }
   .sin-js a {
     color: var(--marfil);
@@ -673,18 +1382,19 @@ const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .estudio::before,
-    .led,
-    .hora,
-    .arco,
-    .marca,
-    .seg,
-    .boton-play,
-    .piloto {
-      transition: none;
-    }
-    [data-estado='sonando'] .piloto {
+    .sala::before,
+    .aguja-arranque,
+    [data-estado='sonando'] .piloto span {
       animation: none;
+    }
+    .sala::before {
+      opacity: 0;
+    }
+    .sala::after,
+    .piloto span,
+    .arco,
+    .led {
+      transition: none;
     }
   }
 </style>
