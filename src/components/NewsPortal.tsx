@@ -5,7 +5,7 @@ import { rutaDe, type ArticuloEnPortada } from '../data/newsData';
 import { Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
-import { calcularPosiciones, REGLAS_PORTADA } from '../lib/adPlacement';
+import { posicionesDePortada } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
@@ -392,10 +392,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     () =>
       // Se reparte sobre la lista COMPLETA, bandas incluidas: contando sólo las
       // secciones corrientes, los anuncios se apelotonarían en la mitad alta.
-      calcularPosiciones(elementos.length, {
-        ...REGLAS_PORTADA,
-        maximo: unidadesCentrales.length,
-      }),
+      posicionesDePortada(elementos.length, unidadesCentrales.length),
     [elementos.length, unidadesCentrales.length]
   );
 

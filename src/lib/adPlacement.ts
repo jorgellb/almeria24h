@@ -155,6 +155,23 @@ export function calcularPosiciones(
 }
 
 /**
+ * Dónde va la publicidad central de la portada.
+ *
+ * Primero, entre bloques y con las reglas de siempre. Si hay más campañas que
+ * sitios entre bloques, se usa también el de detrás del último: en la portada
+ * no es el final de la página, porque debajo sigue «El cierre» con el resto
+ * de noticias. Hace falta con los ocho huecos del centro llenos, como en la
+ * web de siempre: la portada suele tener ocho bloques y, entre ellos, solo
+ * siete sitios. Así no se quedaba fuera el octavo anuncio.
+ */
+export function posicionesDePortada(totalBloques: number, campanas: number): number[] {
+  const reglas = { ...REGLAS_PORTADA, maximo: campanas };
+  const entreBloques = calcularPosiciones(totalBloques, reglas);
+  if (entreBloques.length >= campanas) return entreBloques;
+  return calcularPosiciones(totalBloques, { ...reglas, minimoDespues: 0 });
+}
+
+/**
  * Trocea el HTML de una entrada en sus bloques de primer nivel.
  *
  * El cuerpo llega saneado con lista blanca, así que es una secuencia plana de
