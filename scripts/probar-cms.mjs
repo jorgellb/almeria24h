@@ -381,7 +381,10 @@ test('publicidad: las campañas viejas pasan a fichas sin perder nada', { skip: 
     echo wp_json_encode([array_column($a['piezas'], 'id') === array_column($b['piezas'], 'id'), count($a['piezas']),
       array_values(array_unique(array_column($a['piezas'], 'empresa'))), $a['piezas'][0]['destino'], $a['piezas'][0]['apertura'], $a['piezas'][0]['inicio'],
       $a['vueltaS'], $a['anunciante'], $sin['piezas'][0]['sinEnlace'], $sin['vueltaS'],
-      get_option('aa_astro_anuncios_forma'), is_array($copia) && count($copia) === count($vivas),
+      get_option('aa_astro_anuncios_forma'),
+      // La copia del 15-dic guarda los 13 huecos de entonces en la forma vieja. Contarlos contra los vivos dejó de valer
+      // el 16-dic, cuando se llenaron 19 al copiar la publicidad de la web de siempre.
+      is_array($copia) && $copia && !array_filter($copia, fn ($c) => !is_array($c) || isset($c['piezas'])),
       count(array_filter($ids, fn ($id) => preg_match('/^[a-z0-9]{6,20}$/', $id))) === count($ids)]);`);
   assert.deepEqual(JSON.parse(salida), [true, 2, ['Variado'], 'https://v.example/', 'nueva', '2026-12-01', 10, 'Variado', true, 40, '2', true, true]);
 });
@@ -400,6 +403,31 @@ test('publicidad: el portal publica las fichas y lo que entiende la web de antes
     echo wp_json_encode([array_column($r['centro-5']['piezas'], 'id'), $r['centro-5']['anunciante'], $r['centro-5']['destino'], count($r['centro-5']['medios']),
       $r['centro-5']['rotacionMs'], $r['centro-5']['vueltaS'], $r['centro-5']['activo'], $r['centro-5']['piezas'][1]['destino'], $r['izq-2']['activo'], $r['izq-2']['medios']]);`);
   assert.deepEqual(JSON.parse(salida), [['paaaaaa', 'pbbbbbb'], 'Uno', 'https://uno.example/', 2, 30000, 30, true, '', false, []]);
+});
+
+test('publicidad: el portal da las imágenes con un nombre que no quitan los bloqueadores (16-dic)', { skip: !SSH }, () => {
+  // Pasó con Galasa: EasyList quita todo fichero con «_300x600_» en el nombre,
+  // y la redacción pone la medida en el nombre de casi todos los banners.
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\url_neutra; global $wpdb;
+    $s = wp_upload_dir(null, false); wp_mkdir_p($s['basedir'] . '/2026/12');
+    $fuente = $s['basedir'] . '/2026/12/prueba-bloqueador_300x600_A.gif';
+    file_put_contents($fuente, base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'));
+    $url = $s['baseurl'] . '/2026/12/prueba-bloqueador_300x600_A.gif'; $copia = '';
+    try {
+    $n = url_neutra($url); $copia = $s['basedir'] . substr($n, strlen($s['baseurl']));
+    $pieza = fn ($x) => $x + ['tipo' => 'image', 'empresa' => 'Galasa', 'destino' => '', 'sinEnlace' => true, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    $wpdb->query('START TRANSACTION');
+    update_option('aa_astro_anuncios', ['der-3' => ['anunciante' => 'Galasa', 'formato' => null, 'activo' => true, 'html' => '', 'rotacionMs' => 5000, 'vueltaS' => 40,
+      'modificado' => 1, 'piezas' => [$pieza(['id' => 'pgalasa1', 'url' => $url]),
+      $pieza(['id' => 'pvideo01', 'tipo' => 'youtube', 'url' => 'https://www.youtube.com/watch?v=y97J7YdTSxI'])]]]);
+    $r = \\Almanzora\\Astro\\anuncios_publicos('2026-12-16'); $wpdb->query('ROLLBACK');
+    $res = [str_starts_with($n, $s['baseurl'] . '/piezas/'), (bool) preg_match('#/piezas/[0-9a-f]{16}\\.gif$#', $n), url_neutra($url) === $n,
+      is_file($copia) && md5_file($copia) === md5_file($fuente), $r['der-3']['piezas'][0]['url'] === $n, $r['der-3']['medios'][0]['url'] === $n,
+      $r['der-3']['piezas'][1]['url'], url_neutra('https://otro.example/x_300x600_A.gif'), url_neutra($s['baseurl'] . '/../wp-config.php') === $s['baseurl'] . '/../wp-config.php',
+      url_neutra($s['baseurl'] . '/2026/12/no-existe_300x600_A.gif') === $s['baseurl'] . '/2026/12/no-existe_300x600_A.gif'];
+    echo wp_json_encode($res);
+    } finally { @unlink($fuente); if ($copia !== '') @unlink($copia); }`);
+  assert.deepEqual(JSON.parse(salida), [true, true, true, true, true, true, 'https://www.youtube.com/watch?v=y97J7YdTSxI', 'https://otro.example/x_300x600_A.gif', true, true]);
 });
 
 test('publicidad: el escaparate de la portada cuenta como un hueco más, con su ficha fija (16-dic)', { skip: !SSH }, () => {

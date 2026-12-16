@@ -347,6 +347,60 @@ function nombre_de_pieza(array $pieza): string
     return $nombre !== '' ? $nombre : $url;
 }
 
+/** Carpeta de subidas con las copias de nombre neutro de las imágenes de publicidad. */
+const CARPETA_NEUTRA = 'piezas';
+
+/** Lo único que se copia con nombre neutro: imágenes. */
+const EXTENSIONES_NEUTRAS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'];
+
+/**
+ * La dirección con la que la web pública enseña una imagen de publicidad: una
+ * copia en `uploads/piezas/` con un nombre que no dice nada (16 cifras de
+ * un resumen de la ruta, el tamaño y la fecha del fichero).
+ *
+ * Existe porque los bloqueadores de anuncios quitan las imágenes por su nombre:
+ * EasyList tiene reglas como `_300x600_` o `-300x250-`, y la redacción pone la
+ * medida en el nombre de casi todos los banners. El 16-dic se quedaban sin ver
+ * 12 de los 40 (Galasa, entre ellos). En el gestor se sigue viendo el fichero
+ * de siempre; solo cambia lo que publica el portal. Si el fichero cambia, cambia
+ * el nombre, y la copia nueva no choca con lo que tenga guardado el navegador.
+ *
+ * Cualquier cosa rara —otra web, una ruta fuera de las subidas, algo que no es
+ * una imagen, un fichero que no está o que no se puede copiar— devuelve la
+ * dirección tal cual: peor que se vea con su nombre que no se vea.
+ */
+function url_neutra(string $url): string
+{
+    $subidas = wp_upload_dir(null, false);
+    $base = set_url_scheme((string) $subidas['baseurl'], 'https');
+    $comparable = set_url_scheme($url, 'https');
+    if (!empty($subidas['error']) || !str_starts_with($comparable, $base . '/')) {
+        return $url;
+    }
+    $relativa = rawurldecode((string) parse_url(substr($comparable, strlen($base) + 1), PHP_URL_PATH));
+    $extension = strtolower(pathinfo($relativa, PATHINFO_EXTENSION));
+    if ($relativa === '' || str_contains($relativa, '..') || str_contains($relativa, "\0")
+        || str_starts_with($relativa, CARPETA_NEUTRA . '/') || !in_array($extension, EXTENSIONES_NEUTRAS, true)) {
+        return $url;
+    }
+    $raiz = realpath((string) $subidas['basedir']);
+    $origen = realpath($subidas['basedir'] . '/' . $relativa);
+    if ($raiz === false || $origen === false || !str_starts_with($origen, $raiz . '/') || !is_file($origen)) {
+        return $url;
+    }
+    $nombre = substr(hash('sha256', $relativa . '|' . filesize($origen) . '|' . filemtime($origen)), 0, 16) . '.' . $extension;
+    $carpeta = $raiz . '/' . CARPETA_NEUTRA;
+    $destino = $carpeta . '/' . $nombre;
+    if (!is_file($destino)) {
+        $temporal = $destino . '.' . wp_generate_password(6, false) . '.tmp';
+        if (!wp_mkdir_p($carpeta) || !@copy($origen, $temporal) || !@rename($temporal, $destino)) {
+            @unlink($temporal);
+            return $url;
+        }
+    }
+    return $base . '/' . CARPETA_NEUTRA . '/' . $nombre;
+}
+
 /**
  * Lo que va en `portal.anuncios`: por hueco, las piezas que se ven hoy y, para
  * la web sin actualizar, `medios` con todas ellas y la empresa y el enlace de la
@@ -367,7 +421,9 @@ function anuncios_publicos(string $hoy): array
             continue;
         }
         $formato = formato_de($hueco, $campana['formato'] ?? null);
-        $vigentes = piezas_vigentes($campana, $hoy);
+        $vigentes = array_map(fn ($pieza) => array_merge($pieza, array_map(__NAMESPACE__ . '\\url_neutra',
+            array_intersect_key($pieza, array_flip(($pieza['tipo'] ?? '') === 'image' ? ['url', 'poster'] : ['poster'])))),
+            piezas_vigentes($campana, $hoy));
         $primera = $vigentes[0] ?? null;
         $vuelta = (int) ($campana['vueltaS'] ?? VUELTA_POR_DEFECTO);
         $publicos[$hueco] = [
