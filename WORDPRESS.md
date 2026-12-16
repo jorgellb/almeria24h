@@ -96,7 +96,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 | --- | --- | --- |
 | Portada | editores | Estilo de la portada y noticia fijada |
 | Ajustes | administradores | Logo, tiempo, datos públicos, contacto, datos legales y vídeos de la portada. Un campo vacío vuelve al valor de fábrica de la web |
-| Publicidad | administradores | Mapa de los 22 huecos con su estado y sus empresas. En cada hueco, hasta 20 imágenes o vídeos, cada uno con su ficha: empresa, enlace (o «Sin enlace»), cómo se abre, fechas, activa y sus vistas y clics. Las grandes pasan con fundido y las pequeñas en carrusel, con su velocidad; vista previa antes de guardar. Las cifras se cuentan por imagen y por empresa. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
+| Publicidad | administradores | Mapa de los 22 huecos con su estado y sus empresas. En cada hueco, hasta 20 imágenes o vídeos, cada uno con su ficha: empresa, enlace (una web con `https://`, una página del periódico con `/`, como `/marau-9-aniversario`, o «Sin enlace»), cómo se abre, fechas, activa y sus vistas y clics. Las grandes pasan con fundido y las pequeñas en carrusel, con su velocidad; vista previa antes de guardar. Las cifras se cuentan por imagen y por empresa. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
 | Estadísticas | editores | Visitas, lo más leído, procedencia y publicidad por anunciante y hueco, con descarga en CSV |
 | Mensajes | editores | Lo que llega por el formulario de contacto, con su estado (nuevo, en curso, cerrado o descartado) y una nota interna. No se pueden crear a mano |
 
