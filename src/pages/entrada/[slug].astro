@@ -18,6 +18,7 @@ import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
 import { podcastDelDia } from '../../lib/wordpress/podcastDelDia';
+import InformativoDelDia from '../../components/InformativoDelDia.astro';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { esRetrato, leerColumna } from '../../lib/opinion';
 import { sinFirmaEscrita } from '../../lib/firma';
@@ -345,17 +346,17 @@ if (!esVistaPrevia) {
           Y el lector sigue teniendo el botón de tamaño de letra: a 22 o 27 px
           la línea se acorta sola.
         */}
+        {/* El informativo del día: una línea discreta antes del texto (16-dic, Jorge). */}
+        {podcast && entrada.publicadaEn && (
+          <InformativoDelDia
+            id={podcast.id}
+            slug={podcast.slug}
+            titulo={podcast.titulo}
+            duracion={podcast.duracion}
+            fecha={entrada.publicadaEn}
+          />
+        )}
         <div id="cuerpo-lectura" class:list={['cuerpo-entrada cuerpo-lectura font-news-body', { 'cuerpo-tribuna': columna }]}>
-          {podcast && (
-            <aside class="podcast-del-dia not-prose mb-8 border-l-4 border-brand-600 pl-4" aria-label="Podcast del día">
-              <p class="text-xs font-bold uppercase tracking-wide text-brand-700 dark:text-brand-300 mb-1">Podcast del día</p>
-              <p class="font-semibold mb-3">
-                <a href={`/podcast/${podcast.slug}`} class="hover:underline">{podcast.titulo}</a>
-              </p>
-              {/* La ruta de descarga cuenta la escucha; ReproductorAudio viste este audio como los del cuerpo. */}
-              <audio controls preload="none" crossorigin="anonymous" src={`/podcast-download/${podcast.id}/${podcast.slug}.mp3`} title={podcast.titulo}></audio>
-            </aside>
-          )}
           {bloques.map((bloque, indice) => (
             <>
               <Fragment set:html={bloque} />

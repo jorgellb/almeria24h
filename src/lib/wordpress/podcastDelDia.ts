@@ -1,6 +1,7 @@
 import { tipoDelTitulo } from '../cms/episodios';
 import { esPublico, fechaUTC, leerWP, recordar, urlHttp, wordpress } from './cliente';
 import { textoWP } from './noticias';
+import { segundosDeDuracion } from '../informativoDelDia';
 
 /**
  * El podcast del día de una noticia (antes, el snippet «Podcast automático»).
@@ -12,6 +13,8 @@ export interface PodcastDelDia {
   id: number;
   slug: string;
   titulo: string;
+  /** La duración que guarda WordPress, en segundos; null si no la tiene. */
+  duracion: number | null;
 }
 
 interface EpisodioWP {
@@ -20,7 +23,7 @@ interface EpisodioWP {
   status: string;
   date_gmt: string;
   title: { rendered: string };
-  meta?: { audio_file?: string };
+  meta?: { audio_file?: string; duration?: string };
 }
 
 const DIA_DE_MADRID = new Intl.DateTimeFormat('en-CA', {
@@ -58,7 +61,12 @@ export async function podcastDelDia(publicadaEn: string): Promise<PodcastDelDia 
       if (!Array.isArray(datos)) return null;
       const delDia = datos
         .filter((ep) => esPublico(ep) && urlHttp(ep.meta?.audio_file) && diaDeMadrid(fechaUTC(ep.date_gmt)!) === dia)
-        .map((ep) => ({ id: ep.id, slug: ep.slug, titulo: textoWP(ep.title.rendered) }));
+        .map((ep) => ({
+          id: ep.id,
+          slug: ep.slug,
+          titulo: textoWP(ep.title.rendered),
+          duracion: segundosDeDuracion(ep.meta?.duration),
+        }));
       return delDia.find((ep) => tipoDelTitulo(ep.titulo) === 'informativo') ?? delDia[0] ?? null;
     });
   } catch (error) {

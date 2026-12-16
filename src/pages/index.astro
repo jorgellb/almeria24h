@@ -9,13 +9,28 @@ import { contenidoDestacados } from '../lib/cms/destacadosServidor';
 import { leerAjustes } from '../lib/cms/ajustes';
 import { armarMenu } from '../lib/cms/menu';
 import { videosPublicados } from '../lib/cms/videos';
+import { piezasDeBloquesDePortada } from '../lib/cms/bloquesDePortada';
+import { SLUGS_BANDAS } from '../lib/destacados';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
 
+/*
+  Las piezas propias de cada bloque de sección: diez para tener de dónde
+  elegir cuatro una vez apartado lo que ya sale arriba o en otro bloque.
+*/
+const PROPIAS_POR_BLOQUE = 10;
+
 // Cargar en paralelo la apertura, las secciones y sus bandas editoriales.
-const [secciones, destacados, ajustes, menu, videos, noticias] = await Promise.all([
-  seccionesDePortada(),
+const seccionesPedidas = seccionesDePortada();
+const [secciones, porSeccion, destacados, ajustes, menu, videos, noticias] = await Promise.all([
+  seccionesPedidas,
+  seccionesPedidas.then((lista) =>
+    piezasDeBloquesDePortada(
+      lista.map((s) => s.slug).filter((slug) => !SLUGS_BANDAS.has(slug)),
+      PROPIAS_POR_BLOQUE
+    )
+  ),
   contenidoDestacados(),
   leerAjustes(),
   armarMenu(),
@@ -62,6 +77,7 @@ const description = lead
     menu={menu ?? undefined}
     articles={articles.map(paraLaPortada)}
     secciones={secciones}
+    porSeccion={porSeccion}
     destacados={destacados}
     portadaSlug={portadaSlug}
     portadaEstilo={ajustes.portadaEstilo}

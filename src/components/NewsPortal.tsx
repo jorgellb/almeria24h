@@ -27,11 +27,18 @@ import {
   type PiezaDestacada,
 } from '../lib/destacados';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
+import { claveDePieza, repartirPorSeccion } from '../lib/bloquesDeSeccion';
 
 interface NewsPortalProps {
   articles: ArticuloEnPortada[];
   /** Secciones del panel, ya ordenadas y filtradas por visibilidad. */
   secciones: SeccionPortada[];
+  /**
+   * Las últimas piezas de cada bloque de sección, pedidas al gestor con todas
+   * sus categorías (lib/cms/bloquesDePortada.ts). Sin ellas, cada bloque busca
+   * entre `articles`, como antes.
+   */
+  porSeccion?: Record<string, ArticuloEnPortada[]>;
   /** Entradas propias de los bloques destacados, por slug de categoría. */
   destacados: ContenidoDestacados;
   /** Slug de la apertura fijada en el panel. Vacío = la más reciente. */
@@ -143,6 +150,7 @@ function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
 export const NewsPortal: React.FC<NewsPortalProps> = ({
   articles,
   secciones,
+  porSeccion,
   destacados,
   portadaSlug,
   portadaEstilo,
@@ -316,38 +324,46 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
     if (!isFrontPage) return [];
 
     const yaVistas = new Set([lead?.id, ...support.map((a) => a.id)].filter(Boolean));
+    // Las destacadas tienen su propia banda: aquí sólo van las corrientes.
+    const corrientes = secciones.filter((seccion) => !SLUGS_BANDAS.has(seccion.slug));
 
-    return secciones
-      // Las destacadas tienen su propia banda: aquí sólo van las corrientes.
-      .filter((seccion) => !SLUGS_BANDAS.has(seccion.slug))
+    /*
+      Cada bloque con sus piezas propias (o, sin ellas, las de la portada con
+      su categoría), sin repetir entre bloques y sin lo que ya sale arriba.
+      Ver lib/bloquesDeSeccion.ts: antes Cultura salía con dos.
+    */
+    const reparto = repartirPorSeccion(
+      corrientes.map((seccion) => seccion.slug),
+      porSeccion,
+      articles,
+      (a) =>
+        esDeBloqueDestacado(a) ||
+        yaVistas.has(a.id) ||
+        /*
+          Y tampoco lo que ya luce en una banda.
+
+          `esDeBloqueDestacado` mira la categoría de la pieza, que es una
+          sola, pero una entrada puede estar en varias: la de Mancomunidad
+          que además es de Antas entra en la banda por una y en el bloque
+          de sección por la otra. Comprobando el enlace se cierra ese hueco.
+        */
+        enBandas.has(claveDePieza(a)),
+      PER_SECTION
+    );
+
+    return corrientes
       .map((seccion) => ({
         id: seccion.slug,
         label: seccion.nombre.toUpperCase(),
         href: `/seccion/${seccion.slug}`,
-        items: articles
-          .filter(
-            (a) =>
-              a.category === seccion.slug &&
-              !esDeBloqueDestacado(a) &&
-              !yaVistas.has(a.id) &&
-              /*
-                Y tampoco lo que ya luce en una banda.
-
-                `esDeBloqueDestacado` mira la categoría de la pieza, que es una
-                sola, pero una entrada puede estar en varias: la de Mancomunidad
-                que además es de Antas entra en la banda por una y en el bloque
-                de sección por la otra. Comprobando el enlace se cierra ese hueco.
-              */
-              !enBandas.has(a.href ?? `/noticia/${a.slug}`)
-          )
-          .slice(0, PER_SECTION),
+        items: reparto[seccion.slug] ?? [],
       }))
       /*
         Un bloque con una sola noticia queda descolgado en una parrilla de
         cuatro columnas, así que se exige un mínimo para pintarlo.
       */
       .filter((seccion) => seccion.items.length >= MIN_POR_SECCION);
-  }, [articles, secciones, isFrontPage, lead, support, enBandas]);
+  }, [articles, secciones, porSeccion, isFrontPage, lead, support, enBandas]);
 
 
 

@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PUEBLOS_LEVANTE, puebloDe, slugPueblo } from '../src/lib/pueblosLevante.ts';
 import { TERMINOS, VISTA_SILUETA } from '../src/data/levanteSilueta.ts';
+import { rondaDesde } from '../src/lib/rondaLevante.ts';
 
 test('los catorce términos del mapa, cada uno con su dirección', () => {
   assert.equal(PUEBLOS_LEVANTE.length, 14);
@@ -50,11 +51,34 @@ test('un pueblo de fuera del Levante no cuenta', () => {
   assert.equal(puebloDe('Feria de ganado', ['zurgena']), null);
 });
 
-test('la silueta trae los mismos catorce, con su chincheta dentro del lienzo', () => {
+test('la silueta trae los mismos catorce, con su núcleo dentro del lienzo', () => {
   const slugs = TERMINOS.map((t) => t.slug).sort();
   assert.deepEqual(slugs, PUEBLOS_LEVANTE.map((p) => p.slug).sort());
   for (const t of TERMINOS) {
     assert.ok(t.d.startsWith('M'), t.slug);
     assert.ok(t.x > 0 && t.x < VISTA_SILUETA.ancho && t.y > 0 && t.y < VISTA_SILUETA.alto, t.slug);
   }
+});
+
+/*
+  La ronda del mapa (16-dic, Jorge): recorre los catorce y no solo los de las
+  noticias de la banda, porque en la sección hay muchas más; marcar unos pocos
+  daba a entender que los demás no tenían.
+*/
+test('sin pueblo de apertura, la ronda recorre los catorce de norte a sur', () => {
+  const ronda = rondaDesde(null);
+  assert.equal(ronda.length, 14);
+  assert.equal(new Set(ronda).size, 14);
+  const alturas = ronda.map((slug) => TERMINOS.find((t) => t.slug === slug).y);
+  assert.deepEqual(alturas, [...alturas].sort((a, b) => a - b));
+});
+
+test('con pueblo de apertura, la ronda empieza por él y sigue hacia el sur', () => {
+  const norteSur = rondaDesde(null);
+  const desde = norteSur.indexOf('turre');
+  assert.deepEqual(rondaDesde('turre'), [...norteSur.slice(desde), ...norteSur.slice(0, desde)]);
+});
+
+test('un pueblo que no está en el mapa no cambia la ronda', () => {
+  assert.deepEqual(rondaDesde('zurgena'), rondaDesde(null));
 });

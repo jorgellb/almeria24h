@@ -14,6 +14,8 @@ interface MainAppProps {
   articles: ArticuloEnPortada[];
   /** Secciones configuradas en el panel: orden y visibilidad salen de ahí. */
   secciones: SeccionPortada[];
+  /** Las últimas piezas de cada bloque de sección, con todas sus categorías. */
+  porSeccion?: Record<string, ArticuloEnPortada[]>;
   /** Entradas propias de las secciones destacadas, por slug de categoría. */
   destacados: ContenidoDestacados;
   /** Apertura fijada desde el panel. Vacío = la más reciente. */
@@ -31,6 +33,7 @@ interface MainAppProps {
 export const MainApp: React.FC<MainAppProps> = ({
   articles,
   secciones,
+  porSeccion,
   destacados,
   portadaSlug,
   portadaEstilo,
@@ -70,6 +73,7 @@ export const MainApp: React.FC<MainAppProps> = ({
           <NewsPortal
             articles={articles}
             secciones={secciones}
+            porSeccion={porSeccion}
             destacados={destacados}
             portadaSlug={portadaSlug}
             portadaEstilo={portadaEstilo}

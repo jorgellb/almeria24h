@@ -1,0 +1,330 @@
+---
+/**
+ * El informativo del día dentro de cada noticia.
+ *
+ * Antes era el panel oscuro grande del reproductor del cuerpo («Archivo de
+ * audio», 317 px de alto entre la foto y el texto). Jorge (16-dic): «hay que
+ * ponerlo más discreto y mejor diseñado, mucho más discreto y elegante».
+ *
+ * Ahora es una sola línea entre dos rayas finas, como un sumario: un botón
+ * redondo pequeño, qué es («Informativo del día»), el día en cursiva —que
+ * lleva a la página del episodio— y lo que dura. La raya de abajo es la barra
+ * de avance: se llena en azul mientras suena y se puede pulsar para saltar.
+ *
+ * Va fuera de #cuerpo-lectura a propósito: así ReproductorAudio no lo viste
+ * con su panel (y por si acaso lleva data-vestido). Suena por la ruta de
+ * descarga, que es la que cuenta las escuchas, y calla la radio en directo
+ * al empezar, como la ficha del episodio (ver radioStore).
+ */
+import { duracionLegible, rotuloDelEpisodio } from '../lib/informativoDelDia';
+
+interface Props {
+  id: number;
+  slug: string;
+  titulo: string;
+  /** Lo que dura según WordPress, en segundos. */
+  duracion: number | null;
+  /** Cuándo se publicó la noticia: el episodio es de ese mismo día. */
+  fecha: string;
+}
+
+const { id, slug, titulo, duracion, fecha } = Astro.props;
+
+const rotulo = rotuloDelEpisodio(titulo);
+const fechaEnLetra = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'Europe/Madrid',
+})
+  .format(new Date(fecha))
+  .replace(',', '');
+// «Lunes 15 de diciembre»: en el móvil va sola en su renglón.
+const dia = fechaEnLetra.charAt(0).toUpperCase() + fechaEnLetra.slice(1);
+---
+
+<aside class="informativo-dia not-prose" data-informativo data-rotulo={rotulo} data-duracion={duracion ?? ''} aria-label={rotulo}>
+  <button type="button" class="informativo-boton" data-boton aria-label={`Escuchar: ${rotulo}`}>
+    <svg class="icono-escuchar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 1.8v8.4L10.2 6z" /></svg>
+    <svg class="icono-pausar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2.2v8H3zM6.8 2H9v8H6.8z" /></svg>
+  </button>
+
+  <p class="informativo-texto">
+    <span class="informativo-rotulo">{rotulo}</span>
+    <span class="informativo-punto" aria-hidden="true">·</span>
+    <a href={`/podcast/${slug}`} class="informativo-enlace" title={titulo}>{dia}</a>
+  </p>
+
+  <span class="informativo-ondas" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="informativo-tiempo" data-tiempo>{duracion ? duracionLegible(duracion) : 'Escuchar'}</span>
+
+  <div class="informativo-avance">
+    <span class="informativo-relleno" data-relleno></span>
+    <input type="range" min="0" max="1000" step="1" value="0" data-mando aria-label="Avance del informativo" disabled />
+  </div>
+
+  <audio preload="none" src={`/podcast-download/${id}/${slug}.mp3`} title={titulo} data-vestido="1"></audio>
+</aside>
+
+<style>
+  .informativo-dia {
+    --informativo-tinta: #005ac0;
+    --informativo-raya: rgb(228 228 231);
+    --informativo-suave: rgb(113 113 122);
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    margin: 0 0 2rem;
+    padding: 0.625rem 0 0.75rem;
+    border-top: 1px solid var(--informativo-raya);
+  }
+  :global(.dark) .informativo-dia {
+    --informativo-tinta: #6aa6f3;
+    --informativo-raya: rgb(39 39 42);
+    --informativo-suave: rgb(161 161 170);
+  }
+
+  .informativo-boton {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--informativo-tinta) 45%, transparent);
+    color: var(--informativo-tinta);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .informativo-boton:hover,
+  .informativo-dia[data-estado='sonando'] .informativo-boton {
+    background: var(--informativo-tinta);
+    border-color: var(--informativo-tinta);
+    color: #fff;
+  }
+  :global(.dark) .informativo-boton:hover,
+  :global(.dark) .informativo-dia[data-estado='sonando'] .informativo-boton { color: rgb(9 9 11); }
+  .informativo-boton:focus-visible { outline: 2px solid var(--informativo-tinta); outline-offset: 3px; }
+  .informativo-boton svg { width: 0.75rem; height: 0.75rem; fill: currentColor; }
+  .icono-pausar,
+  .informativo-dia[data-estado='sonando'] .icono-escuchar { display: none; }
+  .informativo-dia[data-estado='sonando'] .icono-pausar { display: block; }
+
+  .informativo-texto {
+    min-width: 0;
+    margin: 0;
+    line-height: 1.25;
+  }
+  .informativo-rotulo {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--informativo-suave);
+  }
+  .informativo-punto {
+    margin: 0 0.4em;
+    color: var(--informativo-suave);
+  }
+  .informativo-enlace {
+    font-family: var(--font-serif-title);
+    font-style: italic;
+    font-size: 1rem;
+    /* Playfair trae números antiguos (el 5 baja de la línea): aquí van alineados. */
+    font-variant-numeric: lining-nums;
+    color: inherit;
+    text-decoration: none;
+  }
+  .informativo-enlace:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--informativo-tinta);
+    text-underline-offset: 3px;
+  }
+
+  .informativo-tiempo {
+    flex: none;
+    margin-left: auto;
+    font-family: var(--font-util);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--informativo-suave);
+  }
+
+  /* Tres rayitas que solo se mueven mientras suena: la señal de que está en el aire. */
+  .informativo-ondas {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 0.75rem;
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .informativo-ondas + .informativo-tiempo { margin-left: 0; }
+  .informativo-ondas i {
+    width: 2px;
+    height: 30%;
+    border-radius: 1px;
+    background: var(--informativo-tinta);
+  }
+  .informativo-dia[data-estado='sonando'] .informativo-ondas { opacity: 1; }
+  .informativo-dia[data-estado='sonando'] .informativo-ondas i { animation: informativo-onda 0.9s ease-in-out infinite alternate; }
+  .informativo-dia[data-estado='sonando'] .informativo-ondas i:nth-child(2) { animation-delay: -0.3s; }
+  .informativo-dia[data-estado='sonando'] .informativo-ondas i:nth-child(3) { animation-delay: -0.6s; }
+  @keyframes informativo-onda {
+    from { height: 25%; }
+    to { height: 100%; }
+  }
+
+  /* La raya de abajo: el avance. Crece un pelo mientras hay algo que contar. */
+  .informativo-avance {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--informativo-raya);
+    transition: height 0.2s;
+  }
+  .informativo-dia[data-estado] .informativo-avance { height: 2px; }
+  .informativo-relleno {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--avance, 0%);
+    background: var(--informativo-tinta);
+  }
+  .informativo-avance input {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -6px;
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .informativo-avance input:disabled { cursor: default; pointer-events: none; }
+  .informativo-avance:has(input:focus-visible) { outline: 2px solid var(--informativo-tinta); outline-offset: 3px; }
+
+  .informativo-dia audio { display: none; }
+
+  /* En el móvil, qué es y de qué día van en dos renglones. */
+  @media (max-width: 639px) {
+    .informativo-rotulo { display: block; }
+    .informativo-punto { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .informativo-dia * { animation: none !important; transition: none !important; }
+    .informativo-dia[data-estado='sonando'] .informativo-ondas i { height: 70%; }
+  }
+</style>
+
+<script>
+  import { relojDe } from '../lib/informativoDelDia';
+  import { alCambiarLaRadio, radioSuena, setRadioState } from '../lib/radioStore';
+
+  function iniciar(raiz: HTMLElement): (() => void) | undefined {
+    if (raiz.dataset.montado === '1') return;
+    const audio = raiz.querySelector('audio');
+    const boton = raiz.querySelector<HTMLButtonElement>('[data-boton]');
+    const tiempo = raiz.querySelector<HTMLElement>('[data-tiempo]');
+    const relleno = raiz.querySelector<HTMLElement>('[data-relleno]');
+    const mando = raiz.querySelector<HTMLInputElement>('[data-mando]');
+    if (!audio || !boton || !tiempo || !relleno || !mando) return;
+    raiz.dataset.montado = '1';
+
+    const rotulo = raiz.dataset.rotulo ?? 'Informativo del día';
+    let arrastrando = false;
+
+    /* Lo que dura: el audio lo sabe al cargar; antes, lo que dice WordPress. */
+    const total = () =>
+      Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(raiz.dataset.duracion) || 0;
+
+    const pintarEn = (segundos: number) => {
+      const dura = total();
+      const fraccion = dura ? Math.min(1, segundos / dura) : 0;
+      // Por el CSSOM y no con un atributo style: lo admite la política de seguridad.
+      relleno.style.setProperty('--avance', `${(fraccion * 100).toFixed(2)}%`);
+      if (raiz.dataset.estado) tiempo.textContent = dura ? `${relojDe(segundos)} / ${relojDe(dura)}` : relojDe(segundos);
+      mando.setAttribute('aria-valuetext', dura ? `${relojDe(segundos)} de ${relojDe(dura)}` : relojDe(segundos));
+      if (!arrastrando) mando.value = String(Math.round(fraccion * 1000));
+    };
+    const pintar = () => pintarEn(audio.currentTime);
+
+    const parar = () => {
+      if (raiz.dataset.estado) raiz.dataset.estado = 'parado';
+      boton.setAttribute('aria-label', `Escuchar: ${rotulo}`);
+    };
+
+    audio.addEventListener('play', () => {
+      raiz.dataset.estado = 'sonando';
+      boton.setAttribute('aria-label', `Pausar: ${rotulo}`);
+      mando.disabled = false;
+      // La radio en directo se calla: no suenan dos cosas a la vez.
+      if (radioSuena()) setRadioState({ isPlaying: false });
+      pintar();
+    });
+    audio.addEventListener('pause', parar);
+    audio.addEventListener('ended', parar);
+    audio.addEventListener('error', parar);
+    for (const evento of ['timeupdate', 'seeked', 'durationchange', 'loadedmetadata']) {
+      audio.addEventListener(evento, pintar);
+    }
+
+    boton.addEventListener('click', () => {
+      if (audio.paused) audio.play().catch(parar);
+      else audio.pause();
+    });
+
+    mando.addEventListener('input', () => {
+      arrastrando = true;
+      pintarEn((Number(mando.value) / 1000) * total());
+    });
+    mando.addEventListener('change', () => {
+      arrastrando = false;
+      const dura = total();
+      if (dura) audio.currentTime = (Number(mando.value) / 1000) * dura;
+    });
+
+    // Si el oyente pone la radio en directo, el informativo se pausa.
+    const soltarRadio = alCambiarLaRadio(() => {
+      if (radioSuena() && !audio.paused) audio.pause();
+    });
+
+    /*
+      El documento inerte del ClientRouter: el audio llega sin fuente
+      (networkState 3) y `load()` lo hace empezar de cero, ya en la página.
+    */
+    if (audio.networkState === 3 || audio.error) {
+      try {
+        audio.load();
+      } catch {
+        /* se queda como estaba */
+      }
+    }
+
+    return soltarRadio;
+  }
+
+  let limpiar: Array<() => void> = [];
+
+  function repasar() {
+    for (const raiz of document.querySelectorAll<HTMLElement>('[data-informativo]')) {
+      const fin = iniciar(raiz);
+      if (fin) limpiar.push(fin);
+    }
+  }
+
+  /* `astro:page-load` salta en la primera carga y tras cada navegación sin recarga. */
+  document.addEventListener('astro:page-load', repasar);
+  document.addEventListener('astro:before-swap', () => {
+    for (const fin of limpiar) fin();
+    limpiar = [];
+  });
+  if (document.readyState !== 'loading') repasar();
+</script>
