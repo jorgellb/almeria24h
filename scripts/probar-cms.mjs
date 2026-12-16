@@ -533,6 +533,13 @@ test('original: trae lo nuevo de la web de siempre con números nuevos y sin dup
         ['ID' => $foto, 'fila' => $fila(array_merge((array) $wpdb->get_row($wpdb->prepare("select * from {$wpdb->posts} where ID = %d", $foto), ARRAY_A), ['post_modified_gmt' => $hoy])),
           'meta' => [['_wp_attached_file', (string) get_post_meta($foto, '_wp_attached_file', true)]], 'terminos' => []],
         ['ID' => $convertida, 'fila' => $fila(['post_type' => 'page', 'post_title' => 'Página cambiada en el original']), 'meta' => [], 'terminos' => []],
+        // Rutas de fichero que saldrían de uploads: esas piezas no entran.
+        ['ID' => 99000004, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg']),
+          'meta' => [['_wp_attached_file', '../../wp-config.php']], 'terminos' => []],
+        ['ID' => 99000005, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg']),
+          'meta' => [['_wp_attached_file', '2026/12/bien.jpg'], ['_wp_attachment_metadata', serialize(['file' => '/etc/passwd', 'sizes' => []])]], 'terminos' => []],
+        ['ID' => 99000006, 'fila' => $fila(['post_type' => 'attachment', 'post_status' => 'inherit', 'post_mime_type' => 'image/jpeg']),
+          'meta' => [['_wp_attached_file', '2026/12/bien.jpg'], ['_wp_attachment_metadata', serialize(['file' => '2026/12/bien.jpg', 'sizes' => ['thumbnail' => ['file' => '../../../x.php']]])]], 'terminos' => []],
       ],
       'definiciones' => ['post_tag' => ['etiqueta-de-prueba-sincro' => ['name' => 'Etiqueta de prueba', 'padre' => '', 'desc' => '']]],
       'terminos_por_id' => ['9001' => ['category', 'sucesos-cat']],
@@ -541,7 +548,8 @@ test('original: trae lo nuevo de la web de siempre con números nuevos y sin dup
     $id = fn (int $origen) => (int) $wpdb->get_var($wpdb->prepare("select post_id from {$wpdb->postmeta} where meta_key = '_almanzora_origen' and meta_value = %s", $origen));
     [$n1, $a, $n3] = [$id(99000001), $id(99000002), $id(99000003)];
     $contenido = get_post_field('post_content', $n1);
-    $datos = [$r1['nuevas'], $r1['actualizadas'], array_column($r1['saltadas'], 'id') === [$convertida],
+    $datos = [$r1['nuevas'], $r1['actualizadas'], array_column($r1['saltadas'], 'id') === [$convertida, 99000004, 99000005, 99000006],
+      $id(99000004) + $id(99000005) + $id(99000006),
       $n1 > LIMITE_COPIA && $n1 !== 99000001, get_post_thumbnail_id($n1) === $a, (int) get_post_field('post_parent', $a) === $n1,
       str_contains($contenido, 'wp-image-' . $a) && str_contains($contenido, '"id":' . $a) && !str_contains($contenido, '99000002'),
       str_contains($contenido, 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/prueba-sincro.jpg'),
@@ -560,7 +568,7 @@ test('original: trae lo nuevo de la web de siempre con números nuevos y sin dup
     $datos = array_merge($datos, [$r2['nuevas'], $id(99000001) === $n1, $veces, get_post_thumbnail_id($n1) === $a]);
     $wpdb->query('ROLLBACK');
     echo wp_json_encode($datos);`);
-  assert.deepEqual(JSON.parse(salida), [3, 2, true, true, true, true, true, true, true, true, true, true, true, true, -5, -4,
+  assert.deepEqual(JSON.parse(salida), [3, 2, true, 0, true, true, true, true, true, true, true, true, true, true, true, -5, -4,
     'Título traído del original', 'Entradilla traída', 'sigue', true, true, true, 'Alt escrito en cms', 'revisada', true, 0, true, 1, true]);
 });
 

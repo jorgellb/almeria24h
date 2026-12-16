@@ -78,6 +78,42 @@ function meta_de_cms(string $clave): bool
 /** Metadatos que guardan el ID de un término (se traducen por su slug). */
 const METAS_CON_TERMINO = ['rank_math_primary_category'];
 
+/** Una ruta de fichero relativa a uploads que no puede salirse de ahí. */
+function ruta_segura(string $ruta): bool
+{
+    return $ruta !== '' && $ruta[0] !== '/' && !preg_match('#(^|/)\.\.(/|$)|[\\\\:\x00]#', $ruta);
+}
+
+/**
+ * La ruta rara de una foto o fichero (la de `_wp_attached_file`, la de sus datos
+ * o la de alguno de sus tamaños), o null si todas se quedan dentro de uploads.
+ * Una pieza con una ruta rara no se trae: apuntaría a un fichero de fuera.
+ */
+function ruta_rara(array $pieza): ?string
+{
+    foreach ((array) ($pieza['meta'] ?? []) as [$clave, $valor]) {
+        $rutas = [];
+        if ($clave === '_wp_attached_file') {
+            $rutas[] = (string) $valor;
+        } elseif ($clave === '_wp_attachment_metadata' && is_array($datos = deserializar((string) $valor))) {
+            if (isset($datos['file'])) {
+                $rutas[] = (string) $datos['file'];
+            }
+            foreach ((array) ($datos['sizes'] ?? []) as $tamano) {
+                // Los tamaños son solo un nombre, en la carpeta de la foto.
+                $nombre = (string) ($tamano['file'] ?? '');
+                $rutas[] = str_contains($nombre, '/') || str_contains($nombre, '\\') ? '/' . $nombre : $nombre;
+            }
+        }
+        foreach ($rutas as $ruta) {
+            if ($ruta !== '' && !ruta_segura($ruta)) {
+                return $ruta;
+            }
+        }
+    }
+    return null;
+}
+
 /** El ID de cms de una pieza del original, o 0 si aún no está. */
 function id_en_cms(int $origen): int
 {
@@ -250,6 +286,11 @@ function aplicar_original(array $lote): array
         $origen = (int) ($pieza['ID'] ?? 0);
         $fila = array_intersect_key((array) ($pieza['fila'] ?? []), array_flip(COLUMNAS_DE_PIEZA));
         if ($origen <= 0 || !in_array($fila['post_type'] ?? '', TIPOS_DEL_ORIGINAL, true)) {
+            continue;
+        }
+        $rara = ruta_rara($pieza);
+        if ($rara !== null) {
+            $resumen['saltadas'][] = ['id' => $origen, 'motivo' => 'ruta de fichero rara: ' . $rara];
             continue;
         }
         $destino = id_en_cms($origen);
