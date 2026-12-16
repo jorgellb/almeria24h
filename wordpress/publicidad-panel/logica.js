@@ -60,6 +60,9 @@ const esHttp = (valor) => {
   }
 };
 
+/** Una página de este periódico («/marau-9-aniversario»); «//» y «/\» llevan a otro sitio. */
+const esDeLaCasa = (valor) => /^\/(?![/\\])[\p{L}\p{N}\-._~!$&()*+,;=:@%/?#]*$/u.test(valor);
+
 /**
  * Los avisos que bloquean el guardado de una ficha: las mismas reglas, el mismo
  * orden y los mismos mensajes que validar_hueco() en el gestor.
@@ -73,8 +76,8 @@ export function validarPieza(pieza) {
     const destino = (pieza.destino ?? '').trim();
     if (!destino) {
       avisos.push({ campo: 'destino', mensaje: 'Falta el enlace. Pon la dirección de la empresa o marca «Sin enlace».' });
-    } else if (!esHttp(destino)) {
-      avisos.push({ campo: 'destino', mensaje: 'El enlace tiene que empezar por https:// o http://.' });
+    } else if (!esHttp(destino) && !esDeLaCasa(destino)) {
+      avisos.push({ campo: 'destino', mensaje: 'El enlace tiene que empezar por https://, http:// o por / si es una página de este periódico.' });
     }
   }
   if (pieza.inicio && pieza.fin && pieza.fin < pieza.inicio) {

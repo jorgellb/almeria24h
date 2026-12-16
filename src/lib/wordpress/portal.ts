@@ -70,6 +70,18 @@ export async function videosWP(): Promise<Video[]> {
   });
 }
 
+/**
+ * El enlace de un banner: una URL http(s) o una página de este periódico
+ * (`/marau-9-aniversario`), con la misma regla que el gestor. «//» y «/\» llevan
+ * a otro sitio y no valen.
+ */
+export function enlaceAnuncio(valor?: string): string | undefined {
+  const limpio = valor?.trim();
+  if (!limpio) return;
+  if (limpio.startsWith('/')) return /^\/(?![/\\])[\p{L}\p{N}\-._~!$&()*+,;=:@%/?#]*$/u.test(limpio) ? limpio : undefined;
+  return urlHttp(limpio);
+}
+
 const apertura = (valor?: string) => (APERTURAS.includes(valor ?? '') ? (valor as DestinoEnlace) : undefined);
 const tipoDe = (valor?: string): AdMedia['type'] => (valor === 'video' || valor === 'youtube' ? valor : 'image');
 
@@ -80,7 +92,7 @@ function huecoDePiezas(slot: AdSlot, anuncio: CampanaWP, piezas: NonNullable<Cam
     if (!url) return [];
     const poster = urlHttp(pieza.poster);
     return [{
-      type: tipoDe(pieza.tipo), url, id: pieza.id, href: urlHttp(pieza.destino), destino: apertura(pieza.apertura),
+      type: tipoDe(pieza.tipo), url, id: pieza.id, href: enlaceAnuncio(pieza.destino), destino: apertura(pieza.apertura),
       advertiser: pieza.empresa || undefined, ...(poster ? { poster } : {}),
     }];
   });
@@ -108,7 +120,7 @@ export async function anunciosWP(): Promise<AdSlot[]> {
       return [poster ? { type, url, poster } : { type, url }];
     });
     return {
-      ...slot, media, advertiser: anuncio.anunciante, href: urlHttp(anuncio.destino),
+      ...slot, media, advertiser: anuncio.anunciante, href: enlaceAnuncio(anuncio.destino),
       destino: apertura(anuncio.apertura),
       html: anuncio.html || undefined,
       rotationMs: typeof anuncio.rotacionMs === 'number' ? anuncio.rotacionMs : undefined,

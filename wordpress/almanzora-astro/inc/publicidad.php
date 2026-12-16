@@ -43,6 +43,20 @@ function url_http($valor): string
     return $url && wp_parse_url($url, PHP_URL_HOST) ? $url : '';
 }
 
+/**
+ * El enlace de un banner: una URL http(s) o una página de este periódico
+ * («/marau-9-aniversario»), en relativo para que valga con cualquier dominio,
+ * como en la web anterior. «//» y «/\» llevan a otro sitio y no valen.
+ */
+function enlace_anuncio($valor): string
+{
+    $valor = is_string($valor) ? trim($valor) : '';
+    if (str_starts_with($valor, '/')) {
+        return preg_match('~^/(?![/\\\\])[\p{L}\p{N}\-._\~!$&()*+,;=:@%/?#]*$~u', $valor) ? $valor : '';
+    }
+    return url_http($valor);
+}
+
 function tipo_de_medio(string $url): string
 {
     $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
@@ -116,7 +130,7 @@ function normalizar_pieza(array $cruda, array $usados): array
     }
     $pieza += [
         'empresa' => sanitize_text_field((string) ($cruda['empresa'] ?? '')),
-        'destino' => $youtube || $sin_enlace ? '' : url_http($destino_bruto),
+        'destino' => $youtube || $sin_enlace ? '' : enlace_anuncio($destino_bruto),
         'sinEnlace' => $sin_enlace,
         'apertura' => isset(APERTURAS[$apertura]) ? $apertura : 'auto',
         'inicio' => fecha_o_vacia($cruda['inicio'] ?? ''),
@@ -135,7 +149,7 @@ function normalizar_pieza(array $cruda, array $usados): array
         if ($destino_bruto === '') {
             $errores['destino'] = 'Falta el enlace. Pon la dirección de la empresa o marca «Sin enlace».';
         } elseif ($pieza['destino'] === '') {
-            $errores['destino'] = 'El enlace tiene que empezar por https:// o http://.';
+            $errores['destino'] = 'El enlace tiene que empezar por https://, http:// o por / si es una página de este periódico.';
         }
     }
     if ($pieza['inicio'] !== '' && $pieza['fin'] !== '' && $pieza['fin'] < $pieza['inicio']) {
@@ -209,7 +223,7 @@ function validar_hueco(string $hueco, array $bruto, bool $puede_html, array $gua
 function convertir_campana_vieja(string $hueco, array $vieja): array
 {
     $anunciante = sanitize_text_field((string) ($vieja['anunciante'] ?? ''));
-    $destino = url_http($vieja['destino'] ?? '');
+    $destino = enlace_anuncio($vieja['destino'] ?? '');
     $apertura = (string) ($vieja['apertura'] ?? 'auto');
     $formato = in_array($vieja['formato'] ?? null, ['ancho', 'pequeno'], true) ? $vieja['formato'] : null;
     $rotacion = is_numeric($vieja['rotacionMs'] ?? null) ? (int) $vieja['rotacionMs'] : ROTACION_POR_DEFECTO;

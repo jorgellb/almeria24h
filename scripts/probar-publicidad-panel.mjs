@@ -90,6 +90,15 @@ test('el mapa enseña los 22 huecos, sus empresas y la leyenda', async () => {
   for (const texto of Object.values(TEXTOS_ESTADO)) assert.ok(html.includes(texto), `falta «${texto}» en la leyenda`);
 });
 
+test('un banner puede llevar a una página del propio periódico (Maraú, 16-dic)', () => {
+  assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { destino: '/marau-9-aniversario' })), []);
+  assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { destino: '/seccion/accidentes-trenes?desde=banner#inicio' })), []);
+  // «//» o «/\» llevan a otro sitio aunque empiecen por barra; con espacios no es una dirección.
+  for (const destino of ['//otro.example/x', '/\\otro.example', '/a b']) {
+    assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { destino })).map((a) => a.mensaje), ['El enlace tiene que empezar por https://, http:// o por / si es una página de este periódico.'], destino);
+  }
+});
+
 test('los avisos de una ficha son los del gestor', () => {
   assert.deepEqual(validarPieza(pieza('pa00001', '', { destino: 'javascript:x' })).map((a) => a.campo), ['empresa', 'destino']);
   assert.deepEqual(validarPieza(pieza('pa00001', 'Uno', { destino: '' })).map((a) => a.mensaje),

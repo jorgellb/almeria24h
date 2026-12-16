@@ -79,6 +79,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
                    medios: [{ tipo: 'image', url: 'https://example.org/cartel.jpg' }, { tipo: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ' }] },
         'der-1': { anunciante: 'Red', destino: '', apertura: 'auto', formato: null, medios: [], html: '<ins class="red"></ins>', rotacionMs: 6000, activo: true },
         'centro-2': { anunciante: 'Apagada', destino: '', apertura: 'auto', formato: 'ancho', medios: [{ tipo: 'image', url: 'https://example.org/b.jpg' }], html: '', rotacionMs: 6000, activo: false },
+        // Un banner que lleva a una página del periódico (Maraú, 16-dic); «//» es otro sitio y no vale.
+        'centro-1': { anunciante: 'Marau 9 aniv', destino: '', apertura: 'auto', formato: 'ancho', html: '', rotacionMs: 6000, activo: true, medios: [],
+                      piezas: [{ id: 'pmarau1', tipo: 'image', url: 'https://example.org/marau.jpg', empresa: 'Marau 9 aniv', destino: '/marau-9-aniversario', apertura: 'auto' },
+                               { id: 'pfuera1', tipo: 'image', url: 'https://example.org/fuera.jpg', empresa: 'Fuera', destino: '//otro.example/x', apertura: 'auto' }] },
+        'izq-2': { anunciante: 'Casa', destino: '/seccion/accidentes-trenes', apertura: 'auto', formato: null, html: '', rotacionMs: 6000, activo: true,
+                   medios: [{ tipo: 'image', url: 'https://example.org/casa.jpg' }] },
         // La forma nueva: una ficha por imagen, con su empresa y su enlace, y los campos viejos al lado.
         'centro-5': { anunciante: 'Uno', destino: 'https://uno.example/', apertura: 'auto', formato: 'pequeno', html: '', rotacionMs: 30000, vueltaS: 30, activo: true,
                       medios: [{ tipo: 'image', url: 'https://example.org/uno.jpg' }, { tipo: 'image', url: 'https://example.org/dos.jpg' }],
@@ -336,6 +342,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal(c5.marquesinaS, 30);
   assert.equal(c5.advertiser, 'Uno');
   assert.equal(por['izq-1'].href, 'https://cliente.example/'); // la forma vieja sigue igual
+  assert.deepEqual(por['centro-1'].media.map(m => [m.id, m.href]), [['pmarau1', '/marau-9-aniversario'], ['pfuera1', undefined]], 'el banner de Maraú lleva a su página');
+  assert.equal(por['izq-2'].href, '/seccion/accidentes-trenes');
   assert.match(await html('/rss.xml'), /\/ensayo\//);
   const mapa = await html('/sitemap.xml');
   assert.match(mapa, /\/ensayo\//);

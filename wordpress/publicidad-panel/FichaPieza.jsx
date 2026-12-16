@@ -63,7 +63,7 @@ export function FichaPieza(props) {
         {!youtube && (
           <label>
             <span>Enlace</span>
-            <input type="url" value={pieza.destino} disabled={pieza.sinEnlace} placeholder="https://" onChange={(e) => cambiar('destino', e.target.value)} />
+            <input type="text" inputMode="url" value={pieza.destino} disabled={pieza.sinEnlace} placeholder="https://… o /pagina-del-periodico" onChange={(e) => cambiar('destino', e.target.value)} />
           </label>
         )}
         <div className="aa-linea">

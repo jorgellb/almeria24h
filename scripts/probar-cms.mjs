@@ -353,6 +353,19 @@ test('publicidad: piezas con su empresa, su enlace y sus fechas', { skip: !SSH }
     '<i>guardado</i>', false, true, true, false, 'libre', 'parada', 'pronto', 'marcha', 0]);
 });
 
+test('publicidad: un banner puede llevar a una página del periódico (Maraú, 16-dic)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{validar_hueco, convertir_campana_vieja};
+    $p = fn ($destino) => ['id' => 'pabc123', 'tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/a.jpg', 'empresa' => 'Marau 9 aniv', 'destino' => $destino];
+    $casa = validar_hueco('centro-1', ['piezas' => [$p('/marau-9-aniversario')]], false, [], true);
+    $malos = array_map(fn ($d) => array_column(validar_hueco('centro-1', ['piezas' => [$p($d)]], false, [], true)['errores'], 'mensaje'),
+      ['//otro.example/x', '/\\\\otro.example', '/a b']);
+    // Así venía de la web anterior (Postgres): el enlace se perdía al importar.
+    $vieja = convertir_campana_vieja('centro-1', ['anunciante' => 'Marau 9 aniv', 'destino' => '/marau-9-aniversario', 'medios' => ['https://cms.actualidadalmanzora.es/m.jpg']]);
+    echo wp_json_encode([$casa['errores'], $casa['campana']['piezas'][0]['destino'] ?? null, $malos, $vieja['piezas'][0]['destino'], $vieja['piezas'][0]['sinEnlace']]);`);
+  const mensaje = ['El enlace tiene que empezar por https://, http:// o por / si es una página de este periódico.'];
+  assert.deepEqual(JSON.parse(salida), [[], '/marau-9-aniversario', [mensaje, mensaje, mensaje], '/marau-9-aniversario', false]);
+});
+
 test('publicidad: las campañas viejas pasan a fichas sin perder nada', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\convertir_campana_vieja;
     $vieja = ['anunciante' => 'Variado', 'destino' => 'https://v.example/', 'apertura' => 'nueva', 'formato' => 'pequeno', 'html' => '', 'rotacionMs' => 6000,
