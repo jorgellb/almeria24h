@@ -205,6 +205,9 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal(trozo.status, 206);
   assert.equal(trozo.headers.get('content-range'), `bytes 0-7/${LIBRO.length}`);
   assert.equal(await trozo.text(), '%PDF-1.4');
+  // Solo el PDF entero va a las cachés compartidas: un trozo guardado ahí podría servirse como si fuera el fichero.
+  assert.match(entero.headers.get('cache-control') ?? '', /^public, /);
+  assert.equal(trozo.headers.get('cache-control'), 'private, max-age=3600');
   assert.equal((await pedir('/pdf/2026/09/Hu%C3%A9rcal.pdf')).status, 200, 'un nombre con tilde');
   // Solo PDF de la biblioteca de cms: ni otros ficheros ni carpetas de más.
   pedidosPdf.length = 0;

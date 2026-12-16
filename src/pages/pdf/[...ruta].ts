@@ -72,8 +72,12 @@ export const GET: APIRoute = async ({ params, request }) => {
     'Content-Type': 'application/pdf',
     'Accept-Ranges': 'bytes',
     'X-Content-Type-Options': 'nosniff',
-    // Un cuadernillo publicado casi no cambia; si se sustituye, en un día está al día.
-    'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+    /*
+      Un cuadernillo publicado casi no cambia; si se sustituye, en un día está al
+      día. Pero solo el PDF ENTERO va a las cachés compartidas: un trozo (206)
+      guardado en una que no distinga rangos se serviría como si fuera el fichero.
+    */
+    'Cache-Control': respuesta.status === 206 ? 'private, max-age=3600' : 'public, max-age=3600, s-maxage=86400',
   });
   for (const nombre of PASAN) {
     const valor = respuesta.headers.get(nombre);
