@@ -86,6 +86,9 @@ test('sin clave no se llama a nadie; una respuesta mala o vacía es un error', a
   process.env.OPENROUTER_API_KEY = 'prueba';
   globalThis.fetch = async () => new Response('{"error":{"message":"saturado"}}', { status: 429 });
   await assert.rejects(mod.transcribirAudio(new Uint8Array(1), 'mp3'), /429/);
+  // Sin saldo para audio (OpenRouter pide 0,50 $ como mínimo) reintentar no sirve: error propio.
+  globalThis.fetch = async () => new Response('{"error":{"message":"requires at least $0.50"}}', { status: 402 });
+  await assert.rejects(mod.transcribirAudio(new Uint8Array(1), 'mp3'), (e) => e.name === 'SinSaldoError');
   globalThis.fetch = async () => new Response('{"text":"   "}', { status: 200 });
   await assert.rejects(mod.transcribirAudio(new Uint8Array(1), 'mp3'), /no devolvió texto/);
   await assert.rejects(mod.transcribirAudio(new Uint8Array(mod.MAXIMO_BYTES_AUDIO + 1), 'mp3'), /pesa/);

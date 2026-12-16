@@ -1297,9 +1297,9 @@ test('medios: crédito y licencia se guardan y el crédito llega a la noticia', 
 const COMO_ADMIN = `$admin = get_users(['role' => 'administrator', 'number' => 1, 'orderby' => 'ID'])[0]; wp_set_current_user($admin->ID);`;
 /** PHP de prueba: un falso para wp_remote_*; guarda [url, args] en $visto y contesta $respuesta. */
 const FALSO_HTTP = `$visto = null;
-  add_filter('pre_http_request', function ($pre, $args, $url) use (&$visto, &$respuesta) {
+  add_filter('pre_http_request', function ($pre, $args, $url) use (&$visto, &$respuesta, &$codigoFalso) {
     $visto = [$url, $args];
-    return ['headers' => [], 'body' => $respuesta, 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+    return ['headers' => [], 'body' => $respuesta, 'response' => ['code' => $codigoFalso ?: 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
   }, 10, 3);`;
 
 test('medios IA: sin sesión no se pide nada', async () => {
@@ -1346,11 +1346,15 @@ test('medios IA: transcribir pide el texto a la web con la clave, rechaza lo gra
     $descripcion = get_post_field('post_content', $a);
     $cuerpo = json_decode((string) ($visto[1]['body'] ?? ''), true);
     $clave = hash_equals((string) getenv('ALMANZORA_CLAVE'), (string) ($visto[1]['headers']['x-almanzora-clave'] ?? ''));
+    $respuesta = '{"error":"sin saldo"}'; $codigoFalso = 402; $s = transcribir_audio($a);
+    $saldo = is_wp_error($s) ? $s->get_error_message() : '';
     $wpdb->query('ROLLBACK'); @unlink($peque); @unlink($grande);
     echo wp_json_encode([$sin, $sinLlamar, $g, $sinSubir, $p, $descripcion, ($visto[0] ?? '') === frente() . '/api/gestor/transcribir',
-      $clave, ($cuerpo['audio'] ?? null) === $direccion, stripos(wp_json_encode($visto), 'groq') === false]);`);
+      $clave, ($cuerpo['audio'] ?? null) === $direccion, stripos(wp_json_encode($visto), 'groq') === false,
+      str_contains($saldo, 'saldo') && !str_contains($saldo, 'otra vez')]);`);
   // Sin la web configurada no se llama a nadie; lo que pasa de 18 MB no se sube.
-  assert.deepEqual(JSON.parse(salida), [503, true, 413, true, 200, 'Hola desde el pleno', true, true, true, true]);
+  // Sin saldo en OpenRouter se dice eso, no «inténtalo otra vez».
+  assert.deepEqual(JSON.parse(salida), [503, true, 413, true, 200, 'Hola desde el pleno', true, true, true, true, true]);
 });
 
 test('medios IA: más de 60 peticiones por minuto se frenan', { skip: !SSH }, () => {

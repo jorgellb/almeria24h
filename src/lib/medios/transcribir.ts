@@ -63,6 +63,14 @@ export function peticionDeTranscripcion(audio: Uint8Array, formato: string) {
 
 const megas = (bytes: number) => Math.ceil(bytes / 1048576);
 
+/** OpenRouter pide saldo (0,50 $ como mínimo) para el audio: reintentar no sirve, hay que recargar. */
+export class SinSaldoError extends Error {
+  constructor() {
+    super('La cuenta de OpenRouter no tiene saldo para transcribir audio.');
+    this.name = 'SinSaldoError';
+  }
+}
+
 /** Manda un audio ya leído y devuelve lo que se dice en él. */
 export async function transcribirAudio(audio: Uint8Array, formato: string): Promise<Transcripcion> {
   const clave = envSecreto('OPENROUTER_API_KEY');
@@ -78,6 +86,7 @@ export async function transcribirAudio(audio: Uint8Array, formato: string): Prom
     /* Un audio largo tarda: no es una petición de página. */
     signal: AbortSignal.timeout(180_000),
   });
+  if (respuesta.status === 402) throw new SinSaldoError();
   if (!respuesta.ok) {
     const detalle = await respuesta.text().catch(() => '');
     throw new Error(`El servicio respondió ${respuesta.status}: ${detalle.slice(0, 200)}`);

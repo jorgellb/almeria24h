@@ -1,7 +1,13 @@
 import type { APIRoute } from 'astro';
 import { consumir } from '../../../lib/limitador';
 import { SinClaveError } from '../../../lib/asistente/openrouter';
-import { audioDelGestor, formatoDeAudio, MAXIMO_BYTES_AUDIO, transcribirAudio } from '../../../lib/medios/transcribir';
+import {
+  audioDelGestor,
+  formatoDeAudio,
+  MAXIMO_BYTES_AUDIO,
+  SinSaldoError,
+  transcribirAudio,
+} from '../../../lib/medios/transcribir';
 import { wordpress } from '../../../lib/wordpress/cliente';
 import { claveDeAstroValida } from '../../../lib/wordpress/gestor';
 
@@ -71,6 +77,9 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ texto, duracion });
   } catch (error) {
     if (error instanceof SinClaveError) return json({ error: 'La transcripción no está configurada.' }, 503);
+    if (error instanceof SinSaldoError) {
+      return json({ error: 'La cuenta de OpenRouter no tiene saldo para transcribir audio: hay que recargarla.' }, 402);
+    }
     console.error('[api/gestor/transcribir]', (error as Error).message);
     return json({ error: 'No se ha podido transcribir el audio. Inténtalo otra vez.' }, 502);
   }

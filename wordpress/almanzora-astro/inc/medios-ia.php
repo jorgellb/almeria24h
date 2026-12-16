@@ -160,6 +160,8 @@ function transcribir_audio(int $id)
         $motivo = match ($codigo) {
             429 => 'Se han pedido demasiadas transcripciones seguidas. Espera un minuto.',
             413 => 'El audio pasa de 18 MB, lo que admite el servicio.',
+            // OpenRouter pide al menos 0,50 $ de saldo para audio: reintentar no sirve.
+            402 => 'La cuenta de OpenRouter no tiene saldo para transcribir audio. Hay que recargarla en openrouter.ai.',
             default => 'No se ha podido transcribir el audio. Inténtalo otra vez.',
         };
         return new \WP_Error('almanzora_ia', $motivo, ['status' => $codigo === 413 ? 413 : 502]);
