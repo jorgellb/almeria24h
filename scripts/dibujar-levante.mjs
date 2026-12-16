@@ -21,6 +21,10 @@
  *   (`Copernicus_DSM_COG_30_N36_00_W002_00_DEM.tif` y sus vecinas), del cubo
  *   público `copernicus-dem-90m` de AWS.
  *
+ * Lo bajado el 16-dic-2026 está guardado, con un LEEME y sus sumas SHA-256, en
+ * `~/Documentos/datos-mapa-levante` del PC de la redacción: con esa carpeta el
+ * mapa sale idéntico al publicado sin bajar nada.
+ *
  * Por qué así. El mapa anterior salía de es-atlas, que simplifica las lindes
  * para mapas de toda España: un punto cada dos o tres kilómetros, la costa
  * hecha de rectas y la comarca flotando en blanco, sin mar ni sierras. Para un
