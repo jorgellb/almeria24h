@@ -4,6 +4,7 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { paginaWP } from '../../lib/wordpress/paginas';
+import '../../styles/flipbook.css';
 
 /*
   Página especial del gestor (ferias, fiestas, el índice de cuadernillos).
@@ -69,6 +70,14 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, sta
 
   <Footer />
 </Layout>
+
+<script>
+  // El libro de las ferias: la tarjeta del PDF se convierte en un libro que pasa páginas.
+  import { montarLibros } from '../../lib/flipbook/montar';
+
+  // Con el ClientRouter el script corre una vez: cada página nueva avisa con astro:page-load.
+  document.addEventListener('astro:page-load', montarLibros);
+</script>
 
 <style is:global>
   /* El PDF de la página: una tarjeta con el título y el botón para abrirlo. */

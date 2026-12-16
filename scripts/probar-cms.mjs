@@ -194,6 +194,26 @@ test('cuadernillos y flipbooks con contraseña no salen', { skip: !SSH }, () => 
   assert.deepEqual(JSON.parse(salida), [0, 0]);
 });
 
+test('flipbooks: el atajo deja la tarjeta del PDF para que Astro monte el libro', { skip: !SSH }, () => {
+  // El visor del plugin solo funciona dentro de WordPress (scripts de otros dominios y
+  // un esqueleto que el saneado de Astro vacía): se quedaba en «Preparando cuadernillo…» (16-dic).
+  const salida = wpcli('eval', `echo wp_json_encode([do_shortcode('[aal_flipbook id="23131"]'),
+      do_shortcode('[actualidad_flipbook id="23131"]'), do_shortcode('[aal_flipbook id="999999999"]'), do_shortcode('[aal_flipbook]')]);`);
+  const [libro, alias, otro, sinNumero] = JSON.parse(salida);
+  assert.match(libro, /^<div class="wp-block-file almanzora-flipbook"><a href="https:\/\/[^"]+\/2026\/11\/fiestascuevas2026\.pdf">Feria de Cuevas del Almanzora 2026<\/a><a href="https:\/\/[^"]+\/fiestascuevas2026\.pdf" class="wp-block-file__button">Abrir el PDF<\/a><\/div>$/);
+  assert.doesNotMatch(libro, /<script|<style|aalfb|style=/i);
+  assert.equal(alias, libro, 'el otro nombre del atajo pinta lo mismo');
+  assert.deepEqual([otro, sinNumero], ['', ''], 'un libro que no existe no deja nada');
+});
+
+test('flipbooks: uno con contraseña no da su PDF por el atajo', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `add_filter('posts_results', function ($posts) {
+      foreach ($posts as $p) { $p->post_password = 'x'; } return $posts; });
+    add_filter('post_password_required', '__return_false');
+    echo wp_json_encode(do_shortcode('[aal_flipbook id="23131"]'));`);
+  assert.equal(JSON.parse(salida), '');
+});
+
 test('la vista previa exige firma válida', async () => {
   const caduca = Math.floor(Date.now() / 1000) + 600;
   assert.equal((await pedir(`/wp-json/almanzora/v1/vista-previa/1?u=1&exp=${caduca}&firma=${'0'.repeat(64)}`)).status, 403);
@@ -1151,7 +1171,8 @@ test('páginas: se convierten las especiales y no las secciones', { skip: !SSH }
     $b = fn (int $id) => (string) bloques_de_elementor($id);
     [$cuevas, $antas, $canteros, $indice] = [$b(23127), $b(21714), $b(16598), $b(19476)];
     echo wp_json_encode([
-      str_contains($cuevas, '<!-- wp:file') && str_contains($cuevas, 'fiestascuevas2026.pdf'),
+      // El flipbook pasa a su atajo, que Astro convierte en el libro (16-dic); antes era solo el PDF.
+      str_contains($cuevas, '<!-- wp:shortcode -->' . chr(10) . '[aal_flipbook id="23131"]' . chr(10) . '<!-- /wp:shortcode -->') && !str_contains($cuevas, '<!-- wp:file'),
       str_contains($antas, 'antas2026.pdf'),
       str_contains($canteros, '.pdf') && str_contains($canteros, '<!-- wp:embed') && str_contains($canteros, '"providerNameSlug":"youtube"'),
       str_contains($indice, '[aa_ediciones coleccion="2026"]'),
@@ -1174,7 +1195,7 @@ test('páginas: convertir guarda bloques, aparta a Elementor y no se repite', { 
     $lista = rest_do_request(new WP_REST_Request('GET', '/almanzora/v1/paginas'))->get_data();
     $sale = in_array(23127, array_column(is_array($lista) ? $lista : [], 'id'), true);
     $wpdb->query('ROLLBACK');
-    echo wp_json_encode([$primera, $segunda, str_contains($contenido, '<!-- wp:file'), $modo === '', $datos, $sale, $salidas]);`);
+    echo wp_json_encode([$primera, $segunda, str_contains($contenido, '[aal_flipbook id="23131"]'), $modo === '', $datos, $sale, $salidas]);`);
   // El último: ninguna petición a la red al guardar.
   assert.deepEqual(JSON.parse(salida), ['convertida', 'ya', true, true, true, true, []]);
 });

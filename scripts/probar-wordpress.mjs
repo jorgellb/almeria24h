@@ -4,6 +4,7 @@ import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 
 async function local(t, atender) {
   const servidor = createServer(atender);
@@ -46,6 +47,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     almanzora: { ...completa.almanzora, seo: { titulo: null, descripcion: null, noindex: false } } };
   // Una noticia de Fiestas: ya no va al bloque «Fiestas & Celebraciones», que es solo de cuadernillos (15-dic).
   const fiesta = { ...noticia, id: 14, slug: 'verbena', categories: [40], title: { rendered: 'Verbena de ensayo' }, date_gmt: '2025-01-06T12:00:00' };
+  // Una página de feria con su libro (flipbook) y los PDF de la biblioteca de cms (16-dic).
+  const feria = { id: 50, slug: 'feria-de-ensayo-2026', status: 'publish', date_gmt: '2026-11-12T13:43:26', modified_gmt: '2026-11-12T13:43:26',
+    title: { rendered: 'Feria de ensayo 2026' }, excerpt: { rendered: '' }, content: { rendered: '' } };
+  const LIBRO = Buffer.from('%PDF-1.4\n' + 'x'.repeat(5000) + '\n%%EOF\n');
+  const pdfs = new Map([['/wp-content/uploads/2026/11/libro.pdf', LIBRO], ['/wp-content/uploads/2026/09/Hu%C3%A9rcal.pdf', LIBRO]]);
+  const pedidosPdf = []; // Lo que se le pide a la biblioteca de cms, con su rango.
   let menuRoto = true; // Al principio el menú del gestor falla: la cabecera usa el de categorías.
   const lotes = []; // Cada POST de estadísticas que recibe el gestor, aunque responda mal.
   let lotesRotos = false;
@@ -86,6 +93,19 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       { id: 2, titulo: 'Revista <de> fuera', url: 'https://revista.example/numero-1/', tipo: 'Historia local',
         cta: '', nuevaPestana: false, portada: null, colecciones: [], orden: 1 },
     ]);
+    if (pathname === '/wp-json/almanzora/v1/paginas') return json([{ id: feria.id, slug: feria.slug, modificada: '2026-11-12T13:43:26+00:00' }]);
+    if (pathname === '/wp-json/wp/v2/pages') return json(q.get('slug') === feria.slug ? [feria] : []);
+    if (pathname.startsWith('/wp-content/')) {
+      pedidosPdf.push([pathname, req.headers.range ?? null]);
+      const pdf = pdfs.get(pathname);
+      if (!pdf) return res.writeHead(404).end();
+      const rango = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+      if (!rango) return res.writeHead(200, { 'content-type': 'application/pdf', 'accept-ranges': 'bytes', 'content-length': pdf.length }).end(pdf);
+      const desde = Number(rango[1]);
+      const hasta = Math.min(rango[2] ? Number(rango[2]) : pdf.length - 1, pdf.length - 1);
+      return res.writeHead(206, { 'content-type': 'application/pdf', 'accept-ranges': 'bytes', 'content-length': hasta - desde + 1,
+        'content-range': `bytes ${desde}-${hasta}/${pdf.length}` }).end(pdf.subarray(desde, hasta + 1));
+    }
     if (pathname === '/wp-json/almanzora/v1/vista-previa/11') {
       if (q.get('firma') !== 'a'.repeat(64)) return res.writeHead(403).end('{}');
       return json({ ...noticia, id: 11, slug: '', status: 'draft', title: { rendered: 'Borrador en preparación' } });
@@ -129,6 +149,9 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
 
   // Un audio subido a cms: se pide con permiso para que el reproductor pueda medirlo y se oiga.
   noticia.content.rendered += `<audio controls src="${wp}/wp-content/uploads/2025/01/corte.mp3"></audio>`;
+  feria.content.rendered = '<div class="wp-block-file almanzora-flipbook"><a href="' + wp + '/wp-content/uploads/2026/11/libro.pdf">Feria de ensayo 2026</a>'
+    + '<a href="' + wp + '/wp-content/uploads/2026/11/libro.pdf" class="wp-block-file__button">Abrir el PDF</a></div>'
+    + '<div class="wp-block-file almanzora-flipbook"><a href="https://otro.example/fuera.pdf">De fuera</a></div>';
   process.env.WORDPRESS_URL = wp;
   process.env.WORDPRESS_PORTAL = '1';
   process.env.ALMANZORA_CLAVE = 'clave-de-prueba';
@@ -152,6 +175,44 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     }
     return cuerpo;
   };
+
+  // El libro de la feria (16-dic): el atajo de cms llega como tarjeta y la web la convierte en el libro.
+  // El visor del plugin no servía en Astro: se quedaba en «Preparando cuadernillo…».
+  const paginaFeria = await html('/feria-de-ensayo-2026/');
+  assert.match(paginaFeria, /<div class="wp-block-file almanzora-flipbook" data-pdf="\/pdf\/2026\/11\/libro\.pdf"><a href="http:\/\/127\.0\.0\.1:\d+\/wp-content\/uploads\/2026\/11\/libro\.pdf"/);
+  assert.match(paginaFeria, /<div class="wp-block-file almanzora-flipbook"><a href="https:\/\/otro\.example\/fuera\.pdf"/, 'con el PDF fuera de cms se queda en tarjeta');
+  // El visor viaja en un script de la propia web (la política de contenido no deja otros).
+  const scripts = await Promise.all([...paginaFeria.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(async ([, atributos, codigo]) => {
+    const src = /\bsrc="(\/[^"]+)"/.exec(atributos)?.[1];
+    return src ? (await pedir(src)).text() : codigo;
+  }));
+  assert.ok(scripts.some((codigo) => codigo.includes('almanzora-flipbook')), 'la página no lleva el visor del libro');
+  // page-flip mete su hoja en un <style>: sin su firma en la política, el libro no dobla la hoja.
+  const hojaPageFlip = readFileSync(new URL('../node_modules/page-flip/src/Style/stPageFlip.css', import.meta.url), 'utf8');
+  const firmaHoja = 'sha256-' + createHash('sha256').update(hojaPageFlip, 'utf8').digest('base64');
+  const politicaFeria = (await pedir('/feria-de-ensayo-2026/')).headers.get('content-security-policy') ?? '';
+  for (const firma of [firmaHoja, 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=']) { // la hoja, y el <style> aún vacío
+    assert.match(politicaFeria, new RegExp(`style-src[^;]*'${firma.replace(/[+/]/g, '\\$&')}'`));
+  }
+  // El PDF, por la propia web y a trozos: así el visor no baja entero uno de 50 MB.
+  const entero = await pedir('/pdf/2026/11/libro.pdf');
+  assert.equal(entero.status, 200);
+  assert.equal(entero.headers.get('content-type'), 'application/pdf');
+  assert.equal(entero.headers.get('accept-ranges'), 'bytes');
+  assert.equal(entero.headers.get('content-length'), String(LIBRO.length));
+  assert.ok(Buffer.from(await entero.arrayBuffer()).equals(LIBRO), 'el PDF llega entero y sin tocar');
+  const trozo = await fetch(origen + '/pdf/2026/11/libro.pdf', { headers: { range: 'bytes=0-7' } });
+  assert.equal(trozo.status, 206);
+  assert.equal(trozo.headers.get('content-range'), `bytes 0-7/${LIBRO.length}`);
+  assert.equal(await trozo.text(), '%PDF-1.4');
+  assert.equal((await pedir('/pdf/2026/09/Hu%C3%A9rcal.pdf')).status, 200, 'un nombre con tilde');
+  // Solo PDF de la biblioteca de cms: ni otros ficheros ni carpetas de más.
+  pedidosPdf.length = 0;
+  for (const ruta of ['/pdf/2026/11/x.php', '/pdf/2026/11/..%2F..%2Fwp-config.pdf', '/pdf/2026/11/a/libro.pdf', '/pdf/', '/pdf/2026/11/libro.pdf/x']) {
+    assert.equal((await pedir(ruta)).status, 404, ruta);
+  }
+  assert.deepEqual(pedidosPdf, [], 'una dirección que no es de un PDF de la biblioteca no llega a cms');
+  assert.equal((await pedir('/pdf/2026/11/no-existe.pdf')).status, 404);
 
   const portada = await html('/');
   assert.match(portada, /Apertura manual · Últimas noticias/);

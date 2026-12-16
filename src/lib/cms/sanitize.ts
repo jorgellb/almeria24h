@@ -157,13 +157,14 @@ export function toPlainText(html: string): string {
   bloques que la noticia no necesita: la tarjeta del PDF, la rejilla de
   cuadernillos y el envoltorio del vídeo. Se admiten `div` y `span`, y de
   `class` solo estos nombres: con cualquier otra clase se podría vestir un
-  trozo de la página como si fuera del diario.
+  trozo de la página como si fuera del diario. `almanzora-flipbook` marca la
+  tarjeta del PDF que el visor convierte en el libro de la feria.
 */
 const CONFIG_PAGINA: sanitizeHtml.IOptions = {
   ...CONFIG,
   allowedTags: [...(CONFIG.allowedTags as string[]), 'div', 'span'],
   allowedClasses: {
-    div: ['wp-block-file', 'almanzora-cuadernillos', 'wp-block-embed__wrapper'],
+    div: ['wp-block-file', 'almanzora-flipbook', 'almanzora-cuadernillos', 'wp-block-embed__wrapper'],
     figure: ['almanzora-cuadernillo', 'wp-block-embed'],
     a: ['wp-block-file__button'],
   },

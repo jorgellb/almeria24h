@@ -87,6 +87,36 @@ function hashesDeScriptsEnLinea() {
   return [...hashes];
 }
 
+/* ---------------------------------------------------------------------------
+   Firma de la hoja de estilos que mete page-flip, el que pasa las páginas del
+   libro de las ferias (src/lib/flipbook/visor.ts).
+
+   La librería no trae su hoja aparte: al cargarse crea un <style> con ella. Un
+   bloque <style> sin firma lo tira la política de contenido, y el libro se
+   queda sin el aspecto que necesita para doblar la hoja. Se firma ESE texto,
+   sacado del mismo fichero que se envía al navegador: si un día page-flip lo
+   cambia, la firma cambia con él, y si deja de estar donde se busca, la
+   construcción falla en vez de salir un libro roto sin ningún aviso.
+
+   Va también la firma del texto VACÍO: page-flip mete primero el <style> sin
+   nada y después le pone la hoja. Sin ella, cada libro deja un bloqueo en el
+   registro (visto en Chrome el 16-dic). Un <style> vacío no hace nada.
+--------------------------------------------------------------------------- */
+/** @returns {Array<`sha256-${string}`>} */
+function firmasEstiloPageFlip() {
+  const fichero = fileURLToPath(new URL('./node_modules/page-flip/dist/js/page-flip.module.js', import.meta.url));
+  const codigo = readFileSync(fichero, 'utf8');
+  const inicio = codigo.indexOf('(".stf__parent');
+  if (inicio === -1 || codigo.indexOf('(".stf__parent', inicio + 1) !== -1) {
+    throw new Error('page-flip: no se encuentra, o no una sola vez, la hoja de estilos que inserta');
+  }
+  // El texto es una cadena de JavaScript entre comillas dobles: hasta la comilla sin escapar.
+  let fin = inicio + 2;
+  while (codigo[fin] !== '"') fin += codigo[fin] === '\\' ? 2 : 1;
+  const hoja = JSON.parse(codigo.slice(inicio + 1, fin + 1));
+  return [hoja, ''].map((texto) => /** @type {`sha256-${string}`} */ (`sha256-${createHash('sha256').update(texto, 'utf8').digest('base64')}`));
+}
+
 /**
  * URL pública del sitio. Hace falta para el canonical, el RSS y el sitemap, y
  * se lee AL CONSTRUIR: en el contenedor tiene que llegar como build-arg, no
@@ -286,6 +316,7 @@ export default defineConfig({
           */
           { resource: "'unsafe-inline'", kind: 'attribute' },
         ],
+        hashes: firmasEstiloPageFlip(),
       },
     },
   },

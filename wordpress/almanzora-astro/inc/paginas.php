@@ -71,13 +71,9 @@ function bloque_de_widget(array $widget, \WP_Post $pagina): ?string
     $ajustes = is_array($widget['settings'] ?? null) ? $widget['settings'] : [];
     switch ($widget['widgetType'] ?? '') {
         case 'aal_flipbook':
-            $libro = (int) ($ajustes['book_id'] ?? 0);
-            foreach (flipbooks() as $flipbook) {
-                if ($flipbook['id'] === $libro && $flipbook['pdf'] !== null) {
-                    return bloque_pdf($flipbook['pdf'], $flipbook['titulo']);
-                }
-            }
-            return null;
+            // Su atajo: Astro lo convierte en el libro que pasa páginas (ver marcado_flipbook).
+            $libro = flipbook_con_pdf((int) ($ajustes['book_id'] ?? 0));
+            return $libro === null ? null : bloque('core/shortcode', [], '[aal_flipbook id="' . $libro['id'] . '"]');
         case 'html':
             // Un visor hecho a mano: vale si enseña un único PDF.
             preg_match_all('~https?://[^\s"\'<>]+?\.pdf\b~i', (string) ($ajustes['html'] ?? ''), $pdfs);
@@ -250,8 +246,43 @@ function tarjetas_cuadernillos($atributos): string
     return $html . '</div>';
 }
 
-// El plugin de los cuadernillos registra el atajo al cargarse; aquí se sustituye.
+/* ---------- [aal_flipbook]: el libro de la feria ---------- */
+
+/** El flipbook publicado y sin contraseña con ese número, si tiene PDF. */
+function flipbook_con_pdf(int $id): ?array
+{
+    foreach (flipbooks() as $flipbook) {
+        if ($id > 0 && $flipbook['id'] === $id && $flipbook['pdf'] !== null) {
+            return $flipbook;
+        }
+    }
+    return null;
+}
+
+/**
+ * La tarjeta del PDF con la marca `almanzora-flipbook`: Astro la convierte en el
+ * libro que pasa páginas y, si el navegador no puede, queda la tarjeta. El visor
+ * del plugin no sirve aquí: es un esqueleto que montan scripts de otros dominios
+ * dentro de WordPress, y en Astro se quedaba en «Preparando cuadernillo…».
+ */
+function marcado_flipbook($atributos): string
+{
+    $a = shortcode_atts(['id' => 0], $atributos, 'aal_flipbook');
+    $libro = flipbook_con_pdf(absint($a['id']));
+    if ($libro === null) {
+        return '';
+    }
+    $pdf = esc_url($libro['pdf']);
+    return '<div class="wp-block-file almanzora-flipbook"><a href="' . $pdf . '">' . esc_html($libro['titulo']) . '</a>'
+        . '<a href="' . $pdf . '" class="wp-block-file__button">Abrir el PDF</a></div>';
+}
+
+// Los plugins de los cuadernillos y de los flipbooks registran sus atajos al cargarse; aquí se sustituyen.
 add_action('init', function () {
     remove_shortcode('aa_ediciones');
     add_shortcode('aa_ediciones', __NAMESPACE__ . '\\tarjetas_cuadernillos');
+    foreach (['aal_flipbook', 'actualidad_flipbook'] as $atajo) {
+        remove_shortcode($atajo);
+        add_shortcode($atajo, __NAMESPACE__ . '\\marcado_flipbook');
+    }
 }, 20);

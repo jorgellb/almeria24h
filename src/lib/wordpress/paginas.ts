@@ -1,4 +1,5 @@
 import { sanitizePagina } from '../cms/sanitize';
+import { librosConPdf } from '../flipbook/libros';
 import { esPublico, fechaUTC, leerWP, recordar, wordpress } from './cliente';
 import { cuadernillosWP } from './cuadernillos';
 import { textoWP } from './noticias';
@@ -85,9 +86,13 @@ export async function paginaWP(slug: string): Promise<PaginaWP | null> {
   const pagina = Array.isArray(datos) ? datos.find((p) => p.slug === slug) : undefined;
   if (!pagina || !esPublico(pagina)) return null;
   const titulo = textoWP(pagina.title.rendered);
-  const html = sanitizePagina(
-    // El vídeo, por el dominio de YouTube sin cookies: es el único que admite el saneado.
-    pagina.content.rendered.replace(/https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/'),
+  const html = librosConPdf(
+    sanitizePagina(
+      // El vídeo, por el dominio de YouTube sin cookies: es el único que admite el saneado.
+      pagina.content.rendered.replace(/https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/'),
+    ),
+    // El libro de la feria pide su PDF por la propia web (ver src/lib/flipbook/libros.ts).
+    wordpress,
   );
   const modificada = fechaUTC(pagina.modified_gmt) ?? fechaUTC(pagina.date_gmt) ?? new Date().toISOString();
   return {
