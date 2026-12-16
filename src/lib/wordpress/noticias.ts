@@ -209,3 +209,22 @@ export function indiceWP() {
     ? { slug: p.slug, editadaEn: fechaUTC(p.modified_gmt) }
     : null, 600);
 }
+
+/**
+ * Las noticias de los últimos días, para el mapa de Google News. Se piden tres días
+ * para tener margen —WordPress filtra `after` por su hora local— y el corte exacto
+ * de 48 horas lo hace src/lib/mapaNoticias.ts. La fecha va redondeada al día para
+ * que la consulta sea la misma todo el día y la recuerde la caché.
+ */
+export function recientesWP() {
+  const desde = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10) + 'T00:00:00';
+  return coleccion<Post, { slug: string; titulo: string; publicada: string; noindex: boolean }>('posts', {
+    status: 'publish', after: desde, orderby: 'date', order: 'desc',
+    _fields: 'slug,title,date_gmt,status,excerpt.protected,almanzora.seo',
+  }, 1000, (p) => {
+    const publicada = fechaUTC(p.date_gmt);
+    return esPublico(p) && p.slug && publicada
+      ? { slug: p.slug, titulo: textoWP(p.title?.rendered), publicada, noindex: p.almanzora?.seo?.noindex ?? false }
+      : null;
+  }, 300);
+}

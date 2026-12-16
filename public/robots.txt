@@ -8,3 +8,5 @@ Disallow: /api/
 # La directiva Sitemap exige URL absoluta: con una ruta relativa —como estaba—
 # los buscadores la descartan en silencio y el sitemap no llega a leerse.
 Sitemap: https://www.actualidadalmanzora.es/sitemap.xml
+# Las noticias de los dos últimos días, para Google News.
+Sitemap: https://www.actualidadalmanzora.es/news-sitemap.xml
