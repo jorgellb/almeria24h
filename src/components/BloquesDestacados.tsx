@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, BookOpen, Quote } from 'lucide-react';
+import { sinFirmaEscrita } from '../lib/firma';
 import {
   fechaCorta,
   iniciales,
@@ -54,15 +55,19 @@ const sinTildes = (texto: string) =>
   la entradilla— si tuviera su propia copia.
 */
 export function sinFirmaDuplicada(entradilla?: string | null, autor?: string | null): string | null {
-  if (!entradilla || !autor) return entradilla ?? null;
+  if (!entradilla) return entradilla ?? null;
+  // La firma escrita con asterisco («ALFONSO GARCÍA*») se quita aunque no
+  // coincida con el usuario de WordPress, que en las columnas casi nunca lo hace.
+  const limpia = sinFirmaEscrita(entradilla);
+  if (!autor) return limpia;
 
-  const texto = entradilla.trimStart();
+  const texto = limpia.trimStart();
   const firma = autor.trim();
-  if (firma.length === 0 || texto.length <= firma.length) return entradilla;
+  if (firma.length === 0 || texto.length <= firma.length) return limpia;
 
-  if (sinTildes(texto.slice(0, firma.length)) !== sinTildes(firma)) return entradilla;
+  if (sinTildes(texto.slice(0, firma.length)) !== sinTildes(firma)) return limpia;
 
-  return texto.slice(firma.length).replace(/^[\s*·,:;.\-–—]+/, '') || entradilla;
+  return texto.slice(firma.length).replace(/^[\s*·,:;.\-–—]+/, '') || limpia;
 }
 
 export const BloqueDestacadoPortada: React.FC<BloqueProps> = ({ bloque, piezas }) => {

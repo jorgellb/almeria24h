@@ -136,3 +136,44 @@ test('la entrada de WordPress trae las medidas de su foto destacada, para saber 
   const sinMedidas = aEntrada({ ...post, _embedded: { 'wp:featuredmedia': [{ source_url: 'https://cms.example/x.jpg' }] } }, new Map(), false);
   assert.equal(sinMedidas.imagenAncho, null);
 });
+
+test('la firma escrita al principio («NOMBRE*» o «*NOMBRE») se quita del resumen', async () => {
+  const { sinFirmaEscrita } = await import('../src/lib/firma.ts');
+  assert.equal(sinFirmaEscrita('ALFONSO GARCÍA* Siempre he considerado'), 'Siempre he considerado');
+  assert.equal(sinFirmaEscrita('*DOMINGO RAMOS Quienes gobernamos un ayuntamiento'), 'Quienes gobernamos un ayuntamiento');
+  assert.equal(sinFirmaEscrita('JOSÉ Mª MARTÍNEZ DE HARO* El otro día'), 'El otro día');
+  assert.equal(sinFirmaEscrita(' *ANA LÓPEZ-RUIZ Hoy'), 'Hoy');
+  // Sin asterisco, o en minúsculas, o una sola palabra: no es una firma.
+  assert.equal(sinFirmaEscrita('EN ESE RASTRO que otros llaman'), 'EN ESE RASTRO que otros llaman');
+  assert.equal(sinFirmaEscrita('Fotografía* Mojácar en 1959'), 'Fotografía* Mojácar en 1959');
+  assert.equal(sinFirmaEscrita('PSOE* pide explicaciones'), 'PSOE* pide explicaciones');
+  // Si no queda nada detrás, se deja como estaba.
+  assert.equal(sinFirmaEscrita('ANA LÓPEZ*'), 'ANA LÓPEZ*');
+  assert.equal(sinFirmaEscrita(''), '');
+});
+
+test('la entradilla de las tarjetas pierde la firma escrita aunque no coincida con el usuario de WordPress', async () => {
+  const salida = new URL('../node_modules/.cache/probar-opinion/bloques.mjs', import.meta.url);
+  await build({
+    stdin: {
+      contents: "export { sinFirmaDuplicada } from './src/components/BloquesDestacados';",
+      resolveDir: new URL('..', import.meta.url).pathname,
+      loader: 'ts',
+    },
+    outfile: salida.pathname,
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    packages: 'external',
+    jsx: 'automatic',
+    logLevel: 'silent',
+  });
+  const { sinFirmaDuplicada } = await import(`${salida.href}?${Date.now()}`);
+  assert.equal(sinFirmaDuplicada('ALFONSO GARCÍA* Siempre he considerado', 'Alfonso Garcia Ramos'), 'Siempre he considerado');
+  assert.equal(sinFirmaDuplicada('*DOMINGO RAMOS Quienes gobernamos', 'Editor Actualidad Almanzora'), 'Quienes gobernamos');
+  assert.equal(sinFirmaDuplicada('*DOMINGO RAMOS Quienes gobernamos', null), 'Quienes gobernamos');
+  // Lo que ya hacía: la firma que coincide con el autor.
+  assert.equal(sinFirmaDuplicada('Clemente Flores. Mojácar en 1959', 'Clemente Flores'), 'Mojácar en 1959');
+  assert.equal(sinFirmaDuplicada('Un texto cualquiera', 'Clemente Flores'), 'Un texto cualquiera');
+  assert.equal(sinFirmaDuplicada(null, 'Clemente Flores'), null);
+});

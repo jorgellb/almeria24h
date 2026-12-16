@@ -20,6 +20,7 @@ import ReproductorAudio from '../../components/ReproductorAudio.astro';
 import { podcastDelDia } from '../../lib/wordpress/podcastDelDia';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
 import { esRetrato, leerColumna } from '../../lib/opinion';
+import { sinFirmaEscrita } from '../../lib/firma';
 import CabeceraTribuna from '../../components/opinion/CabeceraTribuna.astro';
 import AutorTribuna from '../../components/opinion/AutorTribuna.astro';
 
@@ -127,8 +128,10 @@ const relacionadas =
           externa: false,
         }));
 
-const descripcion =
+const resumen =
   entrada.metaDescripcion ?? entrada.entradilla ?? toPlainText(entrada.cuerpoHtml).slice(0, 160);
+/* En una columna, sin la firma escrita delante («ALFONSO GARCÍA* Siempre…»). */
+const descripcion = columna ? sinFirmaEscrita(resumen) : resumen;
 
 /*
   El cuerpo se trocea en bloques de primer nivel para poder intercalar
