@@ -47,3 +47,16 @@ add_filter('oembed_response_data', function (array $datos): array {
     unset($datos['author_url']);
     return $datos;
 });
+
+/*
+ * XML-RPC cerrado del todo.
+ *
+ * Con la web en Astro nadie publica por XML-RPC: el escritorio y la web van por
+ * la API REST. Abierto solo servía para probar contraseñas a cientos por
+ * petición (system.multicall) y para usar cms en ataques de rebote (pingback).
+ * Solid Security tiene su propio interruptor, pero solo apaga los métodos con
+ * contraseña y deja los pingbacks; esto los quita todos y no depende de que
+ * Solid siga instalado.
+ */
+add_filter('xmlrpc_enabled', '__return_false');
+add_filter('xmlrpc_methods', '__return_empty_array');

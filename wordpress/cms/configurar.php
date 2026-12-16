@@ -78,6 +78,19 @@ if (class_exists('RankMath\Sitemap\Cache')) {
     \RankMath\Sitemap\Cache::invalidate_storage('author');
 }
 
+// El aviso instantáneo a buscadores (IndexNow) de Rank Math, apagado. Avisaba con la
+// dirección de cms, que no es la que ven los lectores: cada noticia guardada mandaba a
+// Bing y compañía una URL que redirige a la web. Lo que se indexa es la web pública.
+$modulos = get_option('rank_math_modules');
+if (!is_array($modulos)) {
+    almanzora_paso('AVISO: Rank Math no tiene lista de módulos');
+} elseif (in_array('instant-indexing', $modulos, true)) {
+    update_option('rank_math_modules', array_values(array_diff($modulos, ['instant-indexing'])));
+    almanzora_paso('Rank Math: aviso a buscadores (IndexNow) apagado');
+} else {
+    almanzora_paso('Rank Math: aviso a buscadores ya apagado');
+}
+
 // Las tablas del plugin (estadísticas y caché del asistente). dbDelta solo cambia lo que falte.
 \Almanzora\Astro\crear_tablas();
 almanzora_paso('tablas del plugin al día');
@@ -103,6 +116,14 @@ if (!class_exists('ITSEC_Modules')) {
         almanzora_paso('Solid: captcha apagado');
     } else {
         almanzora_paso('Solid: captcha ya apagado');
+    }
+    // XML-RPC lo cierra del todo el plugin (inc/seguridad.php); aquí se pone igual el
+    // interruptor de Solid para que su pantalla no diga que está abierto.
+    if (ITSEC_Modules::get_setting('wordpress-tweaks', 'disable_xmlrpc') !== 'disable') {
+        ITSEC_Modules::set_setting('wordpress-tweaks', 'disable_xmlrpc', 'disable');
+        almanzora_paso('Solid: XML-RPC apagado');
+    } else {
+        almanzora_paso('Solid: XML-RPC ya apagado');
     }
     $ip = ['proxy' => 'manual', 'proxy_header' => 'HTTP_X_FORWARDED_FOR'];
     foreach ($ip as $ajuste => $valor) {
