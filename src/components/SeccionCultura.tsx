@@ -5,6 +5,7 @@ import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
+import { porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
  * Cultura: el suplemento. Jerarquía escalonada y ningún índice.
@@ -86,7 +87,7 @@ export const SeccionCultura: React.FC<Props> = ({
   } = usarTandas('cultura', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(
-    () => [...cargadas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    () => [...cargadas].sort(porOrdenEditorial),
     [cargadas]
   );
 

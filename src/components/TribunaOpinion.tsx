@@ -3,6 +3,7 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
+import { porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
  * La sección de Opinión: el archivo completo con la maqueta del bloque de
@@ -145,7 +146,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
   const [firmaActiva, setFirmaActiva] = useState<string | null>(null);
 
   const todas = useMemo(
-    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    () => [...piezas].sort(porOrdenEditorial),
     [piezas]
   );
 

@@ -62,6 +62,7 @@ export function entradaAArticulo(
     authorRole: '',
     date: formatDate(fecha),
     publishedAt: fecha.toISOString(),
+    orden: entrada.orden,
     timeAgo: formatTimeAgo(fecha),
     // Espera párrafos, no una cadena: en un array de uno cuenta igual.
     readTime: estimateReadTime([texto]),

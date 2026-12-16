@@ -25,6 +25,7 @@ import {
   type ContenidoDestacados,
   type PiezaDestacada,
 } from '../lib/destacados';
+import { porOrdenEditorial } from '../lib/ordenEditorial';
 
 interface NewsPortalProps {
   articles: ArticuloEnPortada[];
@@ -111,6 +112,7 @@ function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
     */
     autor: article.author === article.sourceName ? null : article.author,
     fecha: article.publishedAt,
+    orden: article.orden,
   };
 }
 
@@ -257,7 +259,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           vistas.add(p.href);
           return true;
         })
-        .sort((a, b) => Date.parse(b.fecha ?? '') - Date.parse(a.fecha ?? ''))
+        .sort(porOrdenEditorial)
         .slice(0, POR_DESTACADO);
 
       return { bloque, piezas };
@@ -428,7 +430,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         const fecha = Date.parse(a.publishedAt);
         return Number.isNaN(fecha) || fecha <= ahora;
       })
-      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+      .sort(porOrdenEditorial);
   }, [articles, isFrontPage, lead, support, sections, bandasDestacadas]);
 
   /* Sólo lo usa la parrilla filtrada: en portada, el botón y su cuenta son

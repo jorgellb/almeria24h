@@ -6,6 +6,7 @@ import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
 import { tintaDe } from '../lib/paletaSeccion';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
+import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
  * Noticias: la hemeroteca y el índice del diario.
@@ -266,27 +267,26 @@ export const SeccionNoticias: React.FC<Props> = ({
   } = usarTandas('noticias', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(
-    () => [...cargadas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    () => [...cargadas].sort(porOrdenEditorial),
     [cargadas]
   );
 
   /*
     LAS PLANAS: lo que va detrás de la apertura, agrupado por jornada.
 
-    Es un agrupado, no una selección: se recorre en orden y se corta cuando
-    cambia el día, así que ninguna pieza se adelanta ni se retrasa. De ahí sale
-    la variedad de la página, porque un día trae una pieza y otro seis.
+    Es un agrupado, no una selección: las jornadas van de la más reciente a la
+    más antigua y, dentro de cada una, en el orden de la redacción (16-dic). De
+    ahí sale la variedad de la página, porque un día trae una pieza y otro seis.
   */
-  const planas = useMemo(() => {
-    const grupos: { clave: string; iso: string; piezas: ArticuloEnPortada[] }[] = [];
-    for (const p of todas.slice(1)) {
-      const clave = p.publishedAt.slice(0, 10);
-      const ultima = grupos[grupos.length - 1];
-      if (ultima && ultima.clave === clave) ultima.piezas.push(p);
-      else grupos.push({ clave, iso: p.publishedAt, piezas: [p] });
-    }
-    return grupos;
-  }, [todas]);
+  const planas = useMemo(
+    () =>
+      agruparPorPeriodo(todas.slice(1), (p) => p.publishedAt.slice(0, 10)).map(({ clave, piezas: delDia }) => ({
+        clave,
+        iso: delDia[0].publishedAt,
+        piezas: delDia,
+      })),
+    [todas]
+  );
 
   /*
     La publicidad va ENTRE planas, no dentro de una.

@@ -5,6 +5,7 @@ import { sinFirmaDuplicada } from './BloquesDestacados';
 import { MostrarMas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
+import { porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
  * Turismo: el archivo montado como una guía de destinos.
@@ -113,7 +114,7 @@ export const SeccionTurismo: React.FC<Props> = ({
   descripcion,
 }) => {
   const todas = useMemo(
-    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    () => [...piezas].sort(porOrdenEditorial),
     [piezas]
   );
 

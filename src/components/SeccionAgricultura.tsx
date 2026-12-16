@@ -6,6 +6,7 @@ import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
 import { calcularPosiciones, REGLAS_CASCADA } from '../lib/adPlacement';
+import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
  * Agricultura: el archivo de la sección colgado de una acequia.
@@ -188,15 +189,10 @@ interface Tramo {
  * maqueta.
  */
 function enTramos(piezas: ArticuloEnPortada[]): Tramo[] {
-  const tramos: Tramo[] = [];
-
-  for (const p of piezas) {
-    const anio = anioDe(p.publishedAt);
-    if (tramos.length === 0 || tramos[tramos.length - 1].anio !== anio) {
-      tramos.push({ anio, abre: null, resto: [] });
-    }
-    tramos[tramos.length - 1].resto.push(p);
-  }
+  // Los años, del más reciente al más antiguo; dentro, el orden de la redacción.
+  const tramos: Tramo[] = agruparPorPeriodo(piezas, (p) => String(anioDe(p.publishedAt))).map(
+    ({ clave, piezas: delAnio }) => ({ anio: Number(clave), abre: null, resto: delAnio })
+  );
 
   return tramos.map((t, i) =>
     i === 0 || t.resto.length === 0
@@ -214,7 +210,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
   const [pueblo, setPueblo] = useState<string | null>(null);
 
   const todas = useMemo(
-    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    () => [...piezas].sort(porOrdenEditorial),
     [piezas]
   );
 

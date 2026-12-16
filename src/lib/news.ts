@@ -5,6 +5,7 @@ import { entradaAArticulo, deduplicar } from './cms/aArticulo';
 import { wordpress } from './wordpress/cliente';
 import { entradasWP } from './wordpress/noticias';
 import { SLUGS_DESTACADOS } from './destacados';
+import { marcarPortada } from './ordenEditorial';
 
 export interface NewsBundle {
   articles: Article[];
@@ -84,7 +85,8 @@ async function loadNews(): Promise<NewsBundle> {
   });
 
   return {
-    articles: markFrontPage(sortByDate(deduplicar(articles))),
+    // En el orden de «Entradas → Ordenar» del gestor, como la web de siempre (lib/ordenEditorial.ts).
+    articles: marcarPortada(deduplicar(articles), (article) => SLUGS_DESTACADOS.has(article.category)),
     fijada: fijada?.slug,
     // Ya no hay fuentes externas que puedan caerse.
     failedSources: [],
@@ -92,28 +94,3 @@ async function loadNews(): Promise<NewsBundle> {
   };
 }
 
-function sortByDate(articles: Article[]): Article[] {
-  return [...articles].sort(
-    (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
-  );
-}
-
-/**
- * Marca la apertura y las piezas del teletipo.
- *
- * Antes respetaba `isFrontpagePick`, que traía Almería Hoy en una etiqueta suya
- * (0PORTADA2) y caducaba a las 24 h. Esa fuente ya no existe y nadie asigna ese
- * campo, así que la condición no se cumplía nunca y siempre caía en la rama de
- * abajo. La apertura se fija desde el panel —`portadaSlug` en los ajustes—, que
- * es donde tiene que decidirse.
- */
-function markFrontPage(articles: Article[]): Article[] {
-  const lead = articles.find((article) => !SLUGS_DESTACADOS.has(article.category)) ?? articles[0];
-
-  return articles.map((article, index) => ({
-    ...article,
-    isLead: article.id === lead?.id,
-    // Las cinco más recientes alimentan el teletipo de última hora.
-    isBreaking: index < 5,
-  }));
-}

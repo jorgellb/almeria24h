@@ -72,6 +72,7 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
           imagen: e.imagenUrl,
           autor: e.autor,
           fecha: e.publicadaEn,
+          orden: e.orden,
         }));
 
         return [bloque.slug, piezas] as const;

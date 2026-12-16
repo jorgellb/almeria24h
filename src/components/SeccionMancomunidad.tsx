@@ -5,6 +5,7 @@ import { sinFirmaDuplicada } from './BloquesDestacados';
 import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
+import { porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
  * La Mancomunidad: el archivo de la sección con maqueta propia.
@@ -73,7 +74,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
   const [pueblo, setPueblo] = useState<string | null>(null);
 
   const todas = useMemo(
-    () => [...piezas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    () => [...piezas].sort(porOrdenEditorial),
     [piezas]
   );
 

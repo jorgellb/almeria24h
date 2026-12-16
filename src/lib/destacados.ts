@@ -117,6 +117,8 @@ export interface PiezaDestacada {
   autor?: string | null;
   /** ISO 8601. Se formatea en el cliente para que no dependa del build. */
   fecha?: string | null;
+  /** Posición en «Entradas → Ordenar» del gestor (lib/ordenEditorial.ts). */
+  orden?: number;
   /** Línea corta bajo el título en lugar de la fecha (el tipo de cuadernillo). */
   etiqueta?: string | null;
   /** Abrir en otra pestaña, si el gestor lo pide. */

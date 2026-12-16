@@ -5,6 +5,7 @@ import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
+import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
  * Sucesos: el parte. Un registro fechado, no un escaparate.
@@ -84,7 +85,7 @@ export const SeccionSucesos: React.FC<Props> = ({
   } = usarTandas('sucesos', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(
-    () => [...cargadas].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+    () => [...cargadas].sort(porOrdenEditorial),
     [cargadas]
   );
 
@@ -93,16 +94,16 @@ export const SeccionSucesos: React.FC<Props> = ({
     poder poner al lado de cada mes cuántas piezas trae: ese número es lo que
     deja ver de un vistazo que julio de 2026 no fue un mes normal.
   */
-  const meses = useMemo(() => {
-    const grupos: Array<{ clave: string; nombre: string; piezas: ArticuloEnPortada[] }> = [];
-    for (const p of todas.slice(1)) {
-      const clave = mesDe(p.publishedAt);
-      const ultimo = grupos[grupos.length - 1];
-      if (ultimo && ultimo.clave === clave) ultimo.piezas.push(p);
-      else grupos.push({ clave, nombre: mesEnLetra(p.publishedAt), piezas: [p] });
-    }
-    return grupos;
-  }, [todas]);
+  // Los meses, del más reciente al más antiguo; dentro, el orden de la redacción.
+  const meses = useMemo(
+    () =>
+      agruparPorPeriodo(todas.slice(1), (p) => mesDe(p.publishedAt)).map(({ clave, piezas: delMes }) => ({
+        clave,
+        nombre: mesEnLetra(delMes[0].publishedAt),
+        piezas: delMes,
+      })),
+    [todas]
+  );
 
   /* El reparto se cuenta sobre TODAS las piezas del registro, no mes a mes:
      por meses, uno con tres piezas se llevaría un anuncio y otro con treinta

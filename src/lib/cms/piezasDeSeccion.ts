@@ -8,6 +8,7 @@ import { entradaAArticulo, deduplicar } from './aArticulo';
 import type { Article } from '../../data/newsData';
 import type { Categoria } from './types';
 import type { Entrada } from './types';
+import { porOrdenEditorial } from '../ordenEditorial';
 
 /**
  * Las piezas de una sección, armadas en un solo sitio.
@@ -91,7 +92,7 @@ export async function armarPiezas(
   const piezas = deduplicar([
     ...entradas.map((e) => entradaAArticulo(e, { slug: categoria?.slug ?? slug, nombre: nombreSeccion })),
     ...noticias,
-  ]).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  ]).sort(porOrdenEditorial);
 
   return { categoria, piezas, entradas };
 }

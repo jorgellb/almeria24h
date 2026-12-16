@@ -29,6 +29,8 @@ interface DatosAlmanzora {
   seo: { titulo: string | null; descripcion: string | null; noindex: boolean };
   /** El crédito de la foto principal. Falta en un plugin anterior a la fase 3. */
   fotoCredito?: string | null;
+  /** Posición en «Entradas → Ordenar» (menu_order). Falta en un plugin anterior al 16-dic. */
+  orden?: number;
 }
 export interface Post {
   id: number;
@@ -121,6 +123,7 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     estado: 'publicada',
     relacionadas: [],
     relacionadasIds: datos?.relacionadas ?? [],
+    orden: typeof datos?.orden === 'number' ? datos.orden : undefined,
     categorias: [...p.categories].sort((a,b) => (prioridad.get(a) ?? 999) - (prioridad.get(b) ?? 999)),
   };
 }

@@ -54,6 +54,8 @@ function datos_noticia(int $id): array
         'relacionadas' => array_slice($relacionadas, 0, 12),
         // El crédito de la foto principal (Medios → Crédito), para el «Foto: …» de la noticia.
         'fotoCredito' => credito_de((int) get_post_thumbnail_id($id)),
+        // Su sitio en «Entradas → Ordenar» (Post Types Order): la web ordena por él (src/lib/ordenEditorial.ts).
+        'orden' => (int) get_post_field('menu_order', $id),
         'seo' => [
             'titulo' => resolver_variables_seo($meta('rank_math_title'), $id),
             'descripcion' => resolver_variables_seo($meta('rank_math_description'), $id),
@@ -95,6 +97,8 @@ add_action('rest_api_init', function () {
                 'firma' => $texto,
                 'entrevistado' => $texto,
                 'relacionadas' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                'fotoCredito' => $texto,
+                'orden' => ['type' => 'integer', 'description' => 'Posición en «Entradas → Ordenar»: menor, antes.'],
                 'seo' => [
                     'type' => 'object',
                     'properties' => ['titulo' => $texto, 'descripcion' => $texto, 'noindex' => ['type' => 'boolean']],

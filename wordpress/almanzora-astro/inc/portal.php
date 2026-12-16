@@ -8,7 +8,8 @@
  * desajuste no rompe la web; solo haría que el escritorio aceptara algo que la
  * web descarta (o al revés).
  *
- * `portadaSlug` no está: con WordPress, la apertura la decide la entrada fijada.
+ * `portadaSlug` no está: con WordPress, la apertura se elige en Almanzora →
+ * Portada y se guarda como entrada fijada (ver `apertura_actual()`).
  */
 
 namespace Almanzora\Astro;
@@ -202,6 +203,91 @@ add_action('admin_menu', function () {
         __NAMESPACE__ . '\\pantalla_ajustes');
 });
 
+/*
+ * Las categorías con bloque propio en la portada de la web (Opinión,
+ * Entrevistas, Mancomunidad): sus noticias van a su bloque y no abren la
+ * portada. Es la regla de la web (BLOQUES_DESTACADOS en src/lib/destacados.ts
+ * con PRIORIDAD_CATEGORIAS en src/data/categorias.ts, donde esas tres mandan
+ * sobre las demás): basta con que la noticia tenga una de ellas.
+ */
+const CATEGORIAS_CON_BLOQUE = ['opinion-cat', 'entrevista-cat', 'mancomunidad-cat'];
+
+/** Cuántas noticias se ofrecen para abrir la portada. */
+const APERTURAS_A_ELEGIR = 60;
+
+/** La pantalla de «Entradas → Ordenar» del plugin Post Types Order. */
+function url_ordenar_entradas(): string
+{
+    return admin_url('edit.php?page=order-post-types-post');
+}
+
+/**
+ * La noticia que abre la portada de la web, con la misma regla que la web:
+ * - la elegida en Almanzora → Portada, que se guarda como entrada fijada de
+ *   WordPress (si alguien fija otra desde el editor, manda la más reciente);
+ * - si no hay ninguna, la primera de «Entradas → Ordenar» sin bloque propio.
+ *
+ * `lista` son las primeras de «Entradas → Ordenar», para elegir.
+ *
+ * @return array{id: int, elegida: bool, automatica: int, lista: list<array{id: int, titulo: string, detalle: string}>}
+ */
+function apertura_actual(): array
+{
+    // Orden explícito: es el de Post Types Order (menu_order y, a igualdad, lo más nuevo).
+    $lista = get_posts([
+        'post_type' => 'post', 'post_status' => 'publish', 'numberposts' => APERTURAS_A_ELEGIR,
+        'orderby' => ['menu_order' => 'ASC', 'date' => 'DESC'], 'ignore_sticky_posts' => true,
+    ]);
+    $fijadas = array_values(array_filter(array_map('intval', (array) get_option('sticky_posts', []))));
+    $elegida = $fijadas ? (get_posts([
+        'post_type' => 'post', 'post_status' => 'publish', 'post__in' => $fijadas, 'numberposts' => 1,
+        'orderby' => 'date', 'order' => 'DESC', 'ignore_sticky_posts' => true,
+    ])[0] ?? null) : null;
+    $automatica = null;
+    foreach ($lista as $post) {
+        if (!has_term(CATEGORIAS_CON_BLOQUE, 'category', $post)) {
+            $automatica = $post;
+            break;
+        }
+    }
+    $apertura = $elegida ?? $automatica ?? ($lista[0] ?? null);
+    return [
+        'id' => $apertura ? (int) $apertura->ID : 0,
+        'elegida' => (bool) $elegida,
+        'automatica' => $automatica ? (int) $automatica->ID : 0,
+        'lista' => array_map(fn (\WP_Post $post) => [
+            'id' => (int) $post->ID,
+            'titulo' => titulo_de($post),
+            'detalle' => get_the_date('j M', $post) . ' · ' . implode(', ', wp_list_pluck(get_the_category($post->ID), 'name')),
+        ], $lista),
+    ];
+}
+
+/** El título en texto, para una lista desplegable. */
+function titulo_de(\WP_Post $post): string
+{
+    $titulo = html_entity_decode(wp_strip_all_tags(get_the_title($post)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return $titulo === '' ? '(sin título)' : $titulo;
+}
+
+/**
+ * Elige la noticia que abre la portada: la deja como única entrada fijada.
+ * Con 0 vuelve a la automática. Solo vale una noticia publicada.
+ */
+function elegir_apertura(int $id): bool
+{
+    if ($id === 0) {
+        update_option('sticky_posts', []);
+        return true;
+    }
+    $post = get_post($id);
+    if (!$post || $post->post_type !== 'post' || $post->post_status !== 'publish') {
+        return false;
+    }
+    update_option('sticky_posts', [$id]);
+    return true;
+}
+
 /** Guarda los avisos de un guardado para enseñarlos en la pantalla de vuelta. */
 function volver_con_avisos(string $pagina, array $errores): void
 {
@@ -241,6 +327,9 @@ add_action('admin_post_almanzora_portada', function () {
         'portadaContrasteColor' => $datos['portadaContrasteColor'] ?? '',
     ]);
     guardar_videos((array) ($datos['videos'] ?? []));
+    if (isset($datos['apertura']) && !elegir_apertura((int) $datos['apertura'])) {
+        $resultado['errores'][] = 'La noticia elegida para abrir la portada ya no está publicada.';
+    }
     volver_con_avisos('almanzora-astro', $resultado['errores']);
 });
 
@@ -273,15 +362,42 @@ function pantalla_portada(): void
 {
     $ajustes = (array) get_option('aa_astro_ajustes', []);
     $videos = (array) get_option('aa_astro_videos', []);
+    $apertura = apertura_actual();
+    $ahora = $apertura['id'] ? get_post($apertura['id']) : null;
+    $enLista = in_array($apertura['id'], array_column($apertura['lista'], 'id'), true);
     ?>
     <div class="wrap">
         <h1>Portada</h1>
         <?php avisos(); ?>
-        <p>Para elegir la noticia principal, fija una entrada publicada desde el menú Entradas. Si hay varias, se usa la más reciente. Desfíjalas todas para volver a la apertura automática.</p>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
             <input type="hidden" name="action" value="almanzora_portada">
             <?php wp_nonce_field('almanzora_portada'); ?>
-            <h2>Apertura</h2>
+            <h2>Noticia de apertura</h2>
+            <p>La noticia grande de arriba del todo en la portada de la web.</p>
+            <?php if ($ahora) : ?>
+                <p><strong>Ahora abre la portada:</strong>
+                    <a href="<?php echo esc_url(get_edit_post_link($ahora->ID)); ?>"><?php echo esc_html(titulo_de($ahora)); ?></a>
+                    — <?php echo $apertura['elegida'] ? 'elegida aquí' : 'automática'; ?></p>
+            <?php endif; ?>
+            <p>
+                <label for="almanzora-apertura">Abrir la portada con</label><br>
+                <select id="almanzora-apertura" name="apertura" style="max-width: 100%;">
+                    <option value="0" <?php selected(!$apertura['elegida']); ?>>Automática: la primera de «Entradas → Ordenar»</option>
+                    <optgroup label="Las <?php echo (int) APERTURAS_A_ELEGIR; ?> primeras de «Entradas → Ordenar»">
+                    <?php if ($apertura['elegida'] && !$enLista && $ahora) : ?>
+                        <option value="<?php echo (int) $ahora->ID; ?>" selected><?php echo esc_html(titulo_de($ahora)); ?></option>
+                    <?php endif; ?>
+                    <?php foreach ($apertura['lista'] as $opcion) : ?>
+                        <option value="<?php echo (int) $opcion['id']; ?>" <?php selected($apertura['elegida'] && $opcion['id'] === $apertura['id']); ?>><?php echo esc_html(wp_html_excerpt($opcion['titulo'], 90, '…') . ' · ' . $opcion['detalle']); ?></option>
+                    <?php endforeach; ?>
+                    </optgroup>
+                </select>
+            </p>
+            <p class="description">
+                Automática: abre la primera de <a href="<?php echo esc_url(url_ordenar_entradas()); ?>">Entradas → Ordenar</a> que no sea de Opinión, Entrevistas ni Mancomunidad (esas van en su propio bloque). El resto de la portada y de las secciones sigue ese mismo orden.<br>
+                Con una noticia elegida, la apertura no cambia aunque se publiquen otras: vuelve a «Automática» para que mande otra vez el orden.
+            </p>
+            <h2>Diseño de la apertura</h2>
             <p>
                 <label>Diseño
                     <select name="portadaEstilo">

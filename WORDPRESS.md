@@ -8,7 +8,8 @@ El equipo publica en el WordPress habitual. El lector recibe las plantillas de A
 | --- | --- |
 | Publicar una noticia | En **Entradas → Añadir entrada**, escribe el titular y el cuerpo con el editor de bloques. Usa el extracto para la entradilla y añade la imagen destacada con su texto alternativo. |
 | Aparecer en la sección Noticias | Añade la categoría **Noticias** además del tema y del municipio que correspondan. Una pieza puede aparecer en varias secciones. |
-| Elegir la noticia de apertura | Fija una entrada publicada. Para volver a la apertura automática, quita todas las entradas fijas. Si hay varias, Astro elige la más reciente entre las diez que consulta. |
+| Elegir la noticia de apertura | **Almanzora → Portada → Noticia de apertura**: elige una de las 60 primeras de «Entradas → Ordenar» y guarda. La pantalla dice qué noticia abre ahora. «Automática» abre la primera de «Entradas → Ordenar» que no sea de Opinión, Entrevistas ni Mancomunidad (esas van en su bloque). Se guarda como entrada fijada; si alguien fija otra desde el editor, manda la más reciente. |
+| Ordenar las noticias | **Entradas → Ordenar** (Post Types Order), como en la web de siempre. La portada y las secciones de la web siguen ese orden; la fecha solo desempata. Una noticia recién publicada sin colocar sube arriba del todo. El teletipo de última hora va siempre por hora, y en las secciones que agrupan por días, meses o años, cada grupo lleva dentro ese orden. |
 | Publicar una columna o entrevista | Asigna **Opinión** o **Entrevista**. Tienen espacio propio en la portada, igual que **Mancomunidad** y **FESTEJOS**. |
 | Incluir declaraciones, fotos, vídeos o documentos | Añade bloques de audio, imagen, vídeo o enlace a un PDF en el cuerpo. Los archivos siguen en la biblioteca de medios. |
 | Publicar un informativo | Utiliza el tipo **Podcast** actual con un archivo de audio y una fecha de publicación. Los títulos con «Agenda» o «Informativo» se agrupan por programa. |
@@ -30,7 +31,7 @@ El botón de vista previa de borradores sigue dependiendo de WordPress. Este pro
 Las noticias funcionan con la API REST de WordPress. Para gestionar las piezas específicas del rediseño, incluye el complemento opcional [Actualidad Almanzora para Astro](wordpress/almanzora-astro.zip). Está pensado para el escritorio y no carga JavaScript ni estilos en las páginas públicas.
 
 1. Prueba en una copia de WordPress. En **Plugins → Añadir plugin → Subir plugin** selecciona el ZIP y actívalo.
-2. En **Portada Astro**, los editores pueden elegir entre las siete maquetas de apertura y ordenar vídeos de YouTube. Para la noticia principal se usa la función de fijar de WordPress.
+2. En **Portada Astro**, los editores pueden elegir entre las siete maquetas de apertura y ordenar vídeos de YouTube. La noticia principal se elige en la misma pantalla (se guarda como entrada fijada de WordPress).
 3. Los administradores pueden cambiar los datos de contacto y gestionar la publicidad. En **Publicidad** sale un mapa con los 22 huecos (14 laterales y 8 centrales) coloreados según su estado. Al pinchar un hueco se abre su editor: cada imagen o vídeo tiene su ficha con la empresa, el enlace, dónde se abre, las fechas y sus vistas y clics del mes y desde que se puso. Las imágenes se añaden arrastrándolas desde el ordenador, eligiendo varias de la biblioteca o pegando un enlace de YouTube. Cada hueco se guarda por separado y la vista previa enseña el fundido o el carrusel antes de guardar.
 4. Activa `WORDPRESS_PORTAL=1` en la aplicación de Astro y reinicia el proceso. Se consultará `/wp-json/almanzora/v1/portal`. Todos los campos de este apartado son públicos.
 
@@ -96,7 +97,7 @@ El gestor de trabajo es `https://cms.actualidadalmanzora.es`, un servicio de Coo
 
 | Pantalla | Quién la ve | Qué hace |
 | --- | --- | --- |
-| Portada | editores | Estilo de la portada y noticia fijada |
+| Portada | editores | Noticia de apertura, estilo de la portada y vídeos |
 | Ajustes | administradores | Logo, tiempo, datos públicos, contacto, datos legales y vídeos de la portada. Un campo vacío vuelve al valor de fábrica de la web |
 | Publicidad | administradores | Mapa de los 22 huecos con su estado y sus empresas. En cada hueco, hasta 20 imágenes o vídeos, cada uno con su ficha: empresa, enlace (una web con `https://`, una página del periódico con `/`, como `/marau-9-aniversario`, o «Sin enlace»), cómo se abre, fechas, activa y sus vistas y clics. Las grandes pasan con fundido y las pequeñas en carrusel, con su velocidad; vista previa antes de guardar. Las cifras se cuentan por imagen y por empresa. El código de una red de anuncios solo lo ve y lo guarda quien puede publicar HTML sin filtrar |
 | Estadísticas | editores | Visitas, lo más leído, procedencia y publicidad por anunciante y hueco, con descarga en CSV |

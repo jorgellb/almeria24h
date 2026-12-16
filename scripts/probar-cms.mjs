@@ -88,12 +88,15 @@ test('el editor deja poner imagen destacada en noticias, páginas, episodios y e
 test('cada noticia lleva el campo almanzora', async () => {
   const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=100&_fields=id,almanzora')).cuerpo);
   for (const { almanzora: a } of filas) {
-    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'firma', 'fotoCredito', 'relacionadas', 'seo']);
+    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'firma', 'fotoCredito', 'orden', 'relacionadas', 'seo']);
     assert.ok(a.fotoCredito === null || typeof a.fotoCredito === 'string');
+    assert.ok(Number.isInteger(a.orden));
     assert.ok(a.relacionadas.every(Number.isInteger) && a.relacionadas.length <= 12);
     assert.equal(typeof a.seo.noindex, 'boolean');
   }
   assert.ok(filas.some(f => f.almanzora.relacionadas.length > 0));
+  // La API ya las da en el orden de «Entradas → Ordenar» (Post Types Order) y la web se fía de ese número (16-dic).
+  assert.ok(filas.every((f, i) => i === 0 || filas[i - 1].almanzora.orden <= f.almanzora.orden), 'en el orden de la redacción');
 });
 
 test('el SEO de Rank Math llega resuelto', { skip: !SSH }, async () => {
@@ -468,6 +471,32 @@ test('publicidad: guardar un hueco valida, conserva los ids y no pisa a otro', {
     echo wp_json_encode([$a->get_status(), array_column($ad['campana']['piezas'], 'id'), $ad['campana']['modificado'] > 111, $b->get_status(),
       $m->get_status(), $me['pieza'], $me['campo'], $h->get_status(), $h->get_data()['campana']['html'], $n->get_status(), $d->get_status(), $queda, $s->get_status()]);`);
   assert.deepEqual(JSON.parse(salida), [200, ['pbbbbbb', 'paaaaaa'], true, 409, 400, 'pzzzzzz', 'destino', 200, '<i>guardado</i>', 404, 200, '<i>guardado</i>', 403]);
+});
+
+test('portada: la apertura se elige en Almanzora → Portada y, si no, manda «Entradas → Ordenar» (16-dic)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\apertura_actual; use function Almanzora\\Astro\\elegir_apertura;
+    ${COMO_ADMIN} global $wpdb; $wpdb->query('START TRANSACTION');
+    $ids = $wpdb->get_col("select ID from {$wpdb->posts} where post_type = 'post' and post_status = 'publish' order by ID desc limit 3");
+    [$manco, $normal, $otra] = array_map('intval', $ids);
+    $cat = fn ($slug) => (int) get_term_by('slug', $slug, 'category')->term_id;
+    // La primera del orden es de Mancomunidad (va en su bloque); la segunda abre.
+    $wpdb->update($wpdb->posts, ['menu_order' => -2], ['ID' => $manco]); clean_post_cache($manco);
+    $wpdb->update($wpdb->posts, ['menu_order' => -1], ['ID' => $normal]); clean_post_cache($normal);
+    wp_set_object_terms($manco, [$cat('mancomunidad-cat')], 'category');
+    wp_set_object_terms($normal, [$cat('noticias-cat'), $cat('sucesos-cat')], 'category');
+    update_option('sticky_posts', []);
+    $auto = apertura_actual();
+    $elegir = elegir_apertura($otra); $elegida = apertura_actual(); $fijadas = get_option('sticky_posts');
+    ob_start(); Almanzora\\Astro\\pantalla_portada(); $html = ob_get_clean();
+    $borrador = wp_insert_post(['post_title' => 'Borrador de prueba', 'post_status' => 'draft', 'post_type' => 'post']);
+    $mala = elegir_apertura($borrador); $siguen = get_option('sticky_posts');
+    $volver = elegir_apertura(0); $otraVez = apertura_actual();
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$auto['id'] === $normal, $auto['elegida'], $elegir, $elegida['id'] === $otra, $elegida['elegida'], $fijadas === [$otra],
+      str_contains($html, 'Noticia de apertura'), (bool) preg_match('/<option value="' . $otra . '"[^>]*selected/', $html),
+      str_contains($html, 'edit.php?page=order-post-types-post'), $mala, $siguen === [$otra], $volver, $otraVez['id'] === $normal, $otraVez['elegida'],
+      count($auto['lista']) >= 3 && $auto['lista'][0]['id'] === $manco]);`);
+  assert.deepEqual(JSON.parse(salida), [true, false, true, true, true, true, true, true, true, false, true, true, true, false, true]);
 });
 
 test('portal: importar y exportar', { skip: !SSH }, () => {

@@ -96,6 +96,8 @@ export interface Entrada extends SeoMeta {
   relacionadas: Relacionada[];
   /** Solo WordPress: los ID de las relacionadas elegidas en el gestor, antes de leerlas. */
   relacionadasIds?: number[];
+  /** Solo WordPress: posición en «Entradas → Ordenar». Ver lib/ordenEditorial.ts. */
+  orden?: number;
   editadaEn?: string;
 }
 
