@@ -147,6 +147,10 @@ const datosDelMedio = {
             // Sólo lo elegido a mano. Sin nada guardado, el diario va en claro.
             const dark = localStorage.getItem('a24h-theme') === 'dark';
             document.documentElement.classList.toggle('dark', dark);
+            // La letra que eligió el lector, también antes de pintar: si no,
+            // el texto salta de tamaño cuando carga el redactor de guardia.
+            const tamano = localStorage.getItem('a24h:tamano-lectura');
+            if (tamano) document.documentElement.dataset.tamanoLectura = tamano;
           } catch {
             /* Sin localStorage (modo privado): se queda en claro. */
           }

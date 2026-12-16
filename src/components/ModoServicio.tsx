@@ -1,22 +1,26 @@
-import React, { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { ArrowLeft, ArrowUp, BookOpen, Check, Copy, Headphones, Languages, Pause, Play, RotateCcw, Square, X } from 'lucide-react';
 import { recogerArticulo, trocearTexto, useLocutor } from '../lib/voz';
-import { EJEMPLOS, interpretar } from '../lib/asistente/ordenes';
-import { useRadio } from '../lib/radioStore';
+import { interpretar } from '../lib/asistente/ordenes';
+import { enParrafos, frasear } from '../lib/asistente/presentar';
+import { CLAVE_TAMANO, ROTULO_TAMANO, TAMANOS, moverTamano, tamanoGuardado, type Tamano } from '../lib/tamanoLectura';
 
 /**
- * El redactor de guardia.
+ * El redactor de guardia (rehecho el 16-dic).
  *
- * Concepto: sintonizar. La respuesta no se dibuja como burbuja de chat —se
- * compone como una pieza breve— y las fuentes que la sostienen entran debajo
- * como emisoras sintonizadas, numeradas y rotuladas con municipio, cabecera y
- * fecha. Pasar por una frase enciende la sintonía que la sostiene, y al revés.
+ * Lo que tenía que mejorar, dicho por Jorge: «más intuitivo, mejor diseñado».
+ * Lo que fallaba al usarlo: casi todo eran rótulos pequeños en gris, el control
+ * de letra eran dos palabras y tres puntos, traducir obligaba a abrir otra
+ * pantalla y nada decía que la caja de abajo era para preguntar.
  *
- * Esa atribución es el eje del diseño y no un pie de página, porque es lo único
- * que un periódico local puede ofrecer y un chatbot cualquiera no.
+ * Ahora el panel se lee en tres partes, de arriba abajo, en el orden en que
+ * se usa: lo que se puede hacer con ESTA noticia (tres botones grandes con
+ * icono), el tamaño de letra (cinco «A» de menor a mayor, con la del medio
+ * marcada, que es la de siempre) y, al pie y siempre a mano, preguntar.
  *
- * Los rótulos de utilidad van en mono: frecuencia, municipio, cabecera, fecha y
- * numeración. Es el detalle que cose la parte de imprenta con la parte de
- * emisora; con la sans corriente esto se lee como una aplicación más.
+ * Lo que se conserva porque es lo que lo hace de un periódico y no un chat
+ * cualquiera: cada frase de una respuesta va atada a la noticia publicada de
+ * la que sale, y pasar por una enciende la otra.
  */
 
 const IDIOMAS = [
@@ -26,12 +30,17 @@ const IDIOMAS = [
   { codigo: 'nl', nombre: 'Nederlands', rotulo: 'neerlandés' },
 ] as const;
 
-const TAMANOS = ['normal', 'grande', 'enorme'] as const;
-type Tamano = (typeof TAMANOS)[number];
-const CLAVE_TAMANO = 'a24h:tamano-lectura';
+/**
+ * Preguntas que casi cualquier noticia contesta. Son el ejemplo de para qué
+ * sirve la caja: quien no sabe qué preguntar, pulsa una.
+ */
+const SUGERENCIAS = ['¿A quién afecta?', '¿Cuándo y dónde?', '¿Qué pasará ahora?'];
 
 /** Justo encima de la barra de la radio, que puede recogerse. */
 const SOBRE_LA_RADIO = 'calc(var(--alto-radio, 5.5rem) + 1rem)';
+
+/** Tamaño de la «A» de cada paso del control, en px: se ve lo que se elige. */
+const LETRA_DEL_PASO: Record<Tamano, number> = { menuda: 13, pequena: 15, normal: 17.5, grande: 20.5, enorme: 24 };
 
 interface Props {
   slug: string;
@@ -48,11 +57,21 @@ interface Fuente {
   cabecera?: string;
 }
 
+type Accion = 'facil' | 'traducir' | 'preguntar' | 'buscar';
+
+interface Peticion {
+  accion: Accion;
+  extra: Record<string, unknown>;
+  antetitulo: string;
+}
+
 interface Respuesta {
+  accion: Accion;
   texto: string;
   idioma: string;
   antetitulo: string;
   fuentes?: Fuente[];
+  siguientes?: string[];
 }
 
 type Ambito = 'esta' | 'diario';
@@ -65,118 +84,109 @@ function fechaCorta(iso: string | null): string {
   return `${d} ${MESES[Number(m) - 1] ?? ''} ${a}`;
 }
 
-/**
- * Trocea la respuesta en frases y se queda con la fuente que cita cada una.
- *
- * El modelo escribe las referencias como [2] dentro del texto. Aquí se
- * convierten en el vínculo con la sintonía: sin esto, las fuentes serían una
- * lista al final que nadie relaciona con nada de lo que ha leído.
- */
-function frasear(texto: string): Array<{ texto: string; fuente: number | null }> {
-  const crudas = texto.match(/[^.!?…]+[.!?…]*/g) ?? [texto];
-  return crudas
-    .map((cruda) => {
-      const frase = cruda.trim();
-      const cita = frase.match(/\[(\d+)\]/);
-      return {
-        texto: frase.replace(/\s*\[\d+\](?:,\s*\[\d+\])*/g, '').trim(),
-        fuente: cita ? Number(cita[1]) : null,
-      };
-    })
-    .filter((f) => f.texto.length > 0);
+/** Flechas en un grupo de opciones: lo que espera quien navega con teclado. */
+function conFlechas<T>(e: KeyboardEvent, opciones: readonly T[], actual: T, elegir: (o: T) => void) {
+  const paso = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+  if (!paso) return;
+  e.preventDefault();
+  const i = Math.min(opciones.length - 1, Math.max(0, opciones.indexOf(actual) + paso));
+  elegir(opciones[i]);
+  const grupo = e.currentTarget as HTMLElement;
+  requestAnimationFrame(() => grupo.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
 }
 
-export const ModoServicio: React.FC<Props> = ({
-  slug,
-  titulo,
-  tipo = 'noticia',
-  objetivo = 'cuerpo-lectura',
-}) => {
+export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', objetivo = 'cuerpo-lectura' }) => {
   const [abierto, setAbierto] = useState(false);
-  const [vista, setVista] = useState<'inicio' | 'idiomas'>('inicio');
+  const [idiomas, setIdiomas] = useState(false);
   const [paso, setPaso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [respuesta, setRespuesta] = useState<Respuesta | null>(null);
   const [escrito, setEscrito] = useState('');
   const [ambito, setAmbito] = useState<Ambito>('esta');
-  const [tamano, setTamano] = useState<Tamano>('normal');
+  // Lo que dejó puesto el guion del tema antes de pintar. La isla sólo se pinta
+  // cerrada en el servidor, y ahí el tamaño no se ve, así que no hay desajuste.
+  const [tamano, setTamano] = useState<Tamano>(() =>
+    tamanoGuardado(typeof document === 'undefined' ? null : document.documentElement.dataset.tamanoLectura)
+  );
   const [leyendo, setLeyendo] = useState<'nada' | 'noticia' | 'respuesta'>('nada');
   const [enlazada, setEnlazada] = useState<number | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  /* La última petición: da el antetítulo mientras se compone y permite reintentar. */
+  const [ultima, setUltima] = useState<Peticion | null>(null);
+
+  const panel = useRef<HTMLElement>(null);
+  const cuerpo = useRef<HTMLDivElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const devolverFoco = useRef(false);
+  const idTitulo = useId();
+  const idLetra = useId();
 
   const { estado, progreso, soportado: hayVoz, hablar, alternarPausa, parar } = useLocutor();
-  const { isPlaying } = useRadio();
 
   /* ---------------- tamaño de letra ---------------- */
 
-  const aplicarTamano = useCallback(
-    (nuevo: Tamano) => {
-      const caja = document.getElementById(objetivo);
-      if (caja) caja.dataset.tamano = nuevo;
-      setTamano(nuevo);
-      try {
-        localStorage.setItem(CLAVE_TAMANO, nuevo);
-      } catch {
-        /* Navegación privada: se aplica, no se recuerda. */
-      }
-    },
-    [objetivo]
-  );
+  const aplicarTamano = useCallback((nuevo: Tamano) => {
+    // En <html>, como lo pone el guion del tema antes de pintar.
+    document.documentElement.dataset.tamanoLectura = nuevo;
+    setTamano(nuevo);
+    try {
+      localStorage.setItem(CLAVE_TAMANO, nuevo);
+    } catch {
+      /* Navegación privada: se aplica, no se recuerda. */
+    }
+  }, []);
+
+  /* ---------------- abrir, cerrar y foco ---------------- */
+
+  const cerrar = useCallback(() => {
+    devolverFoco.current = true;
+    setAbierto(false);
+  }, []);
 
   useEffect(() => {
-    let guardado: string | null = null;
-    try {
-      guardado = localStorage.getItem(CLAVE_TAMANO);
-    } catch {
-      /* ignorado */
+    if (abierto) {
+      // El foco entra en el panel: con teclado o lector de pantalla, abrirlo
+      // y no saber dónde se está es lo mismo que no haberlo abierto.
+      panel.current?.querySelector<HTMLElement>('[data-primero]')?.focus();
+      const alPulsar = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && cerrar();
+      window.addEventListener('keydown', alPulsar);
+      return () => window.removeEventListener('keydown', alPulsar);
     }
-    if (guardado && (TAMANOS as readonly string[]).includes(guardado)) {
-      aplicarTamano(guardado as Tamano);
+    if (devolverFoco.current) {
+      devolverFoco.current = false;
+      boton.current?.focus();
     }
-  }, [aplicarTamano]);
-
-  const moverTamano = useCallback(
-    (hacia: 'mas' | 'menos') => {
-      const actual = TAMANOS.indexOf(tamano);
-      aplicarTamano(TAMANOS[hacia === 'mas' ? Math.min(2, actual + 1) : Math.max(0, actual - 1)]);
-    },
-    [tamano, aplicarTamano]
-  );
+    return undefined;
+  }, [abierto, cerrar]);
 
   /* ---------------- consultas ---------------- */
 
-  useEffect(() => {
-    if (!abierto) return;
-    const alPulsar = (e: KeyboardEvent) => e.key === 'Escape' && setAbierto(false);
-    window.addEventListener('keydown', alPulsar);
-    return () => window.removeEventListener('keydown', alPulsar);
-  }, [abierto]);
-
-  useEffect(() => {
-    if (estado === 'parado') setLeyendo('nada');
-  }, [estado]);
-
   const pedir = useCallback(
-    async (accion: string, extra: Record<string, unknown>, antetitulo: string) => {
+    async (peticion: Peticion) => {
+      const { accion, extra, antetitulo } = peticion;
+      setUltima(peticion);
       setError(null);
       setRespuesta(null);
-      setVista('inicio');
+      setIdiomas(false);
+      setCopiado(false);
       parar();
 
       /*
-        Los pasos se anuncian mientras se trabaja. Un punto girando no dice
-        nada; «contrastando cabeceras» dice qué se está haciendo y de paso
-        explica por qué tarda unos segundos.
+        Los pasos se anuncian mientras se trabaja: «contrastando cabeceras»
+        dice qué se está haciendo y de paso explica por qué tarda unos segundos.
       */
       const pasos =
         accion === 'buscar'
-          ? ['consultando el archivo', 'contrastando cabeceras y fechas', 'redactando']
-          : ['leyendo la pieza', 'redactando'];
+          ? ['Consultando el archivo', 'Contrastando cabeceras y fechas', 'Redactando la respuesta']
+          : accion === 'traducir'
+            ? ['Leyendo la noticia', 'Traduciendo', 'Repasando nombres y lugares']
+            : ['Leyendo la noticia', 'Redactando'];
       setPaso(pasos[0]);
       let i = 0;
       const reloj = setInterval(() => {
         i += 1;
         if (i < pasos.length) setPaso(pasos[i]);
-      }, 1400);
+      }, 1800);
 
       try {
         const r = await fetch('/api/asistente', {
@@ -184,19 +194,26 @@ export const ModoServicio: React.FC<Props> = ({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ slug, tipo, accion, ...extra }),
         });
-        const datos = await r.json();
-        if (!r.ok) throw new Error(datos.error ?? 'no se ha podido completar');
+        const datos = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(datos.error ?? 'No se ha podido completar. Inténtalo otra vez.');
         setRespuesta({
+          accion,
           texto: datos.texto,
           idioma: datos.idioma ?? 'es',
           antetitulo,
           fuentes: datos.fuentes,
+          siguientes: datos.siguientes,
         });
       } catch (e) {
-        setError((e as Error).message);
+        setError(
+          e instanceof TypeError
+            ? 'No hay conexión con el diario. Comprueba la red e inténtalo otra vez.'
+            : (e as Error).message
+        );
       } finally {
         clearInterval(reloj);
         setPaso(null);
+        cuerpo.current?.scrollTo({ top: 0 });
       }
     },
     [slug, tipo, parar]
@@ -207,62 +224,109 @@ export const ModoServicio: React.FC<Props> = ({
     hablar(recogerArticulo(objetivo, titulo), 'es');
   }, [hablar, objetivo, titulo]);
 
+  const facil = useCallback(() => pedir({ accion: 'facil', extra: {}, antetitulo: 'Explicada en fácil' }), [pedir]);
+
+  const traducirA = useCallback(
+    (codigo: string) => {
+      const idioma = IDIOMAS.find((i) => i.codigo === codigo);
+      pedir({ accion: 'traducir', extra: { idioma: codigo }, antetitulo: `En ${idioma?.rotulo ?? 'otro idioma'}` });
+    },
+    [pedir]
+  );
+
+  const preguntar = useCallback(
+    (texto: string, donde: Ambito) =>
+      donde === 'diario'
+        ? pedir({ accion: 'buscar', extra: { pregunta: texto }, antetitulo: 'En el archivo' })
+        : pedir({ accion: 'preguntar', extra: { pregunta: texto }, antetitulo: 'Sobre esta noticia' }),
+    [pedir]
+  );
+
+  /* Lo escrito puede ser una orden («léemela», «ponla en inglés») o una pregunta. */
   const atender = useCallback(
     (dicho: string) => {
       const orden = interpretar(dicho);
       switch (orden.tipo) {
-        case 'parar': parar(); return;
-        case 'leer': leerNoticia(); return;
-        case 'facil': pedir('facil', {}, 'en fácil'); return;
-        case 'traducir': {
-          const idioma = IDIOMAS.find((i) => i.codigo === orden.idioma);
-          pedir('traducir', { idioma: orden.idioma }, `en ${idioma?.rotulo ?? 'otro idioma'}`);
+        case 'parar':
+          parar();
           return;
-        }
-        case 'letra': moverTamano(orden.hacia); return;
+        case 'leer':
+          leerNoticia();
+          return;
+        case 'facil':
+          facil();
+          return;
+        case 'traducir':
+          traducirA(orden.idioma);
+          return;
+        case 'letra':
+          aplicarTamano(moverTamano(tamano, orden.hacia));
+          return;
         case 'buscar':
           setAmbito('diario');
-          pedir('buscar', { pregunta: orden.consulta }, 'en el archivo');
+          preguntar(orden.consulta, 'diario');
           return;
         default:
-          if (ambito === 'diario') pedir('buscar', { pregunta: orden.consulta }, 'en el archivo');
-          else pedir('preguntar', { pregunta: orden.consulta }, 'sobre esta pieza');
+          preguntar(orden.consulta, ambito);
       }
     },
-    [ambito, leerNoticia, moverTamano, parar, pedir]
+    [ambito, aplicarTamano, facil, leerNoticia, parar, preguntar, tamano, traducirA]
   );
-
 
   const enviar = (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     const texto = escrito.trim();
-    if (!texto) return;
+    if (!texto || paso !== null) return;
     setEscrito('');
     atender(texto);
   };
 
+  const volver = () => {
+    if (leyendo === 'respuesta') parar();
+    setRespuesta(null);
+    setError(null);
+    requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[data-primero]')?.focus());
+  };
+
+  const copiar = async () => {
+    if (!respuesta) return;
+    try {
+      await navigator.clipboard.writeText(respuesta.texto.replace(/\s*\[\d+\]/g, ''));
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2200);
+    } catch {
+      /* Sin permiso para el portapapeles: el texto sigue ahí para seleccionarlo. */
+    }
+  };
+
   const ocupado = paso !== null;
-  const escalon = TAMANOS.indexOf(tamano);
-  const frases = respuesta ? frasear(respuesta.texto) : [];
+  const enRespuesta = ocupado || respuesta !== null || error !== null;
+  const leyendoNoticia = estado !== 'parado' && leyendo === 'noticia';
+  const leyendoRespuesta = estado !== 'parado' && leyendo === 'respuesta';
 
   /* ------------------------------------------------------------ */
 
   if (!abierto) {
     return (
       <button
+        ref={boton}
         onClick={() => setAbierto(true)}
         style={{ bottom: SOBRE_LA_RADIO }}
-        /*
-          Cuadrado de esquina apenas redondeada, no pastilla: es el registro de
-          esta interfaz. En móvil, sólo el icono; con rótulo tapaba dos líneas
-          de la noticia, que es lo que el lector ha venido a leer.
-        */
-        className="dial-ia fixed right-4 z-40 inline-flex items-center gap-2.5 rounded-sm border border-[color:var(--filete)] bg-[color:var(--cal)] p-1.5 sm:pr-3.5 shadow-[0_1px_2px_rgba(16,20,28,.10)] hover:border-[color:var(--azul)] transition-colors"
-        aria-label="Abrir el redactor de guardia: preguntar, escuchar la noticia o traducirla"
+        className="dial-ia llamada-ia fixed right-4 z-40"
+        aria-label="Abrir el redactor de guardia: escuchar la noticia, explicarla en fácil, traducirla o preguntar"
       >
-        <img src="/img/logo-actualidad-peque.png" alt="" width="26" height="26" className="block" />
-        <span className="util-ia hidden sm:inline">
-          {estado !== 'parado' ? 'leyendo' : 'redactor de guardia'}
+        <span className="relative block shrink-0">
+          <img src="/img/logo-actualidad-peque.png" alt="" width="34" height="34" className="block rounded-lg" />
+          <span className="piloto-ia" aria-hidden="true" />
+        </span>
+        {/* En móvil, sólo el logotipo: con rótulo tapaba dos líneas de la noticia. */}
+        <span className="hidden sm:block text-left leading-tight">
+          <span className="block text-[13.5px] font-semibold">
+            {leyendoNoticia ? 'Leyendo la noticia…' : 'Redactor de guardia'}
+          </span>
+          <span className="block text-[12px] text-[color:var(--levante)]">
+            {leyendoNoticia ? 'Pulsa para pausar o detener' : 'Pregunta, escucha o traduce'}
+          </span>
         </span>
       </button>
     );
@@ -270,350 +334,364 @@ export const ModoServicio: React.FC<Props> = ({
 
   return (
     <section
+      ref={panel}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={idTitulo}
       style={{ bottom: SOBRE_LA_RADIO }}
-      className="dial-ia fixed inset-x-2 sm:inset-x-auto sm:right-4 z-40 sm:w-[26rem] max-h-[82vh] flex flex-col rounded-sm border border-[color:var(--tinta)]/15 bg-[color:var(--cal)] text-[color:var(--tinta)] shadow-[0_24px_60px_-12px_rgba(16,20,28,.45),0_2px_6px_rgba(16,20,28,.12)] overflow-hidden"
-      aria-label="Redactor de guardia"
+      className="dial-ia panel-ia entra fixed inset-x-2 sm:inset-x-auto sm:right-4 z-40 sm:w-[25.5rem] flex flex-col"
     >
-      {/*
-        Mancheta. Dos tonos, como el logotipo de la casa: «Actualidad» en tinta
-        y «Almanzora» en azul. El rol baja a la línea de utilidad de abajo: con
-        el nombre completo ya no cabían los dos en la misma línea sin apretarlo
-        todo, y la mancheta es lo que manda.
-      */}
-      <header className="flex items-baseline gap-3 bg-[color:var(--tinta)]/[0.04] px-4 pt-3.5 pb-2">
-        <span className="font-serif-title text-[15px] font-black leading-none tracking-tight">
-          Actualidad <span className="text-[color:var(--azul)]">Almanzora</span>
+      {/* ── cabecera: quién atiende y que está de guardia ── */}
+      <header className="flex items-center gap-3 px-4 pt-3.5 pb-3 border-b border-[color:var(--filete)]">
+        <span className="relative block shrink-0">
+          <img src="/img/logo-actualidad-peque.png" alt="" width="40" height="40" className="block rounded-[10px]" />
+          <span className="piloto-ia" aria-hidden="true" />
         </span>
-        <button
-          onClick={() => setAbierto(false)}
-          className="util-ia ml-auto hover:text-[color:var(--tinta)] transition-colors"
-          aria-label="Cerrar"
-        >
-          cerrar
+        <div className="min-w-0 flex-1">
+          <h2 id={idTitulo} className="font-serif-title text-[18px] font-black leading-tight tracking-tight">
+            Redactor de guardia
+          </h2>
+          <p className="mt-0.5 text-[12.5px] leading-snug text-[color:var(--levante)]">
+            Contesta solo con lo publicado en <span className="whitespace-nowrap">Actualidad Almanzora</span>
+          </p>
+        </div>
+        <button onClick={cerrar} className="boton-icono-ia" aria-label="Cerrar el redactor de guardia">
+          <X size={19} strokeWidth={2.2} aria-hidden="true" />
         </button>
       </header>
 
-      {/*
-        El rol a la izquierda y la emisora a la derecha, en una sola línea.
-
-        «Fuera de antena» se ha caído: con él, los cuatro rótulos no cabían en
-        los 368px útiles del panel y la línea se partía en cuatro trozos. La
-        frecuencia sola ya dice que hay emisora; el estado sólo habla cuando
-        hay algo que decir, y entonces lo hace en rojo.
-      */}
-      {/*
-        DOBLE FILETE bajo la mancheta, que es como cierra su cabecera un
-        periódico: una línea fina y otra más marcada. Con un filete solo, la
-        cabecera y las acciones parecían la misma lista.
-      */}
-      <div className="flex items-baseline gap-2.5 bg-[color:var(--tinta)]/[0.04] px-4 pb-3 border-b border-[color:var(--filete)]">
-        <span className="util-ia">redactor de guardia</span>
-        <span className="ml-auto text-[13px] tracking-tight" style={{ fontFamily: 'var(--font-util)' }}>
-          105.6 <span className="util-ia">fm</span>
-        </span>
-        {isPlaying && (
-          <span className="util-ia" style={{ color: 'var(--directo)' }}>
-            en directo
-          </span>
-        )}
-        {estado !== 'parado' && (
-          <span className="util-ia">
-            {progreso.actual}/{progreso.total}
-          </span>
-        )}
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-4 py-3.5">
-        {vista === 'idiomas' ? (
-          <div>
-            <button onClick={() => setVista('inicio')} className="util-ia mb-3 block hover:text-[color:var(--tinta)]">
-              ← volver
-            </button>
-            <ul>
-              {IDIOMAS.map((idioma) => (
-                <li key={idioma.codigo}>
-                  <button
-                    onClick={() => pedir('traducir', { idioma: idioma.codigo }, `en ${idioma.rotulo}`)}
-                    disabled={ocupado}
-                    className="w-full flex items-baseline justify-between gap-3 border-b border-[color:var(--filete)] py-2.5 text-left hover:text-[color:var(--azul)] disabled:opacity-40"
-                  >
-                    <span className="font-serif-title text-base font-bold">{idioma.nombre}</span>
-                    <span className="util-ia">{idioma.rotulo}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          !respuesta &&
-          !ocupado && (
-            <>
-              {/* ── acciones: lista con filete, no botones de colores ── */}
-              <ul>
-                {(estado === 'parado' || leyendo !== 'noticia') && hayVoz && (
-                  <Accion texto="escuchar la noticia" onClick={leerNoticia} />
-                )}
-                {estado !== 'parado' && leyendo === 'noticia' && (
-                  <li className="flex gap-4 border-b border-[color:var(--filete)] py-2.5">
-                    <button onClick={alternarPausa} className="font-serif-title text-[17px] font-bold hover:text-[color:var(--azul)]">
-                      {estado === 'leyendo' ? 'pausar' : 'continuar'}
-                    </button>
-                    <button onClick={parar} className="util-ia hover:text-[color:var(--tinta)]">detener</button>
-                  </li>
-                )}
-                <Accion texto="explicarla en fácil" onClick={() => pedir('facil', {}, 'en fácil')} desactivado={ocupado} />
-                <Accion texto="traducirla" nota="4 idiomas" onClick={() => setVista('idiomas')} />
-              </ul>
-
-              {/* ── tamaño de letra ── */}
-              <div className="flex items-center justify-between gap-3 border-b border-[color:var(--filete)] py-2.5">
-                <span className="util-ia">tamaño de letra</span>
-                <span className="flex items-center gap-3">
-                  <button onClick={() => moverTamano('menos')} disabled={escalon === 0} className="util-ia disabled:opacity-30 hover:text-[color:var(--tinta)]">menos</button>
-                  <span className="flex gap-1" aria-hidden="true">
-                    {TAMANOS.map((_, i) => (
-                      <span
-                        key={i}
-                        className="block w-1 h-1"
-                        style={{ background: i <= escalon ? 'var(--ocre)' : 'var(--filete)' }}
-                      />
-                    ))}
-                  </span>
-                  <button onClick={() => moverTamano('mas')} disabled={escalon === 2} className="util-ia disabled:opacity-30 hover:text-[color:var(--tinta)]">más</button>
+      <div ref={cuerpo} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4">
+        {!enRespuesta ? (
+          <>
+            {/* ── esta noticia: tres cosas, tres botones ── */}
+            <p className="rotulo-ia">Esta noticia</p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <button
+                data-primero
+                className="mosaico-ia"
+                aria-pressed={leyendoNoticia}
+                disabled={!hayVoz}
+                onClick={leyendoNoticia ? alternarPausa : leerNoticia}
+              >
+                <span className="icono-ia" aria-hidden="true">
+                  {leyendoNoticia ? (
+                    estado === 'leyendo' ? <Pause size={18} /> : <Play size={18} />
+                  ) : (
+                    <Headphones size={18} />
+                  )}
                 </span>
-              </div>
-
-              {/*
-                El campo de abajo no es sólo para preguntar: también entiende
-                órdenes escritas. Sin decirlo, nadie escribe «léemela» a una
-                caja que pone «pregunta sobre esta pieza».
-              */}
-              <p className="util-ia en-frase mt-3.5">
-                o escribe «{EJEMPLOS[0]}», «{EJEMPLOS[1]}» o «{EJEMPLOS[2]}»
-              </p>
-            </>
-          )
-        )}
-
-        {/* ── componiendo ───────────────────────────────────── */}
-        {ocupado && (
-          <div>
-            <div className="h-px bg-[color:var(--filete)] overflow-hidden">
-              <i className="block h-px bg-[color:var(--azul)] progreso-ia" />
+                <span className="titulo-ia">
+                  {leyendoNoticia ? (estado === 'leyendo' ? 'Pausar' : 'Seguir') : 'Escuchar'}
+                </span>
+                <span className="nota-mosaico-ia">
+                  {!hayVoz ? 'No disponible aquí' : leyendoNoticia ? `Párrafo ${progreso.actual} de ${progreso.total}` : 'Te la leemos'}
+                </span>
+              </button>
+              <button className="mosaico-ia" onClick={facil}>
+                <span className="icono-ia" aria-hidden="true">
+                  <BookOpen size={18} />
+                </span>
+                <span className="titulo-ia">En fácil</span>
+                <span className="nota-mosaico-ia">Contada en llano</span>
+              </button>
+              <button className="mosaico-ia" aria-expanded={idiomas} onClick={() => setIdiomas((v) => !v)}>
+                <span className="icono-ia" aria-hidden="true">
+                  <Languages size={18} />
+                </span>
+                <span className="titulo-ia">Traducir</span>
+                <span className="nota-mosaico-ia">A 4 idiomas</span>
+              </button>
             </div>
-            <p className="util-ia mt-2.5" role="status">{paso}</p>
-          </div>
-        )}
 
-        {error && (
-          <p className="mt-1 border-l-2 pl-3 py-1 text-sm" style={{ borderColor: 'var(--directo)', color: 'var(--directo)' }}>
-            {error}
-          </p>
-        )}
+            {leyendoNoticia && (
+              <div className="mt-2 flex items-center gap-3 rounded-xl bg-[color:var(--papel)] border border-[color:var(--filete)] px-3 py-2 entra">
+                <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-[color:var(--filete)]" aria-hidden="true">
+                  <i
+                    className="absolute inset-y-0 left-0 rounded-full bg-[color:var(--azul)] transition-[width] duration-500"
+                    style={{ width: `${progreso.total ? (progreso.actual / progreso.total) * 100 : 0}%` }}
+                  />
+                </span>
+                <button onClick={parar} className="accion-ia">
+                  <Square size={14} aria-hidden="true" /> Detener
+                </button>
+              </div>
+            )}
 
+            {idiomas && (
+              <div className="mt-2 grid grid-cols-2 gap-2 entra" role="group" aria-label="Traducir la noticia a">
+                {IDIOMAS.map((idioma) => (
+                  <button key={idioma.codigo} onClick={() => traducirA(idioma.codigo)} className="idioma-ia" lang={idioma.codigo}>
+                    <span>{idioma.nombre}</span>
+                    <span className="util-ia">{idioma.codigo}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
-        {/* ── la respuesta, como una pieza breve ─────────────── */}
-        {respuesta && !ocupado && (
-          <article className="entra">
-            <p className="util-ia flex items-center gap-2.5" style={{ color: 'var(--ocre)' }}>
-              {respuesta.antetitulo}
-              <span className="flex-1 h-px" style={{ background: 'var(--filete)' }} />
-            </p>
-
-            <p className="mt-2.5 text-[15px] leading-[1.65]">
-              {frases.map((f, i) => (
-                <React.Fragment key={i}>
-                  <span
-                    className={`frase-ia${enlazada !== null && f.fuente === enlazada ? ' activa' : ''}`}
-                    data-f={f.fuente ?? undefined}
-                    onMouseEnter={() => f.fuente && setEnlazada(f.fuente)}
-                    onMouseLeave={() => setEnlazada(null)}
-                    onFocus={() => f.fuente && setEnlazada(f.fuente)}
-                    onBlur={() => setEnlazada(null)}
-                  >
-                    {f.texto}
-                    {/* La cifra lleva a su fuente: así el teclado llega a ella
-                        con un enlace de verdad, y al enfocarlo la frase se
-                        subraya igual que al pasar el ratón (el foco de React
-                        sube hasta el span). */}
-                    {f.fuente && (
-                      <sup>
-                        <a href={`#fuente-ia-${f.fuente}`} className="nota-ia">
-                          {f.fuente}
-                        </a>
-                      </sup>
-                    )}
-                  </span>{' '}
-                </React.Fragment>
+            {/* ── tamaño de letra: cinco «A», la del medio es la de siempre ── */}
+            <div className="mt-5 flex items-baseline justify-between gap-3">
+              <p className="rotulo-ia" id={idLetra}>
+                Tamaño de letra
+              </p>
+              <span className="text-[12.5px] font-medium text-[color:var(--levante)]">{ROTULO_TAMANO[tamano]}</span>
+            </div>
+            <div
+              role="radiogroup"
+              tabIndex={-1}
+              aria-labelledby={idLetra}
+              className="letra-ia mt-2"
+              onKeyDown={(e) => conFlechas(e, TAMANOS, tamano, aplicarTamano)}
+            >
+              {TAMANOS.map((t) => (
+                <button
+                  key={t}
+                  role="radio"
+                  aria-checked={t === tamano}
+                  aria-label={`Letra ${ROTULO_TAMANO[t].toLowerCase()}`}
+                  tabIndex={t === tamano ? 0 : -1}
+                  data-tamano-opcion={t}
+                  onClick={() => aplicarTamano(t)}
+                >
+                  <span className="a-ia" style={{ fontSize: LETRA_DEL_PASO[t] }} aria-hidden="true">
+                    A
+                  </span>
+                </button>
               ))}
-            </p>
+            </div>
+          </>
+        ) : (
+          <div>
+            <div className="flex items-center gap-2">
+              <button onClick={volver} className="accion-ia accion-ia--suave" data-primero>
+                <ArrowLeft size={15} aria-hidden="true" /> Volver
+              </button>
+              <span className="rotulo-ia ml-auto text-[color:var(--ocre)]">
+                {respuesta?.antetitulo ?? ultima?.antetitulo}
+              </span>
+            </div>
 
-            {hayVoz && (
-              <div className="mt-4 pt-3 border-t border-[color:var(--filete)] flex items-center gap-4">
-                {leyendo === 'respuesta' && estado !== 'parado' ? (
-                  <button onClick={parar} className="util-ia" style={{ color: 'var(--azul)' }}>detener</button>
-                ) : (
-                  <button
-                    onClick={() => {
-                      setLeyendo('respuesta');
-                      hablar(trocearTexto(respuesta.texto), respuesta.idioma);
-                    }}
-                    className="util-ia"
-                    style={{ color: 'var(--azul)' }}
-                  >
-                    escuchar la respuesta
+            {/* ── componiendo ── */}
+            {ocupado && (
+              <div className="mt-5" data-ia-ocupado>
+                <div className="h-[3px] overflow-hidden rounded-full bg-[color:var(--filete)]">
+                  <i className="block h-full rounded-full bg-[color:var(--azul)] progreso-ia" />
+                </div>
+                <p className="mt-2.5 text-[13.5px] font-medium text-[color:var(--levante)]" role="status">
+                  {paso}…
+                </p>
+                <div className="mt-4 space-y-2.5" aria-hidden="true">
+                  {[94, 100, 88, 62].map((ancho) => (
+                    <span key={ancho} className="esqueleto-ia block" style={{ width: `${ancho}%` }} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {error && !ocupado && (
+              <div role="alert" className="aviso-ia mt-5">
+                <p>{error}</p>
+                {ultima && (
+                  <button onClick={() => pedir(ultima)} className="accion-ia mt-3">
+                    <RotateCcw size={14} aria-hidden="true" /> Reintentar
                   </button>
                 )}
-                <span className="util-ia ml-auto">voz de la emisora</span>
               </div>
             )}
 
-            {/* ── las sintonías: la atribución es el eje ──────── */}
-            {respuesta.fuentes && respuesta.fuentes.length > 0 && (
-              <>
-                <p className="util-ia mt-5 mb-1">sintonizadas</p>
-                <ol>
-                  {respuesta.fuentes.map((fuente, i) => {
-                    const n = i + 1;
-                    const activa = enlazada === n;
-                    return (
-                      // El resalte al pasar el ratón es sólo visual: lo que se
-                      // pulsa es el enlace de dentro.
-                      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-                      <li
-                        key={fuente.href}
-                        id={`fuente-ia-${n}`}
-                        className={`sintonia-ia border-t border-[color:var(--filete)] py-2.5${activa ? ' activa' : ''}`}
-                        onMouseEnter={() => setEnlazada(n)}
-                        onMouseLeave={() => setEnlazada(null)}
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className="aguja-ia block w-4 h-px" style={{ height: activa ? 2 : 1 }} />
-                          <span className="util-ia" style={{ color: 'var(--ocre)' }}>
-                            {String(n).padStart(2, '0')}
-                          </span>
-                        </span>
-                        <a
-                          href={fuente.href}
-                          onFocus={() => setEnlazada(n)}
+            {/* ── la respuesta, como una pieza breve ── */}
+            {respuesta && !ocupado && (
+              <article className="mt-4 entra" aria-live="polite">
+                {respuesta.accion === 'traducir' ? (
+                  <div lang={respuesta.idioma}>
+                    {enParrafos(respuesta.texto).map((parrafo, i) =>
+                      i === 0 ? (
+                        <h3 key={i} className="font-serif-title text-[19px] font-bold leading-snug">
+                          {parrafo}
+                        </h3>
+                      ) : (
+                        <p key={i} className="mt-3 text-[15px] leading-[1.65]">
+                          {parrafo}
+                        </p>
+                      )
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[16px] leading-[1.65]">
+                    {frasear(respuesta.texto).map((f, i) => (
+                      <React.Fragment key={i}>
+                        <span
+                          className={f.fuente ? `frase-ia${f.fuente === enlazada ? ' activa' : ''}` : undefined}
+                          onMouseEnter={() => f.fuente && setEnlazada(f.fuente)}
+                          onMouseLeave={() => setEnlazada(null)}
+                          onFocus={() => f.fuente && setEnlazada(f.fuente)}
                           onBlur={() => setEnlazada(null)}
-                          className="titular-ia mt-1 block text-[13px] leading-snug hover:text-[color:var(--azul)]"
                         >
-                          {fuente.titulo}
-                        </a>
-                        <span className="util-ia mt-1 block">
-                          {fuente.seccion}
-                          {fuente.cabecera ? ` · ${fuente.cabecera}` : ''}
-                          {fuente.fecha ? ` · ${fechaCorta(fuente.fecha)}` : ''}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </>
+                          {f.texto}
+                          {/* La cifra lleva a su fuente con un enlace de verdad. */}
+                          {f.fuente && (
+                            <sup>
+                              <a href={`#fuente-ia-${f.fuente}`} className="nota-ia">
+                                {f.fuente}
+                              </a>
+                            </sup>
+                          )}
+                        </span>{' '}
+                      </React.Fragment>
+                    ))}
+                  </p>
+                )}
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {hayVoz &&
+                    (leyendoRespuesta ? (
+                      <button onClick={parar} className="accion-ia">
+                        <Square size={14} aria-hidden="true" /> Detener
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setLeyendo('respuesta');
+                          hablar(trocearTexto(respuesta.texto.replace(/\s*\[\d+\]/g, '')), respuesta.idioma);
+                        }}
+                        className="accion-ia"
+                      >
+                        <Headphones size={15} aria-hidden="true" /> Escuchar
+                      </button>
+                    ))}
+                  <button onClick={copiar} className="accion-ia accion-ia--suave">
+                    {copiado ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                    {copiado ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+
+                {/* ── las fuentes: la atribución es el eje ── */}
+                {respuesta.fuentes && respuesta.fuentes.length > 0 && (
+                  <>
+                    <p className="rotulo-ia mt-6">Publicado en el diario</p>
+                    <ol className="mt-1.5">
+                      {respuesta.fuentes.map((fuente, i) => {
+                        const n = i + 1;
+                        return (
+                          // El resalte al pasar el ratón es sólo visual: lo que se pulsa es el enlace.
+                          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                          <li
+                            key={fuente.href}
+                            id={`fuente-ia-${n}`}
+                            className={`sintonia-ia flex gap-3 border-t border-[color:var(--filete)] py-2.5${enlazada === n ? ' activa' : ''}`}
+                            onMouseEnter={() => setEnlazada(n)}
+                            onMouseLeave={() => setEnlazada(null)}
+                          >
+                            <span className="numero-ia" aria-hidden="true">
+                              {n}
+                            </span>
+                            <span className="min-w-0">
+                              <a
+                                href={fuente.href}
+                                onFocus={() => setEnlazada(n)}
+                                onBlur={() => setEnlazada(null)}
+                                className="titular-ia block text-[13.5px] font-semibold leading-snug hover:text-[color:var(--azul)]"
+                              >
+                                {fuente.titulo}
+                              </a>
+                              <span className="util-ia mt-1 block">
+                                {fuente.seccion}
+                                {fuente.cabecera ? ` · ${fuente.cabecera}` : ''}
+                                {fuente.fecha ? ` · ${fechaCorta(fuente.fecha)}` : ''}
+                              </span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </>
+                )}
+
+                {respuesta.siguientes && respuesta.siguientes.length > 0 && (
+                  <>
+                    <p className="rotulo-ia mt-6">Seguir preguntando</p>
+                    <div className="mt-2 flex flex-col items-start gap-1.5">
+                      {respuesta.siguientes.map((s) => (
+                        <button key={s} onClick={() => preguntar(s, 'diario')} className="chip-ia text-left">
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                <p className="mt-6 border-t border-[color:var(--filete)] pt-3 text-[12px] leading-relaxed text-[color:var(--levante)]">
+                  Redactado a partir de lo publicado. Ante cualquier duda, manda el texto original.
+                </p>
+              </article>
             )}
-
-            <p className="util-ia en-frase mt-4 pt-3 border-t border-[color:var(--filete)]">
-              redactado a partir de lo publicado. ante cualquier duda, manda el
-              texto original.
-            </p>
-
-            <button
-              onClick={() => setRespuesta(null)}
-              className="util-ia mt-3 hover:text-[color:var(--tinta)]"
-            >
-              ← volver a las acciones
-            </button>
-          </article>
+          </div>
         )}
       </div>
 
-      {/*
-        ── preguntar: un filete, no una caja ─────────────────
-
-        Va sobre el mismo fondo entintado que la mancheta. Con las dos bandas,
-        el panel se lee en tres partes —cabecera, cuerpo y pie— como una página
-        compuesta, en vez de como una lista que se acaba donde se acaba.
-      */}
-      <div className="bg-[color:var(--tinta)]/[0.04] px-4 pt-2.5 pb-3 border-t border-[color:var(--filete)]">
-        <div className="flex gap-4">
-          {(
-            [
-              ['esta', 'esta pieza'],
-              ['diario', 'todo el archivo'],
-            ] as const
-          ).map(([valor, rotulo]) => (
-            <button
-              key={valor}
-              onClick={() => setAmbito(valor)}
-              aria-pressed={ambito === valor}
-              className="util-ia pb-0.5 border-b"
-              style={{
-                color: ambito === valor ? 'var(--tinta)' : undefined,
-                borderColor: ambito === valor ? 'var(--ocre)' : 'transparent',
-              }}
-            >
-              {rotulo}
-            </button>
-          ))}
+      {/* ── preguntar: siempre al pie, también con una respuesta delante ── */}
+      <footer className="border-t border-[color:var(--filete)] bg-[color:var(--tinta)]/[0.03] px-4 pt-3 pb-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="rotulo-ia">Pregúntale</p>
+          <div
+            role="radiogroup"
+            tabIndex={-1}
+            aria-label="Dónde buscar la respuesta"
+            className="segmentos-ia"
+            onKeyDown={(e) => conFlechas(e, ['esta', 'diario'] as const, ambito, setAmbito)}
+          >
+            {(
+              [
+                ['esta', 'Esta noticia'],
+                ['diario', 'Todo el archivo'],
+              ] as const
+            ).map(([valor, rotulo]) => (
+              <button
+                key={valor}
+                role="radio"
+                aria-checked={ambito === valor}
+                tabIndex={ambito === valor ? 0 : -1}
+                onClick={() => setAmbito(valor)}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <form onSubmit={enviar} className="mt-2 flex items-baseline gap-3 border-b border-[color:var(--tinta)] pb-1.5 focus-within:border-[color:var(--azul)]">
-          <label htmlFor="pregunta-ia" className="sr-only">escribe tu pregunta</label>
+        {!enRespuesta && ambito === 'esta' && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {SUGERENCIAS.map((s) => (
+              <button key={s} onClick={() => preguntar(s, 'esta')} className="chip-ia">
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={enviar} className="campo-ia mt-2.5">
+          <label htmlFor="pregunta-ia" className="sr-only">
+            {ambito === 'diario' ? 'Pregunta a todo el archivo del diario' : 'Pregunta sobre esta noticia'}
+          </label>
           <input
             id="pregunta-ia"
             value={escrito}
             onChange={(e) => setEscrito(e.target.value)}
-            placeholder={ambito === 'diario' ? 'pregunta al archivo…' : 'pregunta sobre esta pieza…'}
-            className="flex-1 min-w-0 bg-transparent font-serif-title text-lg focus:outline-none placeholder:text-[color:var(--levante)] placeholder:font-normal"
+            maxLength={300}
+            enterKeyHint="send"
+            autoComplete="off"
+            placeholder={ambito === 'diario' ? 'Ej.: ¿qué se ha publicado del agua en Vera?' : 'Escribe tu pregunta…'}
+            className="flex-1 min-w-0 bg-transparent py-2 text-[15px] focus:outline-none placeholder:text-[color:var(--levante)]"
           />
-          <button
-            type="submit"
-            disabled={!escrito.trim() || ocupado}
-            className="util-ia disabled:opacity-30"
-            style={{ color: 'var(--azul)' }}
-          >
-            preguntar
+          <button type="submit" disabled={!escrito.trim() || ocupado} className="enviar-ia" aria-label="Enviar la pregunta">
+            <ArrowUp size={18} strokeWidth={2.4} aria-hidden="true" />
           </button>
         </form>
-
-      </div>
+        {!enRespuesta && (
+          <p className="mt-2 text-[11.5px] leading-snug text-[color:var(--levante)]">
+            También entiende «léemela», «ponla en inglés» o «letra más grande».
+          </p>
+        )}
+      </footer>
     </section>
   );
 };
-
-/* ---------------------------------------------------------------- */
-
-const Accion: React.FC<{
-  texto: string;
-  nota?: string;
-  onClick: () => void;
-  desactivado?: boolean;
-}> = ({ texto, nota, onClick, desactivado }) => (
-  <li>
-    {/*
-      LA ACCIÓN SE COMPORTA COMO UN BOTÓN SIN PARECER UNO.
-
-      Eran renglones de texto: nada decía que se podían pulsar hasta que el
-      ratón encima cambiaba el color. Ahora, al acercarse, aparece un cuadro
-      ocre a la izquierda —el mismo gesto con el que un periódico marca una
-      entradilla— y el renglón se desplaza un pelo. Es afinado, pero es lo que
-      distingue una lista de un menú.
-    */}
-    <button
-      onClick={onClick}
-      disabled={desactivado}
-      className="group w-full flex items-baseline gap-3 border-b border-[color:var(--filete)] py-2.5 text-left transition-colors hover:text-[color:var(--azul)] disabled:opacity-40"
-    >
-      <span
-        aria-hidden="true"
-        className="mt-[7px] block h-1.5 w-1.5 shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100"
-        style={{ background: 'var(--ocre)' }}
-      />
-      <span className="font-serif-title text-[17px] font-bold transition-transform duration-200 group-hover:translate-x-0.5">
-        {texto}
-      </span>
-      {nota && <span className="util-ia ml-auto">{nota}</span>}
-    </button>
-  </li>
-);

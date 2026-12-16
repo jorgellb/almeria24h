@@ -590,22 +590,37 @@
   especificidad que ésta tenga. Dentro de `components` no servía de nada: el
   `text-[19px]` de la página seguía mandando y la letra no crecía.
 */
-.cuerpo-lectura[data-tamano='grande'] {
+/*
+  Cinco pasos con el de siempre en medio (ver lib/tamanoLectura.ts). El atributo
+  va en <html> y lo pone el guion del tema antes de pintar, así el texto no
+  salta al cargar cuando alguien ya eligió su tamaño.
+*/
+:root[data-tamano-lectura='menuda'] .cuerpo-lectura {
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+:root[data-tamano-lectura='pequena'] .cuerpo-lectura {
+  font-size: 15.5px;
+  line-height: 1.72;
+}
+
+:root[data-tamano-lectura='grande'] .cuerpo-lectura {
   font-size: 20px;
   line-height: 1.8;
 }
 
-.cuerpo-lectura[data-tamano='enorme'] {
+:root[data-tamano-lectura='enorme'] .cuerpo-lectura {
   font-size: 24px;
   line-height: 1.85;
 }
 
 @media (min-width: 768px) {
-  .cuerpo-lectura[data-tamano='grande'] {
+  :root[data-tamano-lectura='grande'] .cuerpo-lectura {
     font-size: 22px;
   }
 
-  .cuerpo-lectura[data-tamano='enorme'] {
+  :root[data-tamano-lectura='enorme'] .cuerpo-lectura {
     font-size: 27px;
   }
 }
@@ -649,19 +664,320 @@
 */
 .dial-ia {
   --cal:      #F6F7F4;
+  --papel:    #FFFFFF;
   --tinta:    #10141C;
-  --levante:  #79818C;
+  /* Más oscuro que antes (#79818C): en letra pequeña no llegaba al contraste 4,5:1. */
+  --levante:  #5B636D;
   --azul:     #005AC0;
-  --ocre:     #C2691A;
+  /* Fondo de lo elegido, con texto blanco encima. En oscuro no vale el azul
+     del texto: es claro para leerse sobre negro y el blanco no se lee sobre él. */
+  --relleno:  #005AC0;
+  --ocre:     #B35E12;
   --directo:  #D93025;
   --filete:   #E1E3DE;
 }
 
 :where(html.dark) .dial-ia {
   --cal:     #0C0F14;
+  --papel:   #151A21;
   --tinta:   #E8EAE5;
-  --levante: #8B939D;
-  --filete:  #232830;
+  --levante: #9AA2AC;
+  --azul:    #4F9BFF;
+  --relleno: #1F5FC4;
+  --ocre:    #E58A3A;
+  --filete:  #262C35;
+}
+
+/*
+  El redactor de guardia por dentro (16-dic). Clases propias y fuera de capa,
+  como el resto del dial: los estados (pulsado, elegido, desplegado) se leen
+  de los atributos ARIA, que son los que ya dicen la verdad al lector de
+  pantalla, en vez de duplicarlos en clases.
+*/
+.llamada-ia {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem;
+  border: 1px solid var(--filete);
+  border-radius: 14px;
+  background: var(--cal);
+  color: var(--tinta);
+  box-shadow: 0 8px 24px -10px rgb(16 20 28 / 0.4), 0 1px 2px rgb(16 20 28 / 0.08);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+@media (min-width: 640px) {
+  .llamada-ia { padding-right: 1rem; }
+}
+.llamada-ia:hover { border-color: var(--azul); transform: translateY(-1px); }
+
+.panel-ia {
+  max-height: min(84vh, 46rem);
+  border: 1px solid var(--filete);
+  border-radius: 18px;
+  background: var(--cal);
+  color: var(--tinta);
+  overflow: hidden;
+  box-shadow: 0 28px 70px -18px rgb(16 20 28 / 0.5), 0 2px 8px rgb(16 20 28 / 0.1);
+}
+
+/* «De guardia»: un piloto encendido, como el de «en el aire» de un estudio. */
+.piloto-ia {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--azul);
+  box-shadow: 0 0 0 2px var(--cal);
+}
+.piloto-ia::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--azul);
+  animation: piloto-ia 2.6s ease-out infinite;
+}
+@keyframes piloto-ia {
+  from { transform: scale(1); opacity: 0.5; }
+  to   { transform: scale(2.8); opacity: 0; }
+}
+
+.rotulo-ia {
+  font-family: var(--font-util);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--levante);
+}
+
+.mosaico-ia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-height: 6.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--filete);
+  border-radius: 14px;
+  background: var(--papel);
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+.mosaico-ia:hover:not(:disabled) { border-color: var(--azul); }
+.mosaico-ia:active:not(:disabled) { transform: scale(0.97); }
+.mosaico-ia:disabled { opacity: 0.45; cursor: not-allowed; }
+.mosaico-ia .icono-ia {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  margin-bottom: 0.375rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--azul) 11%, transparent);
+  color: var(--azul);
+}
+.mosaico-ia .titulo-ia { font-size: 0.9375rem; font-weight: 650; line-height: 1.15; }
+.mosaico-ia .nota-mosaico-ia { font-size: 0.71875rem; line-height: 1.3; color: var(--levante); }
+.mosaico-ia[aria-pressed='true'],
+.mosaico-ia[aria-expanded='true'] {
+  background: var(--relleno);
+  border-color: var(--relleno);
+  color: #fff;
+}
+.mosaico-ia[aria-pressed='true'] .icono-ia,
+.mosaico-ia[aria-expanded='true'] .icono-ia { background: rgb(255 255 255 / 0.18); color: #fff; }
+.mosaico-ia[aria-pressed='true'] .nota-mosaico-ia,
+.mosaico-ia[aria-expanded='true'] .nota-mosaico-ia { color: rgb(255 255 255 / 0.85); }
+
+.idioma-ia {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--filete);
+  border-radius: 12px;
+  background: var(--papel);
+  font-family: var(--font-serif-title);
+  font-size: 1rem;
+  font-weight: 700;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.idioma-ia:hover { border-color: var(--azul); color: var(--azul); }
+
+/* Cinco «A» de menor a mayor: se elige viendo el tamaño, no leyendo una palabra. */
+.letra-ia {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 1px solid var(--filete);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--papel);
+}
+.letra-ia > button {
+  display: grid;
+  place-items: center;
+  height: 2.875rem;
+  color: var(--levante);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.letra-ia > button + button { border-left: 1px solid var(--filete); }
+.letra-ia > button:hover { color: var(--tinta); background: color-mix(in srgb, var(--azul) 7%, transparent); }
+.letra-ia > button[aria-checked='true'] { background: var(--relleno); color: #fff; }
+.letra-ia .a-ia { font-family: var(--font-serif-title); font-weight: 700; line-height: 1; }
+
+.segmentos-ia {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tinta) 7%, transparent);
+}
+.segmentos-ia > button {
+  min-height: 2rem;
+  padding: 0.3125rem 0.625rem;
+  border-radius: 8px;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: var(--levante);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.segmentos-ia > button[aria-checked='true'] {
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: 0 1px 2px rgb(16 20 28 / 0.14);
+}
+
+.chip-ia {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.125rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--filete);
+  border-radius: 9999px;
+  background: var(--papel);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.chip-ia:hover { border-color: var(--azul); color: var(--azul); }
+
+.accion-ia {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.375rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--azul) 10%, transparent);
+  color: var(--azul);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+.accion-ia:hover { background: color-mix(in srgb, var(--azul) 17%, transparent); }
+.accion-ia--suave { background: transparent; color: var(--tinta); }
+.accion-ia--suave:hover { background: color-mix(in srgb, var(--tinta) 7%, transparent); }
+
+.boton-icono-ia {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--levante);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.boton-icono-ia:hover { background: color-mix(in srgb, var(--tinta) 7%, transparent); color: var(--tinta); }
+
+.campo-ia {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.3125rem 0.25rem 0.875rem;
+  border: 1px solid var(--filete);
+  border-radius: 14px;
+  background: var(--papel);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.campo-ia:focus-within {
+  border-color: var(--azul);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul) 18%, transparent);
+}
+/* El marco ya lo pone la caja entera: sin esto salían dos, uno dentro del otro. */
+.campo-ia input:focus-visible { outline: none; }
+.enviar-ia {
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--relleno);
+  color: #fff;
+  transition: opacity 0.15s ease;
+}
+.enviar-ia:disabled { opacity: 0.3; }
+
+.aviso-ia {
+  padding: 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--directo) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--directo) 7%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.numero-ia {
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ocre) 14%, transparent);
+  color: var(--ocre);
+  font-family: var(--font-util);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.sintonia-ia.activa .numero-ia { background: var(--relleno); color: #fff; }
+
+.esqueleto-ia {
+  height: 0.75rem;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tinta) 6%, transparent) 0%,
+    color-mix(in srgb, var(--tinta) 12%, transparent) 50%,
+    color-mix(in srgb, var(--tinta) 6%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: esqueleto-ia 1.4s linear infinite;
+}
+@keyframes esqueleto-ia {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+.dial-ia :focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piloto-ia::after,
+  .esqueleto-ia { animation: none; }
+  .llamada-ia,
+  .mosaico-ia { transition: none; }
+  .llamada-ia:hover { transform: none; }
 }
 
 /* Versalitas de utilidad: frecuencia, municipio, cabecera, fecha, numeración. */
@@ -719,17 +1035,10 @@
   border-radius: 2px;
 }
 
-/* Aguja de la sintonía: se engorda y se pone azul al enlazarse con su frase. */
-.aguja-ia {
-  background: var(--levante);
-  transition: background 0.16s ease, height 0.16s ease;
-}
-
-.sintonia-ia.activa .aguja-ia { background: var(--azul); height: 2px; }
 .sintonia-ia.activa .titular-ia { color: var(--azul); }
 
 @media (prefers-reduced-motion: reduce) {
-  .frase-ia, .aguja-ia { transition: none; }
+  .frase-ia { transition: none; }
 }
 
 /*
