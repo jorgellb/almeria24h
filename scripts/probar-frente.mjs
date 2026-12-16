@@ -23,12 +23,12 @@ const IP = process.env.CMS_IP;
 const SSH = process.env.CMS_SSH;
 
 /** Una petición sin seguir redirecciones. */
-function pedir(url) {
+function pedir(url, cabeceras = {}) {
   const destino = new URL(url);
   const forzar = IP && destino.hostname === new URL(CMS).hostname;
   return new Promise((resolver, rechazar) => {
     const peticion = request(destino, {
-      headers: { 'user-agent': 'probar-frente' },
+      headers: { 'user-agent': 'probar-frente', ...cabeceras },
       timeout: 30_000,
       lookup: forzar ? (_h, o, listo) => (o?.all ? listo(null, [{ address: IP, family: 4 }]) : listo(null, IP, 4)) : undefined,
     }, (respuesta) => {
@@ -211,4 +211,18 @@ test('las páginas especiales salen en el frente', async () => {
   const indice = await pedir(`${FRENTE}/fiestas-celebraciones-levante-almeriense/`);
   assert.equal(indice.status, 200);
   assert.ok(indice.cuerpo.includes('class="almanzora-cuadernillo"'), 'el índice no pinta las tarjetas de los cuadernillos');
+});
+
+test('el libro de la feria de Cuevas se monta con su PDF a trozos', async () => {
+  // Jorge puso el atajo [aal_flipbook id="23131"] en la página (16-dic) y el libro no se montaba.
+  const r = await pedir(`${FRENTE}/feria-de-cuevas-del-almanzora-2026/`);
+  assert.equal(r.status, 200);
+  assert.match(r.cuerpo, /<div class="wp-block-file almanzora-flipbook" data-pdf="\/pdf\/2026\/11\/fiestascuevas2026\.pdf">/);
+  assert.doesNotMatch(r.cuerpo, /Preparando cuadernillo/, 'queda el esqueleto del visor del plugin');
+  const trozo = await pedir(`${FRENTE}/pdf/2026/11/fiestascuevas2026.pdf`, { range: 'bytes=0-1023' });
+  assert.equal(trozo.status, 206);
+  assert.match(String(trozo.headers['content-range']), /^bytes 0-1023\/\d{6,}$/);
+  assert.equal(trozo.headers['content-type'], 'application/pdf');
+  assert.ok(trozo.cuerpo.startsWith('%PDF-'), 'no es un PDF');
+  assert.equal((await pedir(`${FRENTE}/pdf/2026/11/no-es.php`)).status, 404);
 });
