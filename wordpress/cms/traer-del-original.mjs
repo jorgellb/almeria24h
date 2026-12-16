@@ -67,9 +67,26 @@ export function guionDeEscritura(destino) {
   ].join('; ');
 }
 
-/** Espera a que acabe un proceso; falla si no acaba bien. */
+/*
+ * Espera a que acabe un proceso; falla si no acaba bien o no arranca. Con 'exit'
+ * y no 'close': la salida del primero se la queda el segundo y su 'close' no
+ * llegaría nunca (node acababa con el await sin resolver).
+ */
 const fin = (proceso, nombre) =>
-  new Promise((bien, mal) => proceso.on('close', (codigo) => (codigo === 0 ? bien() : mal(new Error(`${nombre} acabó con ${codigo}`)))));
+  new Promise((bien, mal) => {
+    proceso.on('error', mal);
+    proceso.on('exit', (codigo) => (codigo === 0 ? bien() : mal(new Error(`${nombre} acabó con ${codigo}`))));
+  });
+
+/** Pasa la salida de un proceso a la entrada de otro, sin shell; `entrada` va al primero. */
+export async function encadenar([orden1, args1], [orden2, args2], entrada) {
+  const primero = spawn(orden1, args1, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const segundo = spawn(orden2, args2, { stdio: [primero.stdout, 'inherit', 'inherit'] });
+  // Si el primero sale sin leer su entrada, escribirle da EPIPE: lo que cuenta es su código de salida.
+  primero.stdin.on('error', () => {});
+  primero.stdin.end(entrada);
+  await Promise.all([fin(primero, orden1), fin(segundo, orden2)]);
+}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await principal();
 
@@ -197,12 +214,11 @@ async function principal() {
     if (fuera.length) console.log('No se copian (no son fotos, audios, vídeos ni PDF):', fuera);
     if (copiar.length) {
       // Del original a cms sin pasar por un shell local: la lista entra por la entrada del tar.
-      const leer = spawn('ssh', ['almanzora', `cd ${UPLOADS_ORIGINAL} && tar cf - --null -T -`], { stdio: ['pipe', 'pipe', 'inherit'] });
-      const escribir = spawn('ssh', ['galeon', `sudo -n docker exec -i -u www-data ${WP_CMS} sh -c '${guionDeEscritura('/var/www/html/wp-content/uploads')}'`], {
-        stdio: [leer.stdout, 'inherit', 'inherit'],
-      });
-      leer.stdin.end(copiar.join('\0'));
-      await Promise.all([fin(leer, 'la lectura del original'), fin(escribir, 'la escritura en cms')]);
+      await encadenar(
+        ['ssh', ['almanzora', `cd ${UPLOADS_ORIGINAL} && tar cf - --null -T -`]],
+        ['ssh', ['galeon', `sudo -n docker exec -i -u www-data ${WP_CMS} sh -c '${guionDeEscritura('/var/www/html/wp-content/uploads')}'`]],
+        copiar.join('\0'),
+      );
     }
     console.log(`Ficheros copiados a cms: ${copiar.length}.`);
   }
