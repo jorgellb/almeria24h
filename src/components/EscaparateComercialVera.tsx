@@ -11,6 +11,12 @@ import { ArrowUpRight, Play } from 'lucide-react';
  * como una pantalla, su logotipo en un azulejo y, abajo, un zócalo de
  * cincuenta azulejos, uno por año desde 1976. El último va esmaltado.
  *
+ * SE REPARTE SEGÚN SU PROPIO ANCHO (consultas de contenedor, `@4xl:` y
+ * compañía) y no según el de la pantalla: las columnas de anuncios aparecen a
+ * 1400 y a 1800 px y le quitan sitio, así que con 1440 px de pantalla el bloque
+ * tiene unos 1000. Con reglas de pantalla, la ficha se quedaba en 300 px y el
+ * titular en cinco líneas.
+ *
  * ES PUBLICIDAD Y LO DICE. Lleva el rótulo «Publicidad» como el resto de
  * anuncios del diario, y su enlace va marcado como patrocinado.
  *
@@ -109,18 +115,17 @@ export const EscaparateComercialVera: React.FC = () => {
   };
 
   return (
-    <section aria-label="Publicidad: Comercial Vera" className="escaparate-cv mt-8 overflow-hidden rounded-t-2xl rounded-b-lg p-4 sm:p-6 lg:p-7">
+    <section aria-label="Publicidad: Comercial Vera" className="escaparate-cv @container mt-8 overflow-hidden rounded-t-2xl rounded-b-lg p-4 sm:p-6 lg:p-7">
       <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--cv-tenue)]">Publicidad</p>
 
-      <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
+      <div className="grid gap-5 @4xl:grid-cols-12 @4xl:gap-8">
         {/* ── La pantalla ── */}
-        <div ref={pantalla} className="cv-pantalla relative aspect-video overflow-hidden rounded-lg bg-zinc-950 lg:col-span-8">
+        <div ref={pantalla} className="cv-pantalla relative aspect-video overflow-hidden rounded-lg bg-zinc-950 @4xl:col-span-7">
           {viendo ? (
             <iframe
               src={urlDelDocumental(DOCUMENTAL.youtubeId)}
               title={`Documental «${DOCUMENTAL.titulo}», de Comercial Vera`}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
               className="absolute inset-0 h-full w-full border-0"
             />
           ) : (
@@ -142,14 +147,14 @@ export const EscaparateComercialVera: React.FC = () => {
               {/* El velo, sólo abajo: arriba el cartel lleva escrito el título
                   y en medio están los dos protagonistas. */}
               <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-              <span className="absolute bottom-3 left-3 flex items-center gap-3 sm:bottom-6 sm:left-6">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[var(--cv-pizarra)] shadow-lg transition-transform duration-300 group-hover:scale-110 sm:h-14 sm:w-14">
-                  <Play className="ml-0.5 h-5 w-5 fill-current sm:h-6 sm:w-6" />
+              <span className="absolute bottom-3 left-3 flex items-center gap-3 @md:bottom-5 @md:left-5 @4xl:bottom-6 @4xl:left-6">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[var(--cv-pizarra)] shadow-lg transition-transform duration-300 group-hover:scale-110 @md:h-14 @md:w-14">
+                  <Play className="ml-0.5 h-5 w-5 fill-current @md:h-6 @md:w-6" />
                 </span>
                 {/* En el móvil el cartel es pequeño y el rótulo taparía a los
                     dos protagonistas: ahí basta el botón redondo. */}
-                <span className="hidden flex-col text-white sm:flex">
-                  <span className="text-sm font-bold sm:text-base">Ver el documental</span>
+                <span className="hidden flex-col text-white @md:flex">
+                  <span className="text-base font-bold">Ver el documental</span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/70">
                     {DOCUMENTAL.minutos} min
                   </span>
@@ -160,7 +165,7 @@ export const EscaparateComercialVera: React.FC = () => {
         </div>
 
         {/* ── La ficha ── */}
-        <div className="flex flex-col lg:col-span-4">
+        <div className="flex flex-col @4xl:col-span-5">
           <div className="cv-azulejo w-64 max-w-full rounded-[3px] bg-white px-4 py-3">
             <img
               src={LOGO}
@@ -179,9 +184,9 @@ export const EscaparateComercialVera: React.FC = () => {
           {/* El cartel ya lleva escrito el título del documental. El rótulo
               grande es el titular con que lo publicó el periódico, con el
               mismo juego de fino y grueso que la letra del cartel. */}
-          <p className="mt-2 text-[1.65rem] leading-[1.1] tracking-[-0.02em] sm:text-3xl lg:text-[1.95rem]">
+          <p className="mt-2 text-[1.65rem] leading-[1.1] tracking-[-0.02em] @lg:text-3xl @4xl:text-[1.8rem] @6xl:text-[2rem]">
             <span className="block font-normal">
-              50 años <span className="lg:block">construyendo historia</span>
+              50 años <span className="@4xl:block">construyendo historia</span>
             </span>{' '}
             <span className="block font-extrabold">en el Levante almeriense</span>
           </p>
@@ -190,7 +195,7 @@ export const EscaparateComercialVera: React.FC = () => {
             calle Alfredo Almunia de Vera, contada por quienes la levantaron.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 lg:mt-auto lg:pt-6">
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 @4xl:mt-auto @4xl:pt-6">
             <button
               type="button"
               onClick={ver}
@@ -231,7 +236,7 @@ export const EscaparateComercialVera: React.FC = () => {
         ref={tira}
         data-tira={estadoTira}
         aria-hidden="true"
-        className="cv-zocalo -mx-4 -mb-4 mt-2 grid grid-cols-[repeat(25,minmax(0,1fr))] gap-[2px] pt-[2px] sm:-mx-6 sm:-mb-6 sm:grid-cols-[repeat(50,minmax(0,1fr))] lg:-mx-7 lg:-mb-7"
+        className="cv-zocalo -mx-4 -mb-4 mt-2 grid grid-cols-[repeat(25,minmax(0,1fr))] gap-[2px] pt-[2px] sm:-mx-6 sm:-mb-6 @2xl:grid-cols-[repeat(50,minmax(0,1fr))] lg:-mx-7 lg:-mb-7"
       >
         {Array.from({ length: AZULEJOS }, (_, i) => (
           <span
