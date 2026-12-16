@@ -2,6 +2,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { envSecreto } from './lib/env';
 import { wordpress } from './lib/wordpress/cliente';
 import { gestorActivo } from './lib/wordpress/gestor';
+import { iniciarTrabajadorEscaleta } from './lib/escaleta/trabajador';
 
 /**
  * Política de contenido ampliada SÓLO para el panel.
@@ -92,6 +93,9 @@ function conPermiso(politica: string, directiva: string, permiso: string): strin
  * petición: quitarla en Coolify basta para indexar, sin volver a compilar.
  */
 export const onRequest = defineMiddleware(async (context, next) => {
+  /* El trabajo de fondo de las escaletas arranca con la primera petición de verdad,
+     nunca al generar las páginas fijas durante la construcción. */
+  if (!context.isPrerendered) iniciarTrabajadorEscaleta();
   const respuesta = await responder(context, next);
   if (envSecreto('SIN_INDEXAR') !== '1') return respuesta;
   /* Sobre una copia, como la CSP: una redirección trae las cabeceras inmutables. */

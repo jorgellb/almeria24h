@@ -67,7 +67,15 @@ interface Peticion {
   maximoTokens?: number;
   /** 0 para traducir y resumir —queremos fidelidad, no creatividad—. */
   temperatura?: number;
+  /**
+   * Cuánto esperar. Lo normal es lo de un lector delante; el trabajo de fondo
+   * (la escaleta de un informativo de dos horas) puede esperar más.
+   */
+  esperaMs?: number;
 }
+
+/** El modelo al que se pregunta: el de OPENROUTER_MODELO o el de la casa. */
+export const modeloDeTexto = (): string => env('OPENROUTER_MODELO') ?? MODELO_POR_DEFECTO;
 
 export async function preguntarAlModelo({
   sistema,
@@ -75,11 +83,12 @@ export async function preguntarAlModelo({
   imagen,
   maximoTokens = 700,
   temperatura = 0.2,
+  esperaMs = ESPERA_MAXIMA_MS,
 }: Peticion): Promise<string> {
   const clave = envSecreto('OPENROUTER_API_KEY');
   if (!clave) throw new SinClaveError();
 
-  const corte = AbortSignal.timeout(ESPERA_MAXIMA_MS);
+  const corte = AbortSignal.timeout(esperaMs);
 
   const respuesta = await fetch(env('OPENROUTER_URL') ?? URL_POR_DEFECTO, {
     method: 'POST',
@@ -98,7 +107,7 @@ export async function preguntarAlModelo({
       'X-Title': 'Actualidad Almanzora - Modo Servicio',
     },
     body: JSON.stringify({
-      model: env('OPENROUTER_MODELO') ?? MODELO_POR_DEFECTO,
+      model: modeloDeTexto(),
       temperature: temperatura,
       max_tokens: maximoTokens,
       messages: [

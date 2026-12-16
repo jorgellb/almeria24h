@@ -26,6 +26,7 @@ require_once __DIR__ . '/inc/medios.php';
 require_once __DIR__ . '/inc/medios-ia.php';
 require_once __DIR__ . '/inc/paginas.php';
 require_once __DIR__ . '/inc/audios.php';
+require_once __DIR__ . '/inc/escaleta.php';
 require_once __DIR__ . '/inc/original.php';
 
 // El estilo del lateral de ACF en el editor (antes, el snippet 7 de Code Snippets).
