@@ -399,6 +399,30 @@ test('publicidad: el portal publica las fichas y lo que entiende la web de antes
   assert.deepEqual(JSON.parse(salida), [['paaaaaa', 'pbbbbbb'], 'Uno', 'https://uno.example/', 2, 30000, 30, true, '', false, []]);
 });
 
+test('publicidad: el escaparate de la portada cuenta como un hueco más, con su ficha fija (16-dic)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION'); $p = $wpdb->prefix;
+    $hoy = \\Almanzora\\Astro\\fecha_local(time());
+    $empresa = fn () => array_map('intval', $wpdb->get_row($wpdb->prepare("select coalesce(sum(impresiones), 0) i, coalesce(sum(clics), 0) c from {$p}almanzora_anuncios
+      where fecha = %s and hueco = 'escaparate' and anunciante = 'Comercial Vera'", $hoy), ARRAY_A));
+    $pieza = fn ($id) => array_map('intval', $wpdb->get_row($wpdb->prepare("select coalesce(sum(impresiones), 0) i, coalesce(sum(clics), 0) c from {$p}almanzora_anuncios_piezas
+      where fecha = %s and hueco = 'escaparate' and pieza = %s", $hoy, $id), ARRAY_A));
+    [$antesEmpresa, $antesPieza] = [$empresa(), $pieza('comercialvera50')];
+    // Lo guardado en la pantalla de Publicidad no puede cambiar de quién es el escaparate.
+    update_option('aa_astro_anuncios', ['escaparate' => ['anunciante' => 'Otra', 'piezas' => [['id' => 'comercialvera50', 'empresa' => 'Otra']]]]
+      + (array) get_option('aa_astro_anuncios', []));
+    \\Almanzora\\Astro\\guardar_lote([['t' => 'anuncios', 'a' => [
+      ['slot' => 'escaparate', 'pieza' => 'comercialvera50', 'impresiones' => 1, 'clics' => 2, 'vistasEmpresa' => 1],
+      ['slot' => 'escaparate', 'pieza' => 'pinventada', 'impresiones' => 1, 'clics' => 1, 'vistasEmpresa' => 1]]]], time());
+    [$despuesEmpresa, $despuesPieza, $inventada] = [$empresa(), $pieza('comercialvera50'), $pieza('pinventada')];
+    $otra = (int) $wpdb->get_var($wpdb->prepare("select count(*) from {$p}almanzora_anuncios where fecha = %s and hueco = 'escaparate' and anunciante = 'Otra'", $hoy));
+    $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$despuesEmpresa['i'] - $antesEmpresa['i'], $despuesEmpresa['c'] - $antesEmpresa['c'],
+      $despuesPieza['i'] - $antesPieza['i'], $despuesPieza['c'] - $antesPieza['c'], $inventada, $otra,
+      // Fuera de la pantalla de Publicidad: ni es uno de sus huecos ni sale en el portal.
+      array_key_exists('escaparate', \\Almanzora\\Astro\\huecos()), array_key_exists('escaparate', \\Almanzora\\Astro\\anuncios_publicos($hoy))]);`);
+  assert.deepEqual(JSON.parse(salida), [1, 2, 1, 2, { i: 0, c: 0 }, 0, false, false]);
+});
+
 test('publicidad: la API da los 22 huecos con su estado y sus cifras', { skip: !SSH }, () => {
   const salida = wpcli('eval', `${COMO_ADMIN} global $wpdb; $wpdb->query('START TRANSACTION');
     $p = fn ($id, $empresa) => ['id' => $id, 'tipo' => 'image', 'url' => "https://cms.actualidadalmanzora.es/$id.jpg", 'empresa' => $empresa,

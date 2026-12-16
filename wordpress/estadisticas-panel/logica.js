@@ -193,8 +193,12 @@ export function nombreIdioma(codigo) {
 
 const GRUPOS_HUECO = { izq: 'Izquierda', der: 'Derecha', centro: 'Centro' };
 
+/** La publicidad a medida, fuera de la pantalla de Publicidad (escaparates() en inc/publicidad.php). */
+const HUECOS_A_MEDIDA = { escaparate: 'Escaparate de portada' };
+
 /** «izq-1» → «Izquierda 1», como en la pantalla de Publicidad. */
 export function nombreHueco(hueco) {
+  if (Object.hasOwn(HUECOS_A_MEDIDA, hueco)) return HUECOS_A_MEDIDA[hueco];
   const [grupo, numero] = String(hueco).split('-');
   return GRUPOS_HUECO[grupo] && numero ? `${GRUPOS_HUECO[grupo]} ${numero}` : hueco;
 }

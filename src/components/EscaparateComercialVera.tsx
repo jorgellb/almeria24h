@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Play } from 'lucide-react';
+import { contador } from '../lib/contadorAnuncios';
+import { ESCAPARATE_COMERCIAL_VERA } from '../data/escaparates';
 
 /**
  * El espacio de Comercial Vera en la portada, debajo de la fila de trenes,
@@ -19,6 +21,11 @@ import { ArrowUpRight, Play } from 'lucide-react';
  *
  * ES PUBLICIDAD Y LO DICE. Lleva el rótulo «Publicidad» como el resto de
  * anuncios del diario, y su enlace va marcado como patrocinado.
+ *
+ * Y CUENTA COMO PUBLICIDAD en las estadísticas del gestor, en el hueco
+ * «Escaparate de portada» y a nombre de Comercial Vera (data/escaparates.ts):
+ * una vista cuando el documental está a la vista al menos a la mitad, con la
+ * misma regla que los banners, y un clic al ponerlo en marcha o al ir a su web.
  *
  * VA ESCRITO AQUÍ y no sale del gestor: es una pieza hecha a medida para un
  * anunciante, no un hueco de los que se rellenan desde el panel de publicidad.
@@ -76,6 +83,21 @@ export const EscaparateComercialVera: React.FC = () => {
   const [viendo, setViendo] = useState(false);
   const pantalla = useRef<HTMLDivElement | null>(null);
 
+  /* La vista, como en AdCreative: la pantalla a la vista al menos a la mitad.
+     El contador no la repite en la misma página. */
+  useEffect(() => {
+    const nodo = pantalla.current;
+    if (!nodo || typeof IntersectionObserver === 'undefined') return;
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        if (entrada.isIntersecting && entrada.intersectionRatio >= 0.49) contador.vista(ESCAPARATE_COMERCIAL_VERA);
+      },
+      { threshold: 0.5 }
+    );
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, []);
+
   /*
     La tira se coloca azulejo a azulejo cuando el lector llega a ella.
 
@@ -107,6 +129,9 @@ export const EscaparateComercialVera: React.FC = () => {
   }, []);
 
   const ver = () => {
+    /* Un clic por ponerlo en marcha: el botón de la ficha sigue ahí con el
+       vídeo ya sonando, y volver a pulsarlo no es otro clic. */
+    if (!viendo) contador.clic(ESCAPARATE_COMERCIAL_VERA);
     setViendo(true);
     /* En el móvil el botón del texto queda debajo del vídeo: se sube lo justo
        para que el lector vea que ha arrancado. */
@@ -209,6 +234,7 @@ export const EscaparateComercialVera: React.FC = () => {
               href={WEB}
               target="_blank"
               rel="sponsored noopener"
+              onClick={() => contador.clic(ESCAPARATE_COMERCIAL_VERA)}
               className="inline-flex items-center gap-1 text-sm font-semibold underline decoration-[var(--cv-junta-fuerte)] decoration-2 underline-offset-4 transition-colors hover:decoration-current"
             >
               comercial-vera.es

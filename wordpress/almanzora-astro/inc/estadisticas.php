@@ -250,12 +250,14 @@ function guardar_lote(array $sucesos, int $ahora): array
 {
     $sucesos = array_values($sucesos);
     $fecha = fecha_local($ahora);
+    // El escaparate de la portada cuenta como un hueco más, y su ficha fija manda
+    // sobre cualquier cosa guardada con su nombre en la pantalla de Publicidad.
     $contexto = [
         'fecha' => $fecha,
         'momento' => gmdate('Y-m-d H:i:s', $ahora),
-        'huecos' => huecos(),
+        'huecos' => huecos() + array_map(fn ($e) => $e['rotulo'], escaparates()),
         'sal' => sal_del_dia($fecha),
-        'campanas' => (array) get_option('aa_astro_anuncios', []),
+        'campanas' => array_merge((array) get_option('aa_astro_anuncios', []), escaparates()),
     ];
     $guardados = 0;
     foreach (array_slice($sucesos, 0, MAX_SUCESOS) as $suceso) {

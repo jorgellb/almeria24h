@@ -141,6 +141,8 @@ test('nombres de países e idiomas en español', () => {
   assert.equal(nombreIdioma('x!'), 'x!');
   assert.equal(nombreHueco('izq-1'), 'Izquierda 1');
   assert.equal(nombreHueco('centro-6'), 'Centro 6');
+  // El escaparate de Comercial Vera en la portada: publicidad a medida, fuera de los 22 huecos (16-dic).
+  assert.equal(nombreHueco('escaparate'), 'Escaparate de portada');
   assert.equal(nombreHueco('raro'), 'raro');
 });
 

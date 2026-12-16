@@ -33,6 +33,34 @@ function huecos(): array
     return $huecos;
 }
 
+/**
+ * La publicidad hecha a medida de la web, que no se edita en esta pantalla:
+ * hoy, el escaparate de Comercial Vera en la portada
+ * (src/components/EscaparateComercialVera.tsx), con su hueco y su ficha fijos.
+ *
+ * Está aquí solo para las estadísticas: sus vistas y clics se guardan como los
+ * de cualquier anuncio, y la empresa sale de esta ficha y no del navegador. No
+ * es uno de `huecos()`, así que ni sale en la pantalla de Publicidad ni en el
+ * portal. La web manda los mismos nombres (src/data/escaparates.ts): si cambian
+ * en un lado tienen que cambiar en el otro, o sus vistas se descartan.
+ *
+ * @return array<string, array{rotulo: string, piezas: list<array<string, string>>}>
+ */
+function escaparates(): array
+{
+    return [
+        'escaparate' => [
+            'rotulo' => 'Escaparate de portada',
+            'piezas' => [[
+                'id' => 'comercialvera50',
+                'empresa' => 'Comercial Vera',
+                'tipo' => 'youtube',
+                'url' => 'https://www.youtube.com/watch?v=Iu752Gin1lI',
+            ]],
+        ],
+    ];
+}
+
 /** Una dirección http(s) con host, o '' si no lo es. */
 function url_http($valor): string
 {

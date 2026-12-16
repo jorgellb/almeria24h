@@ -380,7 +380,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   await enviar({ t: 'salida', s: 'ses-1', r: '/ensayo/', sec: 42, p: 80 });
   await enviar({ t: 'anuncios', s: 'ses-1', r: '/ensayo/', a: [{ slot: 'izq-1', anunciante: 'Campaña', impresiones: 1 }, { slot: 'izq-1', impresiones: 5 }, { slot: 'falso-1', impresiones: 1 },
     { slot: 'centro-5', pieza: 'paaaaaa', impresiones: 1, clics: 0, vistasEmpresa: 1 }, { slot: 'centro-5', pieza: 'paaaaaa', impresiones: 1, clics: 0, vistasEmpresa: 1 },
-    { slot: 'centro-5', pieza: 'NO VALE', impresiones: 1 }, { slot: 'izq-2', impresiones: 1, vistasEmpresa: 1 }] });
+    { slot: 'centro-5', pieza: 'NO VALE', impresiones: 1 }, { slot: 'izq-2', impresiones: 1, vistasEmpresa: 1 },
+    { slot: 'escaparate', pieza: 'comercialvera50', impresiones: 1, clics: 2, vistasEmpresa: 1 }] });
   await enviar({ s: 'bot-1', r: '/ensayo/' }, robot);
   await esperarA(() => lotes.length > 0);
   assert.equal(lotes.length, 1, 'un solo lote para los tres sucesos');
@@ -393,7 +394,9 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   // Solo huecos que existen, sin repetir y sin el anunciante, que el gestor toma de la campaña.
   // Con imagen: id válido, una vez cada hueco|imagen, y vistasEmpresa solo si hay imagen.
   assert.deepEqual(sucesos[2].a, [{ slot: 'izq-1', impresiones: 1, clics: 0 },
-    { slot: 'centro-5', pieza: 'paaaaaa', impresiones: 1, clics: 0, vistasEmpresa: 1 }, { slot: 'izq-2', impresiones: 1, clics: 0 }]);
+    { slot: 'centro-5', pieza: 'paaaaaa', impresiones: 1, clics: 0, vistasEmpresa: 1 }, { slot: 'izq-2', impresiones: 1, clics: 0 },
+    // El escaparate de la portada no es un hueco de la pantalla de Publicidad, pero cuenta igual (16-dic).
+    { slot: 'escaparate', pieza: 'comercialvera50', impresiones: 1, clics: 2, vistasEmpresa: 1 }]);
   assert.doesNotMatch(lotes[0].cuerpo, /Chrome\/140|Mozilla|127\.0\.0\.1|::1/);
   // Con cms caído, el lector no espera, el lote no se reintenta y la cola no se atasca.
   lotesRotos = true;

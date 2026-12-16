@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { geoDe, leerAgente, leerProcedencia } from './agente';
 import { isKnownSlotId } from '../../data/ads';
+import { esHuecoEscaparate } from '../../data/escaparates';
 import { origenDe } from '../limitador';
 import type { SucesoWP } from '../wordpress/estadisticas';
 
@@ -28,7 +29,8 @@ const numero = (valor: unknown): number => {
 const PIEZA = /^[a-z0-9]{6,20}$/;
 
 /*
-  Solo huecos que existen y cada hueco|imagen una vez. El anunciante no se
+  Solo huecos que existen (los 22 de la pantalla de Publicidad y el escaparate
+  de la portada, que es publicidad a medida) y cada hueco|imagen una vez. El anunciante no se
   manda: lo escribiría el navegador del lector, y el gestor lo toma de la
   campaña o de la ficha de la imagen. Una entrada con un id de imagen que no
   vale se descarta entera; `vistasEmpresa` solo tiene sentido con imagen.
@@ -38,7 +40,7 @@ function anuncios(valor: unknown): Extract<SucesoWP, { t: 'anuncios' }>['a'] {
   const vistos = new Set<string>();
   return valor.slice(0, 40).flatMap((e) => {
     if (!e || typeof e !== 'object' || typeof e.slot !== 'string') return [];
-    if (!isKnownSlotId(e.slot)) return [];
+    if (!isKnownSlotId(e.slot) && !esHuecoEscaparate(e.slot)) return [];
     const pieza = e.pieza === undefined ? undefined : typeof e.pieza === 'string' && PIEZA.test(e.pieza) ? e.pieza : null;
     if (pieza === null) return [];
     const clave = `${e.slot}|${pieza ?? ''}`;
