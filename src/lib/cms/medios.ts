@@ -895,7 +895,7 @@ export async function borrarMedio(ruta: string, forzar = false, quien?: string):
     await rename(absoluta, destino);
   } catch (error) {
     const codigo = (error as NodeJS.ErrnoException).code;
-    throw new Error(codigo === 'ENOENT' ? 'Ese fichero ya no está.' : 'No se pudo borrar.');
+    throw new Error(codigo === 'ENOENT' ? 'Ese fichero ya no está.' : 'No se pudo borrar.', { cause: error });
   }
 
   await getPool()

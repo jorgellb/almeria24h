@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { DOMINIO } from '../../data/legal';
 import { ModalMedios } from './ArchivoMedios';
 import { Plus, Trash2, Save, Check, AlertCircle, Loader2, GripVertical, Images } from 'lucide-react';
@@ -40,7 +40,7 @@ export const PanelPublicidad: React.FC<Props> = ({ onNoAutorizado }) => {
       return;
     }
     setSlots(data.slots);
-  }, []);
+  }, [onNoAutorizado]);
 
   useEffect(() => {
     cargar();
@@ -98,6 +98,7 @@ const SlotEditor: React.FC<{ slot: AdSlot; onSaved: () => void }> = ({ slot, onS
   const [borrador, setBorrador] = useState<AdSlot>(slot);
   const [estado, setEstado] = useState<'limpio' | 'guardando' | 'guardado' | 'error'>('limpio');
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const idVelocidad = useId();
 
   useEffect(() => setBorrador(slot), [slot]);
 
@@ -293,10 +294,11 @@ const SlotEditor: React.FC<{ slot: AdSlot; onSaved: () => void }> = ({ slot, onS
 
       {borrador.media.length > 1 && (
         <div className="flex items-center gap-3">
-          <label className="text-xs font-bold uppercase tracking-wide text-zinc-500 shrink-0">
+          <label htmlFor={idVelocidad} className="text-xs font-bold uppercase tracking-wide text-zinc-500 shrink-0">
             Velocidad
           </label>
           <input
+            id={idVelocidad}
             type="range"
             min={MIN_ROTATION_MS}
             max={MAX_ROTATION_MS}

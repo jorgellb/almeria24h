@@ -45,13 +45,15 @@ export const SelectorRelacionadas: React.FC<Props> = ({ valor, onChange, slugPro
     cargar();
   }, [cargar]);
 
-  const elegidas = valor ?? [];
-  const yaElegida = (c: PiezaElegible) =>
-    elegidas.some((r) => r.tipo === c.tipo && r.slug === c.slug);
+  /* Memorizada: `valor ?? []` daría una lista nueva en cada pintado y el
+     filtro de abajo se recalcularía siempre. */
+  const elegidas = useMemo(() => valor ?? [], [valor]);
 
   const resultados = useMemo(() => {
     if (!candidatas) return [];
     const q = busqueda.trim().toLowerCase();
+    const yaElegida = (c: PiezaElegible) =>
+      elegidas.some((r) => r.tipo === c.tipo && r.slug === c.slug);
 
     return candidatas
       .filter((c) => !(c.tipo === 'entrada' && c.slug === slugPropio))

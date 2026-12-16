@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
-import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
+import { MostrarMas, useReveladas, POR_TANDA } from './MostrarMas';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
@@ -179,7 +179,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
     Por eso recibe `ordenadas.slice(1)` en vez de `resto`, que se calcula más
     abajo: es la misma lista, la de después de la pieza que abre.
   */
-  const { visibles: aLaVista, restantes, mas, reiniciar } = usarReveladas(
+  const { visibles: aLaVista, restantes, mas, reiniciar } = useReveladas(
     ordenadas.slice(1),
     POR_TANDA
   );

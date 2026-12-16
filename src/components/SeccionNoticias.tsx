@@ -3,7 +3,7 @@ import { Newspaper } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
-import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
+import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { tintaDe } from '../lib/paletaSeccion';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
@@ -264,7 +264,7 @@ export const SeccionNoticias: React.FC<Props> = ({
     hayMas,
     cargando,
     mas,
-  } = usarTandas('noticias', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+  } = useTandas('noticias', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(
     () => [...cargadas].sort(porOrdenEditorial),
@@ -317,18 +317,6 @@ export const SeccionNoticias: React.FC<Props> = ({
     const propio = temas[p.slug];
     if (propio) return propio;
     return p.categoryLabel ? { slug: p.category, nombre: p.categoryLabel } : null;
-  };
-
-  const Distintivo: React.FC<{ pieza: ArticuloEnPortada }> = ({ pieza }) => {
-    const tema = temaDe(pieza);
-    if (!tema) return null;
-    return (
-      <span
-        className={`font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${tintaDe(tema.slug)}`}
-      >
-        {tema.nombre}
-      </span>
-    );
   };
 
   return (
@@ -403,7 +391,7 @@ export const SeccionNoticias: React.FC<Props> = ({
             {/* El texto se queda en medida de lectura: un titular de 1.200
                 píxeles de ancho no se lee, se recorre. */}
             <span className="block max-w-4xl">
-              <Distintivo pieza={abre} />
+              <Marca tema={temaDe(abre)} />
               <h2 className="mt-2 font-serif-title text-[1.75rem] font-bold leading-[1.12] transition-colors group-hover:text-brand-600 sm:text-[2.2rem] lg:text-[2.5rem]">
                 {sinPrefijoMancomunidad(abre.title)}
               </h2>

@@ -1,6 +1,7 @@
 import { EditorHueco } from './EditorHueco.jsx';
 import { Mapa } from './Mapa.jsx';
 import './estilos.css';
+import { useEffect, useState } from '../comun/react-de-wordpress.js';
 
 /**
  * La pantalla: el mapa arriba y el editor del hueco elegido debajo.
@@ -8,7 +9,6 @@ import './estilos.css';
  * sirven para pintarla en las pruebas.
  */
 export function App({ datosIniciales, elegidoInicial, medidasIniciales }) {
-  const { useEffect, useState } = wp.element;
   const [datos, setDatos] = useState(datosIniciales ?? null);
   const [error, setError] = useState('');
   const [elegido, setElegido] = useState(elegidoInicial ?? null);
@@ -20,7 +20,7 @@ export function App({ datosIniciales, elegidoInicial, medidasIniciales }) {
     wp.apiFetch({ path: '/almanzora/v1/publicidad' }).then(setDatos, (fallo) =>
       setError(fallo?.message || 'No se pudo cargar la publicidad. Recarga la página.'),
     );
-  }, []);
+  }, [datosIniciales]);
 
   // Un fichero soltado fuera de «Añadir imágenes» (encima de una ficha, del mapa…) no se
   // abre en el navegador, que se llevaría la pantalla y lo que no esté guardado.

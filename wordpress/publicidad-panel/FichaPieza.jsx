@@ -41,6 +41,9 @@ export function FichaPieza(props) {
   const youtube = pieza.tipo === 'youtube';
   const posicion = `la imagen ${indice + 1}`;
   return (
+    // El li recibe lo que se suelta al arrastrar; con el teclado se reordena con
+    // los botones ↑ y ↓ de dentro, así que no le hace falta otro manejo.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <li
       className={`aa-ficha${pieza.activa ? '' : ' aa-apagada'}`}
       onDragOver={arrastre.encima}

@@ -1,11 +1,11 @@
 import { Bloque, Vacio } from './Comunes.jsx';
 import { duracion, numero, porcentaje } from './logica.js';
+import { useState } from '../comun/react-de-wordpress.js';
 
 const A_LA_VISTA = 10;
 
 /** Las noticias más leídas del periodo: diez a la vista y el resto al pedirlas. */
 export function MasLeido({ paginas }) {
-  const { useState } = wp.element;
   const [todas, setTodas] = useState(false);
   if (!paginas.length) return <Bloque titulo="Lo más leído"><Vacio /></Bloque>;
   const vistas = todas ? paginas : paginas.slice(0, A_LA_VISTA);

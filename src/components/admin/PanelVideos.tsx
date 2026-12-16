@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, Check, Loader2, Plus, Trash2, MonitorPlay } from 'lucide-react';
 import { CANAL_URL, idDeYoutube, miniaturaDe, urlPublica, type Video } from '../../lib/video/youtube';
 
@@ -30,6 +30,7 @@ export const PanelVideos: React.FC = () => {
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [sugerencias, setSugerencias] = useState<Sugerencia[] | null>(null);
   const [pegado, setPegado] = useState('');
+  const idPegado = useId();
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -177,11 +178,12 @@ export const PanelVideos: React.FC = () => {
 
       {/* ── Pegar una dirección ── */}
       <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <label className="block text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+        <label htmlFor={idPegado} className="block text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
           Pega la dirección del vídeo
         </label>
         <div className="mt-2 flex flex-wrap gap-2">
           <input
+            id={idPegado}
             type="text"
             value={pegado}
             onChange={(e) => setPegado(e.target.value)}

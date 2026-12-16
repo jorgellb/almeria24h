@@ -15,6 +15,7 @@ import {
   taparRegiones, ETIQUETAS_MODO, CONSEJO_MODO,
   type ModoTapado, type Region,
 } from '../../lib/medios/difuminar';
+import { VentanaModal } from './VentanaModal';
 
 /**
  * Archivo de medios: la misma rejilla sirve para gestionar y para elegir.
@@ -766,249 +767,245 @@ const FichaMedio: React.FC<{
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onCerrar}
+    <VentanaModal
+      etiqueta={`Ficha de ${medio.nombre}`}
+      onCerrar={onCerrar}
+      /*
+        Ancha de verdad. Con 672 px la foto salía a menos de 300 px de alto y
+        había que apuntar a una cara del tamaño de una uña: para marcar el
+        punto de interés valía a duras penas, y para encuadrar un rectángulo
+        sobre una cara, no. El alto de la imagen va en unidades de pantalla
+        (`vh`) y no en píxeles fijos, para que en un portátil pequeño la ficha
+        siga cabiendo entera sin desplazarse.
+      */
+      className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-xl bg-white dark:bg-zinc-950 p-5 space-y-4"
     >
-      <div
-        /*
-          Ancha de verdad. Con 672 px la foto salía a menos de 300 px de alto y
-          había que apuntar a una cara del tamaño de una uña: para marcar el
-          punto de interés valía a duras penas, y para encuadrar un rectángulo
-          sobre una cara, no. El alto de la imagen va en unidades de pantalla
-          (`vh`) y no en píxeles fijos, para que en un portátil pequeño la ficha
-          siga cabiendo entera sin desplazarse.
-        */
-        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-xl bg-white dark:bg-zinc-950 p-5 space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="font-bold break-all">{medio.nombre}</h3>
-          <button type="button" onClick={onCerrar} className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="font-bold break-all">{medio.nombre}</h3>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar" className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
+          <X className="w-5 h-5" />
+        </button>
+      </div>
 
-        {medio.esImagen ? (
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
-              {([
-                ['encuadre', 'Encuadre', Crosshair],
-                ['recortar', 'Recortar', Crop],
-                ['tapar', 'Tapar caras', EyeOff],
-              ] as const).map(([id, etiqueta, Icono]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setHerramienta(id)}
-                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
-                    herramienta === id
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-950 dark:text-white'
-                      : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  <Icono className="h-3.5 w-3.5" />
-                  {etiqueta}
-                </button>
-              ))}
-            </div>
-
-            {herramienta === 'encuadre' ? (
-              <SelectorEncuadre
-                key={version}
-                medio={medio}
-                alt={alt}
-                foco={foco}
-                onMarcar={marcarFoco}
-              />
-            ) : herramienta === 'recortar' ? (
-              <Recortador
-                key={version}
-                medio={{ ...medio, url: version ? `${medio.url}?v=${version}` : medio.url }}
-                foco={foco}
-                onHecho={(focoNuevo) => {
-                  /*
-                    El punto de interés se guarda RECOLOCADO, o se borra si se ha
-                    quedado fuera de lo recortado. Sin esto seguiría apuntando a
-                    la misma fracción de una foto que ya tiene otro marco, y los
-                    recortes automáticos de la web saldrían mal semanas después
-                    sin que nadie hubiera tocado nada.
-                  */
-                  void marcarFoco(focoNuevo);
-                  setVersion((v) => v + 1);
-                  setHerramienta('encuadre');
-                  onRefrescar();
-                }}
-              />
-            ) : (
-              <Tapador
-                key={version}
-                medio={{ ...medio, url: version ? `${medio.url}?v=${version}` : medio.url }}
-                onHecho={() => {
-                  /*
-                    La ficha se queda ABIERTA y enseñando el resultado.
-
-                    `onCambio` cierra la ficha —lo usa el borrado, donde tiene
-                    sentido porque ya no hay ficha que enseñar— y aquí sería lo
-                    contrario de lo que hace falta: quien acaba de tapar una cara
-                    necesita VER que ha quedado tapada, no volver a la rejilla y
-                    tener que buscar la foto otra vez para comprobarlo.
-                  */
-                  setVersion((v) => v + 1);
-                  setHerramienta('encuadre');
-                  onRefrescar();
-                }}
-              />
-            )}
-          </div>
-        ) : medio.tipo.startsWith('audio/') ? (
-          <audio controls src={medio.url} className="w-full" />
-        ) : medio.tipo.startsWith('video/') ? (
-          <video controls src={medio.url} className="max-h-72 w-full rounded-lg" />
-        ) : (
-          <a href={medio.url} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-600 underline">
-            Abrir el fichero
-          </a>
-        )}
-
-        <dl className="grid grid-cols-2 gap-2 text-xs text-zinc-500">
-          <div><dt className="font-semibold">Ruta</dt><dd className="font-mono break-all">{medio.url}</dd></div>
-          <div><dt className="font-semibold">Tamaño</dt><dd>{pesoLegible(medio.bytes)} · {medio.tipo}</dd></div>
-        </dl>
-
-        {medio.esImagen && (
-          <label className="block">
-            <span className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
-                Texto alternativo
-              </span>
-              {/*
-                Escribe un BORRADOR en el campo; no guarda nada. Un texto
-                alternativo describe la foto a quien no la ve, y dar por buena la
-                descripción de una máquina sin leerla es justo el descuido que
-                este campo existe para evitar.
-
-                Sale sólo en imágenes y sólo a petición: cada pulsación es una
-                llamada al modelo, y eso se paga.
-              */}
+      {medio.esImagen ? (
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
+            {([
+              ['encuadre', 'Encuadre', Crosshair],
+              ['recortar', 'Recortar', Crop],
+              ['tapar', 'Tapar caras', EyeOff],
+            ] as const).map(([id, etiqueta, Icono]) => (
               <button
+                key={id}
                 type="button"
-                disabled={describiendo}
-                onClick={async () => {
-                  setDescribiendo(true);
-                  setError(null);
-                  try {
-                    setAlt(await describirFoto(medio.url));
-                    setEstado(null);
-                  } catch (e) {
-                    setError((e as Error).message);
-                  } finally {
-                    setDescribiendo(false);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                onClick={() => setHerramienta(id)}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
+                  herramienta === id
+                    ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-950 dark:text-white'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
               >
-                {describiendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                Proponer
+                <Icono className="h-3.5 w-3.5" />
+                {etiqueta}
               </button>
-            </span>
-            <input
-              value={alt}
-              onChange={(e) => {
-                setAlt(e.target.value);
-                setEstado(null);
-              }}
-              placeholder="Describe la foto para quien no la ve"
-              className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
-            />
-            <span className="mt-1 block text-[11px] text-zinc-500">
-              Lo leen los lectores de pantalla y lo usa Google. Describe lo que se ve, sin empezar por «Foto de».
-            </span>
-          </label>
-        )}
-
-        {error && (
-          <p className="flex items-start gap-2 text-sm rounded-lg bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 px-3 py-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </p>
-        )}
-
-          {medio.tipo.startsWith('audio/') && (
-            <PanelTranscripcion medio={medio} onGuardado={onRefrescar} />
-          )}
-
-          {medio.esImagen && <CamposDeCredito medio={medio} onGuardado={onRefrescar} />}
-
-        {/*
-          Dónde se usa, CON NOMBRE Y ENLACE.
-
-          Antes esto era sólo un número, y un número no responde a la pregunta que
-          se hace quien está mirando: si borro esta foto, ¿qué se rompe? Y el día
-          que caduque la licencia de una de agencia, ¿en qué noticias está? Con el
-          titular delante se puede ir a comprobarlo; con un 3, no.
-        */}
-        {entradasQueLoUsan.length > 0 && (
-          <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
-              Se usa en {usos} {usos === 1 ? 'entrada' : 'entradas'}
-            </p>
-            <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
-              {entradasQueLoUsan.map((e) => (
-                <li key={e.id} className="flex items-baseline gap-2 text-sm">
-                  <a
-                    href={`/entrada/${e.slug}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={e.titulo}
-                    className="min-w-0 flex-1 truncate font-medium text-zinc-700 underline-offset-2 hover:text-brand-600 hover:underline dark:text-zinc-300"
-                  >
-                    {e.titulo}
-                  </a>
-                  {/* Apertura y cuerpo no son lo mismo: quitar la de apertura deja la
-                      noticia sin foto en portada y al compartirla. */}
-                  {e.comoApertura && (
-                    <span className="shrink-0 rounded bg-brand-600/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-700 dark:text-brand-400">
-                      Apertura
-                    </span>
-                  )}
-                  {e.estado !== 'publicada' && (
-                    <span className="shrink-0 text-[10px] font-semibold uppercase text-zinc-400">
-                      Borrador
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            ))}
           </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
-          <span className="text-xs text-zinc-500">
-            {usos === null ? 'Comprobando dónde se usa…'
-              : usos === 0 ? 'No se usa en ninguna entrada'
-              : `Se usa en ${usos} ${usos === 1 ? 'entrada' : 'entradas'}`}
-          </span>
-          <span className="flex gap-2">
+
+          {herramienta === 'encuadre' ? (
+            <SelectorEncuadre
+              key={version}
+              medio={medio}
+              alt={alt}
+              foco={foco}
+              onMarcar={marcarFoco}
+            />
+          ) : herramienta === 'recortar' ? (
+            <Recortador
+              key={version}
+              medio={{ ...medio, url: version ? `${medio.url}?v=${version}` : medio.url }}
+              foco={foco}
+              onHecho={(focoNuevo) => {
+                /*
+                  El punto de interés se guarda RECOLOCADO, o se borra si se ha
+                  quedado fuera de lo recortado. Sin esto seguiría apuntando a
+                  la misma fracción de una foto que ya tiene otro marco, y los
+                  recortes automáticos de la web saldrían mal semanas después
+                  sin que nadie hubiera tocado nada.
+                */
+                void marcarFoco(focoNuevo);
+                setVersion((v) => v + 1);
+                setHerramienta('encuadre');
+                onRefrescar();
+              }}
+            />
+          ) : (
+            <Tapador
+              key={version}
+              medio={{ ...medio, url: version ? `${medio.url}?v=${version}` : medio.url }}
+              onHecho={() => {
+                /*
+                  La ficha se queda ABIERTA y enseñando el resultado.
+
+                  `onCambio` cierra la ficha —lo usa el borrado, donde tiene
+                  sentido porque ya no hay ficha que enseñar— y aquí sería lo
+                  contrario de lo que hace falta: quien acaba de tapar una cara
+                  necesita VER que ha quedado tapada, no volver a la rejilla y
+                  tener que buscar la foto otra vez para comprobarlo.
+                */
+                setVersion((v) => v + 1);
+                setHerramienta('encuadre');
+                onRefrescar();
+              }}
+            />
+          )}
+        </div>
+      ) : medio.tipo.startsWith('audio/') ? (
+        <audio controls src={medio.url} className="w-full" />
+      ) : medio.tipo.startsWith('video/') ? (
+        <video controls src={medio.url} className="max-h-72 w-full rounded-lg" />
+      ) : (
+        <a href={medio.url} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-600 underline">
+          Abrir el fichero
+        </a>
+      )}
+
+      <dl className="grid grid-cols-2 gap-2 text-xs text-zinc-500">
+        <div><dt className="font-semibold">Ruta</dt><dd className="font-mono break-all">{medio.url}</dd></div>
+        <div><dt className="font-semibold">Tamaño</dt><dd>{pesoLegible(medio.bytes)} · {medio.tipo}</dd></div>
+      </dl>
+
+      {medio.esImagen && (
+        <label className="block">
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+              Texto alternativo
+            </span>
+            {/*
+              Escribe un BORRADOR en el campo; no guarda nada. Un texto
+              alternativo describe la foto a quien no la ve, y dar por buena la
+              descripción de una máquina sin leerla es justo el descuido que
+              este campo existe para evitar.
+
+              Sale sólo en imágenes y sólo a petición: cada pulsación es una
+              llamada al modelo, y eso se paga.
+            */}
             <button
               type="button"
-              onClick={() => borrar(false)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+              disabled={describiendo}
+              onClick={async () => {
+                setDescribiendo(true);
+                setError(null);
+                try {
+                  setAlt(await describirFoto(medio.url));
+                  setEstado(null);
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setDescribiendo(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
             >
-              <Trash2 className="w-4 h-4" /> Borrar
+              {describiendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+              Proponer
             </button>
-            {medio.esImagen && (
-              <button
-                type="button"
-                onClick={guardar}
-                className="px-4 py-2 rounded-lg bg-brand-600 text-white text-sm font-bold hover:bg-brand-700"
-              >
-                {estado === 'guardando' ? 'Guardando…' : estado === 'guardado' ? 'Guardado ✓' : 'Guardar'}
-              </button>
-            )}
           </span>
+          <input
+            value={alt}
+            onChange={(e) => {
+              setAlt(e.target.value);
+              setEstado(null);
+            }}
+            placeholder="Describe la foto para quien no la ve"
+            className="mt-1 w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm"
+          />
+          <span className="mt-1 block text-[11px] text-zinc-500">
+            Lo leen los lectores de pantalla y lo usa Google. Describe lo que se ve, sin empezar por «Foto de».
+          </span>
+        </label>
+      )}
+
+      {error && (
+        <p className="flex items-start gap-2 text-sm rounded-lg bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 px-3 py-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </p>
+      )}
+
+        {medio.tipo.startsWith('audio/') && (
+          <PanelTranscripcion medio={medio} onGuardado={onRefrescar} />
+        )}
+
+        {medio.esImagen && <CamposDeCredito medio={medio} onGuardado={onRefrescar} />}
+
+      {/*
+        Dónde se usa, CON NOMBRE Y ENLACE.
+
+        Antes esto era sólo un número, y un número no responde a la pregunta que
+        se hace quien está mirando: si borro esta foto, ¿qué se rompe? Y el día
+        que caduque la licencia de una de agencia, ¿en qué noticias está? Con el
+        titular delante se puede ir a comprobarlo; con un 3, no.
+      */}
+      {entradasQueLoUsan.length > 0 && (
+        <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+            Se usa en {usos} {usos === 1 ? 'entrada' : 'entradas'}
+          </p>
+          <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
+            {entradasQueLoUsan.map((e) => (
+              <li key={e.id} className="flex items-baseline gap-2 text-sm">
+                <a
+                  href={`/entrada/${e.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={e.titulo}
+                  className="min-w-0 flex-1 truncate font-medium text-zinc-700 underline-offset-2 hover:text-brand-600 hover:underline dark:text-zinc-300"
+                >
+                  {e.titulo}
+                </a>
+                {/* Apertura y cuerpo no son lo mismo: quitar la de apertura deja la
+                    noticia sin foto en portada y al compartirla. */}
+                {e.comoApertura && (
+                  <span className="shrink-0 rounded bg-brand-600/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-700 dark:text-brand-400">
+                    Apertura
+                  </span>
+                )}
+                {e.estado !== 'publicada' && (
+                  <span className="shrink-0 text-[10px] font-semibold uppercase text-zinc-400">
+                    Borrador
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
+        <span className="text-xs text-zinc-500">
+          {usos === null ? 'Comprobando dónde se usa…'
+            : usos === 0 ? 'No se usa en ninguna entrada'
+            : `Se usa en ${usos} ${usos === 1 ? 'entrada' : 'entradas'}`}
+        </span>
+        <span className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => borrar(false)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+          >
+            <Trash2 className="w-4 h-4" /> Borrar
+          </button>
+          {medio.esImagen && (
+            <button
+              type="button"
+              onClick={guardar}
+              className="px-4 py-2 rounded-lg bg-brand-600 text-white text-sm font-bold hover:bg-brand-700"
+            >
+              {estado === 'guardando' ? 'Guardando…' : estado === 'guardado' ? 'Guardado ✓' : 'Guardar'}
+            </button>
+          )}
+        </span>
       </div>
-    </div>
+    </VentanaModal>
   );
 };
 
@@ -1020,20 +1017,20 @@ export const ModalMedios: React.FC<{
   onElegir: (medios: Medio[]) => void;
   onCerrar: () => void;
 }> = ({ titulo = 'Elegir del archivo', soloClase, multiple, onElegir, onCerrar }) => (
-  <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 overflow-y-auto" onClick={onCerrar}>
-    <div
-      className="my-8 w-full max-w-5xl rounded-xl bg-white dark:bg-zinc-950 p-5"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="font-bold">{titulo}</h3>
-        <button type="button" onClick={onCerrar} className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-      <ArchivoMedios modo="elegir" soloClase={soloClase} multiple={multiple} onElegir={onElegir} />
+  <VentanaModal
+    etiqueta={titulo}
+    onCerrar={onCerrar}
+    arriba
+    className="my-8 w-full max-w-5xl rounded-xl bg-white dark:bg-zinc-950 p-5"
+  >
+    <div className="mb-4 flex items-center justify-between">
+      <h3 className="font-bold">{titulo}</h3>
+      <button type="button" onClick={onCerrar} aria-label="Cerrar" className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
+        <X className="w-5 h-5" />
+      </button>
     </div>
-  </div>
+    <ArchivoMedios modo="elegir" soloClase={soloClase} multiple={multiple} onElegir={onElegir} />
+  </VentanaModal>
 );
 
 

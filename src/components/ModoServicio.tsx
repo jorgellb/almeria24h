@@ -426,14 +426,23 @@ export const ModoServicio: React.FC<Props> = ({
                   <span
                     className={`frase-ia${enlazada !== null && f.fuente === enlazada ? ' activa' : ''}`}
                     data-f={f.fuente ?? undefined}
-                    tabIndex={f.fuente ? 0 : undefined}
                     onMouseEnter={() => f.fuente && setEnlazada(f.fuente)}
                     onMouseLeave={() => setEnlazada(null)}
                     onFocus={() => f.fuente && setEnlazada(f.fuente)}
                     onBlur={() => setEnlazada(null)}
                   >
                     {f.texto}
-                    {f.fuente && <sup>{f.fuente}</sup>}
+                    {/* La cifra lleva a su fuente: así el teclado llega a ella
+                        con un enlace de verdad, y al enfocarlo la frase se
+                        subraya igual que al pasar el ratón (el foco de React
+                        sube hasta el span). */}
+                    {f.fuente && (
+                      <sup>
+                        <a href={`#fuente-ia-${f.fuente}`} className="nota-ia">
+                          {f.fuente}
+                        </a>
+                      </sup>
+                    )}
                   </span>{' '}
                 </React.Fragment>
               ))}
@@ -468,8 +477,12 @@ export const ModoServicio: React.FC<Props> = ({
                     const n = i + 1;
                     const activa = enlazada === n;
                     return (
+                      // El resalte al pasar el ratón es sólo visual: lo que se
+                      // pulsa es el enlace de dentro.
+                      // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
                       <li
                         key={fuente.href}
+                        id={`fuente-ia-${n}`}
                         className={`sintonia-ia border-t border-[color:var(--filete)] py-2.5${activa ? ' activa' : ''}`}
                         onMouseEnter={() => setEnlazada(n)}
                         onMouseLeave={() => setEnlazada(null)}

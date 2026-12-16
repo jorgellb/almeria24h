@@ -609,6 +609,8 @@ const BuscadorDeNoticias: React.FC<{
       <div className="flex items-center gap-2">
         <Search className="w-4 h-4 text-zinc-400 shrink-0" />
         <input
+          // El buscador se abre a petición: quien lo abre va a escribir.
+          // oxlint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
           value={termino}
           onChange={(e) => setTermino(e.target.value)}

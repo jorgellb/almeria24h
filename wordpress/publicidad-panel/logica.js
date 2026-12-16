@@ -146,7 +146,7 @@ export async function subirFicheros(ficheros, subirUno, alProgreso = () => {}) {
     alProgreso(i + 1, validos.length);
     try {
       const medio = await subirUno(fichero);
-      piezas.push(piezaNueva({ tipo: /^video\//.test(medio.mime_type ?? '') ? 'video' : 'image', url: medio.source_url }));
+      piezas.push(piezaNueva({ tipo: (medio.mime_type ?? '').startsWith('video/') ? 'video' : 'image', url: medio.source_url }));
     } catch (fallo) {
       avisos.push(`${fichero.name}: ${fallo?.message || 'no se pudo subir.'}`);
     }

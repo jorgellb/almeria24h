@@ -13,6 +13,7 @@ import {
   Upload,
   CalendarDays,
 } from 'lucide-react';
+import { VentanaModal } from './VentanaModal';
 
 /**
  * Los informativos de Radio Actualidad.
@@ -566,175 +567,174 @@ const FichaEpisodio: React.FC<{
   const publicandoPorPrimeraVez = episodio.estado === 'borrador' && estado === 'publicado';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onCerrar}
+    <VentanaModal
+      etiqueta={`Episodio ${episodio.id}`}
+      onCerrar={onCerrar}
+      arriba
+      desenfoque
+      className="my-8 w-full max-w-2xl rounded-xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <div
-        className="my-8 w-full max-w-2xl rounded-xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center gap-2">
-          <Mic className="h-5 w-5 text-brand-600" />
-          <h3 className="font-serif-title text-lg font-black">Episodio {episodio.id}</h3>
-          <button
-            onClick={onCerrar}
-            className="ml-auto text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-          >
-            Cerrar
-          </button>
-        </div>
+      <div className="mb-4 flex items-center gap-2">
+        <Mic className="h-5 w-5 text-brand-600" />
+        <h3 className="font-serif-title text-lg font-black">Episodio {episodio.id}</h3>
+        <button
+          type="button"
+          onClick={onCerrar}
+          className="ml-auto text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          Cerrar
+        </button>
+      </div>
 
-        {/* Se puede escuchar antes de publicarlo. Publicar avisa a medio mundo. */}
-        {episodio.ruta && (
-          <audio
-            controls
-            preload="none"
-            src={`/podcast-download/${episodio.id}/${episodio.slug}.mp3`}
-            className="mb-4 w-full"
+      {/* Se puede escuchar antes de publicarlo. Publicar avisa a medio mundo. */}
+      {episodio.ruta && (
+        <audio
+          controls
+          preload="none"
+          src={`/podcast-download/${episodio.id}/${episodio.slug}.mp3`}
+          className="mb-4 w-full"
+        />
+      )}
+
+      <div className="space-y-3">
+        <label className="block">
+          <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
+            Título
+          </span>
+          <input
+            value={titulo}
+            onChange={(e) => setTitulo(e.target.value)}
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
           />
-        )}
+        </label>
 
-        <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">
             <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
-              Título
+              Programa
+            </span>
+            <select
+              value={tipo}
+              onChange={(e) => setTipo(e.target.value as Tipo)}
+              className="selector-panel w-full"
+            >
+              <option value="informativo">Informativo</option>
+              <option value="agenda">Agenda</option>
+              <option value="otro">Sin clasificar</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
+              Estado
+            </span>
+            <select
+              value={estado}
+              onChange={(e) => setEstado(e.target.value as Estado)}
+              className="selector-panel w-full"
+            >
+              <option value="borrador">Borrador</option>
+              <option value="publicado">Publicado</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
+              Emisión
             </span>
             <input
-              value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
-            />
-          </label>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
-                Programa
-              </span>
-              <select
-                value={tipo}
-                onChange={(e) => setTipo(e.target.value as Tipo)}
-                className="selector-panel w-full"
-              >
-                <option value="informativo">Informativo</option>
-                <option value="agenda">Agenda</option>
-                <option value="otro">Sin clasificar</option>
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
-                Estado
-              </span>
-              <select
-                value={estado}
-                onChange={(e) => setEstado(e.target.value as Estado)}
-                className="selector-panel w-full"
-              >
-                <option value="borrador">Borrador</option>
-                <option value="publicado">Publicado</option>
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
-                Emisión
-              </span>
-              <input
-                type="datetime-local"
-                value={fecha}
-                onChange={(e) => setFecha(e.target.value)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
-              />
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
-              Descripción
-            </span>
-            <textarea
-              value={descripcion}
-              onChange={(e) => setDescripcion(e.target.value)}
-              rows={4}
+              type="datetime-local"
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
             />
           </label>
         </div>
 
-        {/*
-          El guid a la vista, y sin poder tocarlo.
-
-          Es lo que identifica el episodio en Spotify y Apple. Se enseña porque
-          cuando algo va mal en un agregador es el primer dato que hace falta, y
-          no se deja editar porque cambiarlo reenvía el aviso a todos los
-          suscriptores de un episodio que ya oyeron.
-        */}
-        <div className="mt-4 rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800/60">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
-            Identificador en las plataformas (no se cambia)
-          </p>
-          <p className="mt-1 break-all font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
-            {episodio.guid ?? '—'}
-          </p>
-          <p className="mt-2 break-all font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
-            /podcast-download/{episodio.id}/{episodio.slug}.mp3
-          </p>
-        </div>
-
-        {publicandoPorPrimeraVez && (
-          <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            Al publicarlo entrará en el feed y los agregadores avisarán a los suscriptores.
-            Comprueba el título y la fecha: eso no se deshace.
-          </p>
-        )}
-
-        <div className="mt-5 flex items-center gap-2">
-          <button
-            disabled={ocupado}
-            onClick={() =>
-              onGuardar({
-                titulo,
-                tipo,
-                estado,
-                descripcion,
-                publicadoEn: fecha ? new Date(fecha).toISOString() : null,
-              })
-            }
-            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
-          >
-            {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            Guardar
-          </button>
-
-          {confirmando ? (
-            <>
-              <span className="text-xs text-zinc-500">¿Seguro?</span>
-              <button
-                onClick={onBorrar}
-                className="rounded-lg bg-red-600 px-3 py-2 text-sm font-bold text-white hover:bg-red-700"
-              >
-                Sí, borrar la ficha
-              </button>
-              <button
-                onClick={() => setConfirmando(false)}
-                className="text-sm text-zinc-500 hover:underline"
-              >
-                No
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={() => setConfirmando(true)}
-              className="ml-auto flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-500/10"
-            >
-              <Trash2 className="h-4 w-4" /> Borrar ficha
-            </button>
-          )}
-        </div>
+        <label className="block">
+          <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
+            Descripción
+          </span>
+          <textarea
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            rows={4}
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+          />
+        </label>
       </div>
-    </div>
+
+      {/*
+        El guid a la vista, y sin poder tocarlo.
+
+        Es lo que identifica el episodio en Spotify y Apple. Se enseña porque
+        cuando algo va mal en un agregador es el primer dato que hace falta, y
+        no se deja editar porque cambiarlo reenvía el aviso a todos los
+        suscriptores de un episodio que ya oyeron.
+      */}
+      <div className="mt-4 rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800/60">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
+          Identificador en las plataformas (no se cambia)
+        </p>
+        <p className="mt-1 break-all font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+          {episodio.guid ?? '—'}
+        </p>
+        <p className="mt-2 break-all font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+          /podcast-download/{episodio.id}/{episodio.slug}.mp3
+        </p>
+      </div>
+
+      {publicandoPorPrimeraVez && (
+        <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          Al publicarlo entrará en el feed y los agregadores avisarán a los suscriptores.
+          Comprueba el título y la fecha: eso no se deshace.
+        </p>
+      )}
+
+      <div className="mt-5 flex items-center gap-2">
+        <button
+          disabled={ocupado}
+          onClick={() =>
+            onGuardar({
+              titulo,
+              tipo,
+              estado,
+              descripcion,
+              publicadoEn: fecha ? new Date(fecha).toISOString() : null,
+            })
+          }
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
+        >
+          {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Guardar
+        </button>
+
+        {confirmando ? (
+          <>
+            <span className="text-xs text-zinc-500">¿Seguro?</span>
+            <button
+              onClick={onBorrar}
+              className="rounded-lg bg-red-600 px-3 py-2 text-sm font-bold text-white hover:bg-red-700"
+            >
+              Sí, borrar la ficha
+            </button>
+            <button
+              onClick={() => setConfirmando(false)}
+              className="text-sm text-zinc-500 hover:underline"
+            >
+              No
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={() => setConfirmando(true)}
+            className="ml-auto flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-red-600 transition-colors hover:bg-red-500/10"
+          >
+            <Trash2 className="h-4 w-4" /> Borrar ficha
+          </button>
+        )}
+      </div>
+    </VentanaModal>
   );
 };

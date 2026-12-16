@@ -125,7 +125,7 @@ const PAISES_DESCONOCIDOS = new Set(['XX', 'T1']);
 function decodificar(valor: string | null): string | null {
   if (!valor) return null;
   let texto = valor;
-  if (/[\u0080-\u00ff]/.test(texto) && !/[^\u0000-\u00ff]/.test(texto)) {
+  if (/[\u0080-\u00ff]/.test(texto) && !/[\u0100-\uffff]/.test(texto)) {
     const utf8 = Buffer.from(texto, 'latin1').toString('utf8');
     if (!utf8.includes('\ufffd')) texto = utf8;
   }

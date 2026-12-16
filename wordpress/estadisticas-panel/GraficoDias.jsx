@@ -1,5 +1,6 @@
 import { Bloque, Vacio } from './Comunes.jsx';
 import { area, describirSerie, fechaCorta, fechaLarga, maximoComun, moverIndice, numero, trazado } from './logica.js';
+import { useState } from '../comun/react-de-wordpress.js';
 
 // Las líneas se dibujan en estas unidades y el SVG se estira al bloque (sin
 // guardar la proporción, con el trazo de grosor fijo). Los textos y los puntos
@@ -12,7 +13,6 @@ const recortar = (texto, largo) => (texto.length > largo ? texto.slice(0, largo 
 
 /** Las páginas vistas de cada día, con el periodo anterior detrás y el día más alto marcado. */
 export function GraficoDias({ informe }) {
-  const { useState } = wp.element;
   const [marcado, setMarcado] = useState(-1);
   const serie = informe.serie;
   const n = serie.length;
@@ -50,7 +50,20 @@ export function GraficoDias({ informe }) {
   return (
     <Bloque titulo="Visitas por día" ancho>
       {textoPico && <p className="aa-est-pico-texto">Día más alto: {textoPico}</p>}
-      <div className="aa-est-grafico" tabIndex={0} onKeyDown={teclas} aria-describedby="aa-est-dias-detalle">
+      {/* Con las flechas se elige un día: para el lector de pantalla es un deslizador
+          por los días del periodo, y anuncia cuál queda marcado. */}
+      <div
+        className="aa-est-grafico"
+        role="slider"
+        tabIndex={0}
+        onKeyDown={teclas}
+        aria-label="Día marcado en el gráfico"
+        aria-valuemin={1}
+        aria-valuemax={n}
+        aria-valuenow={marcado >= 0 ? marcado + 1 : n}
+        aria-valuetext={dia ? `${fechaLarga(dia.fecha)}: ${numero(dia.visitas)} páginas vistas` : 'Ningún día marcado'}
+        aria-describedby="aa-est-dias-detalle"
+      >
         <div className="aa-est-lienzo" onMouseMove={elegir} onMouseLeave={() => setMarcado(-1)}>
           <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} preserveAspectRatio="none" role="img" aria-labelledby="aa-est-dias-t aa-est-dias-d">
             <title id="aa-est-dias-t">Visitas por día</title>

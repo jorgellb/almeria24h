@@ -15,11 +15,11 @@ export { POR_TANDA };
  *     lista completa desde el principio, porque sus índices cuentan sobre ella.
  *     Si sólo tuvieran la primera tanda, el índice diría «Antas 4» en vez de
  *     «Antas 15» y al pulsar saldrían cuatro. Ahí el botón sólo DESTAPA lo que
- *     ya está: `usarReveladas`.
+ *     ya está: `useReveladas`.
  *
  *   · Las que no filtran nada —Sucesos, Cultura, Noticias— sí pueden traerse
  *     las siguientes del servidor cuando se piden, y así la página no manda de
- *     entrada lo que casi nadie va a bajar a leer: `usarTandas`. Sucesos son
+ *     entrada lo que casi nadie va a bajar a leer: `useTandas`. Sucesos son
  *     227 piezas y pesaba medio mega.
  *
  * Para el lector las dos se comportan igual, que es lo que importa.
@@ -199,7 +199,7 @@ export const MostrarMas: React.FC<Props> = ({
  * con filtro le dan la lista YA FILTRADA: si el lector elige un pueblo, lo que
  * queda por destapar es lo de ese pueblo, no lo de la sección.
  */
-export function usarReveladas<T>(lista: T[], porTanda: number) {
+export function useReveladas<T>(lista: T[], porTanda: number) {
   const [visibles, setVisibles] = useState(porTanda);
 
   /* Al cambiar de filtro se vuelve a empezar: dejar el contador arriba haría
@@ -221,7 +221,7 @@ export function usarReveladas<T>(lista: T[], porTanda: number) {
  * lector se queda con lo que ya tenía, que es mejor que un mensaje de error en
  * mitad de un listado.
  */
-export function usarTandas(
+export function useTandas(
   seccion: string,
   iniciales: ArticuloEnPortada[],
   porTanda: number,

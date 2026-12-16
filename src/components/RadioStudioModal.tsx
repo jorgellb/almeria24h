@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Radio, Mail, Volume2, ExternalLink, Antenna } from 'lucide-react';
 import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
@@ -21,19 +21,38 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
   isPlaying,
   onTogglePlay
 }) => {
+  /* Esc cierra, como en el buscador. Va antes del return de ventana cerrada:
+     un enganche de React no puede quedar detrás de un `return`. */
+  useEffect(() => {
+    if (!isOpen) return;
+    const alPulsar = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', alPulsar);
+    return () => document.removeEventListener('keydown', alPulsar);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Información de la emisora"
     >
+      {/* El velo: pulsar fuera cierra. Es un botón para que lo sea también
+          para quien no usa ratón, pero fuera del orden de tabulación: para eso
+          está la X de la ficha y la tecla Esc. */}
+      <button
+        type="button"
+        className="absolute inset-0 cursor-default bg-black/80 backdrop-blur-sm"
+        onClick={onClose}
+        aria-label="Cerrar la ficha de la emisora"
+        tabIndex={-1}
+      />
       <div
-        className="bg-zinc-900 text-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-zinc-800"
-        onClick={(event) => event.stopPropagation()}
+        className="relative bg-zinc-900 text-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-zinc-800"
       >
         <div className="p-6 border-b border-zinc-800 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">

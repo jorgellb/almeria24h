@@ -318,8 +318,13 @@ const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
         */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-9 items-stretch">
           {principal.imagen && (
+            /* La foto lleva al mismo sitio que el titular de al lado: para el
+               lector de pantalla y el tabulador basta con ése, y éste sería un
+               enlace sin nombre. */
             <a
               href={principal.href}
+              aria-hidden="true"
+              tabIndex={-1}
               className="md:col-span-5 group relative block overflow-hidden rounded-xl bg-zinc-800 aspect-4/5 md:aspect-auto md:min-h-[340px]"
             >
               <img

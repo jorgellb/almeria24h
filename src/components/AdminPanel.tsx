@@ -104,6 +104,10 @@ export const AdminPanel: React.FC = () => {
     cargarCategorias();
   }, [cargarCategorias]);
 
+  /* Estable entre pintados: los paneles la usan dentro de sus `useCallback`, y
+     una función nueva en cada pintado los haría recargar sin parar. */
+  const alCaducarLaSesion = useCallback(() => setAutenticado(false), []);
+
   const visibles = useMemo(
     () => PESTANAS.filter((p) => !p.soloAdmin || sesion?.rol === 'admin'),
     [sesion?.rol]
@@ -199,7 +203,7 @@ export const AdminPanel: React.FC = () => {
         {/* En pantalla estrecha el raíl se tumba y se recorre de lado: un menú
             vertical de once entradas se comería la primera pantalla entera. */}
         <nav
-          role="tablist"
+          aria-label="Secciones del panel"
           className="flex-1 flex flex-row gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-x-visible lg:pb-6"
         >
           {grupos.map((g) => (
@@ -212,8 +216,7 @@ export const AdminPanel: React.FC = () => {
                 return (
                   <button
                     key={p.id}
-                    role="tab"
-                    aria-selected={activa}
+                    aria-current={activa ? 'true' : undefined}
                     onClick={() => setPestana(p.id)}
                     className={`
                       relative shrink-0 inline-flex items-center gap-2.5 rounded-lg
@@ -311,7 +314,7 @@ export const AdminPanel: React.FC = () => {
         <PanelCategorias categorias={categorias} onCambio={cargarCategorias} />
       )}
       {pestana === 'publicidad' && sesion?.rol === 'admin' && (
-        <PanelPublicidad onNoAutorizado={() => setAutenticado(false)} />
+        <PanelPublicidad onNoAutorizado={alCaducarLaSesion} />
       )}
       {pestana === 'podcast' && <PanelEpisodios />}
       {pestana === 'usuarios' && sesion?.rol === 'admin' && <PanelUsuarios />}
@@ -360,6 +363,8 @@ const Login: React.FC<{ onEntrar: () => void }> = ({ onEntrar }) => {
         value={usuario}
         onChange={(e) => setUsuario(e.target.value)}
         placeholder="Usuario"
+        // La pantalla de acceso no tiene otra cosa que hacer que escribir aquí.
+        // oxlint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         autoComplete="username"
         className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2.5"

@@ -1,4 +1,5 @@
 import { medidasHueco, piezasQueSeVen } from './logica.js';
+import { useEffect, useState } from '../comun/react-de-wordpress.js';
 
 function Pieza({ pieza, tesela }) {
   // En el carrusel cada imagen guarda la forma del hueco pequeño y llena el alto de la caja.
@@ -14,7 +15,6 @@ function Pieza({ pieza, tesela }) {
 
 /** Fundido: una pieza encima de otra; cada `rotacionMs` se enciende la siguiente. */
 function Fundido({ piezas, rotacionMs }) {
-  const { useEffect, useState } = wp.element;
   const [actual, setActual] = useState(0);
   useEffect(() => {
     if (piezas.length < 2) return undefined;

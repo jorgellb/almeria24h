@@ -2,6 +2,7 @@ import { AnadirPiezas } from './AnadirPiezas.jsx';
 import { FichaPieza } from './FichaPieza.jsx';
 import { TEXTOS_FORMATO, hayCambios, moverPieza, puedeGuardar, validarPieza } from './logica.js';
 import { VistaPrevia } from './VistaPrevia.jsx';
+import { useEffect, useRef, useState } from '../comun/react-de-wordpress.js';
 
 const MAXIMO = 20;
 
@@ -37,7 +38,6 @@ function medir(piezas, medidas, setMedidas) {
  * estaba abierto, el gestor lo rechaza y aquí se ofrece recargarlo.
  */
 export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiarSucio, alGuardar, alRecargar }) {
-  const { useEffect, useRef, useState } = wp.element;
   const original = useRef(campanaInicial(hueco)).current;
   const [borrador, setBorrador] = useState(original);
   const [medidas, setMedidas] = useState(medidasIniciales ?? {});
@@ -53,7 +53,10 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
 
   useEffect(() => {
     alCambiarSucio?.(sucio);
-  }, [sucio]);
+  }, [sucio, alCambiarSucio]);
+  // `medidas` se lee sin depender de ella a propósito: con ella en la lista, cada
+  // medida que llega volvería a pedir las imágenes que aún se están midiendo.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => medir(borrador.piezas, medidas, setMedidas), [borrador.piezas]);
   useEffect(() => {
     if (previa && ventana.current && !ventana.current.open) ventana.current.showModal();

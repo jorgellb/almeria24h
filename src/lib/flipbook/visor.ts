@@ -12,6 +12,8 @@
  * ve (y libera las lejanas) y pide el PDF a trozos, sin bajarlo entero.
  */
 import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+// `?url` es de Vite: la exportación por defecto la pone el empaquetador, no el módulo.
+// oxlint-disable-next-line import/default
 import trabajador from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PageFlip } from 'page-flip/dist/js/page-flip.module.js';
 import { enlacesCompartir, paginasCercanas, ultimaPosicion } from './logica';

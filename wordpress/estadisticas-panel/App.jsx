@@ -1,5 +1,6 @@
 import { PERIODOS } from './Cabecera.jsx';
 import { Pantalla } from './Pantalla.jsx';
+import { useEffect, useState } from '../comun/react-de-wordpress.js';
 
 function diasDeLaDireccion() {
   const dias = Number(new URLSearchParams(window.location.search).get('dias'));
@@ -12,7 +13,6 @@ function diasDeLaDireccion() {
  * al recargar o compartir el enlace se vea el mismo.
  */
 export function App({ raiz }) {
-  const { useEffect, useState } = wp.element;
   const csv = { url: raiz.dataset.csvUrl, nonce: raiz.dataset.csvNonce, hoy: raiz.dataset.hoy };
   const [dias, setDias] = useState(diasDeLaDireccion);
   const [estado, setEstado] = useState('cargando');

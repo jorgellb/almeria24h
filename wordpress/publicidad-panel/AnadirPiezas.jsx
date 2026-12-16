@@ -1,4 +1,5 @@
 import { piezaNueva, subirFicheros, tipoDeMedio } from './logica.js';
+import { useState } from '../comun/react-de-wordpress.js';
 
 const esHttp = (valor) => /^https?:\/\/[^/\s]+/i.test(valor);
 
@@ -9,7 +10,6 @@ const esHttp = (valor) => /^https?:\/\/[^/\s]+/i.test(valor);
  * su motivo y no se añade. `alAnadir(piezas, medidas)`.
  */
 export function AnadirPiezas({ alAnadir, alAviso }) {
-  const { useState } = wp.element;
   const [enlace, setEnlace] = useState('');
   const [subiendo, setSubiendo] = useState('');
   const [encima, setEncima] = useState(false);

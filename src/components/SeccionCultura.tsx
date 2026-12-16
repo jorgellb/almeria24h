@@ -4,7 +4,7 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
-import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
+import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
@@ -84,12 +84,20 @@ export const SeccionCultura: React.FC<Props> = ({
     hayMas,
     cargando,
     mas,
-  } = usarTandas('cultura', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+  } = useTandas('cultura', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(
     () => [...cargadas].sort(porOrdenEditorial),
     [cargadas]
   );
+
+  /* El archivo es la lista larga: ahí va la publicidad central. Las
+     destacadas son cuatro y llevan foto grande; un banner entre ellas
+     rompería la banda de apertura. Es un enganche de React, así que va antes
+     del return de sección vacía: detrás, el número de enganches cambiaría
+     entre un pintado y otro y React se rompería. */
+  const enArchivo = Math.max(0, todas.length - 1 - DESTACADAS);
+  const posicionesCentrales = useAnunciosDeSeccion(enArchivo);
 
   if (todas.length === 0) {
     return (
@@ -102,11 +110,6 @@ export const SeccionCultura: React.FC<Props> = ({
   const [abre, ...resto] = todas;
   const destacadas = resto.slice(0, DESTACADAS);
   const archivo = resto.slice(DESTACADAS);
-
-  /* El archivo es la lista larga: ahí va la publicidad central. Las
-     destacadas son cuatro y llevan foto grande; un banner entre ellas
-     rompería la banda de apertura. */
-  const posicionesCentrales = useAnunciosDeSeccion(archivo.length);
 
   return (
     <div className="text-zinc-900 dark:text-zinc-100">

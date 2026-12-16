@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Landmark } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
-import { MostrarMas, usarReveladas, POR_TANDA } from './MostrarMas';
+import { MostrarMas, useReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
@@ -78,7 +78,10 @@ export const SeccionMancomunidad: React.FC<Props> = ({
     [piezas]
   );
 
-  const de = (p: ArticuloEnPortada) => municipios[p.slug] ?? [];
+  const de = useCallback(
+    (p: ArticuloEnPortada) => municipios[p.slug] ?? [],
+    [municipios]
+  );
 
   /* El índice se calcula sobre TODAS: si saliera de lo filtrado, al elegir un
      pueblo se quedaría con ése solo y no habría manera de volver. */
@@ -91,11 +94,11 @@ export const SeccionMancomunidad: React.FC<Props> = ({
       }
     }
     return [...cuenta.entries()].sort((a, b) => b[1].n - a[1].n || a[1].nombre.localeCompare(b[1].nombre));
-  }, [todas, municipios]);
+  }, [todas, de]);
 
   const visibles = useMemo(
     () => (pueblo ? todas.filter((p) => de(p).some((m) => m.slug === pueblo)) : todas),
-    [todas, pueblo, municipios]
+    [todas, pueblo, de]
   );
 
   /*
@@ -109,7 +112,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
     Por eso recibe `visibles.slice(1)` en vez de `resto`, que se calcula más
     abajo: es la misma lista, la de después de la pieza que abre.
   */
-  const { visibles: aLaVista, restantes, mas, reiniciar } = usarReveladas(
+  const { visibles: aLaVista, restantes, mas, reiniciar } = useReveladas(
     visibles.slice(1),
     POR_TANDA
   );

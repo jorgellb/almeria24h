@@ -4,7 +4,7 @@ import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
-import { MostrarMas, usarTandas, POR_TANDA } from './MostrarMas';
+import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
 
 /**
@@ -82,7 +82,7 @@ export const SeccionSucesos: React.FC<Props> = ({
     hayMas,
     cargando,
     mas,
-  } = usarTandas('sucesos', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+  } = useTandas('sucesos', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(
     () => [...cargadas].sort(porOrdenEditorial),
