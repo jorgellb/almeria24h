@@ -15,6 +15,7 @@ import { BloqueVideos } from './BloqueVideos';
 import type { Video } from '../lib/video/youtube';
 import { estiloValido } from '../lib/portadaEstilos';
 import { TresTarjetas } from './TresTarjetas';
+import { EscaparateComercialVera } from './EscaparateComercialVera';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
 import {
@@ -479,6 +480,13 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         Sólo en la portada. En una sección filtrada sería ruido.
       */}
       {isFrontPage && <TresTarjetas />}
+
+      {/*
+        Comercial Vera, debajo de la fila de tres: el mismo sitio que tenía en
+        la portada de la web original. Es publicidad hecha a medida, no un
+        hueco del panel; por eso va aquí y no entre los anuncios.
+      */}
+      {isFrontPage && <EscaparateComercialVera />}
 
       {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
       {isFrontPage ? (

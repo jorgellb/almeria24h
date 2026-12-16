@@ -816,3 +816,85 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-\[buscando_1\.1s_ease-in-out_infinite\] { animation: none; width: 100%; opacity: 0.5; }
 }
+
+/*
+  El escaparate de Comercial Vera en la portada (EscaparateComercialVera.tsx).
+
+  La pared es de azulejo blanco con su junta, porque el anunciante vende
+  cerámica y baño: el bloque se reconoce como suyo antes de leer una palabra.
+  La junta es tenue a propósito; es textura, no una cuadrícula que compita con
+  el texto. En el modo oscuro la pared pasa a pizarra y el logotipo sigue en su
+  azulejo blanco.
+
+  El zócalo de los cincuenta años se coloca pieza a pieza, como se alicata una
+  pared, cuando el lector llega a él. Sin movimiento, se ve entero y quieto.
+*/
+.escaparate-cv {
+  --cv-pared: #eeeef0;
+  --cv-junta: #e2e2e6;
+  --cv-junta-fuerte: #c9c7cc;
+  --cv-pizarra: #2f2e39;
+  --cv-tinta: #2f2e39;
+  --cv-tenue: #625d59;
+  color: var(--cv-tinta);
+  background-color: var(--cv-pared);
+  background-image:
+    linear-gradient(var(--cv-junta) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cv-junta) 1px, transparent 1px);
+  background-size: 56px 56px;
+  background-position: -1px -1px;
+}
+
+.dark .escaparate-cv {
+  --cv-pared: #1b1b21;
+  --cv-junta: #24242c;
+  --cv-junta-fuerte: #4a4852;
+  --cv-tinta: #ecebe9;
+  --cv-tenue: #a7a19c;
+}
+
+/* La pantalla, colgada en la pared. */
+.escaparate-cv .cv-pantalla {
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.6), 0 28px 50px -28px rgb(20 18 28 / 0.65);
+}
+
+/* El logotipo, en un azulejo blanco con su brillo de esmalte. */
+.escaparate-cv .cv-azulejo {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 10px 22px -14px rgb(0 0 0 / 0.45);
+}
+
+/* Lo que se ve entre pieza y pieza del zócalo es su junta. */
+.escaparate-cv .cv-zocalo {
+  background-color: var(--cv-junta-fuerte);
+}
+
+.escaparate-cv .cv-pieza {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.12);
+}
+
+/* El año cincuenta, esmaltado en azul cobalto: el del azulejo andaluz. */
+.escaparate-cv .cv-esmaltada {
+  background: linear-gradient(135deg, #7b9cf0 0%, #2f5bc9 45%, #1c3f98 100%);
+}
+
+.escaparate-cv [data-tira="pendiente"] .cv-pieza {
+  opacity: 0;
+}
+
+.escaparate-cv [data-tira="colocando"] .cv-pieza {
+  animation: colocar-azulejo 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 26ms);
+}
+
+@keyframes colocar-azulejo {
+  0%   { opacity: 0; transform: translateY(-10px) scale(1.35) rotate(-8deg); }
+  55%  { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escaparate-cv [data-tira] .cv-pieza { animation: none; opacity: 1; }
+}

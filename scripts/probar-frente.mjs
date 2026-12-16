@@ -67,6 +67,17 @@ test('la portada sale, sin indexar y con el menú', async () => {
   assert.match(r.cuerpo, /\/seccion\/noticias/);
 });
 
+test('la portada lleva el escaparate de Comercial Vera con sus dos imágenes (16-dic)', async () => {
+  const { cuerpo } = await pedir(FRENTE + '/');
+  assert.match(cuerpo, /aria-label="Publicidad: Comercial Vera"/);
+  for (const ruta of ['/img/comercial-vera/documental.jpg', '/img/comercial-vera/logo-50-aniversario.jpg']) {
+    assert.ok(cuerpo.includes(`src="${ruta}"`), ruta);
+    const r = await pedir(FRENTE + ruta, {}, { soloCabeceras: true });
+    assert.equal(r.status, 200, ruta);
+    assert.match(r.headers['content-type'], /^image\/jpeg/, ruta);
+  }
+});
+
 test('la última noticia del gestor se abre en el frente', async () => {
   const [ultima] = await json(CMS + '/wp-json/wp/v2/posts?per_page=1&_fields=slug,title');
   const r = await pedir(`${FRENTE}/${ultima.slug}/`);
