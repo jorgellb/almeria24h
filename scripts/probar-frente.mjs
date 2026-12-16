@@ -22,8 +22,8 @@ const CMS = (process.env.CMS ?? 'https://cms.actualidadalmanzora.es').replace(/\
 const IP = process.env.CMS_IP;
 const SSH = process.env.CMS_SSH;
 
-/** Una petición sin seguir redirecciones. */
-function pedir(url, cabeceras = {}) {
+/** Una petición sin seguir redirecciones. Con `soloCabeceras` no se baja el cuerpo. */
+function pedir(url, cabeceras = {}, { soloCabeceras = false } = {}) {
   const destino = new URL(url);
   const forzar = IP && destino.hostname === new URL(CMS).hostname;
   return new Promise((resolver, rechazar) => {
@@ -32,6 +32,10 @@ function pedir(url, cabeceras = {}) {
       timeout: 30_000,
       lookup: forzar ? (_h, o, listo) => (o?.all ? listo(null, [{ address: IP, family: 4 }]) : listo(null, IP, 4)) : undefined,
     }, (respuesta) => {
+      if (soloCabeceras) {
+        respuesta.destroy();
+        return resolver({ status: respuesta.statusCode, headers: respuesta.headers, cuerpo: '' });
+      }
       let cuerpo = '';
       respuesta.setEncoding('utf8');
       respuesta.on('data', (trozo) => { cuerpo += trozo; });
@@ -224,5 +228,15 @@ test('el libro de la feria de Cuevas se monta con su PDF a trozos', async () => 
   assert.match(String(trozo.headers['content-range']), /^bytes 0-1023\/\d{6,}$/);
   assert.equal(trozo.headers['content-type'], 'application/pdf');
   assert.ok(trozo.cuerpo.startsWith('%PDF-'), 'no es un PDF');
+  // Como lo pide un navegador: sin comprimir por el camino, o el visor no puede pedir trozos y se lo baja entero.
+  const comoNavegador = { 'accept-encoding': 'gzip, deflate, br, zstd' };
+  const entero = await pedir(`${FRENTE}/pdf/2026/11/fiestascuevas2026.pdf`, comoNavegador, { soloCabeceras: true });
+  const trozoNavegador = await pedir(`${FRENTE}/pdf/2026/11/fiestascuevas2026.pdf`, { ...comoNavegador, range: 'bytes=0-1023' });
+  for (const r of [entero, trozoNavegador]) {
+    assert.equal(r.headers['content-encoding'], 'identity');
+    assert.equal(r.headers['accept-ranges'], 'bytes');
+  }
+  assert.ok(Number(entero.headers['content-length']) > 1_000_000, 'el PDF entero no dice su tamaño');
+  assert.equal(trozoNavegador.headers['content-length'], '1024');
   assert.equal((await pedir(`${FRENTE}/pdf/2026/11/no-es.php`)).status, 404);
 });

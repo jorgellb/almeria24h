@@ -97,6 +97,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     if (pathname === '/wp-json/wp/v2/pages') return json(q.get('slug') === feria.slug ? [feria] : []);
     if (pathname.startsWith('/wp-content/')) {
       pedidosPdf.push([pathname, req.headers.range ?? null]);
+      if (req.headers['accept-encoding'] !== 'identity') return res.writeHead(500).end('el PDF se pide sin comprimir');
       const pdf = pdfs.get(pathname);
       if (!pdf) return res.writeHead(404).end();
       const rango = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
@@ -206,8 +207,11 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal(trozo.headers.get('content-range'), `bytes 0-7/${LIBRO.length}`);
   assert.equal(await trozo.text(), '%PDF-1.4');
   // Solo el PDF entero va a las cachés compartidas: un trozo guardado ahí podría servirse como si fuera el fichero.
-  assert.match(entero.headers.get('cache-control') ?? '', /^public, /);
-  assert.equal(trozo.headers.get('cache-control'), 'private, max-age=3600');
+  assert.equal(entero.headers.get('cache-control'), 'public, max-age=3600, s-maxage=86400, no-transform');
+  assert.equal(trozo.headers.get('cache-control'), 'private, max-age=3600, no-transform');
+  // Sin comprimir por el camino: el Traefik de Coolify lo comprimía, perdía Accept-Ranges y el visor
+  // se bajaba el PDF entero (visto en almerianoticias24h.es el 16-dic). Con Content-Encoding no lo toca.
+  for (const r of [entero, trozo]) assert.equal(r.headers.get('content-encoding'), 'identity');
   assert.equal((await pedir('/pdf/2026/09/Hu%C3%A9rcal.pdf')).status, 200, 'un nombre con tilde');
   // Solo PDF de la biblioteca de cms: ni otros ficheros ni carpetas de más.
   pedidosPdf.length = 0;

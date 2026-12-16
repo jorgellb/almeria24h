@@ -36,6 +36,9 @@ export const GET: APIRoute = async ({ params, request }) => {
   // Solo un rango y bien escrito, que es lo que pide el visor.
   const rango = request.headers.get('range')?.trim();
   if (rango && /^bytes=\d*-\d*$/.test(rango) && rango !== 'bytes=-') pedido.Range = rango;
+  // Sin comprimir: Node descomprime solo y el tamaño y el rango de cms dejarían de
+  // cuadrar. Con un rango, fetch ya lo pide así por su cuenta.
+  else pedido['Accept-Encoding'] = 'identity';
   const siRango = request.headers.get('if-range');
   if (pedido.Range && siRango) pedido['If-Range'] = siRango;
 
@@ -71,13 +74,22 @@ export const GET: APIRoute = async ({ params, request }) => {
   const cabeceras = new Headers({
     'Content-Type': 'application/pdf',
     'Accept-Ranges': 'bytes',
+    /*
+      Que nadie lo comprima por el camino. El Traefik de Coolify comprime todo lo
+      que pasa (lo pone la propia Coolify); un PDF comprimido pierde el tamaño y
+      `Accept-Ranges`, y el visor se lo baja entero (visto en la web de prueba el
+      16-dic). Traefik no toca una respuesta que ya diga su `Content-Encoding`,
+      y `identity` es «sin compresión»: el navegador lo entrega tal cual y PDF.js
+      lo da por bueno para pedir trozos. `no-transform` pide lo mismo a una CDN.
+    */
+    'Content-Encoding': 'identity',
     'X-Content-Type-Options': 'nosniff',
     /*
       Un cuadernillo publicado casi no cambia; si se sustituye, en un día está al
       día. Pero solo el PDF ENTERO va a las cachés compartidas: un trozo (206)
       guardado en una que no distinga rangos se serviría como si fuera el fichero.
     */
-    'Cache-Control': respuesta.status === 206 ? 'private, max-age=3600' : 'public, max-age=3600, s-maxage=86400',
+    'Cache-Control': respuesta.status === 206 ? 'private, max-age=3600, no-transform' : 'public, max-age=3600, s-maxage=86400, no-transform',
   });
   for (const nombre of PASAN) {
     const valor = respuesta.headers.get(nombre);
