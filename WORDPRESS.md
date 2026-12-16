@@ -17,6 +17,8 @@ El equipo publica en el WordPress habitual. El lector recibe las plantillas de A
 | Subir fotos del móvil | Se suben tal cual. Al subirlas, el gestor las pone derechas y les quita la ubicación GPS y los datos de la cámara. Si una foto lleva GPS y no se puede limpiar (por ejemplo, porque está dañada), no se sube y el gestor lo dice. |
 | Corregir o programar | Actualiza o programa la entrada en WordPress. Astro utiliza la fecha de publicación y excluye entradas privadas, protegidas, futuras y en borrador. |
 
+El espacio de Comercial Vera de la portada (debajo de trenes, informativos y radio) no se cambia desde el gestor: es una pieza hecha a medida en `src/components/EscaparateComercialVera.tsx`, con el vídeo, el enlace y los textos en constantes al principio del fichero y las dos imágenes en `public/img/comercial-vera/`. Cambiarlo es cambiar ese fichero y redesplegar la web.
+
 Cada noticia lleva arriba el podcast de su mismo día en Madrid: el Informativo si lo hay y, si no, otro episodio de ese día.
 
 Las listas de noticias se guardan en memoria durante 30 segundos, las categorías durante un minuto, los podcasts durante cinco minutos y el índice de entradas durante diez. El primer lector tras el vencimiento puede ver la versión anterior mientras se renueva un listado. Las fichas de noticias consultan de nuevo el gestor al vencer su caché. Los cambios se ven al volver a cargar la página. No hace falta recompilar. El proxy y los plugins de caché del alojamiento pueden añadir demora.
