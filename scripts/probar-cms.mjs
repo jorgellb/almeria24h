@@ -88,7 +88,7 @@ test('el editor deja poner imagen destacada en noticias, páginas, episodios y e
 test('cada noticia lleva el campo almanzora', async () => {
   const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=100&_fields=id,almanzora')).cuerpo);
   for (const { almanzora: a } of filas) {
-    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'firma', 'fotoCredito', 'orden', 'relacionadas', 'seo']);
+    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'entrevistadoCargo', 'firma', 'fotoCredito', 'orden', 'relacionadas', 'seo']);
     assert.ok(a.fotoCredito === null || typeof a.fotoCredito === 'string');
     assert.ok(Number.isInteger(a.orden));
     assert.ok(a.relacionadas.every(Number.isInteger) && a.relacionadas.length <= 12);
@@ -97,6 +97,37 @@ test('cada noticia lleva el campo almanzora', async () => {
   assert.ok(filas.some(f => f.almanzora.relacionadas.length > 0));
   // La API ya las da en el orden de «Entradas → Ordenar» (Post Types Order) y la web se fía de ese número (16-dic).
   assert.ok(filas.every((f, i) => i === 0 || filas[i - 1].almanzora.orden <= f.almanzora.orden), 'en el orden de la redacción');
+});
+
+test('quién habla en una entrevista: el campo de cms manda y el de la web de siempre queda de respaldo', { skip: !SSH }, () => {
+  // Los valores se ponen solo en memoria (filtro de lectura): la base no se toca.
+  const salida = wpcli('eval', `global $wpdb;
+    $id = (int) $wpdb->get_var("select object_id from {$wpdb->term_relationships} r join {$wpdb->term_taxonomy} t using (term_taxonomy_id) join {$wpdb->terms} using (term_id) where t.taxonomy = 'category' and slug = 'entrevista-cat' limit 1");
+    $falsos = [];
+    add_filter('get_post_metadata', function ($valor, $objeto, $clave) use (&$falsos, $id) {
+      return $objeto === $id && array_key_exists($clave, $falsos) ? [$falsos[$clave]] : $valor;
+    }, 10, 3);
+    $falsos = ['entrevistado' => 'NOMBRE VIEJO', 'almanzora_entrevistado' => '', 'almanzora_entrevistado_cargo' => ''];
+    $viejo = Almanzora\\Astro\\datos_noticia($id);
+    $falsos = ['entrevistado' => 'NOMBRE VIEJO', 'almanzora_entrevistado' => 'Ana Pérez', 'almanzora_entrevistado_cargo' => 'Alcaldesa de Turre'];
+    $nuevo = Almanzora\\Astro\\datos_noticia($id);
+    echo wp_json_encode([$viejo['entrevistado'], $viejo['entrevistadoCargo'], $nuevo['entrevistado'], $nuevo['entrevistadoCargo']]);`);
+  assert.deepEqual(JSON.parse(salida), ['NOMBRE VIEJO', null, 'Ana Pérez', 'Alcaldesa de Turre']);
+});
+
+test('el editor pide «Entrevistado» y «Cargo» solo en las entrevistas, y sin el recuadro viejo', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb;
+    $categoria = fn ($slug) => (int) $wpdb->get_var($wpdb->prepare("select object_id from {$wpdb->term_relationships} r join {$wpdb->term_taxonomy} t using (term_taxonomy_id) join {$wpdb->terms} using (term_id) where t.taxonomy = 'category' and slug = %s limit 1", $slug));
+    $grupos = fn ($id) => array_column(acf_get_field_groups(['post_id' => $id, 'post_type' => 'post']), 'key');
+    $campos = array_column(acf_get_fields('group_almanzora_entrevista') ?: [], 'name');
+    echo wp_json_encode([$grupos($categoria('entrevista-cat')), $grupos($categoria('opinion-cat')), $campos]);`);
+  const [entrevista, opinion, campos] = JSON.parse(salida);
+  assert.ok(entrevista.includes('group_almanzora_entrevista'), entrevista.join());
+  assert.ok(!opinion.includes('group_almanzora_entrevista'), opinion.join());
+  // El de la web de siempre («entrevistado portada», «entrevistado texto») confundiría: no se ve en ninguna.
+  assert.ok(!entrevista.includes('group_67d1c75971d61') && !opinion.includes('group_67d1c75971d61'));
+  // Empiezan por «almanzora_»: traer-del-original no los borra al poner al día una pieza.
+  assert.deepEqual(campos, ['almanzora_entrevistado', 'almanzora_entrevistado_cargo']);
 });
 
 test('el SEO de Rank Math llega resuelto', { skip: !SSH }, async () => {
@@ -151,6 +182,7 @@ test('una noticia con contraseña no enseña su entradilla', { skip: !SSH }, () 
   assert.ok(abierta.entradilla);
   assert.equal(cerrada.entradilla, null);
   assert.equal(cerrada.entrevistado, null);
+  assert.equal(cerrada.entrevistadoCargo, null);
   assert.equal(cerrada.seo.descripcion, null);
 });
 

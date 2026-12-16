@@ -34,6 +34,7 @@ const SLUG_ENTREVISTAS = 'entrevistas';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { armarPiezas, POR_TANDA } from '../../lib/cms/piezasDeSeccion';
 import { datosDeColumnas } from '../../lib/cms/columnasDeOpinion';
+import { vozDe } from '../../lib/entrevistas';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -105,8 +106,11 @@ const FILTRA_EN_EL_NAVEGADOR =
 
 const ARCHIVO_COMPLETO = 400;
 
+/* Entrevistas también va entera, aunque no filtre: su índice de entrevistados tiene que estar completo. */
+const ARCHIVO_ENTERO = FILTRA_EN_EL_NAVEGADOR || slug === SLUG_ENTREVISTAS;
+
 /* Se pide una de más: si viene, es que hay siguiente tanda. */
-const pedidas = FILTRA_EN_EL_NAVEGADOR ? ARCHIVO_COMPLETO : POR_TANDA + 1;
+const pedidas = ARCHIVO_ENTERO ? ARCHIVO_COMPLETO : POR_TANDA + 1;
 
 /* Opinión: quién firma cada columna, leído de su texto (lib/cms/columnasDeOpinion.ts). */
 const columnasPedidas = String(slug) === 'opinion' && categoria ? datosDeColumnas(categoria.id) : null;
@@ -114,11 +118,22 @@ const columnasPedidas = String(slug) === 'opinion' && categoria ? datosDeColumna
 const { piezas: todasLasPiezas, entradas } = await armarPiezas(slug!, pedidas, categoria);
 const columnas = columnasPedidas ? await columnasPedidas : {};
 
-const hayMasTandas = !FILTRA_EN_EL_NAVEGADOR && todasLasPiezas.length > POR_TANDA;
+const hayMasTandas = !ARCHIVO_ENTERO && todasLasPiezas.length > POR_TANDA;
 const piezas: Article[] = hayMasTandas ? todasLasPiezas.slice(0, POR_TANDA) : todasLasPiezas;
 
 const nombreSeccion = categoria?.nombre ?? nombreDeRespaldo;
 const slugSeccion = categoria?.slug ?? String(slug);
+
+/* Entrevistas: quién habla en cada una, del recuadro «Entrevista» del gestor (lib/entrevistas.ts). */
+const vocesDeEntrevistas =
+  slugSeccion === SLUG_ENTREVISTAS
+    ? Object.fromEntries(
+        entradas.flatMap((e) => {
+          const voz = vozDe(e.entrevistado, e.entrevistadoCargo);
+          return voz ? [[e.slug, voz] as const] : [];
+        })
+      )
+    : {};
 
 /*
   La Mancomunidad y Agricultura ordenan su archivo por municipio, así que las
@@ -363,15 +378,14 @@ Astro.response.headers.set(
         />
       ) : slugSeccion === SLUG_ENTREVISTAS ? (
         /*
-          Entrevistas tiene maqueta propia: la cita manda.
-
-          Los veintiocho titulares de la sección son una cita entrecomillada,
-          sin una sola excepción, así que el titular va tratado como lo que es
-          —una frase dicha por alguien— con la comilla de apertura de fondo y
-          el retrato en vertical. No lleva el nombre del entrevistado porque
-          sólo cinco titulares lo traen y las entradillas no lo dan fiable.
+          Entrevistas tiene maqueta propia: la cita manda, y se sabe quién la
+          dice. Cada titular es una cita entrecomillada y va tratado como tal,
+          con el nombre y el cargo de quien habla debajo —del recuadro
+          «Entrevista» del gestor, nunca adivinados del texto—, la apertura con
+          su primera pregunta y el índice de entrevistados al final.
         */
         <SeccionEntrevistas
+          voces={vocesDeEntrevistas}
           piezas={piezas.map(paraLaPortada)}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}

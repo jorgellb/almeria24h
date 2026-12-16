@@ -10,6 +10,7 @@ namespace Almanzora\Astro;
 defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/inc/noticia.php';
+require_once __DIR__ . '/inc/entrevista.php';
 require_once __DIR__ . '/inc/seguridad.php';
 require_once __DIR__ . '/inc/menu.php';
 require_once __DIR__ . '/inc/ediciones.php';

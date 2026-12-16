@@ -50,7 +50,9 @@ function datos_noticia(int $id): array
     return [
         'entradilla' => $meta('entradilla_noticia') ?? $meta('entradilla_portada'),
         'firma' => $meta('autor_de_la_noticia') ?? $meta('autor'),
-        'entrevistado' => $meta('entrevistado'),
+        // El recuadro «Entrevista» de cms manda; el campo de la web de siempre queda de respaldo (inc/entrevista.php).
+        'entrevistado' => $meta('almanzora_entrevistado') ?? $meta('entrevistado'),
+        'entrevistadoCargo' => $meta('almanzora_entrevistado_cargo'),
         'relacionadas' => array_slice($relacionadas, 0, 12),
         // El crédito de la foto principal (Medios → Crédito), para el «Foto: …» de la noticia.
         'fotoCredito' => credito_de((int) get_post_thumbnail_id($id)),
@@ -75,6 +77,7 @@ function datos_publicos(\WP_Post $post): array
     if (post_password_required($post)) {
         $datos['entradilla'] = null;
         $datos['entrevistado'] = null;
+        $datos['entrevistadoCargo'] = null;
         $datos['seo']['descripcion'] = null;
     }
     return $datos;
@@ -96,6 +99,7 @@ add_action('rest_api_init', function () {
                 'entradilla' => $texto,
                 'firma' => $texto,
                 'entrevistado' => $texto,
+                'entrevistadoCargo' => $texto,
                 'relacionadas' => ['type' => 'array', 'items' => ['type' => 'integer']],
                 'fotoCredito' => $texto,
                 'orden' => ['type' => 'integer', 'description' => 'Posición en «Entradas → Ordenar»: menor, antes.'],

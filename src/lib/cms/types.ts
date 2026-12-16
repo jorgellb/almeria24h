@@ -90,6 +90,9 @@ export interface Entrada extends SeoMeta {
   /** Cuándo se apartó a la papelera. `null` si está en uso. */
   borradaEn?: string | null;
   autor?: string | null;
+  /** Solo WordPress, en Entrevistas: quién habla y qué es (recuadro «Entrevista» del gestor). */
+  entrevistado?: string | null;
+  entrevistadoCargo?: string | null;
   estado: EstadoEntrada;
   publicadaEn?: string | null;
   canonical?: string | null;

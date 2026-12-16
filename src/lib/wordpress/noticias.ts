@@ -25,6 +25,8 @@ interface DatosAlmanzora {
   entradilla: string | null;
   firma: string | null;
   entrevistado: string | null;
+  /** El cargo del recuadro «Entrevista». Falta en un plugin anterior al 17-dic. */
+  entrevistadoCargo?: string | null;
   relacionadas: number[];
   seo: { titulo: string | null; descripcion: string | null; noindex: boolean };
   /** El crédito de la foto principal. Falta en un plugin anterior a la fase 3. */
@@ -117,6 +119,8 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     imagenCredito: textoWP(datos?.fotoCredito ?? '') || null,
     // La firma escrita en la noticia manda sobre el autor de PublishPress.
     autor: datos?.firma || autores || null,
+    entrevistado: datos?.entrevistado || null,
+    entrevistadoCargo: datos?.entrevistadoCargo || null,
     metaTitulo: datos?.seo.titulo || null,
     metaDescripcion: datos?.seo.descripcion || null,
     noindex: datos?.seo.noindex ?? false,
