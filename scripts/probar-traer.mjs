@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { carpetasDelLote, encadenar, guionDeEscritura, separarFicheros } from '../wordpress/cms/traer-del-original.mjs';
+import { carpetasDelLote, encadenar, guionDeEscritura, queFalta, separarFicheros } from '../wordpress/cms/traer-del-original.mjs';
 
 const foto = (ID, fichero) => ({ ID, fila: { post_type: 'attachment' }, meta: [['_wp_attached_file', fichero]] });
 
@@ -64,4 +64,16 @@ test('encadenar pasa el tar de un proceso al otro y avisa cuando los dos acaban'
   await encadenar(['tar', ['cf', '-', '-C', origen, '--null', '-T', '-']], ['sh', ['-c', guionDeEscritura(destino)]], '2026/12/informativo.mp3\0');
   assert.deepEqual(readdirSync(join(destino, '2026/12')), ['informativo.mp3']);
   await assert.rejects(encadenar(['false', []], ['cat', []], ''), /acabó con 1/);
+});
+
+test('copia lo que falta en cms o ha cambiado de tamaño, aunque sea de antes de la última vez', () => {
+  // Pasó el 16-dic: una foto del 15-dic entró en cms en la segunda pasada, y como
+  // solo se copiaba «lo modificado desde la última vez», se quedó sin sus .jpg.
+  const original = ['81640 2026/12/IMG-WA0002-e1797339390250.jpg', '59088 2026/12/IMG-WA0002.jpg.webp',
+    '120 2026/12/con espacio (1).jpg', '10 backup/2026/12/IMG-WA0002.jpg', 'sin-tamaño.jpg', 'x 2026/12/raro.jpg'];
+  const cms = ['59088 2026/12/IMG-WA0002.jpg.webp', '100 2026/12/con espacio (1).jpg', '5 2026/12/solo-en-cms.jpg'];
+  assert.deepEqual(queFalta(original, cms),
+    ['2026/12/IMG-WA0002-e1797339390250.jpg', '2026/12/con espacio (1).jpg', 'backup/2026/12/IMG-WA0002.jpg']);
+  assert.deepEqual(queFalta(original.slice(1, 2), cms), []);
+  assert.deepEqual(queFalta([], cms), []);
 });

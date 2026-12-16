@@ -527,6 +527,25 @@ test('portada: la apertura se elige en Almanzora → Portada y, si no, manda «E
   assert.deepEqual(JSON.parse(salida), [true, false, true, true, true, true, true, true, true, false, true, true, true, false, true]);
 });
 
+test('original: lo editado en cms se respeta también en las pasadas siguientes (16-dic)', { skip: !SSH }, () => {
+  // Pasó el 16-dic: Jorge cambió en cms la foto de la noticia del alcalde de Garrucha; la primera
+  // pasada la saltó, pero la segunda —ya con la edición antes de «la última vez»— le devolvió la del original.
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\aplicar_original; use const Almanzora\\Astro\\LIMITE_COPIA; global $wpdb;
+    $wpdb->query('START TRANSACTION');
+    [$a, $b] = array_map('intval', $wpdb->get_col($wpdb->prepare("select ID from {$wpdb->posts} where post_type = 'post' and post_status = 'publish' and ID <= %d order by ID desc limit 2", LIMITE_COPIA)));
+    foreach ([$a, $b] as $id) { $wpdb->update($wpdb->posts, ['post_modified' => '2026-12-16 12:42:34', 'post_modified_gmt' => '2026-12-16 11:42:34', 'post_title' => 'Editada en cms'], ['ID' => $id]); clean_post_cache($id); }
+    update_option('almanzora_original_hasta', '2026-12-16 12:50:38');
+    $fila = fn ($id, $titulo, $cuando) => array_merge((array) $wpdb->get_row($wpdb->prepare("select * from {$wpdb->posts} where ID = %d", $id), ARRAY_A),
+      ['post_title' => $titulo, 'post_modified_gmt' => $cuando, 'post_modified' => $cuando]);
+    $r = aplicar_original(['version' => 1, 'hasta' => '2026-12-16 12:55:06', 'piezas' => [
+      ['ID' => $a, 'fila' => $fila($a, 'Del original, más viejo', '2026-12-15 13:44:41'), 'meta' => [], 'terminos' => []],
+      ['ID' => $b, 'fila' => $fila($b, 'Del original, más nuevo', '2026-12-16 12:00:00'), 'meta' => [], 'terminos' => []]]]);
+    clean_post_cache($a); clean_post_cache($b);
+    $res = [in_array(['id' => $a, 'motivo' => 'editada en cms después que en el original'], $r['saltadas'], true), get_post($a)->post_title, get_post($b)->post_title];
+    $wpdb->query('ROLLBACK'); echo wp_json_encode($res, JSON_UNESCAPED_UNICODE);`);
+  assert.deepEqual(JSON.parse(salida), [true, 'Editada en cms', 'Del original, más nuevo']);
+});
+
 test('original: trae lo nuevo de la web de siempre con números nuevos y sin duplicar al repetir (16-dic)', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\aplicar_original; use const Almanzora\\Astro\\LIMITE_COPIA;
     global $wpdb; $wpdb->query('START TRANSACTION'); $hoy = gmdate('Y-m-d H:i:s');

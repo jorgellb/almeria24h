@@ -316,7 +316,10 @@ function aplicar_original(array $lote): array
                 $resumen['saltadas'][] = ['id' => $destino, 'motivo' => 'página convertida a bloques en cms: revisar a mano'];
                 continue;
             }
-            if ($actual->post_modified_gmt > ($fila['post_modified_gmt'] ?? '') && $actual->post_modified_gmt > original_desde()) {
+            // Las pasadas copian la fecha de modificación del original, así que una fecha posterior en cms
+            // es una edición hecha en cms. Antes se exigía además que fuera posterior a la última pasada, y la
+            // segunda pasada del 16-dic deshizo así la foto que Jorge había cambiado en una noticia.
+            if ($actual->post_modified_gmt > ($fila['post_modified_gmt'] ?? '')) {
                 $resumen['saltadas'][] = ['id' => $destino, 'motivo' => 'editada en cms después que en el original'];
                 continue;
             }

@@ -42,6 +42,24 @@ export function carpetasDelLote(lote) {
   return [...carpetas].sort();
 }
 
+/**
+ * Lo que hay que copiar a cms: lo que tiene la original y cms no, o tiene con
+ * otro tamaño. Cada lista son líneas «tamaño ruta» (`find -printf '%s %p'`).
+ *
+ * Antes se copiaba «lo modificado desde la última vez», y una foto antigua que
+ * entraba tarde en cms (16-dic, la del alcalde de Garrucha) se quedaba sin sus
+ * ficheros. Comparando las dos carpetas se rellena cualquier hueco.
+ */
+export function queFalta(original, cms) {
+  const leer = (linea) => {
+    const corte = linea.indexOf(' ');
+    const tamano = linea.slice(0, corte);
+    return corte > 0 && /^\d+$/.test(tamano) ? [linea.slice(corte + 1), tamano] : null;
+  };
+  const enCms = new Map(cms.map(leer).filter(Boolean));
+  return original.map(leer).filter(Boolean).filter(([ruta, tamano]) => enCms.get(ruta) !== tamano).map(([ruta]) => ruta);
+}
+
 /** Separa los ficheros que se copian de los que no son contenido. */
 export function separarFicheros(nombres) {
   return {
@@ -208,8 +226,14 @@ async function principal() {
   if (op.ficheros) {
     // Solo las carpetas de mes de las fotos y audios del lote, y sus copias de Imagify (backup/).
     const carpetas = carpetasDelLote(lote).flatMap((c) => [c, `backup/${c}`]);
-    const buscar = carpetas.map((c) => `if [ -d ${c} ]; then find ${c} -maxdepth 1 -newermt '${lote.desde} UTC' -type f -print0; fi`);
-    const nombres = carpetas.length ? ssh('almanzora', `cd ${UPLOADS_ORIGINAL} && ${buscar.join('; ')}`).split('\0').filter(Boolean) : [];
+    // Se listan las dos (tamaño y ruta) y se copia lo que falta o ha cambiado en cms.
+    const listar = carpetas.map((c) => `if [ -d ${c} ]; then find ${c} -maxdepth 1 -type f -printf '%s %p\\0'; fi`).join('; ');
+    const lineas = (salida) => salida.split('\0').filter(Boolean);
+    const nombres = carpetas.length ? queFalta(
+      lineas(ssh('almanzora', `cd ${UPLOADS_ORIGINAL} && ${listar}`)),
+      // En cms la orden va por la entrada: así no pasa por tres niveles de comillas (ssh, sudo y el contenedor).
+      lineas(ssh('galeon', `sudo -n docker exec -i ${WP_CMS} sh -s`, `cd /var/www/html/wp-content/uploads && ${listar}\n`)),
+    ) : [];
     const { copiar, fuera } = separarFicheros(nombres);
     if (fuera.length) console.log('No se copian (no son fotos, audios, vídeos ni PDF):', fuera);
     if (copiar.length) {
