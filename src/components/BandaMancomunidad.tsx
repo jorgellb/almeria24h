@@ -111,7 +111,7 @@ export const BandaMancomunidad: React.FC<Props> = ({ bloque, piezas }) => {
   const puebloLead = nombreDe(principal.pueblo);
 
   return (
-    <section className="banda-manco -mx-4 sm:mx-0 sm:rounded-2xl overflow-hidden text-white">
+    <section className="banda-manco @container -mx-4 sm:mx-0 sm:rounded-2xl overflow-hidden text-white">
       <div className="px-4 sm:px-7 lg:px-9 py-7 sm:py-9 lg:py-10 grid grid-cols-1 lg:grid-cols-[7fr_5fr] gap-x-9 gap-y-7">
         <header className="lg:col-start-1">
           <p className="flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.32em] text-[#e8a33d]">
@@ -211,8 +211,14 @@ export const BandaMancomunidad: React.FC<Props> = ({ bloque, piezas }) => {
           </div>
         </div>
 
+        {/*
+          Junto al mapa, la lista va a dos columnas solo si la banda es ancha:
+          entre 1400 y 1800 píxeles de pantalla la portada lleva a la derecha
+          la columna de publicidad, la banda se queda en unos 1000 y a dos
+          columnas cada titular cabía en dos palabras por línea.
+        */}
         {lista.length > 0 && (
-          <ul className="lg:col-start-1 grid grid-cols-1 sm:grid-cols-2 gap-x-7 gap-y-5">
+          <ul className="lg:col-start-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 lg:@min-[70rem]:grid-cols-2 gap-x-7 gap-y-5">
             {lista.map((pieza) => {
               const pueblo = nombreDe(pieza.pueblo);
               return (
