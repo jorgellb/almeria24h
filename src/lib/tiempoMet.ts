@@ -1,4 +1,4 @@
-import type { DiaTiempo, IconoTiempo, Tiempo } from './tiempo';
+import type { Ahora, DiaTiempo, Hora, IconoTiempo, Tiempo } from './tiempo';
 
 /**
  * La predicción del Levante, de MET Norway (el instituto meteorológico noruego).
@@ -164,8 +164,11 @@ export interface ResumenDia {
   lluviaMm: number | null;
   vientoKmh: number | null;
   vientoDireccion: string | null;
+  vientoGrados: number | null;
   cielo: string | null;
   icono: IconoTiempo;
+  /** El símbolo de MET del cielo elegido, sin «_day»/«_night». */
+  simbolo: string | null;
   gravedad: number;
 }
 
@@ -305,8 +308,10 @@ export function resumirDias(serie: PuntoMet[], hoy: string, dias = DIAS): Resume
         lluviaMm: a.conLluvia ? Math.round(a.lluvia * 10) / 10 : null,
         vientoKmh: a.viento === null ? null : Math.round(a.viento * 3.6),
         vientoDireccion: rumbo(a.vientoDe),
+        vientoGrados: a.vientoDe === undefined ? null : Math.round(a.vientoDe),
         cielo: cielo.cielo,
         icono: cielo.icono,
+        simbolo: 'base' in cielo ? cielo.base : null,
         gravedad: cielo.gravedad,
       };
     });
@@ -336,10 +341,71 @@ export function fundirHoy(nuevo: ResumenDia, anterior: ResumenDia | undefined): 
     lluviaMm: mayor(nuevo.lluviaMm, anterior.lluviaMm),
     vientoKmh: viento.vientoKmh,
     vientoDireccion: viento.vientoDireccion,
+    vientoGrados: viento.vientoGrados,
     cielo: cielo.cielo,
     icono: cielo.icono,
+    simbolo: cielo.simbolo,
     gravedad: cielo.gravedad,
   };
+}
+
+const sinSufijo = (codigo: string) => codigo.replace(/_(day|night|polartwilight)$/, '');
+const kmh = (ms: number | null) => (ms === null ? null : Math.round(ms * 3.6));
+
+/**
+ * El tiempo de ahora: el punto de la hora en curso, que es el último que ya
+ * ha empezado. Antes de que empiece la serie, el primero.
+ */
+export function resumirAhora(serie: PuntoMet[], ahora: number): Ahora | null {
+  if (serie.length === 0) return null;
+  let punto = serie[0];
+  for (const p of serie) {
+    if (Date.parse(p.time) > ahora) break;
+    punto = p;
+  }
+  const d = punto.data?.instant?.details ?? {};
+  const codigo = punto.data?.next_1_hours?.summary?.symbol_code ?? punto.data?.next_6_hours?.summary?.symbol_code ?? null;
+  const { cielo, icono } = traducirSimbolo(codigo);
+  return {
+    temperatura: entero(numero(d.air_temperature)),
+    sensacion: entero(numero(d.apparent_air_temperature)),
+    humedad: entero(numero(d.relative_humidity)),
+    vientoKmh: kmh(numero(d.wind_speed)),
+    vientoGrados: entero(numero(d.wind_from_direction)),
+    simbolo: codigo ? sinSufijo(codigo) : null,
+    noche: (codigo ?? '').endsWith('_night'),
+    cielo,
+    icono,
+  };
+}
+
+/**
+ * Las próximas horas, de una en una desde la de ahora. Sólo mientras MET da
+ * puntos horarios: donde pasa a darlos de seis en seis, se acaba, porque
+ * repartir seis horas en seis puntos sería inventarse cinco.
+ */
+export function resumirHoras(serie: PuntoMet[], ahora: number, cuantas = 24): Hora[] {
+  const desde = ahora - (ahora % 3600_000);
+  const horas: Hora[] = [];
+  for (const p of serie) {
+    if (Date.parse(p.time) < desde) continue;
+    const unaHora = p.data?.next_1_hours;
+    if (!unaHora) break;
+    const d = p.data?.instant?.details ?? {};
+    const codigo = unaHora.summary?.symbol_code ?? null;
+    const mm = numero(unaHora.details?.precipitation_amount);
+    horas.push({
+      hora: p.time,
+      temperatura: entero(numero(d.air_temperature)),
+      simbolo: codigo ? sinSufijo(codigo) : null,
+      noche: (codigo ?? '').endsWith('_night'),
+      lluviaMm: mm === null ? null : Math.round(mm * 10) / 10,
+      vientoKmh: kmh(numero(d.wind_speed)),
+      vientoGrados: entero(numero(d.wind_from_direction)),
+    });
+    if (horas.length === cuantas) break;
+  }
+  return horas;
 }
 
 /* ------------------------------------------------------------------ */
@@ -456,6 +522,9 @@ export function crearPrevision({ municipios, agente, pedir = fetch, ahora = Date
         cielo: d.cielo,
         icono: d.icono,
         lluviaMm: d.lluviaMm,
+        simbolo: d.simbolo,
+        vientoKmh: d.vientoKmh,
+        vientoGrados: d.vientoGrados,
       }));
       tiempos.push({
         municipio: m.nombre,
@@ -472,6 +541,10 @@ export function crearPrevision({ municipios, agente, pedir = fetch, ahora = Date
         sensacionMax: delDia.sensacionMax,
         sensacionMin: delDia.sensacionMin,
         uvMax: delDia.uvMax,
+        simbolo: delDia.simbolo,
+        vientoGrados: delDia.vientoGrados,
+        ahora: resumirAhora(estado.serie, ahora()),
+        horas: resumirHoras(estado.serie, ahora()),
         proximos,
         actualizado: estado.actualizado ?? new Date(ahora()).toISOString(),
       });

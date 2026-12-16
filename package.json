@@ -19,7 +19,7 @@
     "lint": "oxlint",
     "build:publicidad": "node scripts/compilar-publicidad.mjs",
     "build:estadisticas": "node scripts/compilar-estadisticas.mjs",
-    "test:unidades": "node --test scripts/probar-publicidad-panel.mjs scripts/probar-anuncios-web.mjs scripts/probar-anuncios-vistos.mjs scripts/probar-audios.mjs scripts/probar-agenda.mjs scripts/probar-tiempo.mjs scripts/probar-directo.mjs scripts/probar-visitante.mjs scripts/probar-estadisticas-panel.mjs scripts/probar-flipbook.mjs scripts/probar-escaparate.mjs scripts/probar-orden.mjs scripts/probar-colocacion.mjs scripts/probar-traer.mjs scripts/probar-mapa-noticias.mjs scripts/probar-transcribir.mjs scripts/probar-estudio.mjs scripts/probar-opinion.mjs scripts/probar-redactor.mjs scripts/probar-openrouter.mjs"
+    "test:unidades": "node --test scripts/probar-publicidad-panel.mjs scripts/probar-anuncios-web.mjs scripts/probar-anuncios-vistos.mjs scripts/probar-audios.mjs scripts/probar-agenda.mjs scripts/probar-tiempo.mjs scripts/probar-directo.mjs scripts/probar-visitante.mjs scripts/probar-estadisticas-panel.mjs scripts/probar-flipbook.mjs scripts/probar-escaparate.mjs scripts/probar-orden.mjs scripts/probar-colocacion.mjs scripts/probar-traer.mjs scripts/probar-mapa-noticias.mjs scripts/probar-transcribir.mjs scripts/probar-estudio.mjs scripts/probar-opinion.mjs scripts/probar-redactor.mjs scripts/probar-openrouter.mjs scripts/probar-cielo.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.2.0",

@@ -3,7 +3,7 @@
 // Uso: node --test scripts/probar-tiempo.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearPrevision, diaLocal, fundirHoy, resumirDias, traducirSimbolo } from '../src/lib/tiempoMet.ts';
+import { crearPrevision, diaLocal, fundirHoy, resumirAhora, resumirDias, resumirHoras, traducirSimbolo } from '../src/lib/tiempoMet.ts';
 
 /* ---------------- Una serie de MET Norway hecha a mano ---------------- */
 
@@ -48,6 +48,44 @@ const invierno = (ajustes) =>
   serie({ desde: '2026-12-15T13:00:00Z', horarioHasta: '2026-12-18T00:00:00Z', hasta: '2026-12-24T18:00:00Z', ajustes });
 
 /* ---------------------------- Las piezas ---------------------------- */
+
+test('«ahora» es la hora en curso: su temperatura, su viento y su cielo, de noche si MET lo dice', () => {
+  const datos = invierno((iso) =>
+    iso === '2026-12-15T18:00:00Z'
+      ? { temperatura: 9.6, sensacion: 7.2, humedad: 81, viento: 5, rumbo: 270, simbolo1: 'partlycloudy_night' }
+      : {}
+  );
+  const ahora = resumirAhora(datos, Date.parse('2026-12-15T18:40:00Z'));
+  assert.deepEqual(ahora, {
+    temperatura: 10, sensacion: 7, humedad: 81, vientoKmh: 18, vientoGrados: 270,
+    simbolo: 'partlycloudy', noche: true, cielo: 'Parcialmente nuboso', icono: 'nubes',
+  });
+  // Antes de que empiece la serie, el primer punto; sin serie, nada.
+  assert.equal(resumirAhora(datos, Date.parse('2026-12-15T09:00:00Z')).temperatura, 12);
+  assert.equal(resumirAhora([], Date.now()), null);
+});
+
+test('las próximas horas: una por hora desde la de ahora, con su lluvia y su viento', () => {
+  const datos = invierno((iso) => (iso === '2026-12-15T20:00:00Z' ? { lluvia1: 0.6, simbolo1: 'lightrain', temperatura: 8.4 } : {}));
+  const horas = resumirHoras(datos, Date.parse('2026-12-15T18:40:00Z'));
+  assert.equal(horas.length, 24);
+  assert.equal(horas[0].hora, '2026-12-15T18:00:00Z');
+  assert.deepEqual(horas[2], {
+    hora: '2026-12-15T20:00:00Z', temperatura: 8, simbolo: 'lightrain', noche: false, lluviaMm: 0.6, vientoKmh: 7, vientoGrados: 90,
+  });
+  // Donde la serie pasa a ser de seis en seis horas, se acaba: no se inventan horas.
+  const tarde = resumirHoras(datos, Date.parse('2026-12-17T12:10:00Z'));
+  assert.equal(tarde.length, 12);
+  assert.equal(tarde.at(-1).hora, '2026-12-17T23:00:00Z');
+});
+
+test('cada día lleva el símbolo fino de su cielo y el rumbo del viento en grados', () => {
+  const datos = invierno(() => ({ simbolo1: 'clearsky_day', simbolo6: 'clearsky_day', rumbo: 250 }));
+  const [hoy] = resumirDias(datos, '2026-12-15');
+  assert.equal(hoy.simbolo, 'clearsky');
+  assert.equal(hoy.vientoGrados, 250);
+  assert.equal(hoy.vientoDireccion, 'O');
+});
 
 test('el día de cada punto es el de Madrid: las 23:00 UTC de diciembre ya son el día siguiente', () => {
   assert.equal(diaLocal('2026-12-16T22:00:00Z'), '2026-12-16');
@@ -205,6 +243,10 @@ test('se pide cada municipio a MET con nombre propio y coordenadas de cuatro dec
   assert.equal(vera.icono, 'sol');
   assert.equal(vera.proximos.length, 4);
   assert.equal(vera.proximos[0].fecha, '2026-12-16');
+  assert.equal(vera.proximos[0].simbolo, 'fair');
+  assert.equal(vera.simbolo, 'fair');
+  assert.equal(vera.ahora.temperatura, 12);
+  assert.equal(vera.horas.length, 24);
   assert.equal(typeof vera.actualizado, 'string');
 });
 

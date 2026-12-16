@@ -1,0 +1,437 @@
+/*
+  La página del tiempo.
+
+  La paleta es la de la comarca y la del Redactor de guardia, para que la web
+  hable con una sola voz: cal de las fachadas de Mojácar para la tierra, ocre
+  del Indalo para lo que se elige y lo que el sol ya ha recorrido, y el mar
+  como lo ve quien baja de la sierra, más claro en la orilla. Los colores del
+  cielo son los de siempre en un parte: sol amarillo, lluvia azul.
+
+  Todo va en variables de .cielo-t para que el modo oscuro sólo las cambie.
+*/
+.cielo-t {
+  --mar: #c6dae3;
+  --mar-onda: #a9c4d1;
+  --mar-orilla: #dbe9ee;
+  --cal: #f6f7f4;
+  --cal-encima: #eef3f6;
+  --esparto: #e3e0d6;
+  --linde: #8c8a82;
+  --tinta: #10141c;
+  --levante: #5b636d;
+  --ocre: #b35e12;
+  --ocre-suave: rgb(179 94 18 / 0.12);
+  --rio: #3f86ba;
+  --sol: #f29b05;
+  --sol-claro: #ffc83a;
+  --nube: #ffffff;
+  --nube-gris: #c6cfd8;
+  --nube-oscura: #858f9c;
+  --nube-borde: #75808d;
+  --lluvia: #2577bd;
+  --rayo: #f5b400;
+  --copo: #ffffff;
+  --copo-borde: #6b9cc2;
+  --luna: #f8ecc4;
+  --luna-borde: #b0924a;
+  --estrella: #e9a90a;
+  --niebla: #98a2ad;
+  --viento: rgb(16 20 28 / 0.42);
+  --noche: rgb(37 52 84 / 0.07);
+  --filete: #e1e3de;
+  --papel: #ffffff;
+  --halo: #f6f7f4;
+  color: var(--tinta);
+}
+
+.dark .cielo-t {
+  --mar: #0c1d29;
+  --mar-onda: #1b3546;
+  --mar-orilla: #11283a;
+  --cal: #1b2129;
+  --cal-encima: #222a34;
+  --esparto: #13171c;
+  --linde: #4a525c;
+  --tinta: #e8eae5;
+  --levante: #9aa2ac;
+  --ocre: #e58a3a;
+  --ocre-suave: rgb(229 138 58 / 0.16);
+  --rio: #4f93c6;
+  --nube: #e3e8ee;
+  --nube-gris: #a3aebb;
+  --nube-oscura: #6f7b89;
+  --nube-borde: #0b1016;
+  --lluvia: #62b2ee;
+  --copo: #f2f6fa;
+  --copo-borde: #6b9cc2;
+  --luna: #f4e7be;
+  --luna-borde: #8f7a3c;
+  --estrella: #f5c542;
+  --niebla: #8a949f;
+  --viento: rgb(232 234 229 / 0.34);
+  --noche: rgb(120 150 210 / 0.08);
+  --filete: #262c35;
+  --papel: #151a21;
+  --halo: #1b2129;
+}
+
+/* ------------------------------------------------------------------ */
+/* La cabecera: el día en la comarca                                    */
+/* ------------------------------------------------------------------ */
+
+.portada-t {
+  display: grid;
+  gap: 1.25rem 2rem;
+  align-items: center;
+  border-bottom: 1px solid var(--filete);
+  padding-bottom: 1.5rem;
+}
+@media (min-width: 768px) {
+  .portada-t { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+.antetitulo-t {
+  font-family: var(--font-util);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--levante);
+}
+.titular-t {
+  margin-top: 0.35rem;
+  font-family: var(--font-serif-title);
+  font-weight: 900;
+  font-size: clamp(1.6rem, 3.6vw, 2.4rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.entradilla-t {
+  margin-top: 0.6rem;
+  font-family: var(--font-news-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--levante);
+}
+.entradilla-t strong { color: var(--tinta); font-weight: 700; }
+
+/* ------------------------------------------------------------------ */
+/* El selector de días                                                  */
+/* ------------------------------------------------------------------ */
+
+.dias-t {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.125rem 0.5rem;
+  scrollbar-width: thin;
+}
+.dia-t {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  column-gap: 0.4rem;
+  align-items: center;
+  min-width: 6.25rem;
+  border: 1px solid var(--filete);
+  border-radius: 0.75rem;
+  background: var(--papel);
+  padding: 0.45rem 0.75rem 0.45rem 0.5rem;
+  text-align: left;
+  color: var(--tinta);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+}
+.dia-t:hover { border-color: var(--linde); }
+.dia-t[aria-checked='true'] {
+  border-color: var(--ocre);
+  background: var(--ocre-suave);
+  box-shadow: inset 0 -3px 0 var(--ocre);
+}
+.dia-t svg { grid-row: span 2; width: 2.25rem; height: 2.25rem; }
+.dia-t .nombre-dia {
+  font-family: var(--font-util);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--levante);
+}
+.dia-t .grados-dia { font-weight: 800; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.dia-t .grados-dia span { font-weight: 500; color: var(--levante); font-size: 0.8125rem; margin-left: 0.25rem; }
+
+/* ------------------------------------------------------------------ */
+/* El mapa                                                              */
+/* ------------------------------------------------------------------ */
+
+.mapa-t { position: relative; margin: 0; }
+.mapa-t > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  background: var(--mar);
+  box-shadow: 0 1px 0 var(--filete), 0 12px 32px -20px rgb(16 20 28 / 0.35);
+}
+.mapa-t .vecinos { fill: var(--esparto); }
+.mapa-t .vecinos-velo { fill: var(--esparto); fill-opacity: 0.6; pointer-events: none; }
+.mapa-t .comarca-filo { fill: none; stroke: var(--tinta); stroke-opacity: 0.55; stroke-width: 7; stroke-linejoin: round; }
+.mapa-t .termino-t { cursor: pointer; outline: none; }
+.mapa-t .termino-t path {
+  fill: var(--cal);
+  transition: fill 0.25s;
+}
+.mapa-t .termino-t:hover path { fill: var(--cal-encima); }
+.mapa-t .termino-t[aria-pressed='true'] path { fill: color-mix(in srgb, var(--cal) 88%, var(--ocre)); }
+.mapa-t .termino-t:focus-visible path { stroke: var(--ocre); stroke-width: 5; }
+.mapa-t .relieve { pointer-events: none; opacity: 0.9; }
+/* En oscuro la sombra se pierde sobre la tierra oscura: se invierte y las laderas se leen por su luz. */
+.dark .mapa-t .relieve { filter: invert(1); opacity: 0.3; }
+.mapa-t .curvas { fill: none; stroke: var(--linde); stroke-opacity: 0.22; stroke-width: 1; pointer-events: none; }
+.mapa-t .rios { fill: none; stroke: var(--rio); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.mapa-t .lindes { fill: none; stroke: var(--linde); stroke-width: 1.3; stroke-linejoin: round; pointer-events: none; }
+.mapa-t .elegido-filo {
+  fill: none;
+  stroke: var(--ocre);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  pointer-events: none;
+  animation: trazar 0.9s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.mapa-t .nucleo { fill: var(--tinta); stroke: var(--halo); stroke-width: 2.5; pointer-events: none; }
+
+.mapa-t .rotulo-rio { font-family: var(--font-serif-title); font-style: italic; font-size: 15px; fill: var(--rio); letter-spacing: 0.04em; }
+.mapa-t .lugar { pointer-events: none; paint-order: stroke; stroke-linejoin: round; }
+.mapa-t .lugar-mar { font-family: var(--font-serif-title); font-style: italic; font-size: 30px; fill: var(--rio); fill-opacity: 0.75; letter-spacing: 0.12em; }
+.mapa-t .lugar-region { font-family: var(--font-util); font-size: 15px; letter-spacing: 0.28em; text-transform: uppercase; fill: var(--levante); fill-opacity: 0.8; }
+.mapa-t .lugar-sierra { font-family: var(--font-serif-title); font-style: italic; font-size: 17px; fill: var(--levante); stroke: var(--halo); stroke-width: 4; stroke-opacity: 0.7; }
+
+/* Los rótulos de los municipios: un halo de cal para que se lean encima del relieve. */
+.mapa-t .chip-t { pointer-events: none; }
+.mapa-t .chip-t text { paint-order: stroke; stroke: var(--halo); stroke-width: 6; stroke-linejoin: round; }
+.mapa-t .grados { font-family: var(--font-sans); font-weight: 800; font-size: 34px; fill: var(--tinta); font-variant-numeric: tabular-nums; }
+.mapa-t .grados tspan.minima { font-weight: 600; font-size: 22px; fill: var(--levante); }
+.mapa-t .pueblo { font-family: var(--font-sans); font-weight: 600; font-size: 18px; fill: var(--levante); letter-spacing: 0.01em; }
+.mapa-t .chip-t.elegido .pueblo { fill: var(--ocre); font-weight: 800; }
+.mapa-t .guia { stroke: var(--linde); stroke-width: 1.6; fill: none; pointer-events: none; }
+.mapa-t .entra { animation: aparecer 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+/* En el móvil el mapa se ve a un tercio de su tamaño: los rótulos crecen. */
+@media (max-width: 639px) {
+  .mapa-t { margin-inline: -1rem; }
+  .mapa-t > svg { border-radius: 0; }
+  .mapa-t .creditos-t { padding-inline: 1rem; }
+  .mapa-t .grados { font-size: 41px; }
+  .mapa-t .grados tspan.minima { font-size: 26px; }
+  .mapa-t .pueblo { font-size: 22px; }
+  .mapa-t .lugar-sierra, .mapa-t .lugar-region, .mapa-t .rotulo-rio { display: none; }
+}
+
+/*
+  El viento que cruza el mapa: ráfagas que avanzan a su velocidad. Cada una es
+  una cola de puntos que se alargan y una cabeza sólida delante, como las
+  líneas de velocidad de un dibujo; un trazo liso parecía un arañazo. El
+  patrón suma 570, lo mismo que recorre la animación en una vuelta.
+*/
+.mapa-t .soplo {
+  fill: none;
+  stroke: var(--viento);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 9 5 9 12 9 74 450;
+  animation: soplar linear infinite;
+  pointer-events: none;
+}
+
+/* La rosa de los vientos */
+.rosa-t { pointer-events: none; }
+.rosa-t .esfera { fill: var(--papel); fill-opacity: 0.72; stroke: var(--tinta); stroke-opacity: 0.45; stroke-width: 1.4; }
+.rosa-t .anillo { fill: none; stroke: var(--tinta); stroke-opacity: 0.35; stroke-width: 1; }
+.rosa-t .marca { stroke: var(--tinta); stroke-opacity: 0.4; stroke-width: 1; }
+.rosa-t .punta-clara { fill: var(--papel); stroke: var(--tinta); stroke-opacity: 0.55; stroke-width: 1; }
+.rosa-t .punta-oscura { fill: var(--tinta); fill-opacity: 0.55; }
+.rosa-t .nombre-viento { font-family: var(--font-util); font-size: 12.5px; letter-spacing: 0.16em; text-transform: uppercase; fill: var(--levante); }
+.rosa-t .nombre-viento.sopla { fill: var(--ocre); font-weight: 700; }
+.rosa-t .aguja {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 1.1s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+.rosa-t .vaiven {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vaiven 3.2s ease-in-out infinite;
+}
+.rosa-t .flecha { fill: var(--ocre); stroke: var(--halo); stroke-width: 2; }
+.rosa-t .rotulo-sopla { font-family: var(--font-serif-title); font-style: italic; font-weight: 700; font-size: 24px; fill: var(--ocre); paint-order: stroke; stroke: var(--halo); stroke-width: 5; }
+.rosa-t .rotulo-fuerza { font-family: var(--font-util); font-size: 14px; fill: var(--levante); paint-order: stroke; stroke: var(--halo); stroke-width: 5; }
+@media (max-width: 639px) {
+  .rosa-t .nombre-viento { font-size: 17px; letter-spacing: 0.08em; }
+  .rosa-t .rotulo-sopla { font-size: 34px; }
+  .rosa-t .rotulo-fuerza { font-size: 20px; }
+}
+
+.creditos-t { margin-top: 0.75rem; font-size: 0.6875rem; line-height: 1.5; color: var(--levante); }
+.creditos-t a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ------------------------------------------------------------------ */
+/* La ficha del municipio                                               */
+/* ------------------------------------------------------------------ */
+
+.ficha-t {
+  border: 1px solid var(--filete);
+  border-radius: 1rem;
+  background: var(--papel);
+  overflow: hidden;
+  scroll-margin-top: 5rem;
+}
+.ficha-t .cabeza { padding: 1.1rem 1.25rem 0; }
+.ficha-t h2 { font-family: var(--font-serif-title); font-weight: 900; font-size: 2rem; line-height: 1; }
+.ficha-t .heroe { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1.25rem 0.75rem; }
+.ficha-t .heroe svg { width: 7.5rem; height: 7.5rem; flex: 0 0 auto; margin-left: -0.75rem; }
+.ficha-t .grande { font-family: var(--font-serif-title); font-weight: 900; font-size: 4.25rem; line-height: 0.9; font-variant-numeric: lining-nums tabular-nums; }
+.ficha-t .grande small { font-size: 1.6rem; font-weight: 700; color: var(--levante); margin-left: 0.35rem; }
+.ficha-t .cielo-texto { margin-top: 0.4rem; font-weight: 600; }
+.ficha-t .matiz { font-size: 0.8125rem; color: var(--levante); }
+.ficha-t .rotulo {
+  font-family: var(--font-util);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--levante);
+}
+.ficha-t .seccion { border-top: 1px solid var(--filete); padding: 0.9rem 1.25rem; }
+.ficha-t .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--filete); border-top: 1px solid var(--filete); }
+.ficha-t .dato { background: var(--papel); padding: 0.8rem 1.25rem; }
+.ficha-t .dato dd { margin-top: 0.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ficha-t .dato dd small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--levante); }
+.ficha-t .viento-dato { display: flex; align-items: center; gap: 0.6rem; }
+.ficha-t .viento-dato svg { width: 2.5rem; height: 2.5rem; flex: 0 0 auto; }
+.ficha-t .uv-barra { position: relative; display: block; height: 6px; margin-top: 0.45rem; border-radius: 3px; background: linear-gradient(90deg, #3ea84a 0 18%, #f2c40f 18% 45%, #f2830f 45% 64%, #d93025 64% 91%, #8e44ad 91%); }
+.ficha-t .uv-barra i { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--tinta); box-shadow: 0 0 0 2px var(--papel); }
+.ficha-t .proximos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.6rem; }
+.ficha-t .proximo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid var(--filete);
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.25rem;
+  cursor: pointer;
+  background: var(--papel);
+  color: var(--tinta);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.ficha-t .proximo:hover { border-color: var(--linde); }
+.ficha-t .proximo[aria-pressed='true'] { border-color: var(--ocre); background: var(--ocre-suave); }
+.ficha-t .proximo svg { width: 2.6rem; height: 2.6rem; }
+.ficha-t .pie { border-top: 1px solid var(--filete); padding: 0.6rem 1.25rem; font-size: 0.6875rem; color: var(--levante); }
+.ficha-t .entra { animation: aparecer 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+/* La curva de las próximas horas */
+.curva-t { display: block; width: 100%; height: auto; overflow: visible; }
+.curva-t .linea { fill: none; stroke: var(--ocre); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: trazar 1.4s cubic-bezier(0.65, 0, 0.35, 1) backwards; }
+.curva-t .area { animation: fundido 1.2s 0.5s ease-out backwards; }
+.curva-t .noche { fill: var(--noche); }
+.curva-t .hora { font-family: var(--font-util); font-size: 13px; fill: var(--levante); }
+.curva-t .temp { font-family: var(--font-sans); font-weight: 700; font-size: 15px; fill: var(--tinta); paint-order: stroke; stroke: var(--papel); stroke-width: 4; }
+.curva-t .punto { fill: var(--papel); stroke: var(--ocre); stroke-width: 2.5; }
+.curva-t .gota { fill: var(--lluvia); fill-opacity: 0.85; }
+.curva-t .mm { font-family: var(--font-util); font-size: 11px; fill: var(--lluvia); }
+.curva-t .ahora { fill: var(--ocre); }
+@media (max-width: 639px) {
+  .curva-t .hora { font-size: 21px; }
+  .curva-t .temp { font-size: 24px; }
+  .curva-t .mm { font-size: 18px; }
+}
+.curva-t .ahora-halo { fill: var(--ocre); transform-box: fill-box; transform-origin: center; animation: latido 2.2s ease-out infinite; }
+
+/* El arco del sol */
+.arco-t { display: block; width: 100%; height: auto; max-width: 320px; margin-inline: auto; overflow: visible; }
+.arco-t .horizonte { stroke: var(--linde); stroke-width: 1.2; }
+.arco-t .camino { fill: none; stroke: var(--linde); stroke-width: 1.6; stroke-dasharray: 3 6; stroke-linecap: round; }
+.arco-t .recorrido { fill: none; stroke: var(--ocre); stroke-width: 3; stroke-linecap: round; animation: trazar 1.6s cubic-bezier(0.65, 0, 0.35, 1) backwards; }
+.arco-t .hora { font-family: var(--font-util); font-size: 13px; fill: var(--tinta); font-weight: 600; }
+.arco-t .que { font-family: var(--font-util); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--levante); }
+.arco-t .luz { font-family: var(--font-news-body); font-style: italic; font-size: 13px; fill: var(--levante); }
+
+/* El listado de los catorce */
+.catorce-t { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+@media (min-width: 640px) { .catorce-t { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .catorce-t { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .catorce-t { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.pueblo-t {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  border: 1px solid var(--filete);
+  border-radius: 0.75rem;
+  background: var(--papel);
+  padding: 0.4rem 0.6rem 0.4rem 0.35rem;
+  text-align: left;
+  color: var(--tinta);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.pueblo-t:hover { border-color: var(--linde); }
+.pueblo-t[aria-pressed='true'] { border-color: var(--ocre); background: var(--ocre-suave); }
+.pueblo-t svg { width: 2.25rem; height: 2.25rem; flex: 0 0 auto; }
+.pueblo-t .n { min-width: 0; flex: 1; font-size: 0.8125rem; font-weight: 600; line-height: 1.15; }
+.pueblo-t .g { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.cielo-t :focus-visible { outline: 2px solid var(--ocre); outline-offset: 2px; }
+.mapa-t .termino-t:focus-visible { outline: none; }
+
+/* ------------------------------------------------------------------ */
+/* Los dibujos del cielo                                                */
+/* ------------------------------------------------------------------ */
+
+.glifo-t .rayos { transform-box: fill-box; transform-origin: center; animation: girar 40s linear infinite; }
+.glifo-t .halo { transform-box: fill-box; transform-origin: center; animation: latir 4.5s ease-in-out infinite; }
+.glifo-t .deriva { animation: derivar 7s ease-in-out infinite; }
+.glifo-t .deriva-contra { animation: derivar 9s ease-in-out infinite reverse; }
+.glifo-t .gota { animation: caer 1.3s linear infinite; }
+.glifo-t .copo { animation: nevar 3.2s linear infinite; }
+.glifo-t .rayo { animation: relampago 4.2s linear infinite; }
+.glifo-t .banda { animation: bruma 6s ease-in-out infinite; }
+.glifo-t .banda:nth-of-type(2) { animation-direction: reverse; animation-duration: 7.5s; }
+.glifo-t .estrella { transform-box: fill-box; transform-origin: center; animation: titilar 2.6s ease-in-out infinite; }
+.glifo-t .luna-cuerpo { transform-box: fill-box; transform-origin: center; animation: mecer 8s ease-in-out infinite; }
+
+/* Los dibujos pequeños del listado y del selector no se mueven: con catorce a la vez sería un enjambre. */
+.glifo-quieto * { animation: none !important; }
+
+@keyframes girar { to { transform: rotate(360deg); } }
+@keyframes latir { 0%, 100% { opacity: 0.35; transform: scale(0.94); } 50% { opacity: 0.6; transform: scale(1.08); } }
+@keyframes derivar { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@keyframes caer {
+  0% { transform: translate(0, -8px); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(-4px, 14px); opacity: 0; }
+}
+@keyframes nevar {
+  0% { transform: translate(0, -8px); opacity: 0; }
+  20% { opacity: 1; }
+  50% { transform: translate(3px, 4px); }
+  80% { opacity: 1; }
+  100% { transform: translate(-2px, 16px); opacity: 0; }
+}
+@keyframes relampago { 0%, 82%, 100% { opacity: 0; } 84% { opacity: 1; } 87% { opacity: 0.15; } 90% { opacity: 1; } 95% { opacity: 0; } }
+@keyframes bruma { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+@keyframes titilar { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes mecer { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes soplar { to { stroke-dashoffset: -570; } }
+@keyframes vaiven { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes trazar { from { stroke-dashoffset: 1; } }
+@keyframes fundido { from { opacity: 0; } }
+@keyframes aparecer { from { opacity: 0; transform: translateY(8px); } }
+@keyframes latido { 0% { opacity: 0.45; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }
+
+/* Fuera de la vista no se anima nada: el mapa no gasta batería mientras se lee otra cosa. */
+.cielo-t[data-quieto='1'] * { animation-play-state: paused !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cielo-t *, .cielo-t *::before, .cielo-t *::after { animation: none !important; transition: none !important; }
+}

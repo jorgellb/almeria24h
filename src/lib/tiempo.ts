@@ -25,6 +25,38 @@ export interface DiaTiempo {
   icono: IconoTiempo;
   /** Litros por metro cuadrado previstos en el día. */
   lluviaMm: number | null;
+  /** El símbolo de MET sin «_day»/«_night» («fair», «lightrain»…): afina el dibujo del cielo. */
+  simbolo?: string | null;
+  /** El viento más fuerte del día y de dónde viene, en grados. */
+  vientoKmh?: number | null;
+  vientoGrados?: number | null;
+}
+
+/** El tiempo de la hora en curso. */
+export interface Ahora {
+  temperatura: number | null;
+  sensacion: number | null;
+  humedad: number | null;
+  vientoKmh: number | null;
+  /** De dónde viene el viento, en grados: 0 el norte, 90 el este. */
+  vientoGrados: number | null;
+  simbolo: string | null;
+  /** MET marca de noche los símbolos de cuando el sol está bajo el horizonte. */
+  noche: boolean;
+  cielo: string | null;
+  icono: IconoTiempo;
+}
+
+/** Una de las próximas horas. */
+export interface Hora {
+  /** Instante en UTC, como lo da MET. */
+  hora: string;
+  temperatura: number | null;
+  simbolo: string | null;
+  noche: boolean;
+  lluviaMm: number | null;
+  vientoKmh: number | null;
+  vientoGrados: number | null;
 }
 
 export interface Tiempo {
@@ -48,6 +80,11 @@ export interface Tiempo {
   sensacionMin?: number | null;
   /** Índice ultravioleta máximo con el cielo despejado, que es el que da MET. */
   uvMax?: number | null;
+  simbolo?: string | null;
+  vientoGrados?: number | null;
+  /** La hora en curso y las veinticuatro siguientes: la página del tiempo. */
+  ahora?: Ahora | null;
+  horas?: Hora[];
   proximos?: DiaTiempo[];
   actualizado: string;
 }
