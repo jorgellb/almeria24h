@@ -2,7 +2,8 @@ import { env, envSecreto } from '../env.ts';
 import { hayClave } from '../asistente/openrouter.ts';
 import { gestorActivo, pedirAlGestor } from '../wordpress/gestor.ts';
 import { crearPresupuesto } from './presupuesto.ts';
-import { hacerEscaleta, type Emision } from './proceso.ts';
+import { audioDelGestor, conPaciencia, hacerEscaleta, type Emision } from './proceso.ts';
+import { wordpress } from '../wordpress/cliente.ts';
 import { EsperaServicio, modeloDeAudio, modeloDeTexto, temasDeLaEmision, transcribirTrozo } from './servicios.ts';
 import { reloj } from './texto.ts';
 
@@ -25,6 +26,16 @@ const TRAS_FALLO_MS = 10 * 60_000;
 
 const presupuesto = crearPresupuesto(Number(env('ESCALETA_HORAS_DIA')));
 
+const dormir = (ms: number) => new Promise<void>((listo) => setTimeout(listo, ms).unref());
+
+/*
+  La cuenta de Groq admite media hora de audio por hora (cabecera
+  x-ratelimit-limit-audio-seconds: 1800). Un informativo de hora y media se
+  hace en unas tres: cuando Groq pide esperar, se espera y se sigue con el mismo
+  trozo, sin tirar lo ya transcrito.
+*/
+const transcribirConPaciencia = conPaciencia(transcribirTrozo, { esperar: dormir, maximoS: 3 * 3600 });
+
 export function iniciarTrabajadorEscaleta(): void {
   const global = globalThis as { __escaleta?: boolean };
   if (global.__escaleta) return;
@@ -39,14 +50,55 @@ function programar(ms: number): void {
   setTimeout(() => void vuelta(), ms).unref();
 }
 
+/** Si el servidor no atiende el «Range» y manda el fichero entero: un informativo largo pesa unos 100 MB. */
+const MAXIMO_FICHERO = 200 * 1024 * 1024;
+
+/** El cuerpo de la respuesta, dejando de leer en cuanto pasa del tope. */
+async function leerConTope(respuesta: Response, tope: number): Promise<Uint8Array> {
+  const anunciado = Number(respuesta.headers.get('content-length'));
+  if (Number.isFinite(anunciado) && anunciado > tope) {
+    await respuesta.body?.cancel();
+    throw new Error('El audio es más grande de lo esperado.');
+  }
+  const lector = respuesta.body?.getReader();
+  if (!lector) return new Uint8Array();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.length;
+    if (total > tope) {
+      await lector.cancel();
+      throw new Error('El audio es más grande de lo esperado.');
+    }
+    partes.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let i = 0;
+  for (const parte of partes) {
+    bytes.set(parte, i);
+    i += parte.length;
+  }
+  return bytes;
+}
+
 async function descargar(url: string, desde: number, hasta: number) {
+  if (!audioDelGestor(url, wordpress)) throw new Error('El audio no está en las subidas de cms.');
   const respuesta = await fetch(url, {
     headers: { Range: `bytes=${desde}-${hasta}` },
+    redirect: 'error',
     signal: AbortSignal.timeout(180_000),
   });
-  if (respuesta.status !== 206 && respuesta.status !== 200) throw new Error(`El audio respondió ${respuesta.status}.`);
-  const bytes = new Uint8Array(await respuesta.arrayBuffer());
-  if (respuesta.status === 200) return { bytes: bytes.subarray(desde, hasta + 1), total: bytes.length };
+  if (respuesta.status !== 206 && respuesta.status !== 200) {
+    await respuesta.body?.cancel();
+    throw new Error(`El audio respondió ${respuesta.status}.`);
+  }
+  if (respuesta.status === 200) {
+    const entero = await leerConTope(respuesta, MAXIMO_FICHERO);
+    return { bytes: entero.subarray(desde, hasta + 1), total: entero.length };
+  }
+  const bytes = await leerConTope(respuesta, hasta - desde + 1);
   const total = Number(respuesta.headers.get('content-range')?.split('/')[1]);
   if (!Number.isFinite(total) || total <= 0) throw new Error('El audio no dice cuánto mide.');
   return { bytes, total };
@@ -81,8 +133,9 @@ async function preparar(emision: Emision): Promise<number> {
   try {
     const escaleta = await hacerEscaleta(emision, {
       descargar,
-      transcribir: transcribirTrozo,
+      transcribir: transcribirConPaciencia,
       temas: temasDeLaEmision,
+      trozoSegundos: Number(env('ESCALETA_TROZO_S')) || undefined,
     });
     presupuesto.gastar(escaleta.duracion);
     const guardar = await pedirAlGestor(`escaleta/${emision.id}`, {

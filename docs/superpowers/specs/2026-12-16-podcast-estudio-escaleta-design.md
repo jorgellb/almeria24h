@@ -23,8 +23,8 @@ profesional de radio o lo que se te ocurra pero más bonito». Ante las dos vía
    cada episodio, generadas solas:
    - Un trabajador en el servidor de la web (solo en producción, con las dos
      claves y el gestor activo) pide a cms el siguiente episodio sin escaleta,
-     de más nuevo a más viejo, con turno de 45 min para que dos webs no hagan
-     el mismo.
+     de más nuevo a más viejo, con turno de 6 h para que dos webs no hagan
+     el mismo (ver «Límites de Groq»).
    - Baja el MP3 de cms por trozos de 20 MB cortados en el límite de trama
      MPEG (sin ffmpeg: se leen las cabeceras), los manda a Groq
      (`whisper-large-v3-turbo`, español, `verbose_json`, pistas de topónimos) y
@@ -76,3 +76,19 @@ profesional de radio o lo que se te ocurra pero más bonito». Ante las dos vía
   prueba con `node --test`; cms solo guarda y reparte.
 - Se publica sin revisión previa, con la etiqueta de automático y la ficha de
   cms para corregir u ocultar: con 690 atrasados nadie podría revisar antes.
+
+## Límites de Groq (medidos el 16-dic)
+
+- La cuenta admite **1.800 s de audio por hora** (cabecera
+  `x-ratelimit-limit-audio-seconds`) y 100 peticiones por ventana. Un trozo de
+  20 MB son ~29 min de audio: con dos trozos así se pasa del tope y Groq pide
+  esperar casi una hora.
+- Por eso los trozos se cortan también por tiempo (15 min, `ESCALETA_TROZO_S`) y,
+  cuando Groq pide esperar, el trabajador espera y repite el mismo trozo sin
+  tirar lo hecho (hasta 3 h por espera). Un informativo de hora y media tarda
+  unas tres horas; el turno en cms dura 6.
+- A ese ritmo salen ~12 h de audio al día: lo nuevo de cada día (~1 h 45) al
+  momento y el atraso (~710 h) en unos dos meses, de lo más nuevo a lo más
+  viejo. Con una cuenta de pago en Groq iría mucho más deprisa sin tocar nada.
+- El trabajador solo baja audio de `https://<cms>/wp-content/uploads/…mp3`, sin
+  seguir redirecciones y con tope de bytes leídos.

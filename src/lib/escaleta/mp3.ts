@@ -105,14 +105,22 @@ export interface Trozo {
  * sobra de la trama cortada va en el siguiente. Si es el último, se lo queda
  * todo, aunque al final haya una trama a medias o una etiqueta. La basura entre
  * tramas se salta buscando la siguiente cabecera confirmada; no suma muestras.
+ *
+ * `maximoMuestras` lo corta antes, en la trama que llega al tope de tiempo que
+ * admite el servicio por petición; entonces nunca se queda con el final.
  */
-export function cortarTrozo(bytes: Uint8Array, final: boolean): Trozo {
+export function cortarTrozo(bytes: Uint8Array, final: boolean, maximoMuestras = Infinity): Trozo {
   let i = 0;
   let usados = 0;
   let muestras = 0;
   let frecuencia = 0;
+  let limitado = false;
   while (i + 4 <= bytes.length) {
     const t = cabeceraTrama(bytes, i);
+    if (t && muestras + t.muestras > maximoMuestras) {
+      limitado = true;
+      break;
+    }
     if (t && i + t.largo <= bytes.length) {
       muestras += t.muestras;
       frecuencia ||= t.frecuencia;
@@ -126,5 +134,5 @@ export function cortarTrozo(bytes: Uint8Array, final: boolean): Trozo {
     if (j + 4 > bytes.length) break;
     i = j;
   }
-  return { usados: final ? bytes.length : usados, muestras, frecuencia };
+  return { usados: final && !limitado ? bytes.length : usados, muestras, frecuencia };
 }

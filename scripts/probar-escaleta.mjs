@@ -7,7 +7,7 @@ import { cabeceraTrama, inicioDelAudio, cortarTrozo } from '../src/lib/escaleta/
 import {
   limpiarSegmentos, aFrases, lineasParaElModelo, temasDelModelo, reloj, temaEn, parrafos, descripcionConTemas,
 } from '../src/lib/escaleta/texto.ts';
-import { hacerEscaleta, tipoDeEmision } from '../src/lib/escaleta/proceso.ts';
+import { hacerEscaleta, tipoDeEmision, audioDelGestor, conPaciencia } from '../src/lib/escaleta/proceso.ts';
 
 /* ---------- tramas de mentira, con cabeceras de verdad ---------- */
 
@@ -69,6 +69,14 @@ test('mp3: un trozo acaba en la última trama entera y cuenta sus muestras', () 
   const resto = cortarTrozo(audio.subarray(r.usados), true);
   assert.equal(resto.muestras, 4 * 576);
   assert.equal(r.usados + resto.usados, audio.length);
+});
+
+test('mp3: un trozo no pasa de las muestras que se le permiten, aunque quepan más bytes', () => {
+  const audio = tramas(INFORMATIVO, 10);
+  const r = cortarTrozo(audio, true, 4 * 576);
+  assert.equal(r.muestras, 4 * 576);
+  assert.equal(r.usados, 313 + 313 + 314 + 313, 'acaba en la cuarta trama aunque sea el último trozo');
+  assert.equal(cortarTrozo(audio, true, 4 * 576 + 100).muestras, 4 * 576, 'nunca media trama');
 });
 
 test('mp3: el último trozo ignora una trama cortada al final y la basura entre tramas', () => {
@@ -212,6 +220,18 @@ test('proceso: el MP3 va por trozos cortados en una trama y los tiempos se suman
   assert.deepEqual(r.temas, [{ t: 1, titulo: 'Primero', resumen: '' }]);
 });
 
+test('proceso: los trozos tampoco pasan de los segundos que admite el servicio por petición', async () => {
+  const fichero = juntar(id3(1014), tramas(INFORMATIVO, 1000)); // 26,12 s
+  const { h, trozos } = herramientas(fichero, { trozoBytes: 1_000_000 });
+  h.trozoSegundos = 10;
+  const r = await hacerEscaleta({ id: 3, titulo: 'Informativo', audio: 'x', duracion: null, bytes: null }, h);
+  assert.equal(trozos.length, 3, '10 s + 10 s + 6,1 s');
+  assert.equal(trozos.reduce((n, t) => n + t.largo, 0), fichero.length - 1024);
+  assert.equal(r.duracion, 26.1);
+  const [, segundo, tercero] = r.frases.map(([t]) => t);
+  assert.ok(Math.abs(segundo - (1 + 382 * 576 / 22050)) < 0.05 && Math.abs(tercero - (1 + 764 * 576 / 22050)) < 0.05, `${segundo} ${tercero}`);
+});
+
 test('proceso: lo que Whisper inventa en el silencio no llega a las frases; sin voz, o sin MP3, es un fallo', async () => {
   const fichero = juntar(id3(1014), tramas(INFORMATIVO, 50));
   const amara = herramientas(fichero, { segmentos: () => [{ start: 0, text: 'Hola.' }, { start: 2, text: 'Subtítulos realizados por la comunidad de Amara.org' }] });
@@ -242,4 +262,64 @@ test('trabajador: el tope de horas de audio al día se cumple y vuelve a empezar
   assert.equal(p.msHastaManana(lunes), 14 * 3600_000);
   assert.equal(p.cabe(new Date('2026-12-15T00:00:01Z')), true);
   assert.equal(crearPresupuesto(Number.NaN).cabe(lunes), true, 'sin tope válido, el de por defecto');
+});
+
+test('trabajador: solo baja MP3 de la carpeta de subidas del propio cms', () => {
+  const cms = 'https://cms.actualidadalmanzora.es';
+  assert.equal(audioDelGestor('https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/15-12-2026-INFORMATIVO.mp3', cms), true);
+  assert.equal(audioDelGestor('https://cms.actualidadalmanzora.es/wp-content/uploads/2025/04/Informativo%20Lunes.MP3', cms + '/'), true);
+  for (const mala of [
+    'http://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/x.mp3',
+    'https://otro.example/wp-content/uploads/2026/12/x.mp3',
+    'https://cms.actualidadalmanzora.es@otro.example/wp-content/uploads/x.mp3',
+    'https://cms.actualidadalmanzora.es:8443/wp-content/uploads/x.mp3',
+    'https://cms.actualidadalmanzora.es/wp-content/uploads/../../wp-config.php',
+    'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/x.php',
+    'https://cms.actualidadalmanzora.es/wp-json/almanzora/v1/x.mp3',
+    'no es una dirección',
+    '',
+  ]) assert.equal(audioDelGestor(mala, cms), false, mala);
+  assert.equal(audioDelGestor('https://cms.actualidadalmanzora.es/wp-content/uploads/x.mp3', ''), false, 'sin gestor, nada');
+});
+
+test('reloj de estudio: cada cifra enciende sus segmentos y la pantalla tiene el formato de la emisión', async () => {
+  const { SEGMENTOS, segmentosDe, cifrasDelReloj, ledsEncendidos } = await import('../src/lib/escaleta/reloj.ts');
+  assert.deepEqual(SEGMENTOS, ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+  assert.deepEqual(segmentosDe('8'), ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+  assert.deepEqual(segmentosDe('1'), ['b', 'c']);
+  assert.deepEqual(segmentosDe('0'), ['a', 'b', 'c', 'd', 'e', 'f']);
+  assert.deepEqual(segmentosDe('7'), ['a', 'b', 'c']);
+  assert.deepEqual(segmentosDe(':'), []);
+  // Emisión de más de una hora: H:MM:SS. De menos: MM:SS, con cero delante como en un reloj de estudio.
+  assert.equal(cifrasDelReloj(1421, true), '0:23:41');
+  assert.equal(cifrasDelReloj(5349, true), '1:29:09');
+  assert.equal(cifrasDelReloj(307, false), '05:07');
+  assert.equal(cifrasDelReloj(NaN, false), '00:00');
+  assert.equal(cifrasDelReloj(99999, false), '59:59', 'no se sale de la pantalla');
+  // Los LED de los segundos: se encienden hasta el segundo que suena, del 0 al 59.
+  assert.equal(ledsEncendidos(0), 1);
+  assert.equal(ledsEncendidos(59.9), 60);
+  assert.equal(ledsEncendidos(61), 2);
+  assert.equal(ledsEncendidos(NaN), 0);
+});
+
+test('trabajador: si el servicio pide esperar, espera y repite el mismo trozo sin perder lo hecho', async () => {
+  const espera = (segundos) => Object.assign(new Error(`espera ${segundos}`), { name: 'EsperaServicio', segundos });
+  const dormido = [];
+  const esperar = async (ms) => { dormido.push(ms); };
+  let llamadas = 0;
+  const transcribir = conPaciencia(async (x) => {
+    llamadas++;
+    if (llamadas <= 2) throw espera(120);
+    return `hecho ${x}`;
+  }, { esperar, maximoS: 3 * 3600 });
+  assert.equal(await transcribir('trozo 4'), 'hecho trozo 4');
+  assert.deepEqual(dormido, [125_000, 125_000]);
+  // Una espera de más de lo que se aguanta, o un fallo que no es de esperar, sube tal cual.
+  await assert.rejects(conPaciencia(async () => { throw espera(5 * 3600); }, { esperar, maximoS: 3 * 3600 })(), /espera 18000/);
+  await assert.rejects(conPaciencia(async () => { throw new Error('Groq respondió 500'); }, { esperar, maximoS: 3600 })(), /500/);
+  // Y no se queda esperando para siempre.
+  let siempre = 0;
+  await assert.rejects(conPaciencia(async () => { siempre++; throw espera(60); }, { esperar, maximoS: 3600, intentos: 4 })(), /espera 60/);
+  assert.equal(siempre, 4);
 });
