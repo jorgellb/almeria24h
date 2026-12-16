@@ -18,6 +18,7 @@ import { TresTarjetas } from './TresTarjetas';
 import { EscaparateComercialVera } from './EscaparateComercialVera';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
+import { puebloDe } from '../lib/pueblosLevante';
 import {
   BLOQUES_DESTACADOS,
   SLUGS_BANDAS,
@@ -97,6 +98,16 @@ function esDeBloqueDestacado(article: ArticuloEnPortada): boolean {
 }
 
 /** Noticia ingerida con la misma forma que una entrada propia. */
+/**
+ * La cuenta del propio medio, se llame «Actualidad Almanzora» o «Editor
+ * Actualidad Almanzora»: no es una firma.
+ */
+function esCuentaDelMedio(autor?: string | null, medio?: string | null): boolean {
+  if (!autor || !medio) return false;
+  const limpio = (texto: string) => texto.trim().toLowerCase();
+  return limpio(autor.replace(/^\s*editor\s+/i, '')) === limpio(medio);
+}
+
 function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
   return {
     id: article.id,
@@ -110,9 +121,11 @@ function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
       firma: en las bandas salía «ACTUALIDAD ALMANZORA» repetido sobre cada
       entrevista, sin aportar nada y cortado por la mitad. Mejor sin autor.
     */
-    autor: article.author === article.sourceName ? null : article.author,
+    autor: esCuentaDelMedio(article.author, article.sourceName) ? null : article.author,
     fecha: article.publishedAt,
     orden: article.orden,
+    // Aquí no llegan las categorías de la pieza: el pueblo sale del titular.
+    pueblo: puebloDe(article.title),
   };
 }
 

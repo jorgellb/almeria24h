@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, BookOpen, Quote } from 'lucide-react';
 import { sinFirmaEscrita } from '../lib/firma';
+import { BandaMancomunidad } from './BandaMancomunidad';
 import {
   fechaCorta,
   iniciales,
@@ -82,7 +83,7 @@ export const BloqueDestacadoPortada: React.FC<BloqueProps> = ({ bloque, piezas }
 
   switch (bloque.variante) {
     case 'mancomunidad':
-      return <Mancomunidad bloque={bloque} piezas={piezas} />;
+      return <BandaMancomunidad bloque={bloque} piezas={piezas} />;
     case 'entrevistas':
       return <Entrevistas bloque={bloque} piezas={piezas} />;
     case 'opinion':
@@ -178,116 +179,6 @@ const CabeceraBanda: React.FC<{
 );
 
 /* ------------------------------------------------------------------ */
-/* Mancomunidad — institucional: azul corporativo y jerarquía sobria.  */
-/* ------------------------------------------------------------------ */
-
-const Mancomunidad: React.FC<BloqueProps> = ({ bloque, piezas }) => {
-  const [principal, ...resto] = piezas;
-
-  return (
-    <Banda className="bg-[#003c86] dark:bg-[#00224d] text-white">
-      <CabeceraBanda
-        bloque={bloque}
-        colorAntetitulo="text-sky-300"
-        colorTitulo="text-white"
-        colorSubtitulo="text-sky-100/80"
-        colorEnlace="text-sky-200"
-        colorLinea="border-white/25"
-      />
-
-      {/*
-        Apertura panorámica con el titular sobre la foto, y debajo una fila de
-        cuatro. Antes eran dos columnas —foto a la izquierda, sumario a la
-        derecha— y a ancho completo la derecha se quedaba 180px corta: la banda
-        acababa con un rectángulo azul vacío. Apilado no puede descuadrar, y la
-        apertura gana el ancho entero.
-      */}
-      <a href={principal.href} className="group block relative overflow-hidden rounded-xl aspect-16/9 sm:aspect-21/9 bg-white/10">
-        {principal.imagen && (
-          <img
-            src={principal.imagen}
-            alt=""
-            loading="lazy"
-            className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-          />
-        )}
-        {/* Velo desde abajo: el titular blanco necesita fondo propio. */}
-        <span className="absolute inset-0 bg-linear-to-t from-[#001b3d] via-[#001b3d]/75 to-transparent" />
-
-        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 max-w-3xl">
-          <h3 className="font-serif-title text-xl sm:text-3xl font-bold leading-[1.15] drop-shadow-sm group-hover:text-sky-200 transition-colors">
-            {principal.titulo}
-          </h3>
-          {/*
-            `sm:line-clamp-2` y no `sm:block ... line-clamp-2`: el recorte ya
-            fija el display por su cuenta, y con `block` al lado ganaba éste y
-            la entradilla se iba a tres líneas.
-          */}
-          {principal.entradilla && (
-            <p className="hidden sm:line-clamp-2 mt-2.5 font-news-body text-[15px] text-sky-50/80 leading-relaxed">
-              {principal.entradilla}
-            </p>
-          )}
-          <p className="mt-2.5 text-[11px] font-mono uppercase tracking-wide text-sky-200/80">
-            {fechaCorta(principal.fecha)}
-          </p>
-        </div>
-      </a>
-
-      {resto.length > 0 && (
-        <ol className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-7 gap-y-5">
-          {resto.slice(0, 4).map((pieza, indice) => (
-            <li key={pieza.id}>
-              {/*
-                Filete superior y numeración correlativa: dan aire de sumario
-                institucional, no de parrilla de noticias sueltas.
-              */}
-              {/*
-                Columna en flexible con la fecha empujada abajo: los titulares
-                ocupan dos o tres líneas según el caso, y sin esto las cuatro
-                fechas quedaban a distinta altura y la fila parecía descuidada.
-              */}
-              <a
-                href={pieza.href}
-                className="group flex h-full flex-col border-t-2 border-sky-300/35 pt-3"
-              >
-                <span className="font-mono text-xs font-bold text-sky-300/70" aria-hidden="true">
-                  {String(indice + 2).padStart(2, '0')}
-                </span>
-
-                {/*
-                  Miniatura con el mismo tratamiento que la apertura: mismo
-                  redondeo y mismo acercamiento al pasar por encima. El hueco se
-                  pinta aunque falte la foto —una entrada del panel puede no
-                  tenerla— para que las cuatro columnas no se descuadren.
-                */}
-                <span className="mt-2 block overflow-hidden rounded-lg aspect-16/9 bg-white/10">
-                  {pieza.imagen && (
-                    <img
-                      src={pieza.imagen}
-                      alt=""
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500"
-                    />
-                  )}
-                </span>
-
-                <span className="mt-2.5 font-serif-title text-[15px] font-bold leading-snug line-clamp-3 group-hover:text-sky-200 transition-colors">
-                  {pieza.titulo}
-                </span>
-                <span className="mt-auto pt-2 block text-[11px] font-mono uppercase text-sky-200/60">
-                  {fechaCorta(pieza.fecha)}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Banda>
-  );
-};
-
-/* ------------------------------------------------------------------ */
 /* Entrevistas — revista: negro, retrato vertical y titular como cita. */
 /* ------------------------------------------------------------------ */
 
@@ -369,9 +260,13 @@ const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
           </div>
         </div>
 
+        {/*
+          La portada y seis más, en dos filas de tres (16-dic, petición de la
+          redacción). En el móvil van una debajo de otra.
+        */}
         {resto.length > 0 && (
-          <ul className="mt-8 pt-6 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-5">
-            {resto.slice(0, 3).map((pieza) => (
+          <ul className="mt-8 pt-6 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-6">
+            {resto.slice(0, 6).map((pieza) => (
               <li key={pieza.id}>
                 <a href={pieza.href} className="group flex items-center gap-3">
                   <span className="shrink-0 w-12 h-12 rounded-full overflow-hidden bg-zinc-800 grid place-items-center">
@@ -418,76 +313,96 @@ const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
 /* Opinión — papel: crema, columnas con filete y titulares en cursiva. */
 /* ------------------------------------------------------------------ */
 
-const Opinion: React.FC<BloqueProps> = ({ bloque, piezas }) => (
-  <Banda className="bg-[#f4ecdd] dark:bg-[#1b1813] text-zinc-900 dark:text-zinc-100 ring-1 ring-inset ring-amber-900/10 dark:ring-amber-100/10">
-    <CabeceraBanda
-      bloque={bloque}
-      colorAntetitulo="text-amber-800 dark:text-amber-500"
-      colorTitulo="text-zinc-900 dark:text-zinc-50"
-      colorSubtitulo="text-zinc-600 dark:text-zinc-400"
-      colorEnlace="text-amber-800 dark:text-amber-500"
-      colorLinea="border-amber-900/25 dark:border-amber-100/20"
-    />
+/** Columnas en portada: dos filas de tres (16-dic, petición de la redacción). */
+const COLUMNAS_POR_FILA = 3;
+const FILAS_DE_OPINION = 2;
 
-    {/*
-      Columnas separadas por filete vertical, como la página de opinión de un
-      diario en papel. En móvil el filete pasa a ser horizontal.
-    */}
-    <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-amber-900/15 dark:divide-amber-100/10">
-      {piezas.slice(0, 3).map((pieza) => {
-        const entradilla = sinFirmaDuplicada(pieza.entradilla, pieza.autor);
+const Opinion: React.FC<BloqueProps> = ({ bloque, piezas }) => {
+  const filas = Array.from({ length: FILAS_DE_OPINION }, (_, n) =>
+    piezas.slice(n * COLUMNAS_POR_FILA, (n + 1) * COLUMNAS_POR_FILA)
+  ).filter((fila) => fila.length > 0);
 
-        return (
-          <li key={pieza.id} className="py-5 first:pt-0 sm:py-0 sm:px-7 sm:first:pl-0 sm:last:pr-0">
-            <a href={pieza.href} className="group block">
-              <div className="flex items-center gap-3.5">
-                <span className="shrink-0 w-14 h-14 rounded-full overflow-hidden bg-amber-900/10 dark:bg-amber-100/10 grid place-items-center ring-1 ring-amber-900/20 dark:ring-amber-100/15">
-                  {pieza.imagen ? (
-                    <img
-                      src={pieza.imagen}
-                      alt=""
-                      loading="lazy"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="font-serif-title text-base font-black text-amber-900/70 dark:text-amber-500/80">
-                      {iniciales(pieza.autor)}
-                    </span>
-                  )}
-                </span>
-                <span className="min-w-0">
-                  {/*
-                    Sin recorte: una firma cortada a mitad («J. A. Sáez C…») se
-                    lee como un fallo. Cabe en dos líneas y se acabó.
-                  */}
-                  <span className="text-[11px] font-bold uppercase tracking-[0.15em] leading-tight text-amber-900 dark:text-amber-500 line-clamp-2">
-                    {pieza.autor ?? 'Redacción'}
-                  </span>
-                  <span className="block mt-0.5 text-[10px] font-mono uppercase text-zinc-500">
-                    {fechaCorta(pieza.fecha)}
-                  </span>
-                </span>
-              </div>
+  return (
+    <Banda className="bg-[#f4ecdd] dark:bg-[#1b1813] text-zinc-900 dark:text-zinc-100 ring-1 ring-inset ring-amber-900/10 dark:ring-amber-100/10">
+      <CabeceraBanda
+        bloque={bloque}
+        colorAntetitulo="text-amber-800 dark:text-amber-500"
+        colorTitulo="text-zinc-900 dark:text-zinc-50"
+        colorSubtitulo="text-zinc-600 dark:text-zinc-400"
+        colorEnlace="text-amber-800 dark:text-amber-500"
+        colorLinea="border-amber-900/25 dark:border-amber-100/20"
+      />
 
-              {/* Filete bajo la firma: separa el autor de su texto, como en papel. */}
-              <span className="block mt-4 mb-3 h-px bg-amber-900/20 dark:bg-amber-100/15" />
+      {/*
+        Columnas separadas por filete vertical, como la página de opinión de un
+        diario en papel, y las dos filas por un filete horizontal. En el móvil
+        todos los filetes son horizontales. Cada fila es su propia lista de tres
+        para que los filetes no se crucen de una fila a otra: con una sola
+        rejilla de seis, `first:` y `last:` solo tocaban a la primera y a la
+        última columna de todas.
+      */}
+      {filas.map((fila, numero) => (
+        <ul
+          key={fila[0].id}
+          className={`grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-amber-900/15 dark:divide-amber-100/10 ${
+            numero > 0 ? 'mt-6 pt-6 border-t border-amber-900/25 dark:border-amber-100/20' : ''
+          }`}
+        >
+          {fila.map((pieza) => (
+            <li key={pieza.id} className="py-5 first:pt-0 md:py-0 md:px-7 md:first:pl-0 md:last:pr-0">
+              <ColumnaOpinion pieza={pieza} />
+            </li>
+          ))}
+        </ul>
+      ))}
+    </Banda>
+  );
+};
 
-              {/* Cursiva: la convención tipográfica del artículo de opinión. */}
-              <h3 className="font-serif-title text-xl font-bold italic leading-snug group-hover:text-amber-800 dark:group-hover:text-amber-500 transition-colors">
-                {pieza.titulo}
-              </h3>
-              {entradilla && (
-                <p className="mt-2.5 font-news-body text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-4">
-                  {entradilla}
-                </p>
-              )}
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-  </Banda>
-);
+const ColumnaOpinion: React.FC<{ pieza: PiezaDestacada }> = ({ pieza }) => {
+  const entradilla = sinFirmaDuplicada(pieza.entradilla, pieza.autor);
+
+  return (
+    <a href={pieza.href} className="group block">
+      <div className="flex items-center gap-3.5">
+        <span className="shrink-0 w-14 h-14 rounded-full overflow-hidden bg-amber-900/10 dark:bg-amber-100/10 grid place-items-center ring-1 ring-amber-900/20 dark:ring-amber-100/15">
+          {pieza.imagen ? (
+            <img src={pieza.imagen} alt="" loading="lazy" className="w-full h-full object-cover" />
+          ) : (
+            <span className="font-serif-title text-base font-black text-amber-900/70 dark:text-amber-500/80">
+              {iniciales(pieza.autor)}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0">
+          {/*
+            Sin recorte: una firma cortada a mitad («J. A. Sáez C…») se
+            lee como un fallo. Cabe en dos líneas y se acabó.
+          */}
+          <span className="text-[11px] font-bold uppercase tracking-[0.15em] leading-tight text-amber-900 dark:text-amber-500 line-clamp-2">
+            {pieza.autor ?? 'Redacción'}
+          </span>
+          <span className="block mt-0.5 text-[10px] font-mono uppercase text-zinc-500">
+            {fechaCorta(pieza.fecha)}
+          </span>
+        </span>
+      </div>
+
+      {/* Filete bajo la firma: separa el autor de su texto, como en papel. */}
+      <span className="block mt-4 mb-3 h-px bg-amber-900/20 dark:bg-amber-100/15" />
+
+      {/* Cursiva: la convención tipográfica del artículo de opinión. */}
+      <h3 className="font-serif-title text-xl font-bold italic leading-snug group-hover:text-amber-800 dark:group-hover:text-amber-500 transition-colors">
+        {pieza.titulo}
+      </h3>
+      {entradilla && (
+        <p className="mt-2.5 font-news-body text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-4">
+          {entradilla}
+        </p>
+      )}
+    </a>
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /* Fiestas — los cuadernillos: degradado cálido y portadas en fila.    */

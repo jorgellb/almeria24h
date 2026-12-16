@@ -121,6 +121,11 @@ export interface PiezaDestacada {
   orden?: number;
   /** Línea corta bajo el título en lugar de la fecha (el tipo de cuadernillo). */
   etiqueta?: string | null;
+  /**
+   * Pueblo del Levante del que es la pieza (slug de lib/pueblosLevante.ts), o
+   * `null`. La banda de la Mancomunidad lo enciende en su mapa.
+   */
+  pueblo?: string | null;
   /** Abrir en otra pestaña, si el gestor lo pide. */
   nuevaPestana?: boolean;
 }

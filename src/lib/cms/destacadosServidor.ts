@@ -4,6 +4,8 @@ import { rutaDeEntrada } from './aArticulo';
 import { ensureCmsSchema } from './schema';
 import { BLOQUES_DESTACADOS, type ContenidoDestacados, type PiezaDestacada } from '../destacados';
 import { cuadernillosWP, enlacePropio } from '../wordpress/cuadernillos';
+import { esLaCasa } from '../opinion';
+import { puebloDe } from '../pueblosLevante';
 
 /**
  * Contenido de los bloques destacados de la portada.
@@ -50,6 +52,7 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
     // veces a la base para resolver cuatro identificadores.
     const categorias = await listarCategorias(false);
     const idPorSlug = new Map(categorias.map((c) => [c.slug, c.id]));
+    const slugPorId = new Map(categorias.map((c) => [c.id, c.slug]));
 
     const resultados = await Promise.all(
       BLOQUES_DESTACADOS.map(async (bloque) => {
@@ -70,9 +73,17 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
           titulo: e.titulo,
           entradilla: e.entradilla,
           imagen: e.imagenUrl,
-          autor: e.autor,
+          /*
+            «Editor Actualidad Almanzora» es la cuenta del periódico, no una
+            firma: sobre cada entrevista salía en mayúsculas sin decir nada.
+          */
+          autor: esLaCasa(e.autor) ? null : e.autor,
           fecha: e.publicadaEn,
           orden: e.orden,
+          pueblo: puebloDe(
+            e.titulo,
+            (e.categorias ?? []).map((id) => slugPorId.get(id)).filter((s): s is string => Boolean(s))
+          ),
         }));
 
         return [bloque.slug, piezas] as const;
