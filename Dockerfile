@@ -5,7 +5,7 @@
 # dependencias de compilación y todo el código fuente, que ni se usan ni deben
 # viajar al servidor.
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 # Misma versión de npm que la que escribió package-lock.json.
@@ -16,7 +16,7 @@ WORKDIR /app
 # que candado y package.json coincidan al milímetro— se plantó. Fijándola aquí,
 # quien lee el candado es siempre quien lo escribió, y la imagen base puede
 # seguir recibiendo parches de Node sin romper la construcción.
-ARG NPM_VERSION=11.17.0
+ARG NPM_VERSION=11.21.3
 RUN npm install --global npm@${NPM_VERSION}
 
 # Las dependencias se copian antes que el código: mientras package.json no
@@ -44,7 +44,7 @@ ENV SITE_URL=$SITE_URL
 RUN npm run build
 
 
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -54,7 +54,7 @@ ENV HOST=0.0.0.0
 ENV PORT=4321
 
 # La misma versión de npm que en la etapa de construcción, por lo mismo.
-ARG NPM_VERSION=11.17.0
+ARG NPM_VERSION=11.21.3
 RUN npm install --global npm@${NPM_VERSION}
 
 # `--omit=dev` deja fuera lo que sólo hacía falta para construir.
@@ -85,7 +85,7 @@ COPY --from=build /app/servidor.mjs ./servidor.mjs
 # Se copian los dos ficheros exactos y no las carpetas enteras: el resto de
 # `scripts/` importa cosas del gestor que no están en esta etapa, así que
 # copiarlo todo dejaría en la imagen media docena de scripts que fallarían al
-# arrancar. Node 24 lee el .ts directamente, sin compilarlo.
+# arrancar. Node 26 lee el .ts directamente, sin compilarlo.
 COPY --from=build /app/scripts/auditar-exif.mjs ./scripts/auditar-exif.mjs
 COPY --from=build /app/src/lib/medios/exif.ts ./src/lib/medios/exif.ts
 
@@ -103,7 +103,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 # alguna vez se le escapa algo por ahí, siendo root eso es el contenedor entero,
 # y siendo `node` es un usuario sin permisos que sólo puede tocar lo suyo.
 #
-# `node:24-alpine` ya trae el usuario `node` (uid 1000) creado; sólo hay que
+# `node:26-alpine` ya trae el usuario `node` (uid 1000) creado; sólo hay que
 # usarlo. La aplicación no necesita root para nada: escucha en el 4321, que está
 # por encima de los puertos privilegiados, y no instala nada al arrancar.
 #

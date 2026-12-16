@@ -1,5 +1,5 @@
 // Pruebas del permiso de los audios (src/lib/audiosConPermiso.ts).
-// Node 24 quita los tipos al importar un .ts sin dependencias.
+// Node 26 quita los tipos al importar un .ts sin dependencias.
 // Uso: node --test scripts/probar-audios.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

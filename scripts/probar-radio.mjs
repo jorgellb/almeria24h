@@ -76,7 +76,10 @@ async function abrirPortada({ proxy } = {}) {
   const consola = [];
   ws.addEventListener('message', (m) => {
     const d = JSON.parse(m.data);
-    if (pendientes.has(d.id)) (pendientes.get(d.id)(d), pendientes.delete(d.id));
+    if (pendientes.has(d.id)) {
+      pendientes.get(d.id)(d);
+      pendientes.delete(d.id);
+    }
     const p = d.params ?? {};
     if (d.method === 'Network.requestWillBeSent' && /\/radio\/stream/.test(p.request.url)) {
       conexiones.set(p.requestId, { url: new URL(p.request.url).search, cuando: Date.now(), cerrada: false });
@@ -117,7 +120,10 @@ async function abrirPortada({ proxy } = {}) {
       const antes = await ev(`${boton}.getAttribute('aria-label')`);
       await ev(`${boton}.click()`);
       let ahora = antes;
-      for (let i = 0; i < 20 && ahora === antes; i++) (await espera(250), (ahora = await ev(`${boton}.getAttribute('aria-label')`)));
+      for (let i = 0; i < 20 && ahora === antes; i++) {
+        await espera(250);
+        ahora = await ev(`${boton}.getAttribute('aria-label')`);
+      }
       assert.notEqual(ahora, antes, `el clic en «${antes}» llegó al reproductor`);
       return ahora;
     },

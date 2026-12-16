@@ -14,7 +14,7 @@
  * El JSON intermedio tiene además la ventaja de ser legible: se puede abrir y
  * mirar exactamente qué se va a guardar antes de tocar la base.
  *
- *   node --experimental-strip-types scripts/preparar-importacion.ts \
+ *   node scripts/preparar-importacion.ts \
  *     <archivo.json> <salida.json>
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ import {
 const [origen, salida] = process.argv.slice(2);
 if (!origen || !salida) {
   console.error(
-    'Uso: node --experimental-strip-types scripts/preparar-importacion.ts <archivo.json> <salida.json>'
+    'Uso: node scripts/preparar-importacion.ts <archivo.json> <salida.json>'
   );
   process.exit(1);
 }
@@ -60,7 +60,7 @@ const slugsSeccion = new Set(CATEGORIAS.map((c) => c.slug));
  * recurre a `slugify(title)` cuando WordPress no da slug.
  */
 function slugDefinitivo(entrada: any): string {
-  if (/^__trashed/.test(entrada.slugWordPress ?? '')) {
+  if ((entrada.slugWordPress ?? '').startsWith('__trashed')) {
     return `${slugify(toPlainText(entrada.titulo ?? ''))}-aa${entrada.id}`;
   }
   return entrada.slugPortal;

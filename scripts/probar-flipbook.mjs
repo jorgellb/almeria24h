@@ -1,5 +1,5 @@
 // Pruebas del libro de las ferias (flipbook): src/lib/flipbook/.
-// Node 24 quita los tipos al importar un .ts.
+// Node 26 quita los tipos al importar un .ts.
 // Uso: node --test scripts/probar-flipbook.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

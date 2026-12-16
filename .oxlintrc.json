@@ -1,0 +1,75 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y", "import", "promise", "node"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true
+  },
+  "rules": {
+    // Los enganches de React en el mismo orden siempre: un fallo aquí rompe la
+    // página al cambiar de datos («Rendered more hooks…»).
+    "react/rules-of-hooks": "error",
+
+    // Con el JSX moderno no hace falta importar React.
+    "react/react-in-jsx-scope": "off",
+    // Los bucles con await de este proyecto son en serie a propósito (cuotas de
+    // Groq y del gestor, scripts de migración).
+    "eslint/no-await-in-loop": "off",
+    // WordPress nombra así sus campos (_embedded, _almanzora_…).
+    "eslint/no-underscore-dangle": "off",
+    // Estilo, no fallos.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "import/no-named-as-default": "off",
+    "import/no-named-as-default-member": "off",
+    "import/no-unassigned-import": "off",
+    "promise/always-return": "off",
+    "oxc/no-map-spread": "off",
+    // Listas de dos a cinco valores: un Set no gana nada.
+    "unicorn/prefer-set-has": "off",
+
+    // Da malos consejos aquí: un div role="dialog" con aria-modal es el patrón
+    // de WAI-ARIA y un <dialog> cambiaría cómo se pinta; <output> no equivale a
+    // role="status"; un <g> de SVG no puede ser <button>.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Pide <track> también en <audio>. La radio en directo no puede llevar
+    // subtítulos y los podcasts llevan su transcripción en la página; en el
+    // panel sólo hay reproductores para revisar lo subido.
+    "jsx-a11y/media-has-caption": "off",
+    // Una celda de tabla no es un control: sin esto pide etiqueta a los <td>.
+    "jsx-a11y/control-has-associated-label": [
+      "error",
+      { "ignoreElements": ["audio", "canvas", "embed", "input", "textarea", "tr", "video", "td"] }
+    ],
+
+    // Avisos del compilador de React (no lo usamos): señalan código que se
+    // podría simplificar, no fallos. Quedan como aviso para irlos limpiando.
+    "react/set-state-in-effect": "warn",
+    "react/immutability": "warn",
+    "react/purity": "warn",
+    "react/preserve-manual-memoization": "warn",
+    "react/memo-dependencies": "warn",
+    "react/exhaustive-effect-dependencies": "warn"
+  },
+  "overrides": [
+    {
+      // Mensajes a Workers, no a ventanas: Worker.postMessage no lleva origen.
+      "files": ["src/lib/medios/**"],
+      "rules": { "unicorn/require-post-message-target-origin": "off" }
+    }
+  ],
+  "ignorePatterns": [
+    "dist/**",
+    ".astro/**",
+    "graphify-out/**",
+    "wordpress/almanzora-astro/build/**",
+    "wordpress/cms/**"
+  ]
+}

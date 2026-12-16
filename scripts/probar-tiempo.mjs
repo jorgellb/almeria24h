@@ -35,9 +35,9 @@ function serie({ desde, horarioHasta, hasta, ajustes = () => ({}) }) {
         },
         next_6_hours: { summary: { symbol_code: v.simbolo6 }, details: { precipitation_amount: v.lluvia6 } },
         next_12_hours: { summary: { symbol_code: v.simbolo6 }, details: {} },
+        ...(horario ? { next_1_hours: { summary: { symbol_code: v.simbolo1 }, details: { precipitation_amount: v.lluvia1 } } } : {}),
       },
     };
-    if (horario) punto.data.next_1_hours = { summary: { symbol_code: v.simbolo1 }, details: { precipitation_amount: v.lluvia1 } };
     puntos.push(punto);
     t += horario ? HORA : 6 * HORA;
   }

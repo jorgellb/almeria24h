@@ -321,10 +321,27 @@ export default defineConfig({
     },
   },
 
+  /*
+    El diario no tiene Markdown: el contenido llega de WordPress ya en HTML. Shiki,
+    el resaltador que Astro trae encendido, pinta con atributos `style` que la
+    política de contenido no admite, y Astro avisaba de ello en cada construcción.
+  */
+  markdown: { syntaxHighlight: false },
+
   vite: {
     plugins: [tailwindcss()],
     // pg es un cliente de Node: no debe intentar empaquetarse para el navegador.
     ssr: { external: ['pg'] },
+    build: {
+      /*
+        Dos trozos pasan de los 500 kB del aviso, y los dos a sabiendas: el panel
+        de administración, que lleva el editor Tiptap entero (~720 kB), y el visor
+        de los cuadernillos, que lleva pdf.js (~500 kB). Cada uno se carga sólo en
+        su página, nunca en la portada ni en una noticia. El tope queda justo por
+        encima para que avise si crece cualquier otro.
+      */
+      chunkSizeWarningLimit: 800,
+    },
   },
 
   integrations: [react()]

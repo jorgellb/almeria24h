@@ -1,5 +1,5 @@
 // Pruebas del contador de vistas y clics de la publicidad (src/lib/anunciosVistos.ts).
-// Node 24 quita los tipos al importar un .ts sin dependencias.
+// Node 26 quita los tipos al importar un .ts sin dependencias.
 // Uso: node --test scripts/probar-anuncios-vistos.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
