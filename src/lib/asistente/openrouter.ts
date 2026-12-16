@@ -17,14 +17,63 @@ import { DOMINIO } from '../../data/legal';
 */
 const URL_POR_DEFECTO = 'https://openrouter.ai/api/v1/chat/completions';
 
+interface Modelo {
+  id: string;
+  /**
+   * Qué se le dice sobre «pensar» antes de contestar. No vale lo mismo para
+   * todos, y por eso la cadena la recorre el servidor y no el parámetro
+   * `models` de OpenRouter, que manda los mismos ajustes a todos: GLM no deja
+   * apagarlo (responde 400), y a los Nemotron, si no se les apaga, se les va
+   * todo el margen pensando y devuelven la respuesta vacía. Medido el 16-dic.
+   */
+  razonamiento?: { effort: 'low'; exclude: true } | { enabled: false };
+  /** Tokens de más para lo que piensa: cuentan dentro de max_tokens. */
+  margen?: number;
+}
+
+const SIN_PENSAR = { enabled: false } as const;
+
 /**
- * Modelo por defecto: pequeño y rápido.
+ * Modelos GRATIS, del mejor al de reserva. Elegidos el 16-dic-2026 probando
+ * con una noticia publicada las mismas instrucciones del asistente:
  *
- * Resumir y traducir un texto que ya está escrito no necesita un modelo
- * grande, y la diferencia de precio entre uno y otro es de dos órdenes de
- * magnitud. Se puede cambiar con OPENROUTER_MODELO sin tocar código.
+ *  · GLM 5.3: el mejor castellano y el más fiel al texto; 3-4 s para explicar
+ *    o contestar y 13 s para traducir una noticia entera. Su proveedor se cae
+ *    a ratos (66 % de disponibilidad esa tarde), de ahí la reserva.
+ *  · Nemotron 3 Ultra: igual de fiel, algo más seco; traduciendo tarda 28 s.
+ *  · Gemma 4 31B: muy buen castellano, pero Google lo satura a menudo y
+ *    entonces falla al instante, así que probarlo cuesta poco.
+ *  · Nemotron 3.5 Super VL: el más rápido (1 s) y el más flojo.
+ *
+ * Con 10 $ comprados en la cuenta, los modelos gratis admiten 1.000 peticiones
+ * al día y 20 por minuto. Explicar y traducir se guardan en caché.
  */
-const MODELO_POR_DEFECTO = 'google/gemini-2.5-flash';
+const PARA_TEXTO: Modelo[] = [
+  { id: 'z-ai/glm-5.3:free', razonamiento: { effort: 'low', exclude: true }, margen: 1000 },
+  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', razonamiento: SIN_PENSAR },
+  { id: 'google/gemma-4-31b-it:free', razonamiento: SIN_PENSAR },
+  { id: 'nvidia/nemotron-3.5-super-vl:free', razonamiento: SIN_PENSAR },
+];
+
+/** Los que ven fotos (el texto alternativo del gestor). Los dos Nemotron, en 1 s. */
+const PARA_FOTOS: Modelo[] = [
+  { id: 'nvidia/nemotron-3.5-super-vl:free', razonamiento: SIN_PENSAR },
+  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', razonamiento: SIN_PENSAR },
+  { id: 'google/gemma-4-31b-it:free', razonamiento: SIN_PENSAR },
+];
+
+/*
+  Un modelo que acaba de fallar se aparta un minuto: si GLM está caído, que el
+  siguiente lector no espere a que falle otra vez antes de ir a la reserva.
+*/
+const APARTADO_MS = 60_000;
+const apartados = new Map<string, number>();
+
+/** La clave o la cuenta: ningún otro modelo lo va a arreglar. */
+const DE_LA_CUENTA = new Set([401, 402, 403]);
+
+/** Tope de cada intento, para que aún quede tiempo para la reserva. */
+const POR_INTENTO_MS = 18_000;
 
 /** Más de esto y el lector ya se ha ido. Mejor fallar que hacerle esperar. */
 const ESPERA_MAXIMA_MS = 25_000;
@@ -79,11 +128,54 @@ export async function preguntarAlModelo({
   const clave = envSecreto('OPENROUTER_API_KEY');
   if (!clave) throw new SinClaveError();
 
-  const corte = AbortSignal.timeout(ESPERA_MAXIMA_MS);
+  /* OPENROUTER_MODELO va delante, con sus ajustes de fábrica: es para probar
+     uno sin tocar código, o para volver a uno de pago si algún día conviene. */
+  const elegido = env('OPENROUTER_MODELO')?.trim();
+  const base = imagen ? PARA_FOTOS : PARA_TEXTO;
+  const cadena: Modelo[] = elegido ? [{ id: elegido }, ...base.filter((m) => m.id !== elegido)] : base;
 
+  const ahora = Date.now();
+  const libres = cadena.filter((m) => (apartados.get(m.id) ?? 0) <= ahora);
+  // Si están todos apartados, se prueban igual: mejor eso que no contestar.
+  const turno = libres.length > 0 ? libres : cadena;
+
+  const hasta = ahora + ESPERA_MAXIMA_MS;
+  let ultimoFallo = 'ningún modelo disponible';
+
+  for (const modelo of turno) {
+    const queda = hasta - Date.now();
+    if (queda < 1500) break;
+    try {
+      return await preguntarA(modelo, clave, {
+        sistema,
+        usuario,
+        imagen,
+        maximoTokens,
+        temperatura,
+        espera: Math.min(queda, POR_INTENTO_MS),
+      });
+    } catch (error) {
+      if (error instanceof FalloDeCuenta) throw error;
+      ultimoFallo = (error as Error).message;
+      if (!(error instanceof RespuestaVacia)) apartados.set(modelo.id, Date.now() + APARTADO_MS);
+      console.warn(`[asistente] ${modelo.id} no contestó (${ultimoFallo.slice(0, 120)}); se prueba el siguiente`);
+    }
+  }
+
+  throw new Error(`Ningún modelo contestó. El último: ${ultimoFallo}`);
+}
+
+class FalloDeCuenta extends Error {}
+class RespuestaVacia extends Error {}
+
+async function preguntarA(
+  modelo: Modelo,
+  clave: string,
+  p: Required<Omit<Peticion, 'imagen'>> & { imagen?: string; espera: number }
+): Promise<string> {
   const respuesta = await fetch(env('OPENROUTER_URL') ?? URL_POR_DEFECTO, {
     method: 'POST',
-    signal: corte,
+    signal: AbortSignal.timeout(p.espera),
     headers: {
       Authorization: `Bearer ${clave}`,
       'Content-Type': 'application/json',
@@ -98,23 +190,23 @@ export async function preguntarAlModelo({
       'X-Title': 'Actualidad Almanzora - Modo Servicio',
     },
     body: JSON.stringify({
-      model: env('OPENROUTER_MODELO') ?? MODELO_POR_DEFECTO,
-      temperature: temperatura,
-      max_tokens: maximoTokens,
+      model: modelo.id,
+      temperature: p.temperatura,
+      max_tokens: p.maximoTokens + (modelo.margen ?? 0),
+      ...(modelo.razonamiento ? { reasoning: modelo.razonamiento } : {}),
       messages: [
-        { role: 'system', content: sistema },
+        { role: 'system', content: p.sistema },
         {
           role: 'user',
           /* Con imagen, el contenido deja de ser una cadena y pasa a ser una
              lista de partes. Es el formato de OpenAI, que es el que habla
-             OpenRouter. Sin imagen se manda la cadena de siempre, para no
-             cambiar lo que ya funciona en el Modo Servicio. */
-          content: imagen
+             OpenRouter. Sin imagen se manda la cadena de siempre. */
+          content: p.imagen
             ? [
-                { type: 'text', text: usuario },
-                { type: 'image_url', image_url: { url: imagen } },
+                { type: 'text', text: p.usuario },
+                { type: 'image_url', image_url: { url: p.imagen } },
               ]
-            : usuario,
+            : p.usuario,
         },
       ],
     }),
@@ -122,28 +214,27 @@ export async function preguntarAlModelo({
 
   if (!respuesta.ok) {
     const detalle = await respuesta.text().catch(() => '');
-    throw new Error(`OpenRouter respondió ${respuesta.status}: ${detalle.slice(0, 300)}`);
+    const mensaje = `OpenRouter respondió ${respuesta.status}: ${detalle.slice(0, 300)}`;
+    throw DE_LA_CUENTA.has(respuesta.status) ? new FalloDeCuenta(mensaje) : new Error(mensaje);
   }
 
   const datos = await respuesta.json();
 
   /*
-    Consumo al registro del servidor. Es la única forma de responder «¿cuánto
-    nos está costando esto?» sin entrar en el panel de OpenRouter, y de que se
-    note enseguida si algo se dispara.
+    Consumo al registro del servidor: qué modelo contestó y cuánto. Es la
+    única forma de saber, sin entrar en el panel de OpenRouter, si se está
+    tirando de la reserva más de la cuenta.
   */
   const uso = datos?.usage;
   if (uso) {
     console.log(
-      `[asistente] ${datos.model ?? 'modelo'} · ${uso.prompt_tokens ?? '?'} entrada + ${uso.completion_tokens ?? '?'} salida`
+      `[asistente] ${datos.model ?? modelo.id} · ${uso.prompt_tokens ?? '?'} entrada + ${uso.completion_tokens ?? '?'} salida`
     );
   }
 
   const texto = datos?.choices?.[0]?.message?.content;
-
   if (typeof texto !== 'string' || !texto.trim()) {
-    throw new Error('OpenRouter devolvió una respuesta vacía');
+    throw new RespuestaVacia(`${modelo.id} devolvió una respuesta vacía`);
   }
-
   return texto.trim();
 }
