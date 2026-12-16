@@ -1,0 +1,329 @@
+---
+/**
+ * La escaleta de la emisión —los temas con el minuto en que empiezan— y, si no
+ * está oculta, la transcripción repartida por temas.
+ *
+ * Se hacen solas a partir del audio (src/lib/escaleta) y la redacción las
+ * puede corregir u ocultar en cms; por eso dicen siempre que son automáticas.
+ * Cada minuto es un botón: lleva a ese punto y suena (estudio.ts).
+ */
+import type { Frase, Tema } from '../../lib/escaleta/texto';
+import { parrafos, reloj } from '../../lib/escaleta/texto';
+
+interface Props {
+  temas: Tema[];
+  frases: Frase[];
+  oculta: boolean;
+  editada: boolean;
+  nombre: string;
+}
+
+const { temas, frases, oculta, editada, nombre } = Astro.props;
+
+const lista = oculta ? [] : parrafos(frases, temas);
+const grupos: Array<{ tema: number; parrafos: typeof lista }> = [];
+for (const p of lista) {
+  const ultimo = grupos.at(-1);
+  if (ultimo && ultimo.tema === p.tema) ultimo.parrafos.push(p);
+  else grupos.push({ tema: p.tema, parrafos: [p] });
+}
+---
+
+<section class="escaleta" aria-labelledby="escaleta-titulo">
+  <header class="cabeza">
+    <h2 id="escaleta-titulo">{nombre}</h2>
+    <p class="nota">
+      {editada ? 'Hecha a partir del audio y revisada por la redacción' : 'Índice automático a partir del audio'}
+      <span class="separa">·</span>
+      {temas.length} {temas.length === 1 ? 'tema' : 'temas'}
+    </p>
+  </header>
+
+  <ol class="lista" data-escaleta>
+    {
+      temas.map((tema) => (
+        <li>
+          <button type="button" data-tema data-ir={tema.t} data-titulo={tema.titulo}>
+            <span class="minuto">{reloj(tema.t)}</span>
+            <span class="texto">
+              <span class="titular">{tema.titulo}</span>
+              {tema.resumen && <span class="resumen">{tema.resumen}</span>}
+            </span>
+            <span class="en-el-aire" aria-hidden="true">
+              <span class="luz" />
+              En el aire
+            </span>
+          </button>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+{
+  grupos.length > 0 && (
+    <details class="transcripcion" data-transcripcion>
+      <summary>
+        <span class="sumario-titulo">Transcripción</span>
+        <span class="sumario-nota">Automática: puede contener errores</span>
+      </summary>
+      <div class="texto-completo">
+        {grupos.map((grupo) => (
+          <section class="bloque">
+            {grupo.tema >= 0 && (
+              <h3>
+                <button type="button" class="ir" data-ir={temas[grupo.tema].t}>
+                  {reloj(temas[grupo.tema].t)}
+                </button>
+                <span>{temas[grupo.tema].titulo}</span>
+              </h3>
+            )}
+            {grupo.parrafos.map((p) => (
+              <p data-parrafo data-t={p.t}>
+                <button type="button" class="ir" data-ir={p.t} aria-label={`Escuchar desde ${reloj(p.t)}`}>
+                  {reloj(p.t)}
+                </button>{' '}
+                {p.texto}
+              </p>
+            ))}
+          </section>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+<style>
+  .cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid currentColor;
+  }
+  h2 {
+    margin: 0;
+    font-family: var(--font-serif-title);
+    font-weight: 900;
+    font-size: 2rem;
+    line-height: 1.1;
+  }
+  .nota {
+    margin: 0;
+    font: 500 11px/1.4 var(--font-util);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(113 113 122);
+  }
+  .separa {
+    margin: 0 4px;
+    opacity: 0.6;
+  }
+
+  /* `relative`: la lista es la referencia de `offsetTop` cuando sigue al audio. */
+  .lista {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 1024px) {
+    .lista {
+      max-height: 38rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+  }
+  .lista li {
+    border-bottom: 1px solid rgb(24 24 27 / 0.1);
+  }
+  :global(.dark) .lista li {
+    border-bottom-color: rgb(255 255 255 / 0.1);
+  }
+  .lista button {
+    position: relative;
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+    gap: 14px;
+    width: 100%;
+    padding: 15px 12px 15px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.25s;
+  }
+  .lista button:hover .titular {
+    color: var(--tinta);
+  }
+  .lista button:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: -2px;
+  }
+  .minuto {
+    padding-left: 12px;
+    font: 600 13px/1.55 var(--font-util);
+    font-variant-numeric: tabular-nums;
+    color: var(--tinta);
+  }
+  .titular {
+    display: block;
+    font-family: var(--font-news-body);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.4;
+    transition: color 0.2s;
+  }
+  .resumen {
+    display: block;
+    margin-top: 5px;
+    font: 400 0.875rem/1.55 var(--font-sans);
+    color: rgb(82 82 91);
+  }
+  :global(.dark) .resumen {
+    color: rgb(161 161 170);
+  }
+  .en-el-aire {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+    font: 700 10px/1 var(--font-util);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--tinta);
+  }
+  .luz {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tinta);
+    box-shadow: 0 0 8px var(--tinta);
+  }
+  li:global(.actual) button {
+    background: color-mix(in srgb, var(--tinta) 8%, transparent);
+  }
+  li:global(.actual) button::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--tinta);
+  }
+  li:global(.actual) .en-el-aire {
+    display: inline-flex;
+  }
+  li:global(.pasado) .minuto {
+    opacity: 0.6;
+  }
+  @media (max-width: 639px) {
+    .lista button {
+      grid-template-columns: 4rem minmax(0, 1fr);
+    }
+    .en-el-aire {
+      grid-column: 2;
+      padding-top: 0;
+    }
+  }
+
+  .transcripcion {
+    margin-top: 44px;
+    border-top: 2px solid currentColor;
+  }
+  summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    padding: 16px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: '+';
+    margin-left: auto;
+    font: 500 1.5rem/1 var(--font-util);
+    color: var(--tinta);
+  }
+  details[open] summary::after {
+    content: '−';
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: 2px;
+  }
+  .sumario-titulo {
+    font-family: var(--font-serif-title);
+    font-weight: 900;
+    font-size: 1.6rem;
+  }
+  .sumario-nota {
+    font: 500 11px/1.4 var(--font-util);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(113 113 122);
+  }
+  .texto-completo {
+    padding-bottom: 12px;
+  }
+  .bloque h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 30px 0 10px;
+    font-family: var(--font-serif-title);
+    font-weight: 800;
+    font-size: 1.2rem;
+    line-height: 1.3;
+  }
+  .bloque p {
+    max-width: 46rem;
+    margin: 0 0 14px;
+    padding-left: 12px;
+    border-left: 3px solid transparent;
+    font-family: var(--font-news-body);
+    font-size: 1rem;
+    line-height: 1.8;
+    transition:
+      border-color 0.3s,
+      background-color 0.3s;
+  }
+  .bloque p:global(.sonando) {
+    border-left-color: var(--tinta);
+    background: color-mix(in srgb, var(--tinta) 6%, transparent);
+  }
+  .ir {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 600 12px/1 var(--font-util);
+    font-variant-numeric: tabular-nums;
+    color: var(--tinta);
+    cursor: pointer;
+  }
+  .ir:hover {
+    text-decoration: underline;
+  }
+  .ir:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lista button,
+    .titular,
+    .bloque p {
+      transition: none;
+    }
+  }
+</style>

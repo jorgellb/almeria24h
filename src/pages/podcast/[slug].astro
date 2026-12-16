@@ -3,10 +3,13 @@ import Layout from '../../layouts/Layout.astro';
 import { aJsonLd } from '../../lib/jsonLd';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
-import ReproductorAudio from '../../components/ReproductorAudio.astro';
+import EstudioEmision from '../../components/podcast/EstudioEmision.astro';
+import EscaletaEmision from '../../components/podcast/EscaletaEmision.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { episodioPorSlug, episodiosPublicos } from '../../lib/cms/episodios';
-import { descripcionDe, duracionItunes } from '../../lib/podcastFeed';
+import { escaletaDe } from '../../lib/cms/escaleta';
+import { descripcionConTemas } from '../../lib/escaleta/texto';
+import { descripcionDe } from '../../lib/podcastFeed';
 
 /*
   La ficha de un episodio. En servidor, como la de una noticia: un informativo
@@ -28,8 +31,13 @@ if (!yaTocaba) {
   return new Response(null, { status: 404, statusText: 'Episodio no encontrado' });
 }
 
-const descripcion = descripcionDe(episodio);
-const duracion = duracionItunes(episodio.duracionS);
+/* La escaleta, si ya está hecha. Sin ella la ficha se ve entera, sin esa parte. */
+const escaleta = await escaletaDe(episodio.id);
+const temas = escaleta?.temas ?? [];
+const duracionS = episodio.duracionS || (escaleta?.duracion ? Math.round(escaleta.duracion) : null);
+
+/* Para buscadores, los temas de verdad en vez de la frase de siempre. */
+const descripcion = descripcionConTemas(descripcionDe(episodio), temas);
 const audio = `/podcast-download/${episodio.id}/${episodio.slug}.mp3`;
 
 const fecha = episodio.publicadoEn ? new Date(episodio.publicadoEn) : null;
@@ -42,12 +50,24 @@ const PROGRAMA: Record<string, string> = {
   agenda: 'Agenda cultural',
   otro: 'Emisión',
 };
+const programa = PROGRAMA[episodio.tipo] ?? 'Emisión';
+const nombreEscaleta = episodio.tipo === 'agenda' ? 'Cartelera' : 'Escaleta';
 
-/* Los de alrededor, para poder seguir escuchando sin volver al índice. */
+/*
+  Para seguir escuchando sin volver al índice: el anterior y el siguiente DEL
+  MISMO PROGRAMA —quien oye un informativo busca el de ayer, no la agenda—, y el
+  otro programa del mismo día.
+*/
 const todos = await episodiosPublicos();
-const donde = todos.findIndex((e) => e.id === episodio.id);
-const masNuevo = donde > 0 ? todos[donde - 1] : null;
-const masViejo = donde >= 0 && donde < todos.length - 1 ? todos[donde + 1] : null;
+const delPrograma = todos.filter((e) => e.tipo === episodio.tipo);
+const donde = delPrograma.findIndex((e) => e.id === episodio.id);
+const masNuevo = donde > 0 ? delPrograma[donde - 1] : null;
+const masViejo = donde >= 0 && donde < delPrograma.length - 1 ? delPrograma[donde + 1] : null;
+const dia = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' }) : '');
+const mismoDia = episodio.tipo === 'otro'
+  ? null
+  : todos.find((e) => e.id !== episodio.id && e.tipo !== episodio.tipo && e.tipo !== 'otro' && dia(e.publicadoEn) === dia(episodio.publicadoEn)) ?? null;
+const megas = episodio.bytes ? Math.round(episodio.bytes / 1048576) : null;
 
 /*
   Ficha de audio para los buscadores. Es un episodio de podcast de verdad, con su
@@ -59,7 +79,7 @@ const jsonLd = {
   name: episodio.titulo,
   datePublished: episodio.publicadoEn,
   description: descripcion,
-  duration: episodio.duracionS ? `PT${episodio.duracionS}S` : undefined,
+  duration: duracionS ? `PT${duracionS}S` : undefined,
   associatedMedia: {
     '@type': 'MediaObject',
     contentUrl: new URL(audio, Astro.site ?? Astro.url.origin).href,
@@ -67,6 +87,15 @@ const jsonLd = {
     contentSize: episodio.bytes ?? undefined,
   },
   partOfSeries: { '@type': 'PodcastSeries', name: 'Actualidad Almanzora' },
+  /* Los temas, como fragmentos con su segundo de inicio y de final. */
+  hasPart: temas.length
+    ? temas.map((tema, i) => ({
+        '@type': 'Clip',
+        name: tema.titulo,
+        startOffset: Math.floor(tema.t),
+        endOffset: Math.floor(temas[i + 1]?.t ?? duracionS ?? tema.t),
+      }))
+    : undefined,
 };
 
 Astro.response.headers.set(
@@ -81,7 +110,6 @@ Astro.response.headers.set(
   </Fragment>
 
   <SiteHeader />
-  <ReproductorAudio />
 
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
     <AdRail side="left" client:idle />
@@ -93,62 +121,71 @@ Astro.response.headers.set(
         <a href="/podcast" class="font-bold text-brand-600 hover:underline dark:text-brand-500">PODCAST</a>
       </nav>
 
-      <article>
-        <header class="border-b-2 border-zinc-950 pb-6 dark:border-zinc-100">
-          <p class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-brand-600 dark:text-brand-500">
-            <span>{PROGRAMA[episodio.tipo] ?? 'Emisión'}</span>
-            {duracion && <><span class="text-zinc-400">·</span><span>{duracion}</span></>}
-            <span class="text-zinc-400">·</span>
-            <span>105.6 FM</span>
-          </p>
-          <h1 class="mt-2 font-serif-title text-[2rem] font-black leading-[1.08] md:text-[3rem]">
-            {episodio.titulo}
-          </h1>
-          {fechaLarga && (
-            <p class="mt-3 font-sans text-sm text-zinc-600 first-letter:uppercase dark:text-zinc-400">
-              {fechaLarga}
-            </p>
-          )}
-        </header>
+      {/* Un solo bloque para el estudio y la escaleta: el script los une por `data-emision`. */}
+      <article class="emision" data-emision data-programa={episodio.tipo}>
+        <EstudioEmision
+          audio={audio}
+          titulo={episodio.titulo}
+          programa={programa}
+          fechaLarga={fechaLarga}
+          duracionS={duracionS}
+          temas={temas}
+          nombreEscaleta={nombreEscaleta}
+        />
 
-        {/*
-          El id `cuerpo-lectura` no es decorativo: es el que busca el
-          reproductor para vestir los audios y para revivir los que el
-          ClientRouter deja sin fuente al navegar sin recargar.
-        */}
-        <div id="cuerpo-lectura" class="cuerpo-entrada font-news-body mt-6 max-w-4xl">
-          {/* Con permiso: el reproductor lo mide y la descarga acaba en cms, otro dominio (ver audiosConPermiso). */}
-          <audio controls preload="none" crossorigin="anonymous" src={audio}
-            data-duracion={episodio.duracionS ?? undefined}></audio>
-          <p>{descripcion}</p>
+        <div class:list={['mt-12 grid gap-12', { 'lg:grid-cols-[minmax(0,1fr)_17rem]': escaleta }]}>
+          {escaleta && (
+            <div class="min-w-0">
+              <EscaletaEmision
+                temas={temas}
+                frases={escaleta.frases}
+                oculta={escaleta.oculta}
+                editada={escaleta.editada}
+                nombre={nombreEscaleta}
+              />
+            </div>
+          )}
+
+          <aside class:list={['seguir', { 'seguir-ancho': !escaleta }]} aria-label="Sigue escuchando">
+            <p class="seguir-titulo">Sigue escuchando</p>
+            <ul>
+              {masViejo && (
+                <li>
+                  <a href={`/podcast/${masViejo.slug}`}>
+                    <span class="seguir-rotulo">{programa} anterior</span>
+                    <span class="seguir-nombre">{masViejo.titulo}</span>
+                  </a>
+                </li>
+              )}
+              {masNuevo && (
+                <li>
+                  <a href={`/podcast/${masNuevo.slug}`}>
+                    <span class="seguir-rotulo">{programa} siguiente</span>
+                    <span class="seguir-nombre">{masNuevo.titulo}</span>
+                  </a>
+                </li>
+              )}
+              {mismoDia && (
+                <li>
+                  <a href={`/podcast/${mismoDia.slug}`}>
+                    <span class="seguir-rotulo">Del mismo día</span>
+                    <span class="seguir-nombre">{mismoDia.titulo}</span>
+                  </a>
+                </li>
+              )}
+              <li>
+                <a href="/podcast">
+                  <span class="seguir-rotulo">Todas las emisiones</span>
+                  <span class="seguir-nombre">El podcast de Radio Actualidad</span>
+                </a>
+              </li>
+            </ul>
+            <a href={audio} download class="descargar">
+              Descargar el MP3{megas && <span> · {megas} MB</span>}
+            </a>
+          </aside>
         </div>
-
-        <p class="mt-6 flex flex-wrap items-center gap-4 font-mono text-xs text-zinc-500">
-          <a href={audio} download class="underline hover:text-brand-600">Descargar el audio</a>
-          {episodio.bytes && <span>{Math.round(episodio.bytes / 1048576)} MB</span>}
-        </p>
       </article>
-
-      {(masNuevo || masViejo) && (
-        <nav class="mt-12 grid gap-4 border-t border-zinc-300 pt-6 sm:grid-cols-2 dark:border-zinc-800">
-          {masViejo ? (
-            <a href={`/podcast/${masViejo.slug}`} class="group">
-              <span class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Anterior</span>
-              <span class="mt-1 block font-serif-title text-base font-bold group-hover:text-brand-600">
-                {masViejo.titulo}
-              </span>
-            </a>
-          ) : <span />}
-          {masNuevo && (
-            <a href={`/podcast/${masNuevo.slug}`} class="group sm:text-right">
-              <span class="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Siguiente</span>
-              <span class="mt-1 block font-serif-title text-base font-bold group-hover:text-brand-600">
-                {masNuevo.titulo}
-              </span>
-            </a>
-          )}
-        </nav>
-      )}
     </div>
 
     <AdRail side="right" client:idle />
@@ -173,3 +210,110 @@ Astro.response.headers.set(
 
   <Footer />
 </Layout>
+
+<style>
+  /*
+    Los colores de cada programa. El informativo, con el rojo de los LED de un
+    reloj de estudio sobre espuma gris azulada; la agenda, con LED ámbar sobre
+    espuma berenjena. `--tinta` es ese mismo color, oscurecido para leerse
+    sobre papel.
+  */
+  .emision {
+    --led: #ff3d2e;
+    --led-tenue: #6a1a13;
+    --led-apagado: #2b0d0a;
+    --piloto-texto: #fff7f0;
+    --panel: #141a22;
+    --panel-hondo: #0b0f14;
+    --espuma-1: #1b222c;
+    --espuma-2: #10151c;
+    --espuma-3: #161c25;
+    --marfil: #f3ede2;
+    --apagado: #8f99a5;
+    --tinta: #b42318;
+  }
+  .emision[data-programa='agenda'] {
+    --led: #ffb020;
+    --led-tenue: #5c3d08;
+    --led-apagado: #2b1d05;
+    --piloto-texto: #2a1700;
+    --panel: #24142b;
+    --panel-hondo: #160b1b;
+    --espuma-1: #2d1a36;
+    --espuma-2: #1b0f21;
+    --espuma-3: #25152c;
+    --apagado: #b6a3bd;
+    --tinta: #8f5600;
+  }
+  :global(.dark) .emision {
+    --tinta: #ff7d70;
+  }
+  :global(.dark) .emision[data-programa='agenda'] {
+    --tinta: #ffc25c;
+  }
+
+  .seguir {
+    align-self: start;
+  }
+  @media (min-width: 1024px) {
+    .seguir:not(.seguir-ancho) {
+      position: sticky;
+      top: 1.5rem;
+    }
+  }
+  .seguir-titulo {
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 2px solid currentColor;
+    font: 600 11px/1.4 var(--font-util);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .seguir ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .seguir-ancho ul {
+    display: grid;
+    gap: 0 32px;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+  .seguir li a {
+    display: block;
+    padding: 14px 0;
+    border-bottom: 1px solid rgb(24 24 27 / 0.1);
+  }
+  :global(.dark) .seguir li a {
+    border-bottom-color: rgb(255 255 255 / 0.1);
+  }
+  .seguir-rotulo {
+    display: block;
+    font: 500 10px/1.4 var(--font-util);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--tinta);
+  }
+  .seguir-nombre {
+    display: block;
+    margin-top: 4px;
+    font-family: var(--font-serif-title);
+    font-weight: 700;
+    font-size: 1.05rem;
+    line-height: 1.3;
+    transition: color 0.2s;
+  }
+  .seguir li a:hover .seguir-nombre {
+    color: var(--tinta);
+  }
+  .descargar {
+    display: inline-block;
+    margin-top: 18px;
+    font: 500 12px/1.4 var(--font-util);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .descargar:hover {
+    color: var(--tinta);
+  }
+</style>

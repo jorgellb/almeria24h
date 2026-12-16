@@ -1,0 +1,690 @@
+---
+/**
+ * El estudio: la cabecera de la ficha de cada informativo y cada agenda.
+ *
+ * Su seña es el reloj de cualquier locutorio —el anillo de 60 LED de los
+ * segundos y las cifras de siete segmentos con los segmentos apagados a la
+ * vista—, que aquí da el tiempo de emisión de lo que suena. Alrededor, el arco
+ * del avance con una marca por cada tema de la escaleta.
+ *
+ * Todo se dibuja en el servidor; el navegador solo enciende y apaga
+ * (estudio.ts). Los estilos que cambian van por clases o por el CSSOM: la
+ * política de seguridad no admite el atributo `style`.
+ */
+import type { Tema } from '../../lib/escaleta/texto';
+import { reloj } from '../../lib/escaleta/texto';
+import { cifrasDelReloj, poligonosDeCifra, puntosEnCirculo, SEGMENTOS, segmentosDe } from '../../lib/escaleta/reloj';
+
+interface Props {
+  audio: string;
+  titulo: string;
+  programa: string;
+  fechaLarga: string;
+  duracionS: number | null;
+  temas: Tema[];
+  nombreEscaleta: string;
+}
+
+const { audio, titulo, programa, fechaLarga, duracionS, temas, nombreEscaleta } = Astro.props;
+
+const C = 150;
+const conHoras = (duracionS ?? 0) >= 3600;
+const total = duracionS ? reloj(duracionS) : '';
+
+const leds = puntosEnCirculo(60, 127);
+const horas = puntosEnCirculo(12, 113);
+const R_ARCO = 99;
+const VUELTA = Number((2 * Math.PI * R_ARCO).toFixed(2));
+
+/* Una marca por tema, en su minuto. Sin duración no se sabe dónde va. */
+const marcas = duracionS
+  ? temas.map((tema) => {
+      const a = (Math.min(tema.t, duracionS) / duracionS) * Math.PI * 2 - Math.PI / 2;
+      const punto = (r: number) => [C + r * Math.cos(a), C + r * Math.sin(a)].map((v) => v.toFixed(2));
+      const [x1, y1] = punto(90);
+      const [x2, y2] = punto(108);
+      return { x1, y1, x2, y2, linea: ((Math.min(tema.t, duracionS) / duracionS) * 1000).toFixed(1) };
+    })
+  : [];
+
+/* Las cifras: «0:00:00» si la emisión pasa de la hora, «00:00» si no. */
+const formato = cifrasDelReloj(0, conHoras);
+const ESCALA = conHoras ? 1.1 : 1.45;
+const poligonos = poligonosDeCifra();
+let cursor = 0;
+const piezas = [...formato].map((c) => {
+  const x = cursor;
+  if (c === ':') {
+    cursor += 13;
+    return { tipo: 'dos' as const, x, on: [] as string[] };
+  }
+  cursor += 25;
+  return { tipo: 'cifra' as const, x, on: segmentosDe(c) as string[] };
+});
+const ancho = cursor - 5;
+const desplazar = `translate(${(C - (ancho * ESCALA) / 2).toFixed(2)} ${(C - (36 * ESCALA) / 2 + 4).toFixed(2)}) scale(${ESCALA})`;
+
+/* El medidor: 30 LED; los seis últimos, la zona caliente. */
+const SEGMENTOS_VU = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, caliente: i >= 24 }));
+---
+
+<section
+  class="estudio"
+  data-estudio
+  data-estado="parado"
+  data-duracion={duracionS ?? ''}
+  data-horas={conHoras ? '1' : '0'}
+  data-titulo={titulo}
+  data-programa={programa}
+  aria-label="Reproductor de la emisión"
+>
+  <div class="cabecera">
+    <span class="piloto" aria-hidden="true">En el aire</span>
+    <p class="rotulo">
+      <span>{programa}</span><span class="punto">·</span><span>105.6 FM</span>
+      {total && <><span class="punto">·</span><span>{total}</span></>}
+    </p>
+  </div>
+
+  <div class="cuerpo">
+    <div class="reloj">
+      <svg viewBox="0 0 300 300" role="img" aria-label={`Reloj de estudio: tiempo de emisión${total ? ` de ${total}` : ''}`}>
+        <defs>
+          <radialGradient id="estudio-bisel" cx="50%" cy="35%" r="70%">
+            <stop offset="0%" stop-color="#3a414b" />
+            <stop offset="55%" stop-color="#1b2027" />
+            <stop offset="100%" stop-color="#07090b" />
+          </radialGradient>
+          <filter id="estudio-brillo" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="2.4" result="difuso" />
+            <feMerge><feMergeNode in="difuso" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+
+        <circle cx={C} cy={C} r="149" fill="url(#estudio-bisel)" />
+        <circle cx={C} cy={C} r="140" class="esfera" />
+        <circle cx={C} cy={C} r="140" class="cristal" />
+
+        <g filter="url(#estudio-brillo)">
+          {leds.map(([x, y], i) => <circle data-led cx={x} cy={y} r={i % 5 === 0 ? 3.6 : 3} class:list={['led', { on: i === 0 }]} />)}
+          {horas.map(([x, y]) => <circle cx={x} cy={y} r="2.6" class="hora" />)}
+        </g>
+
+        <circle cx={C} cy={C} r={R_ARCO} class="arco-pista" />
+        <circle
+          data-arco
+          data-vuelta={VUELTA}
+          cx={C}
+          cy={C}
+          r={R_ARCO}
+          class="arco"
+          stroke-dasharray={VUELTA}
+          stroke-dashoffset={VUELTA}
+          transform={`rotate(-90 ${C} ${C})`}
+        />
+        {marcas.map((m) => <line data-marca x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} class="marca" />)}
+
+        <text x={C} y="108" text-anchor="middle" class="rotulo-reloj">EMISIÓN</text>
+        <g transform={desplazar} filter="url(#estudio-brillo)">
+          {piezas.map((pieza) =>
+            pieza.tipo === 'dos' ? (
+              <g transform={`translate(${pieza.x} 0)`} class="dos-puntos">
+                <rect x="2" y="9" width="4" height="4" rx="1" />
+                <rect x="2" y="23" width="4" height="4" rx="1" />
+              </g>
+            ) : (
+              <g data-cifra transform={`translate(${pieza.x} 0)`}>
+                {SEGMENTOS.map((s) => <polygon data-s={s} points={poligonos[s]} class:list={['seg', { on: pieza.on.includes(s) }]} />)}
+              </g>
+            )
+          )}
+        </g>
+        {total && <text x={C} y="200" text-anchor="middle" class="rotulo-reloj">DE {total}</text>}
+      </svg>
+    </div>
+
+    <div class="mesa">
+      <h1>{titulo}</h1>
+      {fechaLarga && <p class="fecha">{fechaLarga}</p>}
+
+      <p class="suena">
+        <span class="etiqueta" data-etiqueta-suena hidden>Suena</span>
+        <span data-tema-actual>
+          {temas.length > 0 ? `Elige un tema de la ${nombreEscaleta.toLowerCase()} para ir a su minuto.` : ''}
+        </span>
+      </p>
+
+      <div class="mandos">
+        <button type="button" class="boton-play" data-play aria-label="Escuchar">
+          <svg class="icono-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+          <svg class="icono-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" /></svg>
+        </button>
+        <button type="button" class="boton" data-atras aria-label="Retroceder 15 segundos">−15</button>
+        <button type="button" class="boton" data-alante aria-label="Avanzar 15 segundos">+15</button>
+        <button type="button" class="boton" data-velocidad aria-label="Velocidad de reproducción">1×</button>
+        <div class="volumen">
+          <button type="button" class="boton-icono" data-silencio aria-label="Silenciar">
+            <svg class="icono-alto" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9h4l5-4v14l-5-4H4z" /><path class="onda" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+            </svg>
+            <svg class="icono-mudo" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9h4l5-4v14l-5-4H4z" /><path class="onda" d="m16.5 9.5 5 5m0-5-5 5" />
+            </svg>
+          </button>
+          <input type="range" data-volumen min="0" max="100" value="100" aria-label="Volumen" />
+        </div>
+      </div>
+
+      <div class="linea">
+        <div class="pista">
+          <input
+            type="range"
+            class="avance"
+            data-avance
+            min="0"
+            max="1000"
+            step="1"
+            value="0"
+            aria-label="Avance de la emisión"
+            aria-valuetext={`0:00 de ${total || '—'}`}
+          />
+          {marcas.length > 0 && (
+            <svg class="marcas-linea" viewBox="0 0 1000 14" preserveAspectRatio="none" aria-hidden="true">
+              {marcas.map((m) => <rect x={Number(m.linea) - 1.5} y="0" width="3" height="14" />)}
+            </svg>
+          )}
+        </div>
+        <div class="tiempos">
+          <span data-ahora>0:00</span>
+          <span data-queda>{total ? `−${total}` : ''}</span>
+        </div>
+      </div>
+
+      <div class="vumetro" aria-hidden="true">
+        <span class="vu-rotulo">Nivel</span>
+        <svg viewBox="0 0 300 10" preserveAspectRatio="none">
+          <defs>
+            <clipPath id="estudio-nivel"><rect data-nivel x="0" y="0" width="0" height="10" /></clipPath>
+          </defs>
+          <g class="vu-apagado">{SEGMENTOS_VU.map((s) => <rect x={s.x} y="0" width="8" height="10" />)}</g>
+          <g clip-path="url(#estudio-nivel)">
+            {SEGMENTOS_VU.map((s) => <rect x={s.x} y="0" width="8" height="10" class:list={['vu-led', { caliente: s.caliente }]} />)}
+          </g>
+          <rect data-pico x="-20" y="0" width="8" height="10" class="vu-pico" />
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  {/* Con permiso: el medidor lo mide y la descarga acaba en cms, otro dominio (ver audiosConPermiso). */}
+  <audio data-audio preload="none" crossorigin="anonymous" src={audio} data-duracion={duracionS ?? undefined}></audio>
+  <noscript><p class="sin-js"><a href={audio}>Escuchar el audio (MP3)</a></p></noscript>
+</section>
+
+<script>
+  import './estudio';
+</script>
+
+<style>
+  .estudio {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--marfil);
+    background-color: var(--panel);
+    /*
+      Espuma acústica de pirámide: cada baldosa son cuatro caras con luz
+      distinta. Encima, una viñeta que oscurece los bordes para que el texto se
+      lea sobre la textura.
+    */
+    background-image:
+      radial-gradient(130% 100% at 30% 40%, transparent 0 35%, rgb(0 0 0 / 0.62) 100%),
+      conic-gradient(from 45deg, var(--espuma-1) 0 25%, var(--espuma-3) 0 50%, var(--espuma-2) 0 75%, var(--espuma-3) 0);
+    background-size: auto, 24px 24px;
+    border-radius: 4px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 28px 60px -32px rgb(0 0 0 / 0.75);
+  }
+  /* Con el piloto encendido, su luz se derrama sobre el panel. */
+  .estudio::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(45% 55% at 6% 0%, color-mix(in srgb, var(--led) 22%, transparent), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+  .estudio[data-estado='sonando']::before {
+    opacity: 1;
+  }
+
+  .cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 18px 22px 0;
+  }
+  .piloto {
+    font: 700 11px/1 var(--font-sans);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    padding: 8px 12px 7px;
+    border-radius: 3px;
+    color: color-mix(in srgb, var(--led) 38%, #000);
+    background: linear-gradient(180deg, var(--led-apagado), color-mix(in srgb, var(--led-apagado) 70%, #000));
+    border: 1px solid color-mix(in srgb, var(--led) 25%, #000);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      box-shadow 0.4s;
+  }
+  [data-estado='sonando'] .piloto {
+    color: var(--piloto-texto);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--led) 85%, #fff), var(--led));
+    border-color: color-mix(in srgb, var(--led) 70%, #fff);
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--led) 80%, transparent),
+      0 0 40px color-mix(in srgb, var(--led) 45%, transparent);
+    animation: encendido 0.45s steps(1, end) 1;
+  }
+  /* El parpadeo de un tubo al encenderse: una vez, no un latido. */
+  @keyframes encendido {
+    0% {
+      opacity: 0.35;
+    }
+    25% {
+      opacity: 1;
+    }
+    40% {
+      opacity: 0.55;
+    }
+    60% {
+      opacity: 1;
+    }
+  }
+  .rotulo {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font: 500 11px/1.4 var(--font-util);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--apagado);
+  }
+  .punto {
+    opacity: 0.5;
+  }
+
+  .cuerpo {
+    display: grid;
+    gap: 26px;
+    padding: 20px 22px 26px;
+  }
+  @media (min-width: 768px) {
+    .cuerpo {
+      grid-template-columns: 290px minmax(0, 1fr);
+      align-items: center;
+      gap: 40px;
+      padding: 22px 36px 36px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .cuerpo {
+      grid-template-columns: 330px minmax(0, 1fr);
+      gap: 56px;
+    }
+  }
+
+  .reloj svg {
+    display: block;
+    width: min(100%, 290px);
+    margin-inline: auto;
+  }
+  @media (min-width: 1024px) {
+    .reloj svg {
+      width: 100%;
+    }
+  }
+  .esfera {
+    fill: #040506;
+  }
+  .cristal {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.06);
+    stroke-width: 1;
+  }
+  .led {
+    fill: var(--led-apagado);
+    transition: fill 0.25s ease;
+  }
+  .led.on {
+    fill: var(--led);
+  }
+  .hora {
+    fill: var(--led-tenue);
+    transition: fill 0.4s;
+  }
+  [data-estado='sonando'] .hora {
+    fill: var(--led);
+  }
+  .arco-pista {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.07);
+    stroke-width: 3;
+  }
+  .arco {
+    fill: none;
+    stroke: var(--marfil);
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 0.88;
+    transition: stroke-dashoffset 0.35s linear;
+  }
+  .marca {
+    stroke: rgb(243 237 226 / 0.32);
+    stroke-width: 1.4;
+    transition:
+      stroke 0.3s,
+      stroke-width 0.3s;
+  }
+  .marca.actual {
+    stroke: var(--led);
+    stroke-width: 2.6;
+  }
+  .seg {
+    fill: var(--led-apagado);
+    transition: fill 0.12s;
+  }
+  .seg.on {
+    fill: var(--led);
+  }
+  .dos-puntos rect {
+    fill: var(--led);
+  }
+  .rotulo-reloj {
+    font-family: var(--font-util);
+    font-size: 8.5px;
+    letter-spacing: 0.32em;
+    fill: var(--apagado);
+  }
+
+  .mesa {
+    min-width: 0;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-serif-title);
+    font-weight: 900;
+    font-size: clamp(1.9rem, 1.1rem + 2.6vw, 3.25rem);
+    line-height: 1.04;
+    letter-spacing: -0.01em;
+    color: var(--marfil);
+    text-wrap: balance;
+  }
+  .fecha {
+    margin: 10px 0 0;
+    font: 400 0.95rem/1.4 var(--font-sans);
+    color: var(--apagado);
+  }
+  .fecha::first-letter {
+    text-transform: uppercase;
+  }
+  .suena {
+    margin: 18px 0 0;
+    min-height: 2.9em;
+    font: 400 0.95rem/1.45 var(--font-news-body);
+    color: color-mix(in srgb, var(--marfil) 82%, transparent);
+  }
+  .etiqueta {
+    margin-right: 8px;
+    padding: 3px 7px 2px;
+    border-radius: 2px;
+    font: 700 10px/1 var(--font-util);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--piloto-texto);
+    background: var(--led);
+    vertical-align: 2px;
+  }
+  .etiqueta[hidden] {
+    display: none;
+  }
+
+  .mandos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--marfil);
+    outline-offset: 3px;
+  }
+  .boton-play {
+    width: 64px;
+    height: 64px;
+    margin-right: 6px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 0;
+    color: var(--panel-hondo);
+    background: var(--marfil);
+    box-shadow:
+      0 0 0 5px rgb(255 255 255 / 0.06),
+      0 12px 26px -10px rgb(0 0 0 / 0.8);
+    transition:
+      transform 0.15s ease,
+      background-color 0.25s;
+  }
+  .boton-play:hover {
+    transform: scale(1.05);
+  }
+  [data-estado='sonando'] .boton-play {
+    color: var(--piloto-texto);
+    background: var(--led);
+  }
+  .boton-play svg {
+    width: 28px;
+    height: 28px;
+    fill: currentColor;
+  }
+  .icono-pausa,
+  [data-estado='sonando'] .icono-play {
+    display: none;
+  }
+  [data-estado='sonando'] .icono-pausa {
+    display: block;
+  }
+  .boton {
+    height: 40px;
+    min-width: 50px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.04);
+    color: var(--marfil);
+    font: 600 13px/1 var(--font-util);
+    transition: border-color 0.2s;
+  }
+  .boton:hover {
+    border-color: rgb(255 255 255 / 0.45);
+  }
+  .volumen {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 4px;
+  }
+  .boton-icono {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--marfil);
+  }
+  .boton-icono svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+  .boton-icono .onda {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  .icono-mudo,
+  .mudo .icono-alto {
+    display: none;
+  }
+  .mudo .icono-mudo {
+    display: block;
+  }
+  [data-volumen] {
+    width: 92px;
+    accent-color: var(--marfil);
+  }
+  /* En el teléfono el volumen es el del aparato (iOS ni deja tocarlo): fuera. */
+  @media (max-width: 639px) {
+    .volumen {
+      display: none;
+    }
+  }
+
+  .linea {
+    margin-top: 22px;
+  }
+  .pista {
+    position: relative;
+  }
+  .avance {
+    display: block;
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  .avance::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      var(--led) var(--avance, 0%),
+      rgb(255 255 255 / 0.14) var(--avance, 0%)
+    );
+  }
+  .avance::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      var(--led) var(--avance, 0%),
+      rgb(255 255 255 / 0.14) var(--avance, 0%)
+    );
+  }
+  .avance::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--marfil);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--led) 35%, transparent);
+  }
+  .avance::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--marfil);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--led) 35%, transparent);
+  }
+  /* Las marcas de los temas, alineadas con el recorrido del tirador (7 px a cada lado). */
+  .marcas-linea {
+    position: absolute;
+    left: 7px;
+    top: 4px;
+    width: calc(100% - 14px);
+    height: 14px;
+    pointer-events: none;
+    fill: rgb(243 237 226 / 0.55);
+  }
+  .tiempos {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font: 500 12px/1 var(--font-util);
+    color: var(--apagado);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vumetro {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+    max-width: 380px;
+  }
+  .vu-rotulo {
+    font: 600 9px/1 var(--font-util);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--apagado);
+  }
+  .vumetro svg {
+    flex: 1;
+    height: 9px;
+  }
+  .vu-apagado rect {
+    fill: rgb(255 255 255 / 0.07);
+  }
+  .vu-led {
+    fill: var(--marfil);
+  }
+  .vu-led.caliente,
+  .vu-pico {
+    fill: var(--led);
+  }
+
+  .sin-js {
+    margin: 0;
+    padding: 0 22px 22px;
+    font-family: var(--font-sans);
+  }
+  .sin-js a {
+    color: var(--marfil);
+    text-decoration: underline;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .estudio::before,
+    .led,
+    .hora,
+    .arco,
+    .marca,
+    .seg,
+    .boton-play,
+    .piloto {
+      transition: none;
+    }
+    [data-estado='sonando'] .piloto {
+      animation: none;
+    }
+  }
+</style>

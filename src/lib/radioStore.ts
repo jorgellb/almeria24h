@@ -46,6 +46,18 @@ function subscribe(listener: () => void) {
   };
 }
 
+/**
+ * Para lo que no es React: la ficha de un informativo calla el directo al
+ * sonar y se calla cuando el oyente vuelve al directo. Nunca dos a la vez.
+ */
+export function radioSuena(): boolean {
+  return state.isPlaying;
+}
+
+export function alCambiarLaRadio(listener: () => void): () => void {
+  return subscribe(listener);
+}
+
 function getSnapshot(): RadioState {
   return state;
 }
