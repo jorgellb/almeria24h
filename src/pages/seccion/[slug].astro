@@ -33,6 +33,7 @@ const SLUG_ACTIVIDADES = 'actividades';
 const SLUG_ENTREVISTAS = 'entrevistas';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { armarPiezas, POR_TANDA } from '../../lib/cms/piezasDeSeccion';
+import { datosDeColumnas } from '../../lib/cms/columnasDeOpinion';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una
@@ -107,7 +108,11 @@ const ARCHIVO_COMPLETO = 400;
 /* Se pide una de más: si viene, es que hay siguiente tanda. */
 const pedidas = FILTRA_EN_EL_NAVEGADOR ? ARCHIVO_COMPLETO : POR_TANDA + 1;
 
+/* Opinión: quién firma cada columna, leído de su texto (lib/cms/columnasDeOpinion.ts). */
+const columnasPedidas = String(slug) === 'opinion' && categoria ? datosDeColumnas(categoria.id) : null;
+
 const { piezas: todasLasPiezas, entradas } = await armarPiezas(slug!, pedidas, categoria);
+const columnas = columnasPedidas ? await columnasPedidas : {};
 
 const hayMasTandas = !FILTRA_EN_EL_NAVEGADOR && todasLasPiezas.length > POR_TANDA;
 const piezas: Article[] = hayMasTandas ? todasLasPiezas.slice(0, POR_TANDA) : todasLasPiezas;
@@ -501,6 +506,7 @@ Astro.response.headers.set(
         */
         <TribunaOpinion
           piezas={piezas.map(paraLaPortada)}
+          columnas={columnas}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load

@@ -11,6 +11,11 @@ import { decodeHTML } from 'entities';
  * de WordPress es quien la subió —a menudo «Editor Actualidad Almanzora»—, así
  * que lo escrito manda.
  *
+ * Las ANTIGUAS firmaban de otra forma: la web vieja pegaba el nombre al final
+ * del título con una barra («Nazionalismos JOSÉ Mª MARTÍNEZ DE HARO/») y a
+ * veces lo repetía solo en un párrafo. Eso también se lee, y el título se
+ * queda limpio.
+ *
  * La foto destacada de una columna es el retrato del columnista (120×120 en la
  * mayoría), salvo en algunas antiguas que llevan una foto del tema, apaisada y
  * grande. Se distinguen por las medidas.
@@ -39,6 +44,14 @@ export function enCapital(nombre: string): string {
     .split(' ')
     .map((palabra, i) => (i > 0 && PARTICULAS.has(palabra) ? palabra : palabra.charAt(0).toUpperCase() + palabra.slice(1)))
     .join(' ');
+}
+
+/**
+ * La silueta gris de relleno («anonimo.png», «avatar…») no es un retrato:
+ * entre caras reales, las iniciales de la firma quedan mejor.
+ */
+export function esSilueta(url: string | null | undefined): boolean {
+  return Boolean(url) && /\/(anonimo|anonymous|avatar|sin-foto|placeholder)[^/]*$/i.test(url!);
 }
 
 /** Un retrato de firma es pequeño y cuadrado o vertical; una foto del tema, apaisada o grande. */
@@ -100,9 +113,50 @@ function notaDeAbajo(bloque: string): Nota | null {
   };
 }
 
+/**
+ * «Nazionalismos JOSÉ Mª MARTÍNEZ DE HARO/» → el título y la firma por separado.
+ *
+ * Solo si acaba en barra y lo de delante de la barra es un nombre entero en
+ * mayúsculas: «¿Animalistas o animatontas/os/es? PEPE BALLESTA/» se parte por
+ * el nombre, y «El 1/2 de la cuestión» se queda como está.
+ */
+export function firmaDelTitulo(titulo: string): { titulo: string; firma: string | null } {
+  const limpio = titulo.trim();
+  const m = /^(.*?\S)\s+(\p{Lu}[\p{Lu}ªº.'’\- ]*?)\s*\/$/u.exec(limpio);
+  const nombre = m?.[2]?.trim();
+  if (!m || !nombre || !pareceNombre(nombre) || nombre.replace(/[^\p{L}]/gu, '').length < 4) {
+    return { titulo: limpio, firma: null };
+  }
+  return { titulo: m[1], firma: enCapital(nombre) };
+}
+
+/** Para comparar nombres: sin tildes, sin signos y en mayúsculas. */
+const comparable = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+
+/** Un párrafo que solo repite la firma en mayúsculas («– JUAN LUIS PÉREZ TORNELL/»). */
+function repiteLaFirma(bloque: string, firma: string): boolean {
+  if (!esParrafo(bloque)) return false;
+  const t = texto(bloque);
+  if (!t || t !== t.toUpperCase() || !pareceNombre(t.replace(/^[–—\-*\s]+|[/*\s]+$/g, ''))) return false;
+  const a = comparable(t);
+  const b = comparable(firma);
+  return a === b || a.startsWith(b + ' ');
+}
+
+const vacio = (bloque: string) => texto(bloque) === '' && !/<(img|iframe|audio|video|figure)/i.test(bloque);
+
 export interface Columna {
   /** Quien firma, en capital; null si solo firma el periódico. */
   firma: string | null;
+  /** El título sin la firma pegada de las columnas antiguas. */
+  titulo: string;
   /** «Alcalde de Vera»: una línea para debajo de la firma. */
   quienEs: string | null;
   /** La nota entera del asterisco, para el pie. */
@@ -112,16 +166,30 @@ export interface Columna {
 }
 
 /** Lee la firma y la nota de una columna troceada en bloques (ver dividirEnBloques). */
-export function leerColumna(bloques: string[], autor?: string | null): Columna {
+export function leerColumna(bloques: string[], autor?: string | null, titulo = ''): Columna {
   let resto = [...bloques];
+  // Los párrafos vacíos de los bordes no cuentan: tapaban la nota del final.
+  while (resto.length > 1 && vacio(resto[resto.length - 1])) resto = resto.slice(0, -1);
+  while (resto.length > 1 && vacio(resto[0])) resto = resto.slice(1);
   // Nunca se deja el cuerpo vacío: una columna que solo es la firma se pinta tal cual.
   const arriba = resto.length > 1 ? firmaDeArriba(resto[0]) : null;
   if (arriba) resto = resto.slice(1);
   const abajo = resto.length > 1 ? notaDeAbajo(resto[resto.length - 1]) : null;
   if (abajo) resto = resto.slice(0, -1);
+  const delTitulo = firmaDelTitulo(titulo);
   const delAutor = autor && !esLaCasa(autor) ? enCapital(autor) : null;
+  const firma = arriba ?? abajo?.nombre ?? delTitulo.firma ?? delAutor;
+
+  // El nombre repetido solo en un párrafo, arriba o abajo, sobra: ya se pinta aparte.
+  if (firma) {
+    const bordes = new Set([0, 1, 2, resto.length - 2, resto.length - 1]);
+    const sinRepetir = resto.filter((b, i) => !(bordes.has(i) && repiteLaFirma(b, firma)));
+    if (sinRepetir.length > 0) resto = sinRepetir;
+  }
+
   return {
-    firma: arriba ?? abajo?.nombre ?? delAutor,
+    firma,
+    titulo: delTitulo.titulo,
     quienEs: abajo?.quienEs ?? null,
     nota: abajo?.nota ?? null,
     bloques: resto,

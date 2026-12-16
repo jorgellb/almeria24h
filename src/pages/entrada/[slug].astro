@@ -20,7 +20,8 @@ import ReproductorAudio from '../../components/ReproductorAudio.astro';
 import { podcastDelDia } from '../../lib/wordpress/podcastDelDia';
 import InformativoDelDia from '../../components/InformativoDelDia.astro';
 import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
-import { esRetrato, leerColumna } from '../../lib/opinion';
+import { esRetrato, esSilueta, leerColumna } from '../../lib/opinion';
+import { datosDeColumnas } from '../../lib/cms/columnasDeOpinion';
 import { sinFirmaEscrita } from '../../lib/firma';
 import CabeceraTribuna from '../../components/opinion/CabeceraTribuna.astro';
 import AutorTribuna from '../../components/opinion/AutorTribuna.astro';
@@ -82,11 +83,25 @@ const esDeMancomunidad = suyas.some((c) => c.slug === SLUG_MANCOMUNIDAD);
   estirarse a todo el ancho. Una foto del tema, apaisada, sigue siendo foto.
 */
 const columna = suyas.some((c) => c.slug === 'opinion')
-  ? leerColumna(dividirEnBloques(entrada.cuerpoHtml), entrada.autor)
+  ? leerColumna(dividirEnBloques(entrada.cuerpoHtml), entrada.autor, entrada.titulo)
   : null;
 const retrato =
-  columna && entrada.imagenUrl && esRetrato(entrada.imagenAncho, entrada.imagenAlto) ? entrada.imagenUrl : null;
-const firmaVisible = columna ? columna.firma : entrada.autor;
+  columna && entrada.imagenUrl && esRetrato(entrada.imagenAncho, entrada.imagenAlto) && !esSilueta(entrada.imagenUrl)
+    ? entrada.imagenUrl
+    : null;
+/*
+  Lo que sabe la sección (lib/cms/columnasDeOpinion.ts, en caché): la firma que
+  en las antiguas solo está en la dirección, el mismo nombre escrito igual que
+  en la sección y, si la foto de la columna es del tema, el retrato de su firma
+  en otra columna para el sello. La foto del tema se sigue pintando aparte.
+*/
+const categoriaOpinion = columna ? suyas.find((c) => c.slug === 'opinion') : undefined;
+const deLaSeccion = categoriaOpinion ? (await datosDeColumnas(categoriaOpinion.id))[entrada.slug] : undefined;
+const firmaDeColumna = deLaSeccion?.firma ?? columna?.firma ?? null;
+const retratoDelSello = retrato ?? deLaSeccion?.retrato ?? null;
+const firmaVisible = columna ? firmaDeColumna : entrada.autor;
+/* Las columnas antiguas llevaban la firma pegada al título («Libres PEPE BALLESTA/»). */
+const tituloVisible = columna?.titulo || entrada.titulo;
 
 /*
   Relacionadas del pie.
@@ -172,7 +187,7 @@ const fechaCorta = fecha
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'NewsArticle',
-  headline: entrada.titulo,
+  headline: tituloVisible,
   description: descripcion,
   image: entrada.imagenUrl ? [entrada.imagenUrl] : undefined,
   datePublished: entrada.publicadaEn,
@@ -194,7 +209,7 @@ if (!esVistaPrevia) {
 
 <Layout
   tipoOg="article"
-  title={entrada.metaTitulo ?? `${entrada.titulo} | Actualidad Almanzora`}
+  title={entrada.metaTitulo ?? `${tituloVisible} | Actualidad Almanzora`}
   description={descripcion}
   image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
   canonicalOverride={esVistaPrevia
@@ -247,14 +262,14 @@ if (!esVistaPrevia) {
           <>
             {esDeMancomunidad && <SelloMancomunidad variante="banda" />}
             <CabeceraTribuna
-              titulo={entrada.titulo}
-              firma={columna.firma}
+              titulo={columna.titulo}
+              firma={firmaDeColumna}
               quienEs={columna.quienEs}
-              retrato={retrato}
+              retrato={retratoDelSello}
               fechaISO={entrada.publicadaEn}
               fechaCorta={fechaCorta}
             >
-              <EscucharEntrada titulo={entrada.titulo} client:idle />
+              <EscucharEntrada titulo={columna.titulo} client:idle />
             </CabeceraTribuna>
           </>
         ) : (
@@ -367,7 +382,9 @@ if (!esVistaPrevia) {
           ))}
         </div>
 
-        {columna?.firma && <AutorTribuna firma={columna.firma} nota={columna.nota} retrato={retrato} />}
+        {columna && firmaDeColumna && (
+          <AutorTribuna firma={firmaDeColumna} nota={columna.nota} retrato={retratoDelSello} />
+        )}
 
         {suyas.length > 0 && (
           <footer class="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 flex flex-wrap gap-2">

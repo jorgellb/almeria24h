@@ -177,3 +177,57 @@ test('la entradilla de las tarjetas pierde la firma escrita aunque no coincida c
   assert.equal(sinFirmaDuplicada('Un texto cualquiera', 'Clemente Flores'), 'Un texto cualquiera');
   assert.equal(sinFirmaDuplicada(null, 'Clemente Flores'), null);
 });
+
+/*
+  Las columnas antiguas (16-dic, sección de Opinión): la web vieja pegaba la
+  firma al final del título con una barra («Nazionalismos JOSÉ Mª MARTÍNEZ DE
+  HARO/») y a veces repetía el nombre solo en un párrafo. Catorce de las 43
+  salían firmadas «Redacción».
+*/
+test('columna antigua: la firma pegada al título con barra firma, y el título queda limpio', () => {
+  const c = leerColumna([p('La izquierda española…'), p('Esto es parte de la realidad.')], 'Actualidad Almanzora', 'Nazionalismos JOSÉ Mª MARTÍNEZ DE HARO/');
+  assert.equal(c.firma, 'José Mª Martínez de Haro');
+  assert.equal(c.titulo, 'Nazionalismos');
+  const s = leerColumna([p('Y dijo Jesús…'), p('No quiero oír más quejas.')], 'Actualidad Almanzora', 'Del silencio de los corderos SAVONAROLA/');
+  assert.equal(s.firma, 'Savonarola');
+  assert.equal(s.titulo, 'Del silencio de los corderos');
+  // Una barra dentro del título no es una firma.
+  const a = leerColumna([p('No tardará mucho…'), p('Otra cosa.')], 'Actualidad Almanzora', '¿Animalistas o animatontas/os/es? PEPE BALLESTA/');
+  assert.equal(a.titulo, '¿Animalistas o animatontas/os/es?');
+  assert.equal(a.firma, 'Pepe Ballesta');
+});
+
+test('columna antigua: un título normal se queda como está', () => {
+  for (const titulo of ['Vera no es Corinto', 'Inteligencia Artificial, ¿qué nos cabe esperar?', 'El 1/2 de la cuestión', 'Viaje a la ONU']) {
+    assert.equal(leerColumna([p('Uno.'), p('Dos.')], 'Alfonso García', titulo).titulo, titulo);
+  }
+});
+
+test('columna antigua: el párrafo que solo repite el nombre se quita del cuerpo', () => {
+  const c = leerColumna(
+    [p('Su historia fue inventada…'), p('JUAN LUIS PÉREZ TORNELL'), p('EL VÉRTIGO INFORMATIVO…'), p('– JUAN LUIS PÉREZ TORNELL/')],
+    'Actualidad Almanzora',
+    'San Dominguito del Val JUAN LUIS PÉREZ TORNELL/'
+  );
+  assert.equal(c.firma, 'Juan Luis Pérez Tornell');
+  assert.deepEqual(c.bloques, [p('Su historia fue inventada…'), p('EL VÉRTIGO INFORMATIVO…')]);
+});
+
+test('columna antigua: los párrafos vacíos del final no tapan la nota del asterisco', () => {
+  const c = leerColumna(
+    [p('Cuevas del Almanzora, privilegiada…'), p('*Enrique Fernández Bolea es Cronista Oficial de Cuevas del Almanzora'), p(''), p('&nbsp;')],
+    'Editor Actualidad Almanzora'
+  );
+  assert.equal(c.firma, 'Enrique Fernández Bolea');
+  assert.equal(c.quienEs, 'Cronista Oficial de Cuevas del Almanzora');
+  assert.deepEqual(c.bloques, [p('Cuevas del Almanzora, privilegiada…')]);
+});
+
+test('la silueta de relleno no es un retrato: mejor las iniciales', async () => {
+  const { esSilueta } = await import('../src/lib/opinion.ts');
+  assert.equal(esSilueta('https://cms.actualidadalmanzora.es/wp-content/uploads/2025/03/anonimo.png'), true);
+  assert.equal(esSilueta('https://cms/wp-content/uploads/2024/01/avatar-1.jpg'), true);
+  assert.equal(esSilueta('https://cms/wp-content/uploads/2026/02/juan-luis-perez-tornel.png'), false);
+  assert.equal(esSilueta('https://cms/wp-content/uploads/2026/02/alcalde-vera.png'), false);
+  assert.equal(esSilueta(null), false);
+});

@@ -63,7 +63,14 @@ const dia = fechaEnLetra.charAt(0).toUpperCase() + fechaEnLetra.slice(1);
     <input type="range" min="0" max="1000" step="1" value="0" data-mando aria-label="Avance del informativo" disabled />
   </div>
 
-  <audio preload="none" src={`/podcast-download/${id}/${slug}.mp3`} title={titulo} data-vestido="1"></audio>
+  <!-- Con permiso: el audio vive en cms, otro dominio (arreglo del 15-dic). -->
+  <audio
+    preload="none"
+    crossorigin="anonymous"
+    src={`/podcast-download/${id}/${slug}.mp3`}
+    title={titulo}
+    data-vestido="1"
+  ></audio>
 </aside>
 
 <style>
