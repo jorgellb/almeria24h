@@ -182,6 +182,9 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const paginaFeria = await html('/feria-de-ensayo-2026/');
   assert.match(paginaFeria, /<div class="wp-block-file almanzora-flipbook" data-pdf="\/pdf\/2026\/11\/libro\.pdf"><a href="http:\/\/127\.0\.0\.1:\d+\/wp-content\/uploads\/2026\/11\/libro\.pdf"/);
   assert.match(paginaFeria, /<div class="wp-block-file almanzora-flipbook"><a href="https:\/\/otro\.example\/fuera\.pdf"/, 'con el PDF fuera de cms se queda en tarjeta');
+  // Con el libro, debajo del título va solo el libro: la portada del cuadernillo no se repite encima (16-dic).
+  assert.doesNotMatch(paginaFeria, /<img[^>]+portada-feria\.jpg/, 'la portada sale encima del libro');
+  assert.match(paginaFeria, /<meta property="og:image" content="[^"]*portada-feria\.jpg"/, 'al compartir la página sigue saliendo la portada');
   // El visor viaja en un script de la propia web (la política de contenido no deja otros).
   const scripts = await Promise.all([...paginaFeria.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(async ([, atributos, codigo]) => {
     const src = /\bsrc="(\/[^"]+)"/.exec(atributos)?.[1];

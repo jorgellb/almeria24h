@@ -4,6 +4,7 @@ import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { paginaWP } from '../../lib/wordpress/paginas';
+import { tieneLibro } from '../../lib/flipbook/libros';
 import '../../styles/flipbook.css';
 
 /*
@@ -45,7 +46,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, sta
           <h1 class="font-serif-title text-[2rem] md:text-[3.25rem] font-black leading-[1.08]">{pagina.titulo}</h1>
         </header>
 
-        {pagina.portada && (
+        {/* Con libro, debajo del título va solo el libro: su primera página ya es la portada. */}
+        {pagina.portada && !tieneLibro(pagina.html) && (
           <figure class="my-6">
             <img
               src={pagina.portada}

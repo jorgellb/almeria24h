@@ -67,3 +67,12 @@ export function librosConPdf(html: string, cms: string): string {
     },
   );
 }
+
+/**
+ * Si la página lleva un libro que se va a montar (una tarjeta con `data-pdf`).
+ * Con libro, debajo del título va solo el libro: la portada del cuadernillo,
+ * que es la misma que la del libro, no se repite encima.
+ */
+export function tieneLibro(html: string): boolean {
+  return /<div class="wp-block-file almanzora-flipbook" data-pdf="\/pdf\//.test(html);
+}

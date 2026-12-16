@@ -3,7 +3,7 @@
 // Uso: node --test scripts/probar-flipbook.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { librosConPdf, rutaDePdf, subidaDePdf } from '../src/lib/flipbook/libros.ts';
+import { librosConPdf, rutaDePdf, subidaDePdf, tieneLibro } from '../src/lib/flipbook/libros.ts';
 import { enlacesCompartir, paginasCercanas, ultimaPosicion } from '../src/lib/flipbook/logica.ts';
 import { sanitizePagina } from '../src/lib/cms/sanitize.ts';
 
@@ -64,6 +64,15 @@ test('un libro con el PDF fuera de cms se queda en tarjeta, y las demás tarjeta
   const dos = tarjeta(PDF) + '<p>entre medias</p>' + tarjeta(`${CMS}/wp-content/uploads/2026/10/otro.pdf`);
   assert.deepEqual([...librosConPdf(dos, CMS).matchAll(/data-pdf="([^"]+)"/g)].map((m) => m[1]),
     ['/pdf/2026/11/fiestascuevas2026.pdf', '/pdf/2026/10/otro.pdf']);
+});
+
+test('una página con libro lo sabe, para no repetir la portada encima (16-dic)', () => {
+  assert.equal(tieneLibro(librosConPdf(tarjeta(PDF), CMS)), true);
+  // Sin PDF propio la tarjeta no se convierte en libro: ahí la portada sí ayuda.
+  assert.equal(tieneLibro(librosConPdf(tarjeta('https://otro.example/fuera.pdf'), CMS)), false);
+  assert.equal(tieneLibro('<p>Programa de fiestas</p><div class="wp-block-file"><a href="x.pdf">PDF</a></div>'), false);
+  // El texto de la página no cuenta: solo la tarjeta que pinta el gestor.
+  assert.equal(tieneLibro('<p>class="wp-block-file almanzora-flipbook" data-pdf="/pdf/2026/11/a.pdf"</p>'), false);
 });
 
 test('se preparan la página visible y las de alrededor', () => {

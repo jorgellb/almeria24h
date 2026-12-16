@@ -284,7 +284,8 @@ test('páginas especiales: se pintan limpias y con su portada', async () => {
   // Con assert.ok y no con match: un fallo no vuelca la página entera.
   assert.ok(/Feria-vera2026\.pdf/.test(pagina), 'falta el PDF');
   assert.ok(/class="wp-block-file"/.test(pagina), 'falta la tarjeta del PDF');
-  assert.ok(/portada-vera\.jpg/.test(pagina), 'falta la portada del cuadernillo');
+  // Sin libro, la portada del cuadernillo sale encima del PDF (con libro no: ver probar-wordpress.mjs).
+  assert.ok(/<img[^>]+portada-vera\.jpg/.test(pagina), 'falta la portada del cuadernillo');
   assert.ok(!/alert\(1\)|onclick|peligro/.test(pagina), 'pasa algo que el saneado debía quitar');
   assert.ok(/<link rel="canonical" href="[^"]*\/feria-de-vera-2026\/"/.test(pagina), 'el canónico no es /feria-de-vera-2026/');
   assert.equal((await pedir('/pagina/feria-de-vera-2026')).status, 404);
