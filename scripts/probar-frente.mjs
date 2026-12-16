@@ -150,6 +150,38 @@ test('una visita al frente llega a las estadísticas del gestor', { skip: !SSH }
   assert.deepEqual(guardada, { pais: 'ES', region: 'Andalusia', ciudad: 'Huércal-Overa', seccion: 'Sucesos' });
 });
 
+test('una vista y un clic del escaparate llegan al gestor a nombre de Comercial Vera (16-dic)', { skip: !SSH }, async (t) => {
+  // Las cifras de publicidad se guardan sumadas por día, hueco y empresa: la prueba no puede borrar
+  // «su» fila, así que al final resta exactamente lo que ha sumado.
+  const php = (codigo) => execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.sh', 'eval',
+    `'global $wpdb; $p = $wpdb->prefix . "almanzora_"; $f = Almanzora\\Astro\\fecha_local(time()); ${codigo}'`], { encoding: 'utf8' }).trim();
+  const DONDE = {
+    anuncios: 'where fecha = %s and hueco = \\"escaparate\\" and anunciante = \\"Comercial Vera\\"',
+    anuncios_piezas: 'where fecha = %s and hueco = \\"escaparate\\" and pieza = \\"comercialvera50\\"',
+  };
+  const cifras = () => JSON.parse(php(`echo wp_json_encode([${Object.entries(DONDE).map(([tabla, donde]) =>
+    `array_map("intval", $wpdb->get_row($wpdb->prepare("select coalesce(sum(impresiones), 0) i, coalesce(sum(clics), 0) c from {$p}${tabla} ${donde}", $f), ARRAY_A))`).join(', ')}]);`));
+  let sumado = false;
+  t.after(() => sumado && php(Object.entries(DONDE).map(([tabla, donde]) =>
+    `$wpdb->query($wpdb->prepare("update {$p}${tabla} set impresiones = greatest(impresiones - 1, 0), clics = greatest(clics - 1, 0) ${donde}", $f));
+     $wpdb->query($wpdb->prepare("delete from {$p}${tabla} ${donde} and impresiones = 0 and clics = 0", $f));`).join(' ')));
+  const antes = cifras();
+  const respuesta = await fetch(FRENTE + '/api/stats/registro', {
+    method: 'POST',
+    headers: { origin: FRENTE, 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' },
+    body: JSON.stringify({ t: 'anuncios', s: 'humo-escaparate', r: '/', a: [{ slot: 'escaparate', pieza: 'comercialvera50', impresiones: 1, clics: 1, vistasEmpresa: 1 }] }),
+  });
+  assert.equal(respuesta.status, 204);
+  const hasta = Date.now() + 15_000;
+  let despues = cifras();
+  while (despues[0].i === antes[0].i && Date.now() < hasta) {
+    await new Promise(r => setTimeout(r, 1000));
+    despues = cifras();
+  }
+  sumado = despues[0].i > antes[0].i;
+  assert.deepEqual(despues.map((x, i) => [x.i - antes[i].i, x.c - antes[i].c]), [[1, 1], [1, 1]], 'empresa y pieza, una vista y un clic');
+});
+
 test('la noticia declara su sección y la analítica la lee', async () => {
   const [ultima] = await json(CMS + '/wp-json/wp/v2/posts?per_page=1&_fields=slug');
   const r = await pedir(`${FRENTE}/${ultima.slug}/`);

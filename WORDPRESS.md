@@ -17,7 +17,7 @@ El equipo publica en el WordPress habitual. El lector recibe las plantillas de A
 | Subir fotos del móvil | Se suben tal cual. Al subirlas, el gestor las pone derechas y les quita la ubicación GPS y los datos de la cámara. Si una foto lleva GPS y no se puede limpiar (por ejemplo, porque está dañada), no se sube y el gestor lo dice. |
 | Corregir o programar | Actualiza o programa la entrada en WordPress. Astro utiliza la fecha de publicación y excluye entradas privadas, protegidas, futuras y en borrador. |
 
-El espacio de Comercial Vera de la portada (debajo de trenes, informativos y radio) no se cambia desde el gestor: es una pieza hecha a medida en `src/components/EscaparateComercialVera.tsx`, con el vídeo, el enlace y los textos en constantes al principio del fichero y las dos imágenes en `public/img/comercial-vera/`. Cambiarlo es cambiar ese fichero y redesplegar la web.
+El espacio de Comercial Vera de la portada (debajo de trenes, informativos y radio) no se cambia desde el gestor: es una pieza hecha a medida en `src/components/EscaparateComercialVera.tsx`, con el vídeo, el enlace y los textos en constantes al principio del fichero y las dos imágenes en `public/img/comercial-vera/`. Cambiarlo es cambiar ese fichero y redesplegar la web. Cuenta en las estadísticas de publicidad como el hueco «Escaparate de portada», a nombre de Comercial Vera: una vista cuando el documental está a la vista al menos a la mitad (como los banners) y un clic al ponerlo en marcha o al ir a su web. Su ficha fija está en `escaparates()` (`inc/publicidad.php`) y en `src/data/escaparates.ts`; si cambia el anunciante, hay que cambiar las dos.
 
 Cada noticia lleva arriba el podcast de su mismo día en Madrid: el Informativo si lo hay y, si no, otro episodio de ese día.
 
