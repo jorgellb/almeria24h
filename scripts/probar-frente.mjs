@@ -87,6 +87,27 @@ test('Cloudflare puede guardar un minuto la portada y las noticias, y nunca una 
   assert.equal((await pedir(FRENTE + '/api/buscar.json?q=vera')).headers['cache-control'], 'no-store');
 });
 
+test('sin la ficha anti-robots de Cloudflare, ningún formulario entra (17-dic)', { skip: !PUBLICA }, async () => {
+  // Datos buenos en todo menos en la ficha: lo que para es Turnstile, no la validación.
+  const formularios = [
+    ['/api/contacto', { intencion: 'redaccion', nombre: 'Prueba sin ficha', email: 'nadie@example.org', mensaje: 'Esto no debe guardarse nunca.' }],
+    ['/api/comercial', { pregunta: '¿Qué formatos de publicidad tenéis?', historial: [] }],
+    ['/api/asistente', { tipo: 'entrada', slug: 'prueba', accion: 'facil' }],
+  ];
+  for (const [ruta, datos] of formularios) {
+    for (const ficha of [undefined, 'XXXX.DUMMY.TOKEN.XXXX']) {
+      const r = await fetch(FRENTE + ruta, {
+        method: 'POST',
+        headers: { origin: FRENTE, 'content-type': 'application/json', 'user-agent': 'probar-frente' },
+        body: JSON.stringify(ficha ? { ...datos, 'cf-turnstile-response': ficha } : datos),
+      });
+      const cuerpo = await r.json();
+      assert.equal(r.status, 403, `${ruta} ${ficha ? 'con ficha inventada' : 'sin ficha'}: ${JSON.stringify(cuerpo)}`);
+      assert.match(cuerpo.error, /robot/);
+    }
+  }
+});
+
 test('la portada lleva el escaparate de Comercial Vera con sus dos imágenes (16-dic)', async () => {
   const { cuerpo } = await pedir(FRENTE + '/');
   assert.match(cuerpo, /aria-label="Publicidad: Comercial Vera"/);

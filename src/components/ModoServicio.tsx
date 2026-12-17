@@ -4,6 +4,7 @@ import { recogerArticulo, trocearTexto, useLocutor } from '../lib/voz';
 import { interpretar } from '../lib/asistente/ordenes';
 import { enParrafos, frasear } from '../lib/asistente/presentar';
 import { CLAVE_TAMANO, ROTULO_TAMANO, TAMANOS, moverTamano, tamanoGuardado, type Tamano } from '../lib/tamanoLectura';
+import { precargarTurnstile, useTurnstile } from '../lib/turnstile-navegador';
 
 /**
  * El redactor de guardia (rehecho el 16-dic).
@@ -118,6 +119,8 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
   const cuerpo = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const devolverFoco = useRef(false);
+  const antirrobots = useTurnstile('asistente');
+  const fichaAntirrobots = antirrobots.ficha;
   const idTitulo = useId();
   const idLetra = useId();
 
@@ -148,6 +151,9 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       // El foco entra en el panel: con teclado o lector de pantalla, abrirlo
       // y no saber dónde se está es lo mismo que no haberlo abierto.
       panel.current?.querySelector<HTMLElement>('[data-primero]')?.focus();
+      // El guion anti-robots se trae al abrir el panel, no con cada noticia:
+      // la mayoría de los lectores no lo abre nunca.
+      void precargarTurnstile().catch(() => {});
       const alPulsar = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && cerrar();
       window.addEventListener('keydown', alPulsar);
       return () => window.removeEventListener('keydown', alPulsar);
@@ -189,10 +195,12 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       }, 1800);
 
       try {
+        // Una ficha anti-robots por petición: cada una vale una sola vez.
+        const ficha = await fichaAntirrobots();
         const r = await fetch('/api/asistente', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slug, tipo, accion, ...extra }),
+          body: JSON.stringify({ slug, tipo, accion, ...extra, 'cf-turnstile-response': ficha }),
         });
         const datos = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(datos.error ?? 'No se ha podido completar. Inténtalo otra vez.');
@@ -216,7 +224,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
         cuerpo.current?.scrollTo({ top: 0 });
       }
     },
-    [slug, tipo, parar]
+    [slug, tipo, parar, fichaAntirrobots]
   );
 
   const leerNoticia = useCallback(() => {
@@ -686,6 +694,8 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
             <ArrowUp size={18} strokeWidth={2.4} aria-hidden="true" />
           </button>
         </form>
+        {/* Aquí aparece la casilla de Cloudflare, solo si duda de que pregunte una persona. */}
+        <div ref={antirrobots.hueco} className="mt-2 empty:mt-0" />
         {!enRespuesta && (
           <p className="mt-2 text-[11.5px] leading-snug text-[color:var(--levante)]">
             También entiende «léemela», «ponla en inglés» o «letra más grande».

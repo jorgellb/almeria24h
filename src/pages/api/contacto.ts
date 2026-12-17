@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { consumir, origenDe } from '../../lib/limitador';
+import { CAMPO_FICHA, comprobarFicha, RECHAZO } from '../../lib/turnstile';
 import { guardarContacto } from '../../lib/cms/contactos';
 import { guardarContactoWP } from '../../lib/wordpress/contacto';
 import { gestorActivo } from '../../lib/wordpress/gestor';
@@ -131,6 +132,14 @@ export const POST: APIRoute = async ({ request }) => {
     mensaje,
     origen: texto(cuerpo.origen, TOPES.origen) || null,
   };
+
+  /*
+    La comprobación anti-robots, lo último antes de guardar: el límite y el
+    señuelo ya han echado a los torpes sin gastar una consulta a Cloudflare.
+  */
+  if (!(await comprobarFicha(cuerpo[CAMPO_FICHA], 'contacto', origenDe(request.headers)))) {
+    return json({ error: RECHAZO }, 403);
+  }
 
   try {
     // Con el gestor de WordPress, el mensaje va a su apartado «Mensajes»; si no, a PostgreSQL.

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, MessageCircle, Send, Sparkles, X } from 'lucide-react';
 import { PREGUNTAS_DE_ARRANQUE } from '../../lib/comercial/prompts';
 import { nombreDeServicio } from '../../lib/comercial/servicios';
+import { precargarTurnstile, useTurnstile } from '../../lib/turnstile-navegador';
 
 /**
  * El agente comercial: una ventana flotante, sólo en /contacto.
@@ -50,6 +51,7 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
   const [servicio, setServicio] = useState<string | null>(null);
   const fondo = useRef<HTMLDivElement | null>(null);
   const entrada = useRef<HTMLInputElement | null>(null);
+  const antirrobots = useTurnstile('comercial');
 
   /* Al llegar una respuesta se baja del todo, o el cliente se queda mirando el
      final de la anterior sin saber que ya han contestado. */
@@ -59,6 +61,8 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
 
   useEffect(() => {
     if (abierto) entrada.current?.focus();
+    // Quien abre el chat va a escribir: el guion anti-robots se trae ya.
+    if (abierto) void precargarTurnstile().catch(() => {});
   }, [abierto]);
 
   useEffect(() => {
@@ -81,13 +85,15 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
     setPensando(true);
 
     try {
+      // Una ficha anti-robots por mensaje: cada una vale una sola vez.
+      const fichaAntirrobots = await antirrobots.ficha();
       const r = await fetch('/api/comercial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         /* Se manda el historial SIN el turno nuevo: ése va aparte como la
            pregunta. Mandarlo en los dos sitios se lo enseñaría dos veces al
            modelo y se pagaría dos veces por él. */
-        body: JSON.stringify({ pregunta, historial: turnos }),
+        body: JSON.stringify({ pregunta, historial: turnos, 'cf-turnstile-response': fichaAntirrobots }),
       });
 
       const d = await r.json().catch(() => ({}));
@@ -223,6 +229,9 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
             ))}
           </div>
         )}
+
+        {/* Aquí aparece la casilla de Cloudflare, solo si duda de que escriba una persona. */}
+        <div ref={antirrobots.hueco} className="mb-2 empty:mb-0" />
 
         <form
           onSubmit={(e) => {

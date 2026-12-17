@@ -272,15 +272,19 @@ export default defineConfig({
 
         /*
           Las peticiones del navegador van todas a la propia API: analítica,
-          buscador, anuncios, tiempo y el asistente. Ninguna sale fuera.
+          buscador, anuncios, tiempo y el asistente. Ninguna sale fuera (la
+          comprobación anti-robots habla con Cloudflare desde su propio marco,
+          no desde la página).
         */
         "connect-src 'self'",
 
         /*
           Vídeo incrustado. Es la misma lista blanca que ya aplica el saneador
           del cuerpo, repetida aquí para que valga también en los anuncios.
+          Y el marco de Cloudflare Turnstile, la comprobación anti-robots de
+          los formularios (ver src/lib/turnstile-navegador.ts).
         */
-        'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
+        'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://challenges.cloudflare.com',
 
         // El diario no usa Flash, Java ni <object>: se cierra del todo.
         "object-src 'none'",
@@ -317,6 +321,19 @@ export default defineConfig({
 
       scriptDirective: {
         hashes: hashesDeScriptsEnLinea(),
+        resources: [
+          /*
+            `'self'` VA EXPRESAMENTE: en cuanto se le dan `resources`, Astro deja
+            de poner los suyos, y sin él el diario bloquearía sus propios guiones.
+          */
+          "'self'",
+          /*
+            El guion de Cloudflare Turnstile, la comprobación anti-robots de los
+            formularios. Solo se carga al abrir el asistente o al escribir en
+            contacto (ver src/lib/turnstile-navegador.ts).
+          */
+          'https://challenges.cloudflare.com',
+        ],
       },
 
       styleDirective: {

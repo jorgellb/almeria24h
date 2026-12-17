@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Loader2, Send } from 'lucide-react';
+import { precargarTurnstile, useTurnstile } from '../../lib/turnstile-navegador';
 import {
   INTENCIONES,
   PRESUPUESTOS,
@@ -44,6 +45,7 @@ export const FormularioContacto: React.FC<Props> = ({
   const [error, setError] = useState<string | null>(null);
   const [presupuesto, setPresupuesto] = useState('');
   const caja = useRef<HTMLFormElement | null>(null);
+  const antirrobots = useTurnstile('contacto');
 
   const comercial = intencion === 'anunciarse';
   const ficha = INTENCIONES.find((i) => i.id === intencion) ?? INTENCIONES[0];
@@ -74,6 +76,8 @@ export const FormularioContacto: React.FC<Props> = ({
     setError(null);
 
     try {
+      // Una ficha anti-robots por envío: sin ella el servidor no guarda nada.
+      const fichaAntirrobots = await antirrobots.ficha();
       const r = await fetch('/api/contacto', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -90,6 +94,7 @@ export const FormularioContacto: React.FC<Props> = ({
              información que hoy no tiene nadie. */
           origen: typeof document !== 'undefined' ? document.referrer.slice(0, 200) : '',
           web: datos.get('web'),
+          'cf-turnstile-response': fichaAntirrobots,
         }),
       });
 
@@ -129,7 +134,8 @@ export const FormularioContacto: React.FC<Props> = ({
   }
 
   return (
-    <form ref={caja} onSubmit={enviar} className="space-y-5">
+    /* El guion anti-robots se trae al empezar a escribir, no al abrir la página. */
+    <form ref={caja} onSubmit={enviar} onFocusCapture={() => void precargarTurnstile().catch(() => {})} className="space-y-5">
       {/* ── A qué vienes ── */}
       <fieldset>
         <legend className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
@@ -256,6 +262,9 @@ export const FormularioContacto: React.FC<Props> = ({
           <input type="text" name="web" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
+
+      {/* Aquí aparece la casilla de Cloudflare, solo si duda de que escriba una persona. */}
+      <div ref={antirrobots.hueco} />
 
       {error && (
         <p className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">

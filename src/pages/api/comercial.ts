@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { consumir, origenDe } from '../../lib/limitador';
+import { CAMPO_FICHA, comprobarFicha, RECHAZO } from '../../lib/turnstile';
 import { hayClave, preguntarAlModelo, SinClaveError } from '../../lib/asistente/openrouter';
 import { consultaComercial } from '../../lib/comercial/prompts';
 import { esServicio } from '../../lib/comercial/servicios';
@@ -84,6 +85,11 @@ export const POST: APIRoute = async ({ request }) => {
 
   const pregunta = String(cuerpo.pregunta ?? '').trim().slice(0, MAXIMO_PREGUNTA);
   if (!pregunta) return json({ error: 'Escribe tu consulta.' }, 400);
+
+  // Antes de despertar al modelo, que cada respuesta cuesta: ¿escribe una persona?
+  if (!(await comprobarFicha(cuerpo[CAMPO_FICHA], 'comercial', origenDe(request.headers)))) {
+    return json({ error: RECHAZO }, 403);
+  }
 
   /*
     El historial llega del navegador, así que se trata como lo que es: entrada

@@ -3,6 +3,7 @@ import { getNews } from '../../lib/news';
 import { obtenerEntradaPorSlug } from '../../lib/cms/entradas';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { consumir, origenDe } from '../../lib/limitador';
+import { CAMPO_FICHA, comprobarFicha, RECHAZO } from '../../lib/turnstile';
 import { hayClave, preguntarAlModelo, SinClaveError } from '../../lib/asistente/openrouter';
 import { clave as claveCache, guardar, huellaDe, leer } from '../../lib/asistente/cache';
 import { buscarEnArchivo, paraElModelo } from '../../lib/asistente/buscar';
@@ -96,6 +97,16 @@ export const POST: APIRoute = async ({ request }) => {
   const tipo = cuerpo.tipo === 'entrada' ? 'entrada' : 'noticia';
   const slug = typeof cuerpo.slug === 'string' ? cuerpo.slug.slice(0, 200) : '';
   const accion = String(cuerpo.accion ?? '');
+
+  /*
+    Antes de cualquier acción, que todas pueden acabar en el modelo: ¿pregunta
+    una persona? Lo que ya está guardado («en fácil», traducciones) también
+    pasa por aquí: un robot no tiene por qué recorrer el archivo a través del
+    asistente.
+  */
+  if (!(await comprobarFicha(cuerpo[CAMPO_FICHA], 'asistente', origenDe(request.headers)))) {
+    return json({ error: RECHAZO }, 403);
+  }
 
   /*
     Buscar en el archivo va antes que todo lo demás: es la única acción que no
