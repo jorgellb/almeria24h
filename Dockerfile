@@ -5,7 +5,12 @@
 # dependencias de compilación y todo el código fuente, que ni se usan ni deben
 # viajar al servidor.
 
-FROM node:26-alpine AS build
+# Node con versión exacta, la misma en las dos etapas. Con «26-alpine» lo que se
+# despliega dependía del día de la construcción y no se veía en el repo; así se
+# sabe qué parches lleva (26.15.0 ya trae el arreglo de Brotli, CVE-2026-111497,
+# que llegó en la 26.12.1). Se sube a mano con cada versión de seguridad de
+# Node que tenga más de 7 días; scripts/probar-imagen.mjs vigila el mínimo.
+FROM node:26.15.0-alpine AS build
 WORKDIR /app
 
 # Misma versión de npm que la que escribió package-lock.json.
@@ -44,7 +49,7 @@ ENV SITE_URL=$SITE_URL
 RUN npm run build
 
 
-FROM node:26-alpine AS runtime
+FROM node:26.15.0-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
