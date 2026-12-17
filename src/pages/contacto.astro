@@ -4,6 +4,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
 import { ContactoApp } from '../components/contacto/ContactoApp';
 import { TramaPuntos } from '../components/contacto/Ilustraciones';
+import { FichaCanal } from '../components/contacto/Iconos';
 import { leerAjustes } from '../lib/cms/ajustes';
 import { wordpress } from '../lib/wordpress/cliente';
 import { gestorActivo } from '../lib/wordpress/gestor';
@@ -77,27 +78,56 @@ const telefono = ajustes.contactoTelefono;
       teléfono no rellena un formulario: se va. El formulario está para quien
       aún está mirando, no para poner un peaje a quien ya viene decidido.
     */}
-    <div class="mt-8 flex flex-wrap items-center gap-3">
+    {/*
+      Cada vía es una ficha con su icono, que se dibuja al cargar (sin
+      JavaScript: esta cabecera es HTML de Astro). La de la radio no es un
+      enlace: no es una forma de escribirnos, es la prueba de que el anuncio
+      suena de verdad. Por eso su antena es lo único de la página que se mueve
+      siempre.
+
+      La del correo es más ancha porque la dirección es larga: a un tercio del
+      ancho se partiría en dos líneas.
+    */}
+    <ul
+      class:list={[
+        'mt-9 grid grid-cols-1 gap-3',
+        correo && telefono ? 'sm:grid-cols-[1.45fr_1fr_1fr]' : 'sm:grid-cols-2',
+      ]}
+    >
       {correo && (
-        <a
-          href={`mailto:${correo}`}
-          class="inline-flex items-center gap-2 rounded-full border border-zinc-300 px-4 py-2.5 text-sm font-bold transition-colors hover:border-brand-600 hover:text-brand-600 dark:border-zinc-700"
-        >
-          {correo}
-        </a>
+        <li>
+          <a href={`mailto:${correo}`} class="canal con-gesto">
+            <FichaCanal tipo="correo" />
+            <span class="min-w-0">
+              <span class="canal-rotulo">Escríbenos</span>
+              {/* Si no cabe en una línea, se parte tras la arroba y no a mitad
+                  de palabra. */}
+              <span class="canal-dato">{correo.split('@')[0]}@<wbr />{correo.split('@').slice(1).join('@')}</span>
+            </span>
+          </a>
+        </li>
       )}
       {telefono && (
-        <a
-          href={`tel:${telefono.replace(/[^+0-9]/g, '')}`}
-          class="inline-flex items-center gap-2 rounded-full border border-zinc-300 px-4 py-2.5 text-sm font-bold transition-colors hover:border-brand-600 hover:text-brand-600 dark:border-zinc-700"
-        >
-          {telefono}
-        </a>
+        <li>
+          <a href={`tel:${telefono.replace(/[^+0-9]/g, '')}`} class="canal con-gesto">
+            <FichaCanal tipo="telefono" />
+            <span class="min-w-0">
+              <span class="canal-rotulo">Llámanos</span>
+              <span class="canal-dato">{telefono}</span>
+            </span>
+          </a>
+        </li>
       )}
-      <span class="text-sm text-zinc-500">
-        Radio Actualidad · {ajustes.radioFrecuencia}
-      </span>
-    </div>
+      <li>
+        <div class="canal">
+          <FichaCanal tipo="radio" />
+          <span class="min-w-0">
+            <span class="canal-rotulo"><span class="canal-piloto" aria-hidden="true"></span>En antena</span>
+            <span class="canal-dato">Radio Actualidad · {ajustes.radioFrecuencia}</span>
+          </span>
+        </div>
+      </li>
+    </ul>
 
     {!correo && !telefono && (
       <p class="mt-8 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">

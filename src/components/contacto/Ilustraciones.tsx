@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Familia } from '../../lib/comercial/servicios';
+import { dibujarAlVer } from './Iconos';
 
 /**
  * Las ilustraciones de las familias comerciales, dibujadas a mano en SVG.
@@ -39,6 +40,15 @@ import type { Familia } from '../../lib/comercial/servicios';
  */
 const MARCA = 'text-brand-600 dark:text-brand-500';
 
+/**
+ * Lo que comparten las cuatro para moverse (reglas en styles/contacto.css):
+ * llegan por piezas al entrar en pantalla, cada una en su turno (`--d`), y
+ * después se quedan quietas salvo lo que está en el aire —las ondas de la
+ * radio y el piloto de grabación—.
+ */
+const VIVA = { 'data-dibujo': '', ref: dibujarAlVer } as const;
+const turno = (segundos: number) => ({ '--d': `${segundos}s` }) as React.CSSProperties;
+
 interface Props {
   className?: string;
 }
@@ -54,7 +64,7 @@ interface Props {
  * la portada. Un esquema que miente en las proporciones enseña mal.
  */
 export const PlanoWeb: React.FC<Props> = ({ className = '' }) => (
-  <svg viewBox="0 0 160 120" className={className} role="img" aria-label="Plano de la portada con los huecos publicitarios marcados">
+  <svg viewBox="0 0 160 120" className={`ilu ${className}`} role="img" aria-label="Plano de la portada con los huecos publicitarios marcados" {...VIVA}>
     {/* La página */}
     <rect x="2" y="2" width="156" height="116" rx="9" fill="currentColor" opacity="0.035" />
     <rect x="2" y="2" width="156" height="116" rx="9" fill="none" stroke="currentColor" strokeOpacity="0.18" />
@@ -65,8 +75,8 @@ export const PlanoWeb: React.FC<Props> = ({ className = '' }) => (
 
     {/* Los dos faldones laterales */}
     <g className={MARCA}>
-      <rect x="10" y="26" width="17" height="80" rx="3" fill="currentColor" opacity="0.9" />
-      <rect x="133" y="26" width="17" height="80" rx="3" fill="currentColor" opacity="0.9" />
+      <rect className="ilu-hueco" style={turno(0.1)} x="10" y="26" width="17" height="80" rx="3" fill="currentColor" opacity="0.9" />
+      <rect className="ilu-hueco" style={turno(0.2)} x="133" y="26" width="17" height="80" rx="3" fill="currentColor" opacity="0.9" />
     </g>
 
     {/* La columna central: titular, foto, banda y marquesina */}
@@ -76,13 +86,13 @@ export const PlanoWeb: React.FC<Props> = ({ className = '' }) => (
 
     <g className={MARCA}>
       {/* Banda central: el formato grande */}
-      <rect x="33" y="78" width="94" height="11" rx="2" fill="currentColor" />
+      <rect className="ilu-hueco" style={turno(0.45)} x="33" y="78" width="94" height="11" rx="2" fill="currentColor" />
 
       {/* Marquesina: piezas en fila, la última cortada porque se desliza */}
-      <rect x="33" y="94" width="27" height="12" rx="2" fill="currentColor" opacity="0.75" />
-      <rect x="63" y="94" width="27" height="12" rx="2" fill="currentColor" opacity="0.55" />
-      <rect x="93" y="94" width="27" height="12" rx="2" fill="currentColor" opacity="0.35" />
-      <rect x="123" y="94" width="4" height="12" rx="1" fill="currentColor" opacity="0.18" />
+      <rect className="ilu-hueco" style={turno(0.6)} x="33" y="94" width="27" height="12" rx="2" fill="currentColor" opacity="0.75" />
+      <rect className="ilu-hueco" style={turno(0.7)} x="63" y="94" width="27" height="12" rx="2" fill="currentColor" opacity="0.55" />
+      <rect className="ilu-hueco" style={turno(0.8)} x="93" y="94" width="27" height="12" rx="2" fill="currentColor" opacity="0.35" />
+      <rect className="ilu-hueco" style={turno(0.9)} x="123" y="94" width="4" height="12" rx="1" fill="currentColor" opacity="0.18" />
     </g>
   </svg>
 );
@@ -96,14 +106,18 @@ export const PlanoWeb: React.FC<Props> = ({ className = '' }) => (
  * «esto sale de aquí y llega lejos» en lugar de como tres semicírculos sueltos.
  */
 export const OndasRadio: React.FC<Props> = ({ className = '' }) => (
-  <svg viewBox="0 0 160 120" className={className} role="img" aria-label="Antena emitiendo ondas de radio">
+  <svg viewBox="0 0 160 120" className={`ilu ${className}`} role="img" aria-label="Antena emitiendo ondas de radio" {...VIVA}>
     {[
       { r: 16, o: 0.85 },
       { r: 27, o: 0.5 },
       { r: 38, o: 0.28 },
       { r: 49, o: 0.14 },
-    ].map(({ r, o }) => (
-      <g key={r} className={MARCA} stroke="currentColor" strokeOpacity={o} strokeWidth="2.5" fill="none" strokeLinecap="round">
+    ].map(({ r, o }, i) => (
+      <g
+        key={r}
+        className={`${MARCA} ilu-onda`}
+        style={{ '--m': `${i * 0.4}s` } as React.CSSProperties}
+        stroke="currentColor" strokeOpacity={o} strokeWidth="2.5" fill="none" strokeLinecap="round">
         {/* Dos arcos simétricos, no un círculo: un círculo cerrado parece una
             diana y no una emisión saliendo de la antena. */}
         <path d={`M ${80 - r * 0.7} ${34 - r * 0.7} A ${r} ${r} 0 0 0 ${80 - r * 0.7} ${34 + r * 0.7}`} />
@@ -144,21 +158,32 @@ export const OndasRadio: React.FC<Props> = ({ className = '' }) => (
  * que el periódico cuente algo. La comilla es el signo de que hay una voz.
  */
 export const Reportaje: React.FC<Props> = ({ className = '' }) => (
-  <svg viewBox="0 0 160 120" className={className} role="img" aria-label="Página de reportaje con una comilla de apertura">
+  <svg viewBox="0 0 160 120" className={`ilu ${className}`} role="img" aria-label="Página de reportaje con una comilla de apertura" {...VIVA}>
     <rect x="26" y="6" width="108" height="108" rx="8" fill="currentColor" opacity="0.035" />
     <rect x="26" y="6" width="108" height="108" rx="8" fill="none" stroke="currentColor" strokeOpacity="0.18" />
 
     {/* Antetítulo y titular */}
     <rect x="40" y="22" width="26" height="4" rx="2" fill="currentColor" className={MARCA} />
-    <rect x="40" y="32" width="80" height="6" rx="2" fill="currentColor" opacity="0.42" />
-    <rect x="40" y="42" width="58" height="6" rx="2" fill="currentColor" opacity="0.42" />
+    <rect className="ilu-linea" style={turno(0.1)} x="40" y="32" width="80" height="6" rx="2" fill="currentColor" opacity="0.42" />
+    <rect className="ilu-linea" style={turno(0.22)} x="40" y="42" width="58" height="6" rx="2" fill="currentColor" opacity="0.42" />
 
     {/* Foto */}
     <rect x="40" y="56" width="80" height="24" rx="3" fill="currentColor" opacity="0.12" />
 
     {/* Cuerpo */}
     {[86, 93, 100].map((y, i) => (
-      <rect key={y} x="40" y={y} width={i === 2 ? 46 : 80} height="3.5" rx="1.75" fill="currentColor" opacity="0.2" />
+      <rect
+        key={y}
+        className="ilu-linea"
+        style={turno(0.4 + i * 0.12)}
+        x="40"
+        y={y}
+        width={i === 2 ? 46 : 80}
+        height="3.5"
+        rx="1.75"
+        fill="currentColor"
+        opacity="0.2"
+      />
     ))}
 
     {/*
@@ -173,7 +198,8 @@ export const Reportaje: React.FC<Props> = ({ className = '' }) => (
       fontSize="86"
       fontWeight="700"
       fill="currentColor"
-      className={MARCA}
+      className={`${MARCA} ilu-comilla`}
+      style={turno(0.75)}
       opacity="0.9"
     >
       &#8220;
@@ -202,11 +228,12 @@ export const Diafragma: React.FC<Props> = ({ className = '' }) => {
   };
 
   return (
-    <svg viewBox="0 0 160 120" className={className} role="img" aria-label="Diafragma de objetivo fotográfico">
+    <svg viewBox="0 0 160 120" className={`ilu ${className}`} role="img" aria-label="Diafragma de objetivo fotográfico" {...VIVA}>
       <circle cx={cx} cy={cy} r={radio} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
       <circle cx={cx} cy={cy} r={radio - 5} fill="currentColor" opacity="0.04" />
 
-      {Array.from({ length: palas }, (_, i) => {
+      <g className="ilu-palas" style={turno(0.15)}>
+        {Array.from({ length: palas }, (_, i) => {
         const a = (360 / palas) * i;
         /* Cada pala va de un vértice del hexágono interior al borde del
            círculo, desplazada un sexto: es lo que produce el escalonado del
@@ -227,13 +254,14 @@ export const Diafragma: React.FC<Props> = ({ className = '' }) => {
             strokeLinecap="round"
           />
         );
-      })}
+        })}
+      </g>
 
       <g className={MARCA}>
         <circle cx={cx} cy={cy} r="7" fill="currentColor" />
 
         {/* Punto de grabación: dice que esto también es directo, no sólo foto. */}
-        <circle cx="134" cy="20" r="5" fill="currentColor" />
+        <circle className="ilu-rec" cx="134" cy="20" r="5" fill="currentColor" />
         <circle cx="134" cy="20" r="9" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />
       </g>
     </svg>

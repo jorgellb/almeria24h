@@ -10,6 +10,7 @@ import {
 import { FormularioContacto } from './FormularioContacto';
 import { AgenteComercial } from './AgenteComercial';
 import { ILUSTRACIONES } from './Ilustraciones';
+import { Ficha, IconoAMedida, IconoServicio, IconoTarifas } from './Iconos';
 
 /**
  * La página de contacto, entera, en una sola isla.
@@ -72,14 +73,19 @@ export const ContactoApp: React.FC<{ correo?: string }> = ({ correo }) => {
           una tarifa y no la encuentra sospecha que se la esconden; explicando
           por qué no está, la ausencia deja de ser un obstáculo.
         */}
-        <div className="mt-8 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
+        <div className="con-gesto mt-8 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
           <div className="h-1 w-full bg-brand-600 dark:bg-brand-500" />
-          <p className="bg-zinc-50 p-5 font-news-body text-[15px] leading-relaxed text-zinc-600 dark:bg-zinc-900/50 dark:text-zinc-300">
-            <strong className="text-zinc-900 dark:text-zinc-100">Sobre las tarifas.</strong> No
-            publicamos precios porque no hay uno solo: cambia según la duración,
-            el número de formatos y la temporada. Cuéntanos qué necesitas y te
-            mandamos una propuesta cerrada, sin compromiso.
-          </p>
+          <div className="flex items-start gap-4 bg-zinc-50 p-5 md:items-center md:p-6 dark:bg-zinc-900/50">
+            <Ficha peque>
+              <IconoTarifas />
+            </Ficha>
+            <p className="font-news-body text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+              <strong className="text-zinc-900 dark:text-zinc-100">Sobre las tarifas.</strong> No
+              publicamos precios porque no hay uno solo: cambia según la duración,
+              el número de formatos y la temporada. Cuéntanos qué necesitas y te
+              mandamos una propuesta cerrada, sin compromiso.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -130,7 +136,7 @@ const Rotulo: React.FC<{ id: string; titulo: string }> = ({ id, titulo }) => (
 const BloqueFamilia: React.FC<{
   familia: Familia;
   indice: number;
-  onInteresa: (id: string) => void;
+  onInteresa: (id: string | null) => void;
 }> = ({ familia, indice, onInteresa }) => {
   const f = FAMILIAS.find((x) => x.id === familia)!;
   const Ilustracion = ILUSTRACIONES[familia];
@@ -147,7 +153,7 @@ const BloqueFamilia: React.FC<{
       >
         <div className={alReves ? 'sm:order-2' : ''}>
           <span className="inline-block rounded-full bg-brand-600/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-600 dark:text-brand-500">
-            {String(indice + 1).padStart(2, '0')} · {servicios.length} formatos
+            {servicios.length} formatos
           </span>
           <h3 className="mt-2.5 font-serif-title text-2xl font-black leading-tight md:text-[1.75rem]">
             {f.titulo}
@@ -171,6 +177,10 @@ const BloqueFamilia: React.FC<{
         {servicios.map((s) => (
           <TarjetaServicio key={s.id} servicio={s} onInteresa={() => onInteresa(s.id)} />
         ))}
+        {/* Con un número impar de formatos, la última celda quedaba vacía y se
+            veía el gris del filete: parecía que faltaba algo. Ese hueco es el
+            sitio natural para decir que los formatos se combinan. */}
+        {servicios.length % 2 === 1 && <TarjetaAMedida onInteresa={() => onInteresa(null)} />}
       </div>
     </article>
   );
@@ -192,13 +202,22 @@ const TarjetaServicio: React.FC<{ servicio: Servicio; onInteresa: () => void }> 
   servicio,
   onInteresa,
 }) => (
-  <div className="group relative flex flex-col bg-white p-5 transition-colors hover:bg-zinc-50 md:p-6 dark:bg-zinc-900 dark:hover:bg-zinc-800/60">
+  <div className="con-gesto group relative flex flex-col bg-white p-5 transition-colors hover:bg-zinc-50 md:p-6 dark:bg-zinc-900 dark:hover:bg-zinc-800/60">
     <span className="absolute inset-y-0 left-0 w-0.5 origin-top scale-y-0 bg-brand-600 transition-transform duration-300 group-hover:scale-y-100 dark:bg-brand-500" />
 
-    <h4 className="font-serif-title text-[18px] font-black leading-snug">{servicio.nombre}</h4>
-    <p className="mt-1.5 font-news-body text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300">
-      {servicio.resumen}
-    </p>
+    {/* El icono a la derecha del nombre y no encima: así la tarjeta no crece
+        y los textos de toda la rejilla arrancan a la misma altura. */}
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <h4 className="font-serif-title text-[18px] font-black leading-snug">{servicio.nombre}</h4>
+        <p className="mt-1.5 font-news-body text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+          {servicio.resumen}
+        </p>
+      </div>
+      <Ficha peque>
+        <IconoServicio id={servicio.id} />
+      </Ficha>
+    </div>
 
     {(servicio.donde || servicio.medidas) && (
       <dl className="mt-3.5 space-y-1.5 border-t border-dashed border-zinc-200 pt-3 text-[12px] leading-snug dark:border-zinc-700">
@@ -231,6 +250,41 @@ const TarjetaServicio: React.FC<{ servicio: Servicio; onInteresa: () => void }> 
       className="mt-auto inline-flex items-center gap-1.5 self-start pt-4 text-[12px] font-bold uppercase tracking-wide text-brand-600 transition-colors hover:text-brand-700 dark:text-brand-500"
     >
       Me interesa
+      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+    </button>
+  </div>
+);
+
+/**
+ * La celda que cierra una rejilla impar.
+ *
+ * Lleva la trama de puntos de la cabecera para que se lea como otra cosa que
+ * un servicio más: no es un formato, es la puerta a combinarlos.
+ *
+ * Sólo existe en la rejilla de dos columnas. En el móvil las tarjetas van una
+ * debajo de otra, no queda ningún hueco que cerrar, y repetida al final de
+ * tres familias sería la misma frase tres veces.
+ */
+const TarjetaAMedida: React.FC<{ onInteresa: () => void }> = ({ onInteresa }) => (
+  <div className="con-gesto tarjeta-medida group relative hidden flex-col p-5 sm:flex md:p-6">
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <h4 className="font-serif-title text-[18px] font-black leading-snug">¿Otra combinación?</h4>
+        <p className="mt-1.5 font-news-body text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+          Los formatos se mezclan: diario, radio y contenido en una misma campaña. Si lo tuyo no
+          encaja en ninguno, lo preparamos a medida.
+        </p>
+      </div>
+      <Ficha peque>
+        <IconoAMedida />
+      </Ficha>
+    </div>
+    <button
+      type="button"
+      onClick={onInteresa}
+      className="mt-auto inline-flex items-center gap-1.5 self-start pt-4 text-[12px] font-bold uppercase tracking-wide text-brand-600 transition-colors hover:text-brand-700 dark:text-brand-500"
+    >
+      Pedir una propuesta
       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
     </button>
   </div>

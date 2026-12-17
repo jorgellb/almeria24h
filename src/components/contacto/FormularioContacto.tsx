@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Check, Loader2, Send } from 'lucide-react';
+import { AlertCircle, Loader2, Send } from 'lucide-react';
 import { precargarTurnstile, useTurnstile } from '../../lib/turnstile-navegador';
 import {
   INTENCIONES,
@@ -8,6 +8,7 @@ import {
   FAMILIAS,
   type Intencion,
 } from '../../lib/comercial/servicios';
+import { Ficha, IconoHecho, IconoIntencion } from './Iconos';
 
 /**
  * El formulario, que cambia según a qué se venga.
@@ -111,9 +112,10 @@ export const FormularioContacto: React.FC<Props> = ({
   if (estado === 'enviado') {
     return (
       <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/5 p-8 text-center">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-600 text-white">
-          <Check className="h-6 w-6" />
-        </div>
+        {/* La marca se dibuja al aparecer: es la confirmación de que ha llegado,
+            y un dibujo que se completa delante de ti lo dice mejor que un
+            icono que ya estaba. */}
+        <IconoHecho className="mx-auto h-14 w-14 text-emerald-600" />
         <h3 className="mt-4 font-serif-title text-2xl font-black">Recibido</h3>
         <p className="mx-auto mt-2 max-w-md font-news-body text-[17px] leading-relaxed text-zinc-600 dark:text-zinc-300">
           {ficha.respuesta}
@@ -150,15 +152,20 @@ export const FormularioContacto: React.FC<Props> = ({
                 type="button"
                 onClick={() => onIntencion(i.id)}
                 aria-pressed={puesta}
-                className={`rounded-xl border-2 p-3.5 text-left transition-colors ${
+                className={`con-gesto flex items-start gap-3 rounded-xl border-2 p-3.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 ${
                   puesta
                     ? 'border-brand-600 bg-brand-600/5'
                     : 'border-zinc-200 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600'
                 }`}
               >
-                <span className="block font-serif-title text-[15px] font-black">{i.titulo}</span>
-                <span className="mt-1 block text-[12px] leading-snug text-zinc-500">
-                  {i.gancho}
+                <Ficha peque>
+                  <IconoIntencion id={i.id} />
+                </Ficha>
+                <span>
+                  <span className="block font-serif-title text-[15px] font-black">{i.titulo}</span>
+                  <span className="mt-1 block text-[12px] leading-snug text-zinc-500">
+                    {i.gancho}
+                  </span>
                 </span>
               </button>
             );
