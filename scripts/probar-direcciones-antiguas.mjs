@@ -1,0 +1,128 @@
+// Pruebas de las direcciones de la web original (WordPress) que la nueva no
+// sirve y redirige: src/lib/direccionesAntiguas.ts.
+// Uso: node --test scripts/probar-direcciones-antiguas.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { redireccionAntigua } from '../src/lib/direccionesAntiguas.ts';
+
+const GESTOR = 'https://cms.actualidadalmanzora.es';
+const SECCIONES = new Map([
+  ['actualidad', 'actualidad'],
+  ['entrevista-cat', 'entrevistas'],
+]);
+const DIRECCIONES = new Map([
+  [22476, '/sotomayor/'],
+  [23660, '/podcast/informativo-14-11-2026/'],
+  [666, '//otra-web.example/'],
+]);
+
+function consultas() {
+  const llamadas = [];
+  return {
+    llamadas,
+    seccionDe: async (slug) => {
+      llamadas.push(['seccion', slug]);
+      return SECCIONES.get(slug) ?? null;
+    },
+    direccionDeId: async (id) => {
+      llamadas.push(['direccion', id]);
+      return DIRECCIONES.get(id) ?? null;
+    },
+  };
+}
+
+const a = async (direccion, c = consultas()) =>
+  redireccionAntigua(new URL(direccion, 'https://www.actualidadalmanzora.es'), GESTOR, c);
+
+test('las fotos subidas al WordPress de siempre se mandan al gestor, con su ruta tal cual', async () => {
+  assert.deepEqual(await a('/wp-content/uploads/2026/12/WhatsApp-Image%20a.jpeg?ver=2'), {
+    destino: `${GESTOR}/wp-content/uploads/2026/12/WhatsApp-Image%20a.jpeg?ver=2`,
+    estado: 301,
+  });
+});
+
+test('la redacción que entra por /wp-admin o /wp-login.php acaba en el escritorio del gestor', async () => {
+  for (const ruta of ['/wp-admin', '/wp-admin/', '/wp-admin/post.php?post=1&action=edit', '/wp-login.php?redirect_to=%2Fwp-admin%2F']) {
+    assert.deepEqual(await a(ruta), { destino: GESTOR + ruta, estado: 302 }, ruta);
+  }
+});
+
+test('la API de WordPress se pide al gestor, conservando el método', async () => {
+  assert.deepEqual(await a('/wp-json/wp/v2/posts?per_page=1'), {
+    destino: `${GESTOR}/wp-json/wp/v2/posts?per_page=1`,
+    estado: 308,
+  });
+});
+
+test('los mapas del sitio de Rank Math llevan al mapa de la web; el de Google News se queda', async () => {
+  for (const ruta of ['/sitemap_index.xml', '/post-sitemap.xml', '/post-sitemap2.xml', '/page-sitemap.xml', '/podcast-sitemap.xml', '/category-sitemap.xml', '/author-sitemap.xml', '/series-sitemap.xml']) {
+    assert.deepEqual(await a(ruta), { destino: '/sitemap.xml', estado: 301 }, ruta);
+  }
+  assert.equal(await a('/news-sitemap.xml'), null);
+  assert.equal(await a('/sitemap.xml'), null);
+});
+
+test('el feed de la serie del podcast lleva al feed del podcast; los demás feeds, al general', async () => {
+  assert.deepEqual(await a('/podcasts/actualidad-almanzora/feed/'), {
+    destino: '/feed/podcast/actualidad-almanzora/',
+    estado: 301,
+  });
+  for (const ruta of ['/comments/feed/', '/actualidad/feed/', '/15-fallecidos-incendio/feed/', '/feed/atom/', '/feed/rss2/', '/e/vera/feed/', '/author/jorge/feed/']) {
+    assert.deepEqual(await a(ruta), { destino: '/rss.xml', estado: 301 }, ruta);
+  }
+  // Los del podcast los sirve la web.
+  for (const ruta of ['/feed/podcast', '/feed/podcast/', '/feed/podcast/actualidad-almanzora/']) assert.equal(await a(ruta), null, ruta);
+});
+
+test('la paginación vieja lleva a lo paginado: portada, sección o la propia noticia', async () => {
+  assert.deepEqual(await a('/page/2/'), { destino: '/', estado: 301 });
+  assert.deepEqual(await a('/actualidad/page/3/'), { destino: '/seccion/actualidad', estado: 301 });
+  assert.deepEqual(await a('/entrevista-cat/page/2'), { destino: '/seccion/entrevistas', estado: 301 });
+  assert.deepEqual(await a('/una-noticia/page/2/'), { destino: '/una-noticia/', estado: 301 });
+  assert.deepEqual(await a('/pueblos-cat/pulpi/page/2/'), { destino: '/pueblos-cat/pulpi/', estado: 301 });
+  assert.deepEqual(await a('/e/vera/page/2/'), { destino: '/', estado: 301 });
+  assert.deepEqual(await a('/author/jorge/page/4/'), { destino: '/', estado: 301 });
+});
+
+test('autores, etiquetas, búsquedas y archivos por fecha van a la portada', async () => {
+  for (const ruta of ['/author/jorge/', '/author/editoractualidad', '/e/clemente-flores-montoya/', '/search/vera/', '/search/vera%20playa/page/2/', '/2026/', '/2026/12/', '/2026/12/16/']) {
+    assert.deepEqual(await a(ruta), { destino: '/', estado: 301 }, ruta);
+  }
+});
+
+test('la versión AMP de una noticia lleva a la noticia', async () => {
+  assert.deepEqual(await a('/15-fallecidos-incendio/amp/'), { destino: '/15-fallecidos-incendio/', estado: 301 });
+  assert.deepEqual(await a('/15-fallecidos-incendio/amp'), { destino: '/15-fallecidos-incendio/', estado: 301 });
+});
+
+test('/category/<x>/ lleva a su sección, o a la portada si no existe', async () => {
+  assert.deepEqual(await a('/category/actualidad/'), { destino: '/seccion/actualidad', estado: 301 });
+  assert.deepEqual(await a('/category/no-existe/'), { destino: '/', estado: 301 });
+  assert.deepEqual(await a('/category/actualidad/page/2/'), { destino: '/seccion/actualidad', estado: 301 });
+});
+
+test('el enlace corto ?p=<número> lleva a la noticia o al episodio; si no existe, no se toca', async () => {
+  assert.deepEqual(await a('/?p=22476'), { destino: '/sotomayor/', estado: 301 });
+  assert.deepEqual(await a('/?p=23660'), { destino: '/podcast/informativo-14-11-2026/', estado: 301 });
+  assert.equal(await a('/?p=666'), null, 'una dirección que no es de esta web se descarta');
+  assert.equal(await a('/?p=999'), null);
+  assert.equal(await a('/?p=abc'), null);
+  assert.equal(await a('/agenda?p=23660'), null);
+});
+
+test('nunca manda fuera de la web: lo copiado de la dirección es siempre un trozo de ruta', async () => {
+  for (const ruta of ['//otra-web.example/page/2/', '//otra-web.example/amp/', '/%2F%2Fotra-web.example/page/2/', '/\\otra-web.example/amp/']) {
+    const r = await a(ruta);
+    if (r === null) continue;
+    assert.ok(r.destino.startsWith(GESTOR + '/') || /^\/(?![/\\])/.test(r.destino), `${ruta} → ${r.destino}`);
+    assert.ok(!r.destino.includes('otra-web.example') || r.destino.startsWith(GESTOR + '/'), `${ruta} → ${r.destino}`);
+  }
+});
+
+test('las direcciones de la web nueva no se tocan ni hacen consultas al gestor', async () => {
+  const c = consultas();
+  for (const ruta of ['/', '/agenda', '/tiempo', '/seccion/opinion', '/podcast', '/podcast/informativo-27-10-2026/', '/podcasts/actualidad-almanzora/', '/foto/480/2026/12/a.png', '/foto/turismo/320/2026/08/a.jpg', '/rss.xml', '/15-fallecidos-incendio/', '/pagina/feria-de-vera-2026', '/legal/aviso-legal/', '/api/ads.json', '/medios/2025/a.jpg', '/pdf/1/a.pdf', '/radio', '/_astro/x.js', '/?s=vera', '/actualidad/']) {
+    assert.equal(await a(ruta, c), null, ruta);
+  }
+  assert.deepEqual(c.llamadas, []);
+});

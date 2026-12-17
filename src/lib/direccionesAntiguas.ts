@@ -1,0 +1,102 @@
+/**
+ * Direcciones de la web original (WordPress) que la web nueva no sirve.
+ *
+ * El día del cambio, www.actualidadalmanzora.es pasa a ser esta web, y todo lo
+ * que hoy responde allí y aquí no existiría daría 404: las fotos que enlazan
+ * otras webs y Google Imágenes, la entrada de la redacción por /wp-admin, los
+ * mapas del sitio dados de alta en Search Console, la paginación indexada, el
+ * feed de la serie del podcast… Aquí se decide adónde va cada una. La lista
+ * salió de comparar el mapa del sitio de la original con esta web (17-dic).
+ *
+ * Lo que sigue existiendo en el gestor (fotos, escritorio, API) se manda allí
+ * con la misma ruta. Lo que ya no tiene equivalente va a lo más parecido, y si
+ * no hay nada, a la portada, como ya hacía la original con las fechas y AMP.
+ *
+ * Solo se copian a la dirección de destino trozos de ruta con forma de slug:
+ * nunca puede salir de aquí una redirección a otra web.
+ */
+
+export interface ConsultasAntiguas {
+  /** Sección de esta web para una categoría de WordPress (por su slug), o null. */
+  seccionDe(slug: string): Promise<string | null>;
+  /** Dirección en esta web (/<slug>/ o /podcast/<slug>/) de la noticia o el episodio con ese número de WordPress, o null. */
+  direccionDeId(id: number): Promise<string | null>;
+}
+
+export interface Redireccion {
+  destino: string;
+  estado: 301 | 302 | 308;
+}
+
+const SLUG = '[a-z0-9_%-]+';
+const esSlug = (texto: string | null | undefined): texto is string => !!texto && new RegExp(`^${SLUG}$`, 'i').test(texto);
+const DE_NOTICIA_O_EPISODIO = new RegExp(`^/(?:podcast/)?${SLUG}/$`, 'i');
+
+const MAPA_DE_RANK_MATH = /^\/(?:sitemap_index|(?:post|page|podcast|category|series|author|post_tag|local|attachment)-sitemap\d*)\.xml$/;
+const FEED_DE_SERIE = new RegExp(`^/podcasts/(${SLUG})/feed/?$`, 'i');
+const FEED = /^(?:\/.*)?\/feed(?:\/(?:atom|rss2?|rdf))?\/?$/;
+const PAGINADA = /^(.*?)\/page\/\d+\/?$/;
+const SIN_EQUIVALENTE = /^\/(?:author|e|search)(?:\/.*)?$/;
+const POR_FECHA = /^\/\d{4}(?:\/\d{2}(?:\/\d{2})?)?\/?$/;
+const AMP = new RegExp(`^/(${SLUG})/amp/?$`, 'i');
+const CATEGORIA = new RegExp(`^/category/(?:${SLUG}/)*(${SLUG})/?$`, 'i');
+
+const portada: Redireccion = { destino: '/', estado: 301 };
+
+/** Adónde redirigir `url`, o null si es una dirección de esta web (o no se sabe). */
+export async function redireccionAntigua(url: URL, gestor: string, consultas: ConsultasAntiguas): Promise<Redireccion | null> {
+  const ruta = url.pathname;
+  const alGestor = (estado: Redireccion['estado']): Redireccion => ({ destino: gestor + ruta + url.search, estado });
+
+  if (ruta.startsWith('/wp-content/uploads/')) return alGestor(301);
+  // 302 y no 301: es una puerta de entrada, no una dirección que haya que recordar.
+  if (ruta === '/wp-admin' || ruta.startsWith('/wp-admin/') || ruta === '/wp-login.php') return alGestor(302);
+  // 308 conserva el método: quien envíe datos a la API los sigue enviando.
+  if (ruta === '/wp-json' || ruta.startsWith('/wp-json/')) return alGestor(308);
+
+  if (MAPA_DE_RANK_MATH.test(ruta)) return { destino: '/sitemap.xml', estado: 301 };
+
+  const serie = FEED_DE_SERIE.exec(ruta);
+  if (serie) return { destino: `/feed/podcast/${serie[1]}/`, estado: 301 };
+  // Los del podcast (/feed/podcast…) los sirve esta web; el resto, al general.
+  if (FEED.test(ruta) && !ruta.startsWith('/feed/podcast')) return { destino: '/rss.xml', estado: 301 };
+
+  const paginada = PAGINADA.exec(ruta);
+  if (paginada) return destinoDeLoPaginado(paginada[1], consultas);
+
+  if (SIN_EQUIVALENTE.test(ruta) || POR_FECHA.test(ruta)) return portada;
+
+  const amp = AMP.exec(ruta);
+  if (amp) return { destino: `/${amp[1]}/`, estado: 301 };
+
+  const categoria = CATEGORIA.exec(ruta);
+  if (categoria) return deSeccion(await consultas.seccionDe(categoria[1])) ?? portada;
+
+  // El enlace corto de WordPress, «/?p=<número>», que se comparte tal cual.
+  const id = url.searchParams.get('p');
+  if (ruta === '/' && id && /^\d+$/.test(id)) {
+    const destino = await consultas.direccionDeId(Number(id));
+    if (destino && DE_NOTICIA_O_EPISODIO.test(destino)) return { destino, estado: 301 };
+  }
+  return null;
+}
+
+/** Sin paginación aquí: se va a lo que estaba paginado. */
+async function destinoDeLoPaginado(base: string, consultas: ConsultasAntiguas): Promise<Redireccion | null> {
+  if (base === '' || SIN_EQUIVALENTE.test(base)) return portada;
+  const categoria = CATEGORIA.exec(base);
+  if (categoria) return deSeccion(await consultas.seccionDe(categoria[1])) ?? portada;
+  const trozos = base.split('/').slice(1);
+  if (trozos.length === 1 && esSlug(trozos[0])) {
+    return deSeccion(await consultas.seccionDe(trozos[0])) ?? { destino: `/${trozos[0]}/`, estado: 301 };
+  }
+  // Los municipios: /pueblos-cat/<pueblo>/ ya lleva a su sección.
+  if (trozos.length === 2 && trozos[0] === 'pueblos-cat' && esSlug(trozos[1])) {
+    return { destino: `/pueblos-cat/${trozos[1]}/`, estado: 301 };
+  }
+  return null;
+}
+
+function deSeccion(seccion: string | null): Redireccion | null {
+  return esSlug(seccion) ? { destino: `/seccion/${seccion}`, estado: 301 } : null;
+}

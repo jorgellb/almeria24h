@@ -70,6 +70,15 @@ export async function categoriasWP() {
   return [...todas].sort((a, b) => a.orden - b.orden);
 }
 
+/**
+ * La sección (de primer nivel) a la que lleva una dirección de categoría de
+ * WordPress: por su slug en esta web si sale en el menú, o por el de WordPress.
+ * La usan /<slug>/ y las direcciones antiguas (paginación, /category/…).
+ */
+export async function seccionPorDireccion(slug: string) {
+  return (await categoriasWP()).find((c) => !c.padreId && ((c.visible && c.slug === slug) || c.slugWP === slug));
+}
+
 export async function ramaWP(id: number) {
   const categorias = await categoriasWP();
   const ids = new Set([id]);

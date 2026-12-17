@@ -1,6 +1,6 @@
 ---
 import { wordpress } from '../lib/wordpress/cliente';
-import { categoriasWP, entradasWP } from '../lib/wordpress/noticias';
+import { entradasWP, seccionPorDireccion } from '../lib/wordpress/noticias';
 import { DIRECCIONES_LEGALES, paginasWP } from '../lib/wordpress/paginas';
 
 export const prerender = false;
@@ -14,7 +14,7 @@ if (slug === 'feed') return Astro.redirect('/rss.xml', 301);
 // El menú de Elementor y los archivos de categoría usaban direcciones diferentes.
 // Los municipios son subcategorías de /pueblos-cat/. En la raíz hay entradas
 // históricas con esos mismos nombres que deben seguir abriendo como noticias.
-const seccion = (await categoriasWP()).find(c => !c.padreId && ((c.visible && c.slug === slug) || c.slugWP === slug));
+const seccion = await seccionPorDireccion(slug);
 if (seccion) return Astro.redirect('/seccion/' + seccion.slug + Astro.url.search, 301);
 
 // Los informativos ya tienen su página propia.

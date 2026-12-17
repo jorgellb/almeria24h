@@ -1,6 +1,9 @@
 import { defineMiddleware } from 'astro:middleware';
 import { envSecreto } from './lib/env';
 import { wordpress } from './lib/wordpress/cliente';
+import { redireccionAntigua, type ConsultasAntiguas } from './lib/direccionesAntiguas';
+import { episodiosPublicos } from './lib/cms/episodios';
+import { entradasWP, seccionPorDireccion } from './lib/wordpress/noticias';
 import { gestorActivo } from './lib/wordpress/gestor';
 
 /**
@@ -91,6 +94,18 @@ function conPermiso(politica: string, directiva: string, permiso: string): strin
  * respuesta, redirecciones incluidas, lleva `X-Robots-Tag`. Se lee en cada
  * petición: quitarla en Coolify basta para indexar, sin volver a compilar.
  */
+/** Lo que las direcciones antiguas preguntan al gestor (con la caché de siempre). */
+const CONSULTAS_ANTIGUAS: ConsultasAntiguas = {
+  seccionDe: async (slug) => (await seccionPorDireccion(slug))?.slug ?? null,
+  direccionDeId: async (id) => {
+    const [noticia] = await entradasWP({ ids: [id], limite: 1, sinCuerpo: true });
+    if (noticia) return `/${noticia.slug}/`;
+    // Los episodios ya están en memoria: la lista es la del archivo del podcast.
+    const episodio = (await episodiosPublicos()).find((e) => e.id === id);
+    return episodio ? `/podcast/${episodio.slug}/` : null;
+  },
+};
+
 export const onRequest = defineMiddleware(async (context, next) => {
   const respuesta = await responder(context, next);
   if (envSecreto('SIN_INDEXAR') !== '1') return respuesta;
@@ -115,6 +130,9 @@ async function responder(
     // Sin el plugin o sin la clave no hay dónde guardar: el formulario manda al correo.
     if (ruta === '/api/contacto' && !gestorActivo()) return new Response(null, { status: 404 });
     if (/^\/podcasts\/actualidad-almanzora\/?$/.test(ruta)) return context.redirect('/podcast', 301);
+    // Lo que servía el WordPress de siempre y aquí no existe (fotos, escritorio, mapas, paginación…).
+    const antigua = await redireccionAntigua(context.url, wordpress, CONSULTAS_ANTIGUAS);
+    if (antigua) return context.redirect(antigua.destino, antigua.estado);
     if (context.originPathname.startsWith('/entrada/') && /^\/entrada\/[a-z\d_%-]+\/?$/i.test(ruta)) {
       return context.redirect('/' + ruta.split('/')[2] + '/' + context.url.search, 301);
     }
