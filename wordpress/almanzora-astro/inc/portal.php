@@ -347,13 +347,17 @@ add_action('admin_post_almanzora_ajustes', function () {
     }
     $errores = guardar_ajustes($entrada)['errores'];
     // A quién avisa el formulario de contacto. Es privado: no sale en /portal ni en la web.
-    $aviso = trim((string) (wp_unslash($_POST)['aviso_contacto'] ?? ''));
-    if ($aviso === '') {
-        delete_option('almanzora_aviso_contacto');
-    } elseif (is_email($aviso)) {
-        update_option('almanzora_aviso_contacto', $aviso, false);
-    } else {
-        $errores[] = 'El correo para avisar de los mensajes no es válido.';
+    // Vacío vuelve al buzón de fábrica (BUZONES_CONTACTO); uno mal escrito no se guarda.
+    $buzones = (array) (wp_unslash($_POST)['buzon_contacto'] ?? []);
+    foreach (array_keys(BUZONES_CONTACTO) as $buzon) {
+        $correo = trim((string) ($buzones[$buzon] ?? ''));
+        if ($correo === '') {
+            delete_option('almanzora_contacto_' . $buzon);
+        } elseif (is_email($correo)) {
+            update_option('almanzora_contacto_' . $buzon, $correo, false);
+        } else {
+            $errores[] = sprintf('«%s» no es un correo válido: se queda el que había.', $correo);
+        }
     }
     volver_con_avisos('almanzora-ajustes', $errores);
 });
@@ -497,16 +501,23 @@ function pantalla_ajustes(): void
             <?php endforeach; ?>
             <h2>Mensajes del formulario</h2>
             <table class="form-table" role="presentation">
+                <?php foreach ([
+                    'publicidad' => ['Publicidad', '«Quiero anunciarme».'],
+                    'redaccion' => ['Redacción', '«Tengo una noticia» y «Nota de prensa o convocatoria».'],
+                    'copia' => ['Copia de todos', 'Recibe una copia de cada mensaje, sea del apartado que sea.'],
+                ] as $buzon => [$rotulo, $que]) : ?>
                 <tr>
-                    <th scope="row"><label for="almanzora-aviso-contacto">Avisar de los mensajes a</label></th>
+                    <th scope="row"><label for="almanzora-buzon-<?php echo esc_attr($buzon); ?>"><?php echo esc_html($rotulo); ?></label></th>
                     <td>
-                        <input type="email" id="almanzora-aviso-contacto" name="aviso_contacto" class="regular-text"
-                            value="<?php echo esc_attr((string) get_option('almanzora_aviso_contacto', '')); ?>"
-                            placeholder="<?php echo esc_attr(AVISO_CONTACTO_DE_FABRICA); ?>">
-                        <p class="description">Vacío: <?php echo esc_html(AVISO_CONTACTO_DE_FABRICA); ?>. Esta dirección no sale en la web. Los mensajes se ven en Almanzora → Mensajes.</p>
+                        <input type="email" id="almanzora-buzon-<?php echo esc_attr($buzon); ?>" name="buzon_contacto[<?php echo esc_attr($buzon); ?>]" class="regular-text"
+                            value="<?php echo esc_attr((string) get_option('almanzora_contacto_' . $buzon, '')); ?>"
+                            placeholder="<?php echo esc_attr(BUZONES_CONTACTO[$buzon]); ?>">
+                        <p class="description"><?php echo esc_html($que); ?> Vacío: <?php echo esc_html(BUZONES_CONTACTO[$buzon]); ?>.</p>
                     </td>
                 </tr>
+                <?php endforeach; ?>
             </table>
+            <p class="description">Estas direcciones no salen en la web. Los mensajes se ven además en Almanzora → Mensajes.</p>
             <?php submit_button('Guardar ajustes'); ?>
         </form>
     </div>

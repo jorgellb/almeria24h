@@ -5,8 +5,9 @@
  * El lector escribe en /contacto de Astro. Astro aplica sus defensas (límite por
  * IP, señuelo y topes) y manda el mensaje aquí con la clave compartida. Cada
  * mensaje se guarda como un «Mensaje» privado del escritorio, con su estado y
- * una nota, y se avisa por correo a la redacción (D2). Ni la IP ni el navegador
- * del lector llegan al gestor.
+ * una nota, y se avisa por correo: a publicidad o a la redacción según de qué
+ * se trate, siempre con copia al correo general. Ni la IP ni el navegador del
+ * lector llegan al gestor.
  */
 
 namespace Almanzora\Astro;
@@ -26,7 +27,25 @@ const ETIQUETAS_ESTADO = [
     'cerrado' => 'Cerrado',
     'descartado' => 'Descartado',
 ];
-const AVISO_CONTACTO_DE_FABRICA = 'actualidadalmanzora@gmail.com';
+/**
+ * A quién va cada mensaje (Jorge, 18-dic): lo de anunciarse a publicidad; las
+ * noticias y las notas de prensa a la redacción, que es quien lleva la agenda.
+ * Y una copia de todos, sea del apartado que sea, al correo general.
+ *
+ * Son los de fábrica: cada uno se cambia en Ajustes → «Mensajes del formulario»
+ * (opciones `almanzora_contacto_{buzón}`), y uno vacío o mal escrito vuelve a
+ * este.
+ */
+const BUZONES_CONTACTO = [
+    'publicidad' => 'publicidad@grupoactualidadalmanzora.com',
+    'redaccion' => 'redaccion@grupoactualidadalmanzora.com',
+    'copia' => 'actualidadalmanzora@gmail.com',
+];
+const BUZON_DE_INTENCION = [
+    'anunciarse' => 'publicidad',
+    'redaccion' => 'redaccion',
+    'institucional' => 'redaccion',
+];
 /** Los mismos topes que /api/contacto de Astro. */
 const TOPES_CONTACTO = ['nombre' => 120, 'email' => 160, 'telefono' => 30, 'empresa' => 140, 'servicio' => 60,
     'presupuesto' => 40, 'mensaje' => 3000, 'origen' => 200];
@@ -69,11 +88,25 @@ add_action('init', function () {
     ]);
 });
 
-/** A quién se avisa de cada mensaje: el correo de Ajustes o, si no hay uno válido, el de la redacción. */
-function aviso_contacto(): string
+/** La dirección de un buzón: la de Ajustes si es un correo válido, si no la de fábrica. */
+function buzon_contacto(string $buzon): string
 {
-    $correo = (string) get_option('almanzora_aviso_contacto', '');
-    return is_email($correo) ? $correo : AVISO_CONTACTO_DE_FABRICA;
+    $correo = trim((string) get_option('almanzora_contacto_' . $buzon, ''));
+    return is_email($correo) ? $correo : BUZONES_CONTACTO[$buzon];
+}
+
+/**
+ * A quién va el aviso de un mensaje: `para` según de qué se trate y `copia`, el
+ * correo general. Si las dos son la misma dirección no hay copia: llegarían dos
+ * correos iguales al mismo buzón.
+ *
+ * @return array{para: string, copia: string}
+ */
+function destinos_contacto(string $intencion): array
+{
+    $para = buzon_contacto(BUZON_DE_INTENCION[$intencion] ?? 'redaccion');
+    $copia = buzon_contacto('copia');
+    return ['para' => $para, 'copia' => strcasecmp($para, $copia) === 0 ? '' : $copia];
 }
 
 function texto_contacto($valor, int $tope): string
@@ -130,7 +163,7 @@ function guardar_mensaje(array $datos)
     return (int) $id;
 }
 
-/** Avisa a la redacción. Responder al correo contesta al lector. */
+/** Avisa a su buzón, con copia al general. Responder al correo contesta al lector. */
 function avisar_mensaje(int $id): bool
 {
     $dato = fn (string $campo) => (string) get_post_meta($id, 'almanzora_' . $campo, true);
@@ -148,8 +181,14 @@ function avisar_mensaje(int $id): bool
     $lineas[] = '';
     $lineas[] = 'En el escritorio: ' . admin_url('post.php?post=' . $id . '&action=edit');
     // El correo pasó por is_email y el nombre por sanitize_text_field: ninguno lleva saltos de línea.
-    return wp_mail(aviso_contacto(), sprintf('[Web] %s: %s', $etiqueta, $dato('nombre')), implode("\n", $lineas),
-        ['Reply-To: ' . $dato('email')]);
+    // Las direcciones de destino, también por is_email (buzon_contacto).
+    $destinos = destinos_contacto($intencion);
+    $cabeceras = ['Reply-To: ' . $dato('email')];
+    if ($destinos['copia'] !== '') {
+        $cabeceras[] = 'Cc: ' . $destinos['copia'];
+    }
+    return wp_mail($destinos['para'], sprintf('[Web] %s: %s', $etiqueta, $dato('nombre')), implode("\n", $lineas),
+        $cabeceras);
 }
 
 function recibir_contacto(\WP_REST_Request $peticion)

@@ -1195,8 +1195,9 @@ test('contacto: sin clave no se guarda', async () => {
   }
 });
 
-test('contacto: se guarda como mensaje privado y avisa a la redacción', { skip: !SSH }, () => {
+test('contacto: se guarda como mensaje privado y avisa a publicidad con copia al general', { skip: !SSH }, () => {
   const salida = wpcli('eval', `global $wpdb; $wpdb->query('START TRANSACTION');
+    foreach (['publicidad', 'redaccion', 'copia'] as $b) { delete_option('almanzora_contacto_' . $b); }
     $correos = [];
     add_filter('pre_wp_mail', function ($nulo, $a) use (&$correos) { $correos[] = $a; return true; }, PHP_INT_MAX, 2);
     $enviar = function (array $cuerpo) {
@@ -1218,10 +1219,12 @@ test('contacto: se guarda como mensaje privado y avisa a la redacción', { skip:
   const [fila, mensaje, correos, para, cabeceras, asunto, malos] = JSON.parse(salida);
   assert.deepEqual(fila, [201, 'almanzora_mensaje', 'private', 'nuevo', 'ana@example.org']);
   assert.equal(mensaje, 'Quiero anunciar mi tienda en Vera.');
-  assert.deepEqual([correos, para], [1, 'actualidadalmanzora@gmail.com']);
+  assert.deepEqual([correos, para], [1, 'publicidad@grupoactualidadalmanzora.com']);
   assert.match(cabeceras, /^Reply-To: .*ana@example\.org/m);
+  // La copia es la única cabecera de destino, y es la del correo general.
+  assert.deepEqual(cabeceras.match(/^(bcc|cc|to):.*$/gim), ['Cc: actualidadalmanzora@gmail.com']);
   // Sin saltos de línea no hay cabeceras inyectadas: «Bcc:» queda como texto del nombre.
-  assert.doesNotMatch(cabeceras, /^(bcc|cc|to):/im);
+  assert.doesNotMatch(cabeceras, /robo@example\.org/);
   assert.doesNotMatch(asunto, /[\r\n]/);
   assert.deepEqual(malos, [400, 400]);
 });
@@ -1241,13 +1244,28 @@ test('contacto: el mensaje del lector no se puede editar', { skip: !SSH }, () =>
   assert.deepEqual(JSON.parse(salida), [false, false]);
 });
 
-test('contacto: el aviso va al correo de Ajustes si es válido', { skip: !SSH }, () => {
-  const salida = wpcli('eval', `use function Almanzora\\Astro\\aviso_contacto;
+test('contacto: cada mensaje va a su buzón, con copia al general, y Ajustes los cambia', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\destinos_contacto;
     global $wpdb; $wpdb->query('START TRANSACTION');
-    update_option('almanzora_aviso_contacto', 'publicidad@example.org'); $bueno = aviso_contacto();
-    update_option('almanzora_aviso_contacto', 'no-vale'); $malo = aviso_contacto();
-    $wpdb->query('ROLLBACK'); echo wp_json_encode([$bueno, $malo]);`);
-  assert.deepEqual(JSON.parse(salida), ['publicidad@example.org', 'actualidadalmanzora@gmail.com']);
+    foreach (['publicidad', 'redaccion', 'copia'] as $b) { delete_option('almanzora_contacto_' . $b); }
+    $fabrica = array_map('Almanzora\\Astro\\destinos_contacto', ['anunciarse', 'redaccion', 'institucional']);
+    update_option('almanzora_contacto_publicidad', 'anuncios@example.org');
+    update_option('almanzora_contacto_copia', 'no-vale');
+    $cambiados = [destinos_contacto('anunciarse'), destinos_contacto('redaccion')];
+    update_option('almanzora_contacto_copia', 'ANUNCIOS@example.org');
+    $igual = destinos_contacto('anunciarse');
+    $wpdb->query('ROLLBACK'); echo wp_json_encode([$fabrica, $cambiados, $igual]);`);
+  const [fabrica, cambiados, igual] = JSON.parse(salida);
+  const copia = 'actualidadalmanzora@gmail.com';
+  assert.deepEqual(fabrica, [
+    { para: 'publicidad@grupoactualidadalmanzora.com', copia },
+    { para: 'redaccion@grupoactualidadalmanzora.com', copia },
+    { para: 'redaccion@grupoactualidadalmanzora.com', copia },
+  ]);
+  // Una dirección mal escrita en Ajustes vuelve a la de fábrica.
+  assert.deepEqual(cambiados, [{ para: 'anuncios@example.org', copia }, { para: 'redaccion@grupoactualidadalmanzora.com', copia }]);
+  // Copia y destino iguales: un solo correo.
+  assert.deepEqual(igual, { para: 'anuncios@example.org', copia: '' });
 });
 
 test('asistente: sin clave no se lee ni se escribe', async () => {
