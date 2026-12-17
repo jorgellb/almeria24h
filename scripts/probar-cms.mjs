@@ -78,6 +78,56 @@ test('el escritorio, la API, los medios y las descargas no se redirigen', async 
   assert.ok(!(r.headers.location ?? '').startsWith(FRENTE));
 });
 
+// Lo que llega por Cloudflare trae siempre CF-Ray; por el túnel se lo ponemos nosotros.
+const DE_FUERA = { 'cf-ray': 'prueba-MAD' };
+
+test('acceso: sin el pase de Cloudflare, desde fuera no se llega a WordPress por ninguna ruta', async () => {
+  const consulta = 'rest_route=/wp/v2/posts&per_page=1&_fields=id';
+  for (const ruta of ['/wp-login.php', '/wp-admin/', '/wp-admin/admin-ajax.php', '/wp-json/', `/?${consulta}`, '/wp-cron.php',
+    '/podcast-download/../wp-login.php', '/.well-known/acme-challenge/x']) {
+    assert.equal((await pedir(ruta, { cabeceras: DE_FUERA })).status, 403, ruta);
+  }
+  for (const pase of ['x', 'a.b.c', 'eyJhbGciOiJub25lIn0.eyJhdWQiOlsieCJdfQ.']) {
+    const r = await pedir('/wp-login.php', { cabeceras: { ...DE_FUERA, 'cf-access-jwt-assertion': pase } });
+    assert.equal(r.status, 403, 'pase inventado: ' + pase);
+  }
+  // Las rutas públicas son públicas para lo suyo, no una puerta a la API.
+  for (const ruta of [`/wp-content/uploads/no-existe?${consulta}`, `/podcast-download/1/x.mp3?${consulta}`, `/robots.txt?${consulta}`]) {
+    const r = await pedir(ruta, { cabeceras: DE_FUERA });
+    assert.notEqual(r.status, 200, ruta);
+    assert.doesNotMatch(r.cuerpo, /"id"/, ruta);
+  }
+  const envio = await pedir('/podcast-download/1/x.mp3', { metodo: 'POST', cabeceras: DE_FUERA });
+  assert.equal(envio.status, 403);
+});
+
+test('acceso: los archivos y las descargas del podcast siguen abiertos', async () => {
+  // Con un episodio que no existe: pedir uno de verdad contaría una escucha.
+  const falsa = await pedir('/podcast-download/999999999/x.mp3?utm_source=x', { cabeceras: DE_FUERA });
+  assert.notEqual(falsa.status, 403);
+  // Varias: las de un borrador no salen en la API y la última puede ser una de esas.
+  const [foto] = JSON.parse((await pedir('/wp-json/wp/v2/media?media_type=image&per_page=20&_fields=source_url')).cuerpo);
+  assert.equal((await pedir(new URL(foto.source_url).pathname, { metodo: 'HEAD', cabeceras: DE_FUERA })).status, 200);
+  assert.equal((await pedir('/wp-content/uploads/no-existe.jpg', { cabeceras: DE_FUERA })).status, 404);
+});
+
+test('acceso: el pase se comprueba de verdad (firma, destino, emisor y caducidad)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `$u = fn ($x) => rtrim(strtr(base64_encode($x), '+/', '-_'), '=');
+    $nueva = fn () => openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+    $buena = $nueva(); $otra = $nueva(); $pem = openssl_pkey_get_details($buena)['key'];
+    $firmar = function ($datos, $con, $cab = []) use ($u) {
+      $t = $u(json_encode($cab + ['alg' => 'RS256', 'kid' => 'k1'])) . '.' . $u(json_encode($datos));
+      openssl_sign($t, $f, $con, OPENSSL_ALGO_SHA256); return $t . '.' . $u($f);
+    };
+    $v = fn ($jwt) => \\Almanzora\\Astro\\pase_valido($jwt, 'e.example', 'AUD', fn ($k) => $k === 'k1' ? $pem : null, 1000);
+    $d = ['iss' => 'https://e.example', 'aud' => ['AUD'], 'exp' => 2000, 'nbf' => 900];
+    $bueno = $firmar($d, $buena); $trozos = explode('.', $bueno);
+    echo wp_json_encode([$v($bueno), $v($firmar($d, $otra)), $v($firmar(['aud' => ['OTRA']] + $d, $buena)), $v($firmar(['iss' => 'https://x.example'] + $d, $buena)),
+      $v($firmar(['exp' => 999] + $d, $buena)), $v($firmar($d, $buena, ['kid' => 'k2'])), $v($firmar($d, $buena, ['alg' => 'none'])),
+      $v($trozos[0] . '.' . $u(json_encode(['exp' => 9999] + $d)) . '.' . $trozos[2]), $v('')]);`);
+  assert.deepEqual(JSON.parse(salida), [true, false, false, false, false, false, false, false, false]);
+});
+
 test('el gestor avisa antes de subir lo que Cloudflare va a cortar', { skip: !SSH }, () => {
   // Cloudflare (plan gratuito) corta en 100 MB; sin este tope WordPress deja elegir hasta 300 y falla al final.
   assert.equal(wpcli('eval', 'echo wp_max_upload_size() / MB_IN_BYTES;').trim(), '99');

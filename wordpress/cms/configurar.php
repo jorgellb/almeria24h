@@ -137,6 +137,13 @@ if (!class_exists('ITSEC_Modules')) {
     }
 }
 
+// El candado de Access se comprueba también en WordPress (inc/acceso.php). Los datos son
+// de cada instalación: `wp option update almanzora_acceso '{"equipo":"…","aud":"…"}' --format=json`.
+$acceso = (array) get_option('almanzora_acceso', []);
+almanzora_paso(empty($acceso['equipo']) || empty($acceso['aud'])
+    ? 'AVISO: falta la opción almanzora_acceso; WordPress no comprueba el pase de Cloudflare Access'
+    : 'Cloudflare Access: pase comprobado');
+
 // Plugins que sobran con Astro delante. Se desactivan, no se borran: para volver
 // atrás basta con activarlos. Jorge los borró de cms el 16-dic: que falten es lo
 // esperado y no es un aviso. Elementor y los suyos pintaban el tema; las páginas
