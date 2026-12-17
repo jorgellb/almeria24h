@@ -17,6 +17,8 @@ services:
       - ALMANZORA_CLAVE=$SERVICE_PASSWORD_64_ALMANZORA
       # Transcripción de audios en la biblioteca de medios. El valor se pone a mano en Coolify.
       - ALMANZORA_TRANSCRIPCION_CLAVE=${ALMANZORA_TRANSCRIPCION_CLAVE}
+      # Correo saliente por Resend (avisos del formulario y correos de WordPress). El valor se pone a mano en Coolify.
+      - RESEND_API_KEY=${RESEND_API_KEY}
     volumes:
       - wordpress-files:/var/www/html
       - type: bind
