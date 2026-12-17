@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Play, ArrowRight, Train } from 'lucide-react';
 import { useRadio, toggleRadio } from '../lib/radioStore';
 import { RadioAntigua } from './RadioAntigua';
-import { propsDeFoto } from '../lib/fotos';
+import { ORIGEN_DE_FOTOS, propsDeFoto } from '../lib/fotos';
 
 /**
  * La fila de tres, entre la apertura de portada y los bloques de sección.
@@ -40,7 +40,7 @@ import { propsDeFoto } from '../lib/fotos';
  * saldrá de ahí; mientras tanto, una ruta con su motivo escrito al lado es
  * mejor que no poner cara.
  */
-const RETRATO_FIRMANTE = '/medios/2025/03/clemente-flores.png';
+const RETRATO_FIRMANTE = `${ORIGEN_DE_FOTOS}/wp-content/uploads/2025/03/clemente-flores.png`;
 
 interface PiezaSerie {
   slug: string;
@@ -94,7 +94,7 @@ const SerieTrenes: React.FC<{ piezas: PiezaSerie[] }> = ({ piezas }) => {
               tarjeta de portada no puede enseñar un hueco partido.
             */}
             <img
-              src={RETRATO_FIRMANTE}
+              src={RETRATO_FIRMANTE} {...propsDeFoto(RETRATO_FIRMANTE, '32px')}
               alt=""
               loading="lazy"
               width="32"

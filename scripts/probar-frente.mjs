@@ -1,27 +1,28 @@
 /**
- * Prueba de humo del frente de pruebas (Astro leyendo del gestor). Solo lee,
- * salvo una visita de la sesión «humo-frente» en las estadísticas del gestor,
- * que la propia prueba borra al terminar.
+ * Prueba de humo del frente (Astro leyendo del gestor). Solo lee, salvo lo que
+ * cada prueba apunta en el gestor y borra al terminar (visitas, un mensaje).
  *
- *   FRENTE   web de Astro (por defecto https://almerianoticias24h.es)
+ *   FRENTE   web de Astro (por defecto la pública)
  *   CMS      gestor WordPress (por defecto https://cms.actualidadalmanzora.es)
  *   CMS_IP   fuerza la IP del gestor, para cuando el DNS de este equipo va retrasado
- *   CMS_SSH  servidor por SSH con la base Postgres antigua y el wp-cli del gestor
- *            (rutas -aa y estadísticas); sin él se saltan esas pruebas
+ *   CMS_SSH  servidor por SSH con el wp-cli del gestor (estadísticas y
+ *            mensajes); sin él se saltan esas pruebas
+ *   POSTGRES_SSH  servidor con la base Postgres antigua (rutas -aa); galeon
+ *            mientras exista
  *
- *   FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon \
- *     node --test scripts/probar-frente.mjs
+ *   CMS_SSH=almanzora node --test scripts/probar-frente.mjs
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { request } from 'node:https';
 import test from 'node:test';
 
-const FRENTE = (process.env.FRENTE ?? 'https://almerianoticias24h.es').replace(/\/+$/, '');
+const FRENTE = (process.env.FRENTE ?? 'https://www.actualidadalmanzora.es').replace(/\/+$/, '');
 const CMS = (process.env.CMS ?? 'https://cms.actualidadalmanzora.es').replace(/\/+$/, '');
 const IP = process.env.CMS_IP;
 const PUBLICA = new URL(FRENTE).hostname === 'www.actualidadalmanzora.es';
 const SSH = process.env.CMS_SSH;
+const SSH_POSTGRES = process.env.POSTGRES_SSH;
 
 /** Una petición sin seguir redirecciones. Con `soloCabeceras` no se baja el cuerpo. */
 function pedir(url, cabeceras = {}, { soloCabeceras = false } = {}) {
@@ -104,10 +105,10 @@ test('la última noticia del gestor se abre en el frente', async () => {
   assert.ok(palabra && r.cuerpo.includes(palabra), 'el título de ' + ultima.slug);
 });
 
-test('una dirección -aa de la época Postgres acaba en la noticia actual', { skip: !SSH }, async () => {
+test('una dirección -aa de la época Postgres acaba en la noticia actual', { skip: !SSH_POSTGRES }, async () => {
   // Solo lectura en la base antigua: unas cuantas direcciones «/entrada/<x>-aa<id>».
   // La consulta va por la entrada estándar: así no hay comillas anidadas entre ssh, docker y sh.
-  const salida = execFileSync('ssh', [SSH, `docker exec -i vodcs07vf0l4suoriusvgjis sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'`], {
+  const salida = execFileSync('ssh', [SSH_POSTGRES, `docker exec -i vodcs07vf0l4suoriusvgjis sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'`], {
     encoding: 'utf8', input: "select slug from entradas where slug ~ '-aa[0-9]+$' order by random() limit 5;",
   });
   const candidatas = salida.split('\n').filter(Boolean);
@@ -242,15 +243,15 @@ test('el formulario de contacto llega a «Mensajes» del gestor', { skip: !SSH }
 });
 
 test('el podcast del día sale en la noticia', async () => {
-  const episodios = await json(CMS + '/wp-json/wp/v2/podcast?per_page=20&search=Informativo&_fields=id,title,date_gmt');
-  const episodio = episodios.find((e) => /informativo/i.test(e.title.rendered));
-  assert.ok(episodio, 'no hay ningún informativo en el gestor');
-  const dia = diaDeMadrid(episodio.date_gmt + 'Z');
-  // Del día anterior al siguiente, y luego se filtra por el día en Madrid.
-  const margen = (d) => new Date(Date.parse(dia + 'T00:00:00Z') + d * 86_400_000).toISOString().slice(0, 19);
-  const noticias = await json(`${CMS}/wp-json/wp/v2/posts?per_page=50&after=${margen(-1)}&before=${margen(2)}&_fields=slug,date_gmt`);
-  const noticia = noticias.find((n) => diaDeMadrid(n.date_gmt + 'Z') === dia);
-  assert.ok(noticia, `no hay ninguna noticia del ${dia}`);
+  const episodios = (await json(CMS + '/wp-json/wp/v2/podcast?per_page=20&search=Informativo&_fields=id,title,date_gmt,meta'))
+    .filter((e) => /informativo/i.test(e.title.rendered) && e.meta?.audio_file);
+  assert.ok(episodios.length, 'no hay ningún informativo en el gestor');
+  // Hay días sin noticias y fichas sin audio: vale el último día que tenga las dos cosas.
+  const noticias = await json(CMS + '/wp-json/wp/v2/posts?per_page=100&orderby=date&order=desc&_fields=slug,date_gmt');
+  const delDia = new Map(noticias.map((n) => [diaDeMadrid(n.date_gmt + 'Z'), n]));
+  const episodio = episodios.find((e) => delDia.has(diaDeMadrid(e.date_gmt + 'Z')));
+  assert.ok(episodio, 'ningún informativo reciente coincide en día con una noticia');
+  const noticia = delDia.get(diaDeMadrid(episodio.date_gmt + 'Z'));
   const pagina = await pedir(`${FRENTE}/${noticia.slug}/`);
   assert.equal(pagina.status, 200);
   assert.ok(pagina.cuerpo.includes(`/podcast-download/${episodio.id}/`), `la noticia ${noticia.slug} no lleva el informativo ${episodio.id}`);

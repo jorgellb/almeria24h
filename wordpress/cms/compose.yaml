@@ -1,6 +1,6 @@
 # WordPress de trabajo de Actualidad Almanzora (copia de producción del Plesk, 14-dic-2026).
 # Mismas versiones que el original: PHP 8.5 y MariaDB 12.3.
-# Servicio de Coolify v23z2qomfrwqlvvjvqm5nja0. Se aplica por la API (ver WORDPRESS.md).
+# Se aplica por la API de Coolify (ver WORDPRESS.md).
 services:
   wordpress:
     image: wordpress:php8.5-apache

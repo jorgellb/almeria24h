@@ -1,20 +1,23 @@
 #!/bin/bash
-# Despliega el plugin, el tema y la configuración en el gestor (cms) de galeon.
+# Despliega el plugin, el tema y la configuración en el gestor (cms).
 # Uso, desde cualquier carpeta del repo: wordpress/cms/desplegar.sh
+# SERVIDOR es la entrada SSH (por defecto `almanzora`, el definitivo).
 # Sustituye las carpetas del plugin y del tema dentro del contenedor, comprueba
 # la sintaxis de todo el PHP antes de cambiar nada y aplica configurar.php con wp-cli.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-SERVIDOR=${SERVIDOR:-galeon}
+SERVIDOR=${SERVIDOR:-almanzora}
 VERSION=$(git rev-parse --short HEAD)$([ -z "$(git status --porcelain -- wordpress)" ] || echo '+cambios')
 
 # El código viaja por la entrada estándar; las órdenes, como argumento de ssh.
 REMOTO=$(cat <<'FIN'
 set -euo pipefail
-C=wordpress-v23z2qomfrwqlvvjvqm5nja0
+# El contenedor del gestor, sin atarse a un servidor: Coolify lo llama wordpress-<uuid del servicio>.
+C=$(docker ps --format '{{.Names}}' | grep -E '^wordpress-[a-z0-9]{24}$' || true)
+[ "$(wc -w <<< "$C")" = 1 ] || { echo "No hay un único contenedor wordpress-<uuid> en marcha: ${C:-ninguno}" >&2; exit 1; }
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 tar xzf - -C "$D"
-install -m 700 "$D/cms/wp.sh" /root/migracion-almanzora/wp.sh
+install -D -m 700 "$D/cms/wp.sh" /root/migracion-almanzora/wp.sh
 PARTES="plugins/almanzora-astro:almanzora-astro themes/almanzora-sin-cabeza:almanzora-sin-cabeza"
 # Primero se copian y se comprueban las dos partes; solo si todo compila se sustituyen.
 for parte in $PARTES; do

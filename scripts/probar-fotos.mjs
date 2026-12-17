@@ -440,3 +440,13 @@ test('en la imagen, las fotos reducidas van a una carpeta de node, fuera del tem
   assert.ok(dueno > -1, 'la carpeta es de node');
   assert.ok(dueno < etapa.indexOf('USER node'), 'y se le da antes de dejar de ser root');
 });
+
+test('ningún componente pide ficheros a /medios/, el volumen del gestor antiguo (17-dic)', () => {
+  // El servidor definitivo no lleva ese volumen: lo que se pida ahí da 404.
+  // El retrato de la serie de la portada salía de él hasta la mudanza.
+  const carpeta = new URL('../src/components/', import.meta.url);
+  const culpables = readdirSync(carpeta, { recursive: true })
+    .filter((f) => /\.(?:tsx?|astro)$/.test(f) && !f.startsWith('admin/'))
+    .filter((f) => /['"`(]\/medios\//.test(readFileSync(new URL(f, carpeta), 'utf8')));
+  assert.deepEqual(culpables, []);
+});
