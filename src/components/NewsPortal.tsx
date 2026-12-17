@@ -18,7 +18,6 @@ import { TresTarjetas } from './TresTarjetas';
 import { EscaparateComercialVera } from './EscaparateComercialVera';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
-import { puebloDe } from '../lib/pueblosLevante';
 import {
   BLOQUES_DESTACADOS,
   SLUGS_BANDAS,
@@ -132,8 +131,6 @@ function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
     autor: esCuentaDelMedio(article.author, article.sourceName) ? null : article.author,
     fecha: article.publishedAt,
     orden: article.orden,
-    // Aquí no llegan las categorías de la pieza: el pueblo sale del titular.
-    pueblo: puebloDe(article.title),
   };
 }
 

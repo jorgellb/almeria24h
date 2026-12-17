@@ -5,7 +5,6 @@ import { ensureCmsSchema } from './schema';
 import { BLOQUES_DESTACADOS, type ContenidoDestacados, type PiezaDestacada } from '../destacados';
 import { cuadernillosWP, enlacePropio } from '../wordpress/cuadernillos';
 import { esLaCasa } from '../opinion';
-import { puebloDe } from '../pueblosLevante';
 
 /**
  * Contenido de los bloques destacados de la portada.
@@ -52,7 +51,6 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
     // veces a la base para resolver cuatro identificadores.
     const categorias = await listarCategorias(false);
     const idPorSlug = new Map(categorias.map((c) => [c.slug, c.id]));
-    const slugPorId = new Map(categorias.map((c) => [c.id, c.slug]));
 
     const resultados = await Promise.all(
       BLOQUES_DESTACADOS.map(async (bloque) => {
@@ -80,10 +78,7 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
           autor: esLaCasa(e.autor) ? null : e.autor,
           fecha: e.publicadaEn,
           orden: e.orden,
-          pueblo: puebloDe(
-            e.titulo,
-            (e.categorias ?? []).map((id) => slugPorId.get(id)).filter((s): s is string => Boolean(s))
-          ),
+          proporcion: e.imagenAncho && e.imagenAlto ? e.imagenAncho / e.imagenAlto : null,
         }));
 
         return [bloque.slug, piezas] as const;

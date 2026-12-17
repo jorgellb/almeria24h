@@ -147,8 +147,10 @@ const dominio = new URL(site).hostname;
   genera una letra de reserva con las medidas ajustadas a cada una, así que
   el cambio apenas mueve el texto.
 
-  Son las mismas quince caras que pedía la web a Google, ni una más: medidas
-  en 21 páginas el 17-dic, todas se usan en alguna. Cada combinación de
+  Son las mismas quince caras que pedía la web a Google, medidas en 21 páginas
+  el 17-dic, y las tres finas de Playfair (400, 500 y 400 cursiva) de la banda
+  de la Mancomunidad. Las rectas van en el mismo fichero; la cursiva, al llevar
+  dos grosores, pasa de 23 a 39 KB. Cada combinación de
   grosor y estilo va en su propia entrada porque Google no las sirve en
   cuadrícula: de Merriweather y Playfair solo hay una cursiva.
   Cambiar una cara aquí obliga a cambiarla en scripts/probar-fuentes.mjs.
@@ -174,8 +176,8 @@ export default defineConfig({
   site,
 
   fonts: [
-    letra('Playfair Display', '--fuente-titulares', ['serif'], [700, 800, 900]),
-    letra('Playfair Display', '--fuente-titulares', ['serif'], [700], ['italic']),
+    letra('Playfair Display', '--fuente-titulares', ['serif'], [400, 500, 700, 800, 900]),
+    letra('Playfair Display', '--fuente-titulares', ['serif'], [400, 700], ['italic']),
     letra('Merriweather', '--fuente-cuerpo', ['serif'], [300, 400, 700]),
     letra('Merriweather', '--fuente-cuerpo', ['serif'], [300], ['italic']),
     letra('Inter', '--fuente-interfaz', ['sans-serif'], [400, 500, 600, 700, 800]),

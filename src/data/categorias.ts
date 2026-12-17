@@ -47,8 +47,9 @@ export interface DefinicionCategoria {
  * genéricas, las últimas.
  */
 export const PRIORIDAD_CATEGORIAS = [
-  // Secciones con banda propia en portada
-  'opinion', 'entrevistas', 'mancomunidad', 'fiestas',
+  // Secciones con banda propia en portada. La Mancomunidad, delante de todo:
+  // sus noticias dicen siempre «Mancomunidad» (Jorge, 17-dic; lib/mancomunidad.ts)
+  'mancomunidad', 'opinion', 'entrevistas', 'fiestas',
   // Temáticas
   'sucesos', 'deportes', 'politica', 'economia', 'agricultura', 'turismo',
   'salud', 'educacion', 'cultura', 'sociedad', 'abastecimiento', 'consorcio',

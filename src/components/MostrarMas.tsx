@@ -10,9 +10,9 @@ export { POR_TANDA };
  * Hay DOS maneras de traer más piezas, y no es una inconsistencia: es que las
  * secciones no son iguales.
  *
- *   · Las que FILTRAN o AGRUPAN en el navegador —Opinión por firma, la
- *     Mancomunidad y Agricultura por pueblo, Turismo por destino— necesitan la
- *     lista completa desde el principio, porque sus índices cuentan sobre ella.
+ *   · Las que FILTRAN o AGRUPAN en el navegador —Opinión por firma,
+ *     Agricultura por pueblo, Turismo por destino— necesitan la lista
+ *     completa desde el principio, porque sus índices cuentan sobre ella.
  *     Si sólo tuvieran la primera tanda, el índice diría «Antas 4» en vez de
  *     «Antas 15» y al pulsar saldrían cuatro. Ahí el botón sólo DESTAPA lo que
  *     ya está: `useReveladas`.

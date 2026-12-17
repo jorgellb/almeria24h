@@ -18,9 +18,12 @@ const CARAS = [
   'Inter 400 normal', 'Inter 500 normal', 'Inter 600 normal', 'Inter 700 normal', 'Inter 800 normal',
   'Merriweather 300 normal', 'Merriweather 400 normal', 'Merriweather 700 normal', 'Merriweather 300 italic',
   'Playfair Display 700 normal', 'Playfair Display 800 normal', 'Playfair Display 900 normal', 'Playfair Display 700 italic',
+  // Las finas de la banda de la Mancomunidad (17-dic). Las rectas van en el fichero variable que
+  // ya se bajaba; la cursiva, con dos grosores en vez de uno, pasa de 23 a 39 KB.
+  'Playfair Display 400 normal', 'Playfair Display 500 normal', 'Playfair Display 400 italic',
 ];
 
-test('la configuración declara exactamente las quince caras de antes', () => {
+test('la configuración declara exactamente estas caras', () => {
   const caras = [];
   for (const f of config.fonts ?? []) {
     for (const peso of f.weights ?? [400]) for (const estilo of f.styles ?? ['normal', 'italic']) caras.push(`${f.name} ${peso} ${estilo}`);

@@ -212,6 +212,26 @@ test('la noticia declara su sección y la analítica la lee', async () => {
   assert.ok(r.cuerpo.includes(`meta[property="article:section"]`), 'el guion de analítica lee article:section');
 });
 
+test('una noticia de la Mancomunidad solo dice «Mancomunidad», aunque lleve su pueblo (17-dic)', async () => {
+  const todas = await json(CMS + '/wp-json/wp/v2/categories?per_page=100&_fields=id,slug');
+  const id = (slug) => todas.find((c) => c.slug === slug)?.id;
+  const antas = id('antas');
+  const mancomunidad = id('mancomunidad-cat') ?? (await json(CMS + '/wp-json/wp/v2/categories?slug=mancomunidad-cat&_fields=id'))[0].id;
+  const [noticia] = await json(`${CMS}/wp-json/wp/v2/posts?categories=${mancomunidad}&per_page=50&_fields=slug,categories`)
+    .then((lista) => lista.filter((n) => n.categories.includes(antas)));
+  assert.ok(noticia, 'alguna noticia lleva Mancomunidad y Antas');
+
+  const ficha = (await pedir(`${FRENTE}/${noticia.slug}/`)).cuerpo;
+  assert.match(ficha, /<meta property="article:section" content="Mancomunidad"/);
+  assert.doesNotMatch(ficha, /href="\/seccion\/antas"[^>]*>\s*ANTAS/);
+
+  const seccion = (await pedir(FRENTE + '/seccion/mancomunidad')).cuerpo;
+  assert.doesNotMatch(seccion, />\s*Pueblos\s*</, 'sin índice de pueblos');
+  const portada = (await pedir(FRENTE + '/')).cuerpo;
+  assert.match(portada, /class="[^"]*banda-manco/);
+  assert.doesNotMatch(portada, /pueblo-manco/);
+});
+
 test('las páginas legales dicen región y ciudad', async () => {
   for (const ruta of ['/legal/politica-privacidad/', '/legal/politica-de-cookies/']) {
     const r = await pedir(FRENTE + ruta);

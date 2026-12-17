@@ -1,222 +1,202 @@
 /*
   Banda de la Mancomunidad en portada (components/BandaMancomunidad.tsx).
 
-  Las noticias bajan en bancales, de la sierra al mar: cada uno empieza un
-  escalón más abajo y en un azul más hondo. El azul de arriba es el
-  institucional del sello; el acento, el ocre del almagre, la tierra que da
-  nombre a Sierra Almagrera, solo en los nombres de los pueblos.
+  Una sala de museo: la pared, de un solo azul (el del sello, más hondo) con la
+  luz desde arriba; las fotos enteras, cada una en su proporción; la cartela
+  debajo. La letra es la de los titulares de la web en sus grosores finos. No
+  hay otro color que el azul y el blanco.
 
   Las medidas van por el ancho de la banda (container queries).
 */
 .banda-manco {
-  --manco-ladera: #003c86;
-  --manco-1: #003375;
-  --manco-2: #002a63;
-  --manco-3: #002151;
-  --manco-4: #001940;
-  --manco-mar: #00112d;
-  --manco-ocre: #f0b24e;
+  --pared: #06285a;
+  --luz: rgb(88 146 214 / 0.34);
+  --tinta: #f7f5ef;
+  --tinta-2: #b9cbe4;
+  --hilo: rgb(185 203 228 / 0.22);
+  --celeste: #8cc8f4;
   container-type: inline-size;
-  background: var(--manco-mar);
+  color: var(--tinta);
+  background: radial-gradient(75% 34rem at 74% -6rem, var(--luz), transparent) var(--pared);
 }
 .dark .banda-manco {
-  --manco-ladera: #002a5e;
-  --manco-1: #002452;
-  --manco-2: #001e46;
-  --manco-3: #00183a;
-  --manco-4: #00122e;
-  --manco-mar: #000c20;
+  --pared: #051c40;
+  --luz: rgb(88 146 214 / 0.24);
 }
+
+.banda-manco .sala-manco { padding: 2.25rem 1.25rem 2rem; }
 
 /* ---------------------------------------------------------------- */
-/* Móvil: la foto arriba a sangre y los bancales de dos en dos         */
+/* Las piezas                                                         */
 /* ---------------------------------------------------------------- */
-
-.banda-manco .ladera {
-  --escalera: 1.5rem;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  background: linear-gradient(100deg, #004699, var(--manco-ladera) 45%);
-}
-.dark .banda-manco .ladera { background: var(--manco-ladera); }
-
-.banda-manco .cima {
-  grid-column: 1 / -1;
-  display: contents;
-}
-.banda-manco .cima header { grid-column: 1 / -1; order: 1; padding: 1.75rem 1rem 1.25rem; }
-.banda-manco .foto-abre { grid-column: 1 / -1; order: 2; aspect-ratio: 5 / 4; }
-.banda-manco .titular-abre { grid-column: 1 / -1; order: 3; padding: 1.25rem 1rem 1.75rem; }
-.banda-manco .bancal { order: 4; }
 
 .banda-manco .titulo-manco {
-  margin-top: 0.7rem;
-  font-size: clamp(2.15rem, 10.5cqi, 3.1rem);
-  line-height: 0.98;
-  letter-spacing: -0.01em;
+  font-family: var(--font-serif-title);
+  font-weight: 400;
+  font-size: clamp(2.5rem, 12.2cqi, 3.5rem);
+  line-height: 1;
+  letter-spacing: -0.018em;
 }
-.banda-manco .titular-abre { display: block; }
-.banda-manco .titular-abre h3 { font-size: 1.65rem; line-height: 1.14; text-wrap: balance; }
+.banda-manco .titulo-manco em { display: block; font-weight: 400; color: var(--tinta-2); }
+
+.banda-manco .etiqueta-manco {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--celeste);
+}
+.banda-manco .etiqueta-manco svg { width: 1.3em; height: 1.3em; flex: none; stroke-width: 1.6; }
+
+.banda-manco .fecha-manco { display: block; font-size: 12.5px; color: var(--tinta-2); }
+
+/* El cuadro: la foto entera, con la sombra que da una luz de techo. */
+.banda-manco .cuadro-manco {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: var(--proporcion);
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: 0 1.4rem 2.2rem -1.1rem rgb(0 9 28 / 0.75);
+}
+.banda-manco .cuadro-manco img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Un pelo más grandes que su cuadro: algunas fotos de la redacción traen un hilo blanco en el borde. */
+  scale: 1.015;
+}
+
+.banda-manco .texto-manco h3 {
+  margin-top: 1rem;
+  font-family: var(--font-serif-title);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 4.5cqi, 3.05rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
 .banda-manco .entradilla-manco {
-  margin-top: 0.75rem;
-  font-size: 0.94rem;
-  line-height: 1.65;
-  color: rgb(240 249 255 / 0.82);
+  margin-top: 1.1rem;
+  max-width: 34rem;
+  font-family: var(--font-news-body);
+  font-weight: 300;
+  font-size: 0.95rem;
+  line-height: 1.75;
+  color: rgb(247 245 239 / 0.86);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+.banda-manco .texto-manco .fecha-manco { margin-top: 1.2rem; }
 
-.banda-manco .pueblo-manco {
+.banda-manco .cartela-manco { display: block; }
+.banda-manco .titular-manco {
   display: block;
+  margin: 0.75rem 0 0.7rem;
   font-family: var(--font-serif-title);
-  font-style: italic;
-  font-weight: 700;
-  font-size: 1.3rem;
-  line-height: 1.1;
-  color: var(--manco-ocre);
-}
-.banda-manco .titular-abre .pueblo-manco { font-size: 1.6rem; margin-bottom: 0.4rem; }
-.banda-manco .fecha-manco {
-  display: block;
-  margin-top: 0.7rem;
-  font-family: var(--font-util);
-  font-size: 11px;
-  letter-spacing: 0.03em;
-  color: rgb(186 230 253 / 0.8);
-}
-
-/* Las fotos llenan su hueco y se acercan un poco al señalarlas. */
-.banda-manco :is(.foto-abre, .foto-bancal, .foto-pie) { display: block; overflow: hidden; background: rgb(255 255 255 / 0.07); }
-.banda-manco :is(.foto-abre, .foto-bancal, .foto-pie) img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* Un pelo más grandes que su hueco: algunas fotos de la redacción traen un hilo blanco en el borde. */
-  scale: 1.015;
-  transition: scale 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.banda-manco .foto-abre img { object-position: 50% 22%; }
-.banda-manco .ladera:has(.titular-abre:hover, .foto-abre:hover) .foto-abre img,
-.banda-manco a:hover :is(.foto-bancal, .foto-pie) img { scale: 1.05; }
-
-/*
-  Un bancal: el texto arriba, sobre el azul, y la foto hasta el suelo. Empieza
-  --baja más abajo que el primero; el margen negativo de abajo lo alarga lo
-  mismo cuando tiene otra fila debajo, para que no asome la ladera.
-*/
-.banda-manco .bancal {
-  --baja: 0rem;
-  position: relative;
-  z-index: 1;
-  margin-top: var(--baja);
-  margin-bottom: calc(-1 * var(--baja));
-  background: var(--manco-1);
-}
-.banda-manco .bancal:nth-child(even) { --baja: var(--escalera); }
-.banda-manco .bancal:nth-child(2) { background: var(--manco-2); }
-.banda-manco .bancal:nth-child(3) { background: var(--manco-3); }
-.banda-manco .bancal:nth-child(4) { background: var(--manco-4); }
-.banda-manco .bancal:nth-last-child(1),
-.banda-manco .bancal:nth-last-child(2):nth-child(odd) { margin-bottom: 0; }
-/* El último, si va solo en su fila, a todo lo ancho. */
-.banda-manco .bancal:last-child:nth-child(odd) { grid-column: 1 / -1; }
-
-.banda-manco .bancal a { display: flex; flex-direction: column; height: 100%; }
-.banda-manco .texto-bancal { display: block; padding: 1.1rem 1rem 1.15rem; }
-.banda-manco .titular-bancal { display: block; margin-top: 0.45rem; font-size: 0.98rem; line-height: 1.3; text-wrap: pretty; }
-.banda-manco .foto-bancal { flex: 1; min-height: 8.25rem; position: relative; }
-.banda-manco .foto-bancal img { position: absolute; inset: 0; object-position: 50% 20%; }
-
-/* El pie: el mar. */
-.banda-manco .pie-manco { position: relative; z-index: 2; background: var(--manco-mar); padding: 0.5rem 1rem 0.75rem; }
-.banda-manco .pie-manco a { display: flex; align-items: center; gap: 0.95rem; padding: 0.8rem 0; }
-.banda-manco .foto-pie { flex: none; width: 5.25rem; aspect-ratio: 1; }
-.banda-manco .pie-manco .pueblo-manco { font-size: 1.1rem; }
-.banda-manco .titular-pie {
-  margin-top: 0.2rem;
-  font-size: 0.94rem;
-  line-height: 1.3;
-  display: block;
+  font-weight: 500;
+  font-size: 1.13rem;
+  line-height: 1.32;
   text-wrap: pretty;
 }
 
-.banda-manco a:focus-visible { outline: 3px solid var(--manco-ocre); outline-offset: -3px; }
+/* Al señalar, un subrayado fino. Las fotos no se mueven: están colgadas. */
+.banda-manco :is(.texto-manco h3 a, .titular-manco) {
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 0.35s;
+}
+.banda-manco :is(.texto-manco h3 a:hover, a:hover .titular-manco),
+.banda-manco .apertura-manco:has(.cuadro-manco:hover) h3 a { text-decoration-color: var(--celeste); }
+
+.banda-manco .todo-manco {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 2.25rem;
+  font-family: var(--font-serif-title);
+  font-style: italic;
+  font-size: 1.1rem;
+  color: var(--tinta-2);
+  transition: color 0.35s, gap 0.35s;
+}
+.banda-manco .todo-manco:hover { color: var(--tinta); gap: 1.1rem; }
+.banda-manco .todo-manco svg { stroke-width: 1.4; }
+
+.banda-manco a:focus-visible { outline: 2px solid var(--celeste); outline-offset: 5px; }
 
 /* ---------------------------------------------------------------- */
-/* Media banda para el texto y media para la foto                     */
+/* Móvil                                                              */
+/* ---------------------------------------------------------------- */
+
+.banda-manco .apertura-manco { display: grid; gap: 1.75rem; }
+/* Una foto vertical no llena la pantalla entera. */
+.banda-manco .apertura-manco .cuadro-manco { width: min(100%, calc(23rem * var(--proporcion))); }
+
+.banda-manco .pared-manco { display: grid; gap: 2rem; margin-top: 3rem; }
+.banda-manco .pared-manco a { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1.15rem; align-items: start; }
+
+.banda-manco .lista-manco { display: grid; gap: 1.75rem; margin-top: 2.5rem; padding-top: 2.25rem; border-top: 1px solid var(--hilo); }
+/* Sin foto al lado, la etiqueta y la fecha caben en una línea. */
+.banda-manco .lista-manco .cartela-manco { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+.banda-manco .lista-manco .titular-manco { grid-area: 2 / 1 / 3 / 3; margin-bottom: 0; }
+.banda-manco .lista-manco .fecha-manco { grid-area: 1 / 2; justify-self: end; }
+
+/* ---------------------------------------------------------------- */
+/* Desde media banda: el título y la noticia a un lado, el cuadro al otro */
 /* ---------------------------------------------------------------- */
 
 @container (min-width: 40rem) {
-  .banda-manco .cima {
-    grid-column: 1 / 2;
-    grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 2.25rem;
-    padding: 2.25rem 1.5rem;
-  }
-  .banda-manco .cima header,
-  .banda-manco .titular-abre { padding: 0; }
-  .banda-manco .foto-abre { grid-column: 2 / 3; grid-row: 1; aspect-ratio: auto; min-height: 25rem; position: relative; }
-  .banda-manco .foto-abre img { position: absolute; inset: 0; }
-  /* La foto baja por detrás de los bancales: ellos la recortan en escalera. */
-  .banda-manco .foto-abre { margin-bottom: calc(-1 * var(--escalera)); }
-  /* La palabra mide unas 7,4 veces su letra y tiene media banda menos los márgenes. */
-  .banda-manco .titulo-manco { font-size: min(calc(6.75cqi - 0.45rem), 3.1rem); }
-  .banda-manco .titular-abre h3 { font-size: 1.85rem; }
-  .banda-manco .texto-bancal { padding: 1.3rem 1.5rem 1.4rem; }
-  .banda-manco .titular-bancal { font-size: 1.1rem; }
-  .banda-manco .foto-bancal { min-height: 15rem; }
-  .banda-manco .pie-manco { padding: 0.75rem 1.5rem; }
-}
+  .banda-manco .sala-manco { padding: 5cqi 5cqi 4.4cqi; }
 
-/* ---------------------------------------------------------------- */
-/* Ancho de escritorio: los cuatro bancales en una sola bajada         */
-/* ---------------------------------------------------------------- */
+  .banda-manco .apertura-manco {
+    /* El alto manda y el ancho sale de la proporción, hasta algo más de media banda. */
+    --alto: min(47cqi, 33rem);
+    grid-template-columns: minmax(0, 1fr) min(50cqi, calc(var(--alto) * var(--proporcion)));
+    grid-template-rows: auto 1fr;
+    gap: 2rem 5cqi;
+  }
+  .banda-manco .titulo-manco { font-size: clamp(2.6rem, 6cqi, 4.25rem); }
+  .banda-manco .apertura-manco .cuadro-manco { grid-area: 1 / 2 / 3 / 3; align-self: center; width: auto; }
+  .banda-manco .texto-manco { grid-area: 2 / 1; align-self: end; }
+
+  /* Todos los cuadros de la pared, al mismo alto: cada uno ocupa según su proporción. */
+  .banda-manco .pared-manco { display: flex; gap: 3.4cqi; margin-top: 6.4cqi; }
+  .banda-manco .pared-manco li { flex: var(--proporcion) 1 0; min-width: 0; }
+  .banda-manco .pared-manco a { display: block; }
+  .banda-manco .pared-manco .cartela-manco { margin-top: 1.35rem; }
+
+  .banda-manco .lista-manco { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3.4cqi; margin-top: 4.2cqi; padding-top: 3.4cqi; }
+}
 
 @container (min-width: 56rem) {
-  .banda-manco .ladera { --escalera: 2.25rem; grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .banda-manco .cima { grid-column: 1 / 7; padding: 2.5rem 1.4rem; }
-  .banda-manco .foto-abre {
-    grid-column: 7 / 13;
-    min-height: 27rem;
-    margin-bottom: calc(-1 * (var(--bancales) - 1) * var(--escalera));
-  }
-  .banda-manco .titular-abre h3 { font-size: 2.15rem; }
-  /* :nth-child(n) son todos: hace falta para pesar lo mismo que las reglas de dos en dos. */
-  .banda-manco .bancal:nth-child(n),
-  .banda-manco .bancal:last-child:nth-child(odd) {
-    --baja: calc(var(--escalon) * var(--escalera));
-    grid-column: span var(--tramo);
-    margin-bottom: 0;
-  }
-  .banda-manco .texto-bancal { padding: 1.3rem 1.4rem 1.4rem; }
-  .banda-manco .titular-bancal { font-size: 1.03rem; }
-  .banda-manco .foto-bancal { min-height: 10.5rem; }
-  .banda-manco .pie-manco { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem; padding: 1.25rem 1.4rem; }
-  .banda-manco .pie-manco a { align-items: flex-start; }
+  .banda-manco .pared-manco .titular-manco { font-size: 1.28rem; }
+  .banda-manco .lista-manco { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .banda-manco .lista-manco .cartela-manco { display: block; }
+  .banda-manco .lista-manco .titular-manco { margin-bottom: 0.7rem; }
+  .banda-manco .lista-manco .titular-manco { font-size: 1.04rem; }
 }
 
 /* ---------------------------------------------------------------- */
-/* Al llegar con el desplazamiento, cada bancal sube a su escalón.     */
-/* Va con la página y no con un reloj; sin soporte, ya está en su sitio. */
+/* Al llegar, se encienden las luces de los cuadros. Va con el         */
+/* desplazamiento y no con un reloj; sin soporte, ya están encendidas. */
 /* ---------------------------------------------------------------- */
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    @container (min-width: 56rem) {
-      .banda-manco .bancal {
-        animation: bancal-sube linear backwards;
-        animation-timeline: view();
-        animation-range: entry 0% entry 85%;
-      }
+    .banda-manco .cuadro-manco img {
+      animation: enciende-cuadro linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
     }
   }
 }
-@keyframes bancal-sube { from { translate: 0 calc((var(--escalon) + 1) * 2rem); } }
+@keyframes enciende-cuadro { from { filter: brightness(0.45) saturate(0.6); } }
 
 @media (prefers-reduced-motion: reduce) {
   .banda-manco * { transition: none !important; }

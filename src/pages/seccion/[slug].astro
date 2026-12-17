@@ -18,7 +18,7 @@ import { SeccionSerie } from '../../components/SeccionSerie';
 import { SeccionNoticias } from '../../components/SeccionNoticias';
 import SeccionActividades from '../../components/SeccionActividades.astro';
 import SeccionEntrevistas from '../../components/SeccionEntrevistas.astro';
-import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
+import { SLUG_MANCOMUNIDAD, categoriasALaVista } from '../../lib/mancomunidad';
 import { paletaDe } from '../../lib/paletaSeccion';
 
 /** Secciones cuyo archivo se ordena por municipio y necesita el árbol entero. */
@@ -88,25 +88,24 @@ const nombreDeRespaldo = String(slug)
 /*
   Cuántas piezas se mandan de entrada.
 
-  Las que FILTRAN o AGRUPAN en el navegador —Opinión por firma, la Mancomunidad
-  y Agricultura por pueblo, Turismo por destino— necesitan su archivo entero,
-  porque sus índices cuentan sobre él: con media lista, el índice diría «Antas
-  4» en vez de «Antas 15» y al pulsar saldrían cuatro. Ésas van completas y su
-  botón sólo destapa lo que ya está.
+  Las que FILTRAN o AGRUPAN en el navegador —Opinión por firma, Agricultura por
+  pueblo, Turismo por destino— necesitan su archivo entero, porque sus índices
+  cuentan sobre él: con media lista, el índice diría «Antas 4» en vez de «Antas
+  15» y al pulsar saldrían cuatro. Ésas van completas y su botón sólo destapa lo
+  que ya está. La Mancomunidad también, porque es corta: 39 piezas.
 
   Las demás mandan una tanda y piden las siguientes a /api/seccion cuando el
   lector las pide. Sucesos son 227 piezas y la página pesaba medio mega.
 */
 const FILTRA_EN_EL_NAVEGADOR =
   slug === 'opinion' ||
-  slug === SLUG_MANCOMUNIDAD ||
   slug === SLUG_AGRICULTURA ||
   slug === SLUG_TURISMO;
 
 const ARCHIVO_COMPLETO = 400;
 
 /* Entrevistas también va entera, aunque no filtre: su índice de entrevistados tiene que estar completo. */
-const ARCHIVO_ENTERO = FILTRA_EN_EL_NAVEGADOR || slug === SLUG_ENTREVISTAS;
+const ARCHIVO_ENTERO = FILTRA_EN_EL_NAVEGADOR || slug === SLUG_ENTREVISTAS || slug === SLUG_MANCOMUNIDAD;
 
 /* Se pide una de más: si viene, es que hay siguiente tanda. */
 const pedidas = ARCHIVO_ENTERO ? ARCHIVO_COMPLETO : POR_TANDA + 1;
@@ -135,12 +134,12 @@ const vocesDeEntrevistas =
     : {};
 
 /*
-  La Mancomunidad y Agricultura ordenan su archivo por municipio, así que las
-  dos necesitan el árbol entero para cruzarlo. Las demás no lo piden: es una
-  consulta de más en cada visita a cualquier otra sección.
+  Agricultura y Turismo ordenan su archivo por municipio y Noticias lleva un
+  índice de ellos, así que las tres necesitan el árbol entero para cruzarlo.
+  Las demás no lo piden: es una consulta de más en cada visita a cualquier
+  otra sección.
 */
 const porMunicipios =
-  slugSeccion === SLUG_MANCOMUNIDAD ||
   slugSeccion === SLUG_AGRICULTURA ||
   slugSeccion === SLUG_TURISMO ||
   slugSeccion === SLUG_NOTICIAS;
@@ -166,21 +165,24 @@ const conMaquetaPropia =
   slugSeccion === SLUG_ENTREVISTAS;
 
 /*
-  Municipios de cada entrada, para la sección de la Mancomunidad.
+  Municipios de cada entrada, para Agricultura y Turismo.
 
-  Una mancomunidad es una asociación de municipios, así que su archivo se
-  ordena por pueblo. La categoría que lleva `Article` es una sola —la de la
-  sección— y aquí hacen falta todas las suyas, así que se cruzan las categorías
-  de cada entrada con las que cuelgan de «Pueblos».
+  La categoría que lleva `Article` es una sola —la de la sección— y aquí hacen
+  falta todas las suyas, así que se cruzan las categorías de cada entrada con
+  las que cuelgan de «Pueblos». Las de la Mancomunidad dicen «Mancomunidad» y no
+  su pueblo, como en todas partes.
 */
 const municipiosPorEntrada: Record<string, { slug: string; nombre: string }[]> =
   porMunicipios
     ? Object.fromEntries(
         entradas.map((e) => [
           e.slug,
-          (e.categorias ?? [])
-            .map((id) => todasLasCategorias.find((c) => c.id === id))
-            .filter((c): c is NonNullable<typeof c> => Boolean(c) && SLUGS_MUNICIPIO.has(c!.slug))
+          categoriasALaVista(
+            (e.categorias ?? [])
+              .map((id) => todasLasCategorias.find((c) => c.id === id))
+              .filter((c): c is NonNullable<typeof c> => Boolean(c))
+          )
+            .filter((c) => SLUGS_MUNICIPIO.has(c.slug) || c.slug === SLUG_MANCOMUNIDAD)
             .map((c) => ({ slug: c.slug, nombre: c.nombre })),
         ])
       )
@@ -232,9 +234,8 @@ const temaPorEntrada: Record<string, { slug: string; nombre: string }> =
  * Economía— y sacarlas aquí sería colarlas por la puerta de atrás.
  *
  * Los PUEBLOS son la excepción, y no por capricho: están apagados igual, pero
- * el sitio ya los usa como eje de navegación en tres secciones —la
- * Mancomunidad y Agricultura filtran por ellos, Turismo agrupa por ellos— y
- * sus archivos funcionan. Garrucha tiene 174 piezas; dejarla fuera del índice
+ * el sitio ya los usa como eje de navegación en dos secciones —Agricultura
+ * filtra por ellos, Turismo agrupa por ellos— y sus archivos funcionan. Garrucha tiene 174 piezas; dejarla fuera del índice
  * del diario sería esconder lo que el resto de la web ya enseña.
  */
 const paraElIndice = (esMunicipio: boolean) =>
@@ -372,7 +373,6 @@ Astro.response.headers.set(
         */
         <SeccionMancomunidad
           piezas={piezas.map(paraLaPortada)}
-          municipios={municipiosPorEntrada}
           nombreSeccion={nombreSeccion}
           descripcion={categoria?.descripcion ?? null}
           client:load

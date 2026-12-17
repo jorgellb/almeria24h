@@ -17,9 +17,8 @@ import { propsDeFoto } from '../lib/fotos';
  * los dos datos tan redondos, y los dos dicen lo mismo: aquí no manda cuándo
  * pasó, manda DÓNDE, y se mira antes de leerse.
  *
- * Por eso esta sección no repite el recurso de las otras dos. En la
- * Mancomunidad y en Agricultura el municipio es un filtro que se pone encima
- * de una lista cronológica; aquí el municipio ES la estructura: el archivo va
+ * Por eso esta sección no repite el recurso de Agricultura. Allí el
+ * municipio es un filtro que se pone encima de una lista cronológica; aquí el municipio ES la estructura: el archivo va
  * agrupado por destino, con su índice arriba para saltar al que interese. Es
  * como está montada cualquier guía de viaje, y es lo que busca quien entra en
  * la sección de turismo de un periódico comarcal: no «lo último», sino «qué
@@ -246,8 +245,8 @@ export const SeccionTurismo: React.FC<Props> = ({
         </article>
 
         {/*
-          El índice de destinos. Aquí no filtra: LLEVA. En Opinión y en la
-          Mancomunidad el índice esconde lo que no has elegido, porque allí lo
+          El índice de destinos. Aquí no filtra: LLEVA. En Opinión y en
+          Agricultura el índice esconde lo que no has elegido, porque allí lo
           que se busca es una firma o un pueblo concretos dentro de una lista.
           Una guía no funciona así: están todos los sitios, siempre, y el
           índice sólo te ahorra el desplazamiento hasta el que te interesa.

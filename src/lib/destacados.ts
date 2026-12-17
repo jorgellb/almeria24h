@@ -56,7 +56,6 @@ export const BLOQUES_DESTACADOS: BloqueDestacado[] = [
     slug: 'mancomunidad',
     variante: 'mancomunidad',
     nombreCategoria: 'Mancomunidad',
-    antetitulo: 'Levante Almeriense',
     titulo: 'Mancomunidad de Municipios',
   },
   {
@@ -121,11 +120,8 @@ export interface PiezaDestacada {
   orden?: number;
   /** Línea corta bajo el título en lugar de la fecha (el tipo de cuadernillo). */
   etiqueta?: string | null;
-  /**
-   * Pueblo del Levante del que es la pieza (slug de lib/pueblosLevante.ts), o
-   * `null`. Encabeza cada noticia en la banda de la Mancomunidad.
-   */
-  pueblo?: string | null;
+  /** Ancho entre alto de la foto. La banda de la Mancomunidad la cuelga entera. */
+  proporcion?: number | null;
   /** Abrir en otra pestaña, si el gestor lo pide. */
   nuevaPestana?: boolean;
 }

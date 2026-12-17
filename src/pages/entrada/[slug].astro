@@ -19,7 +19,7 @@ import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
 import { podcastDelDia } from '../../lib/wordpress/podcastDelDia';
 import InformativoDelDia from '../../components/InformativoDelDia.astro';
-import { SLUG_MANCOMUNIDAD } from '../../lib/mancomunidad';
+import { SLUG_MANCOMUNIDAD, categoriasALaVista } from '../../lib/mancomunidad';
 import { esRetrato, esSilueta, leerColumna } from '../../lib/opinion';
 import { datosDeColumnas } from '../../lib/cms/columnasDeOpinion';
 import { sinFirmaEscrita } from '../../lib/firma';
@@ -77,6 +77,8 @@ const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
 
 /* Una entrada propia es de la Mancomunidad si tiene esa categoria asignada. */
 const esDeMancomunidad = suyas.some((c) => c.slug === SLUG_MANCOMUNIDAD);
+/* Las que se leen en la página: una de la Mancomunidad solo dice «Mancomunidad». */
+const aLaVista = categoriasALaVista(suyas);
 
 /*
   Las columnas de Opinión tienen cabecera propia (CabeceraTribuna): la firma
@@ -224,7 +226,7 @@ if (!esVistaPrevia) {
   <Fragment slot="head">
     {entrada.noindex && <meta name="robots" content="noindex, follow" />}
     <meta property="article:published_time" content={entrada.publicadaEn ?? ''} />
-    {suyas[0] && <meta property="article:section" content={suyas[0].nombre} />}
+    {aLaVista[0] && <meta property="article:section" content={aLaVista[0].nombre} />}
     <script is:inline type="application/ld+json" set:html={aJsonLd(jsonLd)} />
   </Fragment>
 
@@ -251,7 +253,7 @@ if (!esVistaPrevia) {
     <div class="min-w-0 flex-1 max-w-7xl px-4 py-8">
       <nav class="text-xs font-sans text-zinc-500 mb-6 flex flex-wrap items-center gap-2">
         <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
-        {suyas.map((c) => (
+        {aLaVista.map((c) => (
           <>
             <span>›</span>
             <a href={`/seccion/${c.slug}`} class="text-brand-600 dark:text-brand-500 font-bold hover:underline">

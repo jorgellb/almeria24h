@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Landmark } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
@@ -20,30 +20,20 @@ import { propsDeFoto } from '../lib/fotos';
  * el Levante, el naufragio del Trenton frente al Pozo del Esparto, los primeros
  * pobladores de Vera. Son crónicas de los pueblos de la comarca.
  *
- * De ahí las dos decisiones propias:
+ * Los titulares pierden el «Mancomunidad » con el que empiezan muchos. Es un
+ * resto de cómo se etiquetaban en WordPress, y repetir el nombre de la sección
+ * en cada titular DENTRO de la sección es ruido.
  *
- *   · El MUNICIPIO es el antetítulo de cada pieza. Una mancomunidad es una
- *     asociación de municipios; ordenar su archivo por pueblo no es un adorno,
- *     es su propia lógica. Y se puede pulsar para ver sólo los de ese pueblo,
- *     igual que en Opinión se pulsa una firma.
- *   · Los titulares pierden el «Mancomunidad » con el que empiezan todos. Es un
- *     resto de cómo se etiquetaban en WordPress, y repetir el nombre de la
- *     sección en cada titular DENTRO de la sección es ruido: se lee catorce
- *     veces la misma palabra antes que cualquier información.
+ * Aquí no se nombran los pueblos (Jorge, 17-dic): todas las piezas dicen
+ * «Mancomunidad», lleven las categorías que lleven. Antes el pueblo era el
+ * antetítulo y había un índice para filtrar por él.
  *
  * Las 27 llevan fotografía, así que aquí la imagen sí puede mandar —al revés
  * que en Opinión, donde nueve no la tenían y la maqueta se apoya en la firma.
  */
 
-export interface Municipio {
-  slug: string;
-  nombre: string;
-}
-
 interface Props {
   piezas: ArticuloEnPortada[];
-  /** Municipios de cada pieza, por slug. Los calcula la página de sección. */
-  municipios: Record<string, Municipio[]>;
   nombreSeccion: string;
   descripcion?: string | null;
 }
@@ -51,74 +41,33 @@ interface Props {
 const fechaCorta = (iso: string) =>
   new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 
-/** Antetítulo: emblema y municipio, o el nombre de la sección si no lo tiene. */
-const Antetitulo: React.FC<{ municipios: Municipio[]; claro?: boolean }> = ({
-  municipios,
-  claro,
-}) => (
-  <span
-    className={`flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] ${
-      claro ? 'text-sky-200/90' : 'text-[#003c86] dark:text-sky-300'
-    }`}
-  >
+/** La etiqueta de todas las piezas. */
+const Antetitulo: React.FC = () => (
+  <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-sky-200/90">
     <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
-    {municipios.length > 0 ? municipios.map((m) => m.nombre).join(' · ') : 'Mancomunidad'}
+    Mancomunidad
   </span>
 );
 
 export const SeccionMancomunidad: React.FC<Props> = ({
   piezas,
-  municipios,
   nombreSeccion,
   descripcion,
 }) => {
-  const [pueblo, setPueblo] = useState<string | null>(null);
-
   const todas = useMemo(
     () => [...piezas].sort(porOrdenEditorial),
     [piezas]
   );
 
-  const de = useCallback(
-    (p: ArticuloEnPortada) => municipios[p.slug] ?? [],
-    [municipios]
-  );
-
-  /* El índice se calcula sobre TODAS: si saliera de lo filtrado, al elegir un
-     pueblo se quedaría con ése solo y no habría manera de volver. */
-  const pueblos = useMemo(() => {
-    const cuenta = new Map<string, { nombre: string; n: number }>();
-    for (const p of todas) {
-      for (const m of de(p)) {
-        const previo = cuenta.get(m.slug);
-        cuenta.set(m.slug, { nombre: m.nombre, n: (previo?.n ?? 0) + 1 });
-      }
-    }
-    return [...cuenta.entries()].sort((a, b) => b[1].n - a[1].n || a[1].nombre.localeCompare(b[1].nombre));
-  }, [todas, de]);
-
-  const visibles = useMemo(
-    () => (pueblo ? todas.filter((p) => de(p).some((m) => m.slug === pueblo)) : todas),
-    [todas, pueblo, de]
-  );
-
   /*
-    El botón aquí sólo DESTAPA: la lista ya está entera en el navegador porque
-    el índice de arriba cuenta sobre ella, y si sólo tuviera media tanda diría
-    «Antas 15» y al pulsar saldrían cuatro.
+    El botón aquí sólo DESTAPA: el archivo es corto y ya está entero en el
+    navegador.
 
     Va ANTES del return de lista vacía a propósito: un enganche de React no
     puede quedar detrás de un `return`, o al quedarse la sección sin piezas
     cambiaría el número de enganches entre un pintado y otro y React se rompe.
-    Por eso recibe `visibles.slice(1)` en vez de `resto`, que se calcula más
-    abajo: es la misma lista, la de después de la pieza que abre.
   */
-  const { visibles: aLaVista, restantes, mas, reiniciar } = useReveladas(
-    visibles.slice(1),
-    POR_TANDA
-  );
-  /* Al cambiar de filtro se vuelve a la primera tanda. */
-  React.useEffect(reiniciar, [pueblo, reiniciar]);
+  const { visibles: aLaVista, restantes, mas } = useReveladas(todas.slice(1), POR_TANDA);
 
   const posicionesCentrales = useAnunciosDeSeccion(aLaVista.length);
 
@@ -140,7 +89,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
     return grupos;
   }, [aLaVista, posicionesCentrales]);
 
-  if (visibles.length === 0) {
+  if (todas.length === 0) {
     return (
       <p className="py-16 text-center font-serif-title text-2xl">
         Todavía no hay piezas en esta sección.
@@ -148,9 +97,8 @@ export const SeccionMancomunidad: React.FC<Props> = ({
     );
   }
 
-  const [abre] = visibles;
+  const [abre] = todas;
   const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
-  const nombrePueblo = pueblos.find(([s]) => s === pueblo)?.[1].nombre;
 
   return (
     <div className="text-white">
@@ -159,21 +107,15 @@ export const SeccionMancomunidad: React.FC<Props> = ({
         <header className="border-b border-white/25 pb-5">
           <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-sky-300">
             <Landmark className="h-4 w-4" aria-hidden="true" />
-            Municipios del Levante
+            Levante Almeriense
           </p>
           <h1 className="mt-1.5 font-serif-title text-4xl font-black leading-none sm:text-5xl">
             {nombreSeccion}
           </h1>
-          {pueblo ? (
-            <p className="mt-3 font-news-body text-sm text-sky-100/80">
-              Piezas de <span className="font-bold">{nombrePueblo}</span>
+          {descripcion && (
+            <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-sky-100/80">
+              {descripcion}
             </p>
-          ) : (
-            descripcion && (
-              <p className="mt-3 max-w-2xl font-news-body text-sm leading-relaxed text-sky-100/80">
-                {descripcion}
-              </p>
-            )
           )}
         </header>
 
@@ -187,14 +129,14 @@ export const SeccionMancomunidad: React.FC<Props> = ({
               <img
                 src={abre.imageUrl} {...propsDeFoto(abre.imageUrl, '(min-width: 1024px) 1248px, (min-width: 640px) 96vw, 92vw')}
                 alt=""
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                className="absolute inset-0 h-full w-full object-cover object-[center_20%] transition-transform duration-700 group-hover:scale-[1.03]"
               />
             )}
             {/* Velo desde abajo: el titular blanco necesita fondo propio. */}
             <span className="absolute inset-0 bg-linear-to-t from-[#001b3d] via-[#001b3d]/75 to-transparent" />
 
             <span className="absolute inset-x-0 bottom-0 max-w-3xl p-5 sm:p-7">
-              <Antetitulo municipios={de(abre)} claro />
+              <Antetitulo />
               <h2 className="mt-2 font-serif-title text-xl font-bold leading-[1.15] drop-shadow-sm transition-colors group-hover:text-sky-200 sm:text-3xl">
                 {sinPrefijoMancomunidad(abre.title)}
               </h2>
@@ -204,48 +146,6 @@ export const SeccionMancomunidad: React.FC<Props> = ({
             </span>
           </a>
         </article>
-
-        {/* Índice de municipios */}
-        {pueblos.length > 1 && (
-          <nav className="border-y border-white/20 py-5">
-            <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-sky-300/70">
-              Pueblos
-            </p>
-            <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-              {pueblos.map(([slug, { nombre, n }]) => {
-                const activo = pueblo === slug;
-                return (
-                  <li key={slug}>
-                    <button
-                      type="button"
-                      onClick={() => setPueblo(activo ? null : slug)}
-                      aria-pressed={activo}
-                      className={`flex items-baseline gap-1.5 border-b transition-colors ${
-                        activo
-                          ? 'border-sky-300 text-sky-200'
-                          : 'border-transparent text-white hover:border-white/50'
-                      }`}
-                    >
-                      <span className="font-serif-title text-[15px] font-bold">{nombre}</span>
-                      <span className="font-mono text-[10px] tabular-nums text-sky-200/70">{n}</span>
-                    </button>
-                  </li>
-                );
-              })}
-              {pueblo && (
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setPueblo(null)}
-                    className="font-mono text-[10px] uppercase tracking-[0.18em] text-sky-200/70 underline underline-offset-4 hover:text-sky-200"
-                  >
-                    Ver todas
-                  </button>
-                </li>
-              )}
-            </ul>
-          </nav>
-        )}
 
         {/*
           El archivo. Relleno uniforme y margen negativo en la lista: nada de
@@ -285,7 +185,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
                   </span>
 
                   <span className="mt-3.5 block">
-                    <Antetitulo municipios={de(p)} claro />
+                    <Antetitulo />
                   </span>
 
                   <h3 className="mt-2 font-serif-title text-xl font-bold leading-snug transition-colors group-hover:text-sky-200">

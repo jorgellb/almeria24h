@@ -32,8 +32,7 @@ import { propsDeFoto } from '../lib/fotos';
  *     piezas como iguales e intercambiables; el hilo dice que van en orden y
  *     que el orden es la información. Además la acequia es, literalmente, la
  *     infraestructura de la que trata media sección.
- *   · El índice es por MUNICIPIO, como en la Mancomunidad, porque aquí el
- *     dato lo sostiene: cuarenta y una de las piezas llevan pueblo —Antas
+ *   · El índice es por MUNICIPIO porque aquí el dato lo sostiene: cuarenta y una de las piezas llevan pueblo —Antas
  *     quince, Cuevas ocho, Huércal-Overa ocho, Pulpí siete— y los pleitos del
  *     agua son municipales, no comarcales.
  *
