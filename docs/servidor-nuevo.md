@@ -9,8 +9,9 @@ La web y el gestor ya están en el Coolify definitivo. Lo que sigue de esta guí
 - **Copia:** cms de galeon en solo lectura (`SET GLOBAL read_only=ON` en MariaDB: la web se ve, nadie guarda), ficheros y base de servidor a servidor, bases comparadas, y cambio de los registros A de `cms`, `www` y raíz a la vez. La base tarda unos 2 minutos.
 - **Ensayo antes del cambio:** los puertos 80 y 443 cerrados salvo para quien prueba, los certificados de galeon copiados a `acme.json` (con el proxy **parado**: si está en marcha, lo sobrescribe al cerrarse) y `--add-host` para que la web nueva hablase con el cms nuevo. Las pruebas, con el DNS desviado solo dentro del proceso.
 - **DNS del servidor:** Cloudflare y Quad9 en `/etc/systemd/resolved.conf.d/almanzora.conf`. El del proveedor no respeta el TTL: tras el cambio siguió dando galeon y, durante unos 4 minutos, la web no pudo guardar visitas ni formularios.
+- **Reinicio probado** el 17-dic: todo vuelve solo en minuto y medio.
 - **galeon** conserva su copia de cms, parada en solo lectura y sin cron, y sigue redirigiendo `almerianoticias24h.es` a `www`. Volver atrás es cambiar los tres registros A y quitar el solo lectura, pero se perdería lo guardado después de la mudanza.
-- **Pendiente:** correo por Resend, copias de seguridad (D12), comprobar un reinicio del servidor y pasar `almerianoticias24h.es` al servidor nuevo con 301.
+- **Pendiente:** correo por Resend, copias de seguridad (D12) y pasar `almerianoticias24h.es` al servidor nuevo con 301.
 
 ## Día D adelantado: hecho en galeon el 17-dic-2026 (15:48)
 
