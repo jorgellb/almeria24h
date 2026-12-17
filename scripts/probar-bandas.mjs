@@ -17,10 +17,10 @@ test('Entrevistas: una abre, tres con su retrato y tres con su frase', () => {
   assert.equal(repartirEntrevistas([]).abre, undefined);
 });
 
-/* La redacción, 16-dic: dos filas de tres columnas. */
-test('Opinión: arriba la que abre y otras dos; abajo, tres', () => {
-  assert.deepEqual(repartirOpinion(n(8)), { abre: 1, junto: [2, 3], debajo: [4, 5, 6] });
-  assert.deepEqual(repartirOpinion(n(2)), { abre: 1, junto: [2], debajo: [] });
+/* La redacción, 16-dic: seis columnas. Jorge, 17-dic: una abre y las demás la siguen. */
+test('Opinión: una abre y cinco la siguen', () => {
+  assert.deepEqual(repartirOpinion(n(8)), { abre: 1, siguen: [2, 3, 4, 5, 6] });
+  assert.deepEqual(repartirOpinion(n(1)), { abre: 1, siguen: [] });
   assert.equal(repartirOpinion([]).abre, undefined);
 });
 

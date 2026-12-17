@@ -11,9 +11,9 @@ export function repartirEntrevistas<T>(piezas: readonly T[]): { abre: T | undefi
   return { abre: piezas[0], retratos: piezas.slice(1, 4), frases: piezas.slice(4, 7) };
 }
 
-/** Opinión: dos filas de tres (la redacción, 16-dic). En la de arriba, la primera manda. */
-export function repartirOpinion<T>(piezas: readonly T[]): { abre: T | undefined; junto: T[]; debajo: T[] } {
-  return { abre: piezas[0], junto: piezas.slice(1, 3), debajo: piezas.slice(3, 6) };
+/** Opinión: seis columnas (la redacción, 16-dic). Una abre y cinco la siguen (Jorge, 17-dic). */
+export function repartirOpinion<T>(piezas: readonly T[]): { abre: T | undefined; siguen: T[] } {
+  return { abre: piezas[0], siguen: piezas.slice(1, 6) };
 }
 
 const sinTildes = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

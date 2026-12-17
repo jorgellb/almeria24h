@@ -132,44 +132,45 @@
 .banda-tribuna .abre.es-media .titular-tribuna { font-size: clamp(2.2rem, 10cqi, 3.2rem); line-height: 1.08; }
 .banda-tribuna .abre.es-larga .titular-tribuna { font-size: clamp(1.8rem, 8cqi, 2.4rem); line-height: 1.14; }
 
-.banda-tribuna :is(.junto-tribuna, .debajo-tribuna) li { margin-top: 1.6rem; padding-top: 1.6rem; border-top: 1px solid var(--hilo); }
+.banda-tribuna .siguen-tribuna li { margin-top: 1.6rem; padding-top: 1.6rem; border-top: 1px solid var(--hilo); }
 
 /* ---------------------------------------------------------------- */
-/* Desde media banda: el pliego                                       */
+/* Escritorio: la que abre cruza la banda, con su texto a dos columnas */
+/* como en el papel; debajo, las otras cinco firmas, en fila          */
 /* ---------------------------------------------------------------- */
 
-@container (min-width: 40rem) {
-  .banda-tribuna .pliego-tribuna { padding: 4.6cqi 5cqi 4.4cqi; }
-  .banda-tribuna .titulo-tribuna { font-size: clamp(2.6rem, 6.2cqi, 4.4rem); }
-
-  .banda-tribuna .arriba-tribuna {
+@container (min-width: 56rem) {
+  .banda-tribuna .pliego-tribuna {
     display: grid;
-    grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
-    margin-top: 3.2cqi;
-    border-top: 1px solid var(--hilo);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    padding: 4cqi 5cqi 4.6cqi;
   }
-  .banda-tribuna .arriba-tribuna.sola { grid-template-columns: minmax(0, 1fr); }
+  .banda-tribuna .pliego-tribuna > :is(.abre, .siguen-tribuna) { grid-column: 1 / -1; }
+  .banda-tribuna .titulo-tribuna { font-size: clamp(2.3rem, 4.9cqi, 3.2rem); }
+  .banda-tribuna .todo-tribuna { grid-area: 1 / 2; margin: 0; }
 
-  .banda-tribuna .abre { --cara: 7.5rem; grid-template-columns: var(--cara) minmax(0, 1fr); gap: 2.8cqi; margin: 0; padding: 3.4cqi 3.4cqi 3.4cqi 0; border: 0; }
-  .banda-tribuna .abre.es-corta .titular-tribuna { font-size: clamp(2.9rem, 6.4cqi, 4.6rem); }
-  .banda-tribuna .abre.es-media .titular-tribuna { font-size: clamp(2.1rem, 4.3cqi, 3rem); }
-  .banda-tribuna .abre.es-larga .titular-tribuna { font-size: clamp(1.7rem, 3.3cqi, 2.3rem); }
+  .banda-tribuna .abre {
+    --cara: 7rem;
+    grid-template: 'cara titular' auto 'firma entradilla' auto 'fecha entradilla' 1fr / minmax(0, 11.5rem) minmax(0, 1fr);
+    gap: 0 2.5cqi;
+    margin: 2.4cqi 0 0;
+    padding: 3.2cqi 0 0;
+  }
+  .banda-tribuna .abre .texto-tribuna { display: contents; }
+  .banda-tribuna .abre .retrato-tribuna { grid-area: cara; align-self: end; }
+  .banda-tribuna .abre .titular-tribuna { grid-area: titular; align-self: end; }
+  .banda-tribuna .abre .firma-tribuna { grid-area: firma; margin-top: 1.1rem; }
+  .banda-tribuna .abre .fecha-tribuna { grid-area: fecha; margin-top: 0.4rem; }
+  .banda-tribuna .abre .entradilla-tribuna { grid-area: entradilla; display: block; margin-top: 1rem; columns: 2; column-gap: 3cqi; overflow: visible; }
+  .banda-tribuna .abre.es-corta .titular-tribuna { margin-left: -0.05em; font-size: clamp(3.2rem, 8.5cqi, 5.6rem); line-height: 1; }
+  .banda-tribuna .abre.es-media .titular-tribuna { font-size: clamp(2.5rem, 5.8cqi, 3.9rem); line-height: 1.04; }
+  .banda-tribuna .abre.es-larga .titular-tribuna { font-size: clamp(2.1rem, 4.6cqi, 3.1rem); line-height: 1.08; }
 
-  /* Las dos de al lado, repartidas a lo alto con su filete en medio. */
-  .banda-tribuna .junto-tribuna { display: grid; grid-auto-rows: 1fr; border-left: 1px solid var(--hilo); }
-  .banda-tribuna .junto-tribuna li { display: grid; align-items: center; margin: 0; padding: 2.6cqi 0 2.6cqi 3cqi; border: 0; }
-  .banda-tribuna .junto-tribuna li + li { border-top: 1px solid var(--hilo); }
-
-  .banda-tribuna .debajo-tribuna { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--hilo); }
-  .banda-tribuna .debajo-tribuna li { margin: 0; padding: 2.8cqi 2.6cqi 0; border: 0; }
-  .banda-tribuna .debajo-tribuna li:first-child { padding-left: 0; }
-  .banda-tribuna .debajo-tribuna li:last-child { padding-right: 0; }
-  .banda-tribuna .debajo-tribuna li + li { border-left: 1px solid var(--hilo); }
-}
-
-/* En la tableta no cabe el retrato al lado: encima. */
-@container (min-width: 40rem) and (max-width: 55.99rem) {
-  .banda-tribuna .columna-tribuna { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .banda-tribuna .siguen-tribuna { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2.8cqi; margin-top: 3.6cqi; padding-top: 3cqi; border-top: 1px solid var(--hilo); }
+  .banda-tribuna .siguen-tribuna li { margin: 0; padding: 0; border: 0; }
+  .banda-tribuna .siguen-tribuna .columna-tribuna { --cara: 4.75rem; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+  .banda-tribuna .siguen-tribuna .titular-tribuna { font-size: 1.22rem; line-height: 1.22; text-wrap: pretty; }
 }
 
 @media (prefers-reduced-motion: reduce) {
