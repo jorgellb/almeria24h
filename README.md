@@ -75,6 +75,7 @@ Variables de entorno:
 | `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` | Entrada al panel. |
 | `DEPLOY_HOOK_URL`, `DEPLOY_HOOK_TOKEN` | Redespliegue al publicar (ver 2). |
 | `OPENROUTER_API_KEY` | Modo Servicio. Sin ella no aparece. |
+| `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` | Comprobación anti-robots (Cloudflare Turnstile) de contacto, asistente comercial y asistente de noticias. La clave secreta es la del widget «Actualidad Almanzora — formularios» (la pública va en `src/lib/turnstile-navegador.ts`); `TURNSTILE_HOSTNAMES` = `www.actualidadalmanzora.es`, nunca `localhost` en producción. Sin la clave no se comprueba nada (en local). |
 | `PUBLIC_RADIO_STREAM_URL` | URL HTTPS del stream (ver abajo). |
 
 > El tiempo no necesita clave: se pide a MET Norway (`src/lib/tiempoMet.ts`), que

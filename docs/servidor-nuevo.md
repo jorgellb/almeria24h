@@ -111,6 +111,8 @@ Una app de Coolify desde GitHub (`jorgellb/almeria24h`), con Dockerfile, rama `m
 | `SITE_URL` | `https://almerianoticias24h.es` en el ensayo; `https://www.actualidadalmanzora.es` el día D | Dirección canónica, mapas del sitio y feeds. Es de construcción: al cambiarla hay que redesplegar |
 | `ALMANZORA_CLAVE` | La misma que `SERVICE_PASSWORD_64_ALMANZORA` del servicio nuevo de cms | Sin ella no se cuentan las visitas ni se guardan los mensajes |
 | `OPENROUTER_API_KEY` | La de galeon | Asistente de lectores y texto alternativo de las fotos |
+| `TURNSTILE_SECRET` | La del widget «Actualidad Almanzora — formularios» de Cloudflare (17-dic), solo de ejecución | Comprobación anti-robots de los formularios. Sin ella, los formularios no comprueban nada |
+| `TURNSTILE_HOSTNAMES` | `www.actualidadalmanzora.es` | Webs donde vale una ficha de Turnstile |
 | `SIN_INDEXAR` | `1` hasta el día D | Pone `noindex` en todo. Se quita el día D |
 
 Variables de galeon que no hacen falta en modo WordPress: `DATABASE_URL`, `PGSSLROOTCERT`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `DEPLOY_HOOK_URL` y `DEPLOY_HOOK_TOKEN` son del gestor propio de Postgres. `AEMET_API_KEY` y `TRANSCRIPCION_API_KEY` ya no las lee el código: el tiempo sale de MET Norway. No se copian (Jorge, 17-dic).
