@@ -7,7 +7,7 @@ Guía para pasar Actualidad Almanzora de galeon (pruebas) al Coolify definitivo 
 - Se mueven dos piezas: la **web** (Astro) y el **gestor** (WordPress con MariaDB, `cms.actualidadalmanzora.es`).
 - El gestor se copia **desde cms de galeon**, no desde el Plesk. Desde el 14-dic cms tiene trabajo que el original no tiene; un volcado nuevo del Plesk lo borraría (ver «Por qué no se vuelca el Plesk otra vez»). Lo publicado en el original después de la copia se trae con `wordpress/cms/traer-del-original.mjs`, la última vez con la redacción parada.
 - Primero se mudan cms y la web de prueba (`almerianoticias24h.es`) al servidor nuevo y se ensaya allí con el tráfico de verdad todavía en el Plesk. El día D solo cambian `www` y el dominio raíz, y unas pocas variables.
-- No se mueven: la emisora (sigue en Aruba, decisión de Jorge del 15-dic), los buzones (IONOS) ni lo que la web ya no usa: la base Postgres, el volumen `/img` y las variables de la etapa anterior (decisión de Jorge del 17-dic).
+- No se mueven: la emisora (sigue en Aruba, decisión de Jorge del 15-dic) ni lo que la web ya no usa: la base Postgres, el volumen `/img` y las variables de la etapa anterior (decisión de Jorge del 17-dic).
 
 ## Qué hay hoy en galeon
 
@@ -38,7 +38,7 @@ Por eso se copia cms tal cual y lo nuevo del original se trae encima. `traer-del
 2. Copiar el gestor de galeon al servidor nuevo y apuntar `cms.actualidadalmanzora.es` allí.
 3. Montar la web en el servidor nuevo con `almerianoticias24h.es` (sigue sin indexar).
 4. Ensayar y comprobar (lista más abajo). Desde aquí, todo lo que se toque en el escritorio se toca en el servidor nuevo, no en galeon.
-5. Cloudflare para `actualidadalmanzora.es` (D11), si Jorge lo activa antes del día D.
+5. Cloudflare para `actualidadalmanzora.es` (D11): activo desde el 17-dic. Falta dejar `cms` sin proxy, poner «Full (strict)» y programar la caché de páginas.
 6. Día D.
 7. Unas semanas después: retirar el Plesk, la copia de galeon y lo que sobre.
 
@@ -99,7 +99,7 @@ Variables de galeon que no hacen falta en modo WordPress: `DATABASE_URL`, `PGSSL
 
 ## 4. Cloudflare (D11)
 
-Lo activa Jorge con su cuenta. Antes de cambiar los servidores de nombres en IONOS se copian **todos** los registros, también los del correo (MX de IONOS, SPF y demás TXT). La caída del 7-dic en la tienda fue por una avalancha, y el periódico compartirá servidor con lo que se instale allí.
+**Activo desde el 17-dic (15:15):** Jorge pasó el DNS de `actualidadalmanzora.es` de IONOS a Cloudflare (plan gratuito). `www` y el dominio raíz van con proxy hacia el Plesk, y el raíz redirige a `www`. No hay buzones de correo (Jorge, 17-dic): los registros de correo que vienen de IONOS (MX, SPF, DMARC) no se usan y se ordenan al montar Resend. Los certificados de origen son válidos (Plesk, comodín, hasta el 18-ene-2027; cms hasta el 14-mar-2027), así que se puede usar «Full (strict)». El certificado comodín del Plesk se renovaba por DNS en IONOS y ya no podrá renovarse: no importa si el día D llega antes del 18-ene.
 
 - `www` y el dominio raíz con proxy (nube naranja); `cms` sin proxy (ver el punto 6 del gestor).
 - SSL «Full (strict)».
@@ -145,12 +145,12 @@ Con cms y `almerianoticias24h.es` ya en el servidor nuevo:
      Sin él no se publican las noticias programadas ni se limpian las estadísticas. (El diseño decía quitar `DISABLE_WP_CRON`. Con un cron de verdad es mejor dejarlo, para que las visitas no lo disparen también.)
 
    Después:
-   - En WP Mail SMTP, Jorge vuelve a autorizar Gmail desde cms con la cuenta del periódico y manda un correo de prueba.
+   - **Correo por Resend** (Jorge, 17-dic). Ni Gmail ni buzones. Propuesta: en WP Mail SMTP, «Otro SMTP» con el SMTP de Resend. Así salen por Resend los avisos del formulario de contacto y también los correos propios de WordPress, como los cambios de contraseña de la redacción. Antes hay que verificar el dominio en Resend (sus registros van en Cloudflare) y guardar su clave en Coolify, nunca en el repo. Se prueba con un mensaje del formulario.
    - En Rank Math, «Instant Indexing» se apaga o pasa a avisar con la dirección de `www`. Con la de cms, avisaría a IndexNow con direcciones que no ven los lectores.
    - En `wordpress/cms/compose.yaml`, `ALMANZORA_FRENTE` pasa a `https://www.actualidadalmanzora.es`. Es adonde el tema manda las visitas públicas y la vista previa. Se aplica por la API de Coolify y se redespliega el servicio.
    - `blog_public` sigue en 0: es el escritorio, no la web. El `noindex` de cada noticia sale de su ajuste de Rank Math (`rank_math_robots`), no de ahí.
 5. **Web**: quitar `SIN_INDEXAR`; `SITE_URL=https://www.actualidadalmanzora.es`; añadir los dominios `www` y raíz; redesplegar.
-6. **DNS**: `www` y el dominio raíz a la IP nueva (en Cloudflare o en IONOS; si es en IONOS, bajar antes el TTL a 300 s). Con Cloudflare en «Full (strict)», el minuto que tarda Let's Encrypt en emitir el certificado da error. Se puede poner «Full» durante el cambio y volver a «Full (strict)» al ver el certificado.
+6. **DNS**: en Cloudflare, `www` y el dominio raíz a la IP nueva (con proxy, el cambio es inmediato). Con Cloudflare en «Full (strict)», el minuto que tarda Let's Encrypt en emitir el certificado da error. Se puede poner «Full» durante el cambio y volver a «Full (strict)» al ver el certificado.
 7. **Comprobar** con la lista guardada:
 
    ```sh
@@ -193,6 +193,7 @@ La propuesta es convertir la uuid y el servidor en variables (`SERVIDOR`, `SERVI
 ## Pendiente de Jorge
 
 - Fecha del día D y ventana sin publicar (D10).
-- Cloudflare para `actualidadalmanzora.es` (D11) y, con él, si se programa la caché de páginas.
+- Si se programa la caché de páginas de Cloudflare.
+- Dirección principal: `www.actualidadalmanzora.es` (la de siempre, con el raíz redirigiendo) o el dominio sin `www`.
 - Copias de seguridad (D12).
 - Acceso al servidor nuevo para Claude.
