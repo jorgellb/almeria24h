@@ -26,7 +26,15 @@ interface AdRailProps {
  */
 const VISIBILITY: Record<AdRailProps['side'], string> = {
   left: 'hidden min-[1800px]:block',
-  right: 'hidden min-[1400px]:block',
+  /*
+    `order-last`: en el HTML el derecho va ANTES de la columna, junto al
+    izquierdo, y se coloca a la derecha por CSS. La página llega a trozos: si
+    el carril venía detrás de la columna, el navegador pintaba la columna a
+    todo lo ancho y la estrechaba al llegar él (un salto de 0,155 en la
+    portada a 1.400 px). Va oculto a lectores de pantalla, así que el orden
+    del HTML no le cambia nada a nadie.
+  */
+  right: 'hidden min-[1400px]:block order-last',
 };
 
 export const AdRail: React.FC<AdRailProps> = ({ side }) => {
@@ -51,11 +59,16 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
   const visible = [...slots, ...acogidos].filter(isFilled);
 
   /*
-    Mientras llega la respuesta no se reserva sitio: si al final no hay
-    campañas, un hueco reservado dejaría un boquete en la maqueta. Los
-    anuncios aparecen cuando existen.
+    MIENTRAS LLEGA LA LISTA, EL CARRIL YA OCUPA SU SITIO (vacío).
+
+    Antes no lo reservaba, por si al final no había campañas. Pero casi
+    siempre las hay, y la columna de la noticia se estrechaba y se corría de
+    lado al llegar los anuncios, unos dos segundos después de pintarse: en
+    Opinión a 1.400 px era un salto de 0,59 (Google da por malo desde 0,25).
+    Ahora el salto solo ocurre en el caso raro: un lado sin ninguna campaña,
+    que se retira cuando la lista lo confirma.
   */
-  if (visible.length === 0 && (ready || !import.meta.env.DEV)) return null;
+  if (ready && visible.length === 0) return null;
 
   return (
     <aside

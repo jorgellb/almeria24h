@@ -65,9 +65,12 @@ export const MainApp: React.FC<MainAppProps> = ({
         Los raíles envuelven sólo el cuerpo, no la cabecera: así la barra de
         secciones sigue ocupando todo el ancho. La columna central encoge
         cuando aparecen, porque con el contenido centrado no cabe de otra.
+        Los dos van antes de la columna en el HTML; el derecho se coloca a la
+        derecha con CSS (ver AdRail), para que la columna no salte al llegar.
       */}
       <div className="flex-1 flex justify-center gap-6 px-0 min-[1400px]:px-6">
         <AdRail side="left" />
+        <AdRail side="right" />
 
         <div className="min-w-0 flex-1 max-w-7xl">
           <NewsPortal
@@ -84,8 +87,6 @@ export const MainApp: React.FC<MainAppProps> = ({
             selectedCategory="todas"
           />
         </div>
-
-        <AdRail side="right" />
       </div>
     </div>
   );
