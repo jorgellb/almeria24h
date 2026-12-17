@@ -7,7 +7,7 @@ import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { AdCentralUnidad } from '../../components/AdCentral';
 import { EscucharEntrada } from '../../components/EscucharEntrada';
 import { ModoServicio } from '../../components/ModoServicio';
-import { calcularPosiciones, dividirEnBloques, REGLAS_ARTICULO } from '../../lib/adPlacement';
+import { dividirEnBloques, posicionesDeNoticia } from '../../lib/adPlacement';
 import { ensureCmsSchema } from '../../lib/cms/schema';
 import { obtenerEntradaPorSlug, obtenerVistaPrevia, listarEntradas } from '../../lib/cms/entradas';
 import { listarCategorias } from '../../lib/cms/categorias';
@@ -159,7 +159,7 @@ const bloquesDelTexto = columna ? columna.bloques : dividirEnBloques(entrada.cue
 /*
   EN UNA ENTREVISTA, CADA DOS PREGUNTAS CON SUS RESPUESTAS (17-dic, Jorge).
 
-  La regla de la noticia —un anuncio cada dos bloques— partía la conversación
+  La regla de la noticia —un anuncio cada pocos bloques— partía la conversación
   por cualquier sitio: entre la pregunta y su respuesta, o en mitad de una
   respuesta larga. Aquí va delante de la tercera pregunta, de la quinta… La
   pregunta se reconoce por la negrita (lib/entrevistas.ts). Si el texto no
@@ -171,24 +171,10 @@ const deEntrevista = suyas.some((c) => c.slug === SLUG_ENTREVISTAS) && !columna
 const bloques = deEntrevista?.bloques ?? bloquesDelTexto;
 
 /*
-  SIN TOPE DE ANUNCIOS. Estaba en tres, y con un anuncio por bloque ese tope
-  volvería a repartirlos: `calcularPosiciones` deja de devolver las posiciones
-  seguidas en cuanto hay más huecos que tope, y espacia. Poniendo el tope en el
-  número de bloques nunca se activa ese reparto y el ritmo queda 1 a 1.
+  Noticias y columnas: un anuncio cada tres bloques, y el que caería detrás de
+  un ladillo va delante de él (posicionesDeNoticia, en lib/adPlacement.ts).
 */
-const posicionesAnuncio = deEntrevista?.posiciones ?? calcularPosiciones(bloques.length, {
-  ...REGLAS_ARTICULO,
-  maximo: bloques.length,
-})
-  /*
-    Detrás de un ladillo no. Un anuncio entre el subtítulo y el párrafo que
-    encabeza lo deja huérfano: el lector ve el rótulo, un banner, y tiene que
-    reconstruir de qué hablaba. Un ladillo tampoco es un párrafo, así que
-    saltárselo respeta lo pedido en vez de contradecirlo.
-
-    La posición N va DETRÁS del bloque N-1, de ahí el índice.
-  */
-  .filter((posicion) => !/^<h[2-4][\s>]/i.test(bloques[posicion - 1] ?? ''));
+const posicionesAnuncio = deEntrevista?.posiciones ?? posicionesDeNoticia(bloques);
 
 const fecha = entrada.publicadaEn ? new Date(entrada.publicadaEn) : null;
 const fechaLegible = fecha

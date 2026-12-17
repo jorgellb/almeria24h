@@ -28,7 +28,18 @@ export interface ReglasColocacion {
 }
 
 /**
- * Cuerpo de una noticia: un anuncio detrás de cada bloque.
+ * Cuerpo de una noticia: un anuncio cada tres bloques.
+ *
+ * CADA TRES DESDE EL 17-DIC (Jorge: «en las noticias vamos a poner la
+ * publicidad cada 3 párrafos»). El primero se queda tras el segundo bloque:
+ * si esperase al tercero, ocho de las sesenta noticias de la muestra de ese
+ * día —casi todas de tres bloques— no llevarían ninguno, por la guarda del
+ * final que se explica abajo. Medido con esas sesenta:
+ * 174 anuncios con la regla de dos, 127 con ésta, y ninguna noticia sin
+ * anuncio. Las entrevistas tienen regla propia: uno cada dos preguntas con sus
+ * respuestas (lib/entrevistas.ts).
+ *
+ * Lo que sigue es la historia de las reglas anteriores.
  *
  * ESTAS REGLAS ERAN OTRAS, y las de antes dejaban media portada sin vender.
  * Estaban pensadas para reportajes largos —`minimoAntes: 3`, `cada: 4`,
@@ -52,24 +63,69 @@ export interface ReglasColocacion {
  * por bloque se saltaba: un banner pegado a la entradilla interrumpe justo
  * cuando el lector decide si la noticia le interesa.
  *
- * Con los tamaños reales de este diario:
+ * Con los tamaños reales de este diario, la regla de cada tres da:
  *
- *     3 bloques → 1 anuncio       7 bloques → 3
- *     4 bloques → 1               8 bloques → 3
- *     5 bloques → 2              10 bloques → 4
- *     6 bloques → 2              14 bloques → 6
+ *     3 bloques → 1 anuncio       7 bloques → 2
+ *     4 bloques → 1               8 bloques → 2
+ *     5 bloques → 1              10 bloques → 3
+ *     6 bloques → 2              14 bloques → 4
  *
- * La noticia de cuatro bloques, que es la más común, se queda en uno. Es el
- * efecto de la guarda del final: la segunda posición caería detrás del último
- * bloque, y ahí el anuncio queda fuera de la lectura empujando al pie.
+ * La guarda del final: un anuncio nunca va detrás del último bloque, porque
+ * ahí queda fuera de la lectura empujando al pie.
  *
  * `minimoDespues: 1` es esa guarda, y se conserva por lo dicho.
  */
 export const REGLAS_ARTICULO: Omit<ReglasColocacion, 'maximo'> = {
   minimoAntes: 2,
-  cada: 2,
+  cada: 3,
   minimoDespues: 1,
 };
+
+/*
+  LADILLOS. Un anuncio entre el ladillo y el párrafo que encabeza lo deja
+  huérfano: el lector ve el rótulo, un banner, y tiene que reconstruir de qué
+  hablaba. La redacción los escribe casi siempre como un párrafo corto en
+  negrita («EL CONTEXTO: LAS ENMIENDAS RECHAZADAS») y alguna vez como título.
+  En las sesenta noticias del 17-dic, siete anuncios caían justo detrás de uno.
+*/
+const LADILLO_MAXIMO = 120;
+const sinEtiquetas = (html: string) =>
+  html.replace(/<[^>]+>/g, '').replace(/&[#a-z0-9]+;/gi, 'x').replace(/\s+/g, '');
+
+function esLadillo(bloque: string): boolean {
+  if (/^<h[2-4][\s>]/i.test(bloque)) return true;
+  if (!/^<p[\s>]/i.test(bloque)) return false;
+  const todo = sinEtiquetas(bloque);
+  if (todo.length === 0 || todo.length > LADILLO_MAXIMO) return false;
+  const enNegrita = [...bloque.matchAll(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((m) => sinEtiquetas(m[2]))
+    .join('');
+  return enNegrita.length / todo.length >= 0.8;
+}
+
+/**
+ * Dónde van los anuncios en el cuerpo de una noticia: cada tres bloques
+ * (REGLAS_ARTICULO), y el que caería detrás de un ladillo va delante de él.
+ *
+ * Antes, detrás de un título se quitaba el anuncio; delante del ladillo está
+ * en un corte natural del texto y no se pierde.
+ */
+export function posicionesDeNoticia(bloques: string[]): number[] {
+  const posiciones = calcularPosiciones(bloques.length, {
+    ...REGLAS_ARTICULO,
+    /*
+      Sin tope: con tope, `calcularPosiciones` reparte las que caben y el ritmo
+      deja de ser uno cada tres.
+    */
+    maximo: bloques.length,
+  }).map((posicion) => {
+    // La posición N va DETRÁS del bloque N-1.
+    let p = posicion;
+    while (p > 1 && esLadillo(bloques[p - 1])) p--;
+    return p;
+  });
+  return [...new Set(posiciones)].filter((p) => !esLadillo(bloques[p - 1]));
+}
 
 /** Portada: bloques de sección, que son mucho más altos que un párrafo. */
 export const REGLAS_PORTADA: Omit<ReglasColocacion, 'maximo'> = {

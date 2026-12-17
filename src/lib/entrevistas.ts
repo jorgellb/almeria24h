@@ -153,7 +153,7 @@ export function indiceDeVoces<T extends { nombre: string }>(voces: T[]): T[] {
   LA PUBLICIDAD DENTRO DE UNA ENTREVISTA (17-dic, Jorge: «la publicidad central
   irá cada dos preguntas con sus respuestas», solo en las entrevistas).
 
-  Una noticia lleva un anuncio cada dos bloques (REGLAS_ARTICULO). En una
+  Una noticia lleva un anuncio cada tres bloques (REGLAS_ARTICULO). En una
   entrevista eso cae donde cae: entre una pregunta y su respuesta, o en mitad de
   una respuesta de varios párrafos. Aquí la unidad es la pareja de pregunta y
   respuesta, y el anuncio va delante de la tercera pregunta, de la quinta…
