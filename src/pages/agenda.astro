@@ -119,6 +119,7 @@ const jsonLd = filtrados.slice(0, 20).map((e) => ({
 ---
 
 <Layout
+  anuncios
   title={pueblo ? `Agenda de ${pueblo} | Actualidad Almanzora` : 'Agenda del Levante Almeriense | Actualidad Almanzora'}
   description={descripcion}
 >
@@ -133,8 +134,8 @@ const jsonLd = filtrados.slice(0, 20).map((e) => ({
   <CabeceraAgenda eventos={filtrados.length} municipios={agenda.municipios.length} />
 
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
-    <AdRail side="left" client:idle />
-    <AdRail side="right" client:idle />
+    <AdRail side="left" client:load />
+    <AdRail side="right" client:load />
 
     <div class="min-w-0 flex-1 max-w-5xl px-4 py-8">
       {agenda.falloOrigen && agenda.eventos.length === 0 && (

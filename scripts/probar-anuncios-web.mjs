@@ -107,3 +107,31 @@ test('en todas las páginas, los dos carriles van antes de la columna', async ()
     assert.ok(der < columna, `${p}: el carril derecho va detrás de la columna`);
   }
 });
+
+const PAGINAS_ASTRO_CON_CARRILES = ['pages/seccion/[slug].astro', 'pages/entrada/[slug].astro', 'pages/pagina/[slug].astro', 'pages/podcast/[slug].astro', 'pages/podcast/index.astro', 'pages/tiempo.astro', 'pages/agenda.astro'];
+
+test('las páginas con anuncios precargan la lista desde la cabecera', async () => {
+  // Sin esto la lista se pedía al activarse el carril, 2,3-3,6 s después de
+  // abrir una noticia en escritorio, y el anuncio del carril era el LCP (17-dic).
+  // `crossorigin` hace falta para que el fetch de adsClient.ts use la precarga.
+  const { readFile } = await import('node:fs/promises');
+  const layout = await readFile(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+  assert.match(layout, /\{anuncios && <link rel="preload" href="\/api\/ads\.json" as="fetch" crossorigin="anonymous" \/>\}/);
+  for (const p of ['pages/index.astro', ...PAGINAS_ASTRO_CON_CARRILES]) {
+    const fuente = await readFile(new URL(`../src/${p}`, import.meta.url), 'utf8');
+    assert.match(fuente, /<Layout\b[^>]*\banuncios\b/, `${p}: no pide la precarga de la lista`);
+  }
+});
+
+test('los carriles se activan al cargar, sin esperar a que el navegador esté ocioso', async () => {
+  // En escritorio el carril se ve nada más abrir; con `client:idle` esperaba
+  // 0,1-1,4 s después de leerse la página. Los anuncios de dentro del texto
+  // quedan por debajo de la pantalla y siguen esperando (`client:idle`).
+  const { readFile } = await import('node:fs/promises');
+  for (const p of PAGINAS_ASTRO_CON_CARRILES) {
+    const fuente = await readFile(new URL(`../src/${p}`, import.meta.url), 'utf8');
+    const carriles = fuente.match(/<AdRail side="(left|right)"[^>]*\/>/g) ?? [];
+    assert.equal(carriles.length, 2, `${p}: carriles encontrados ${carriles.length}`);
+    for (const c of carriles) assert.match(c, /client:load/, `${p}: ${c}`);
+  }
+});

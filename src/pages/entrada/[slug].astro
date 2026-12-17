@@ -210,6 +210,7 @@ if (!esVistaPrevia) {
 ---
 
 <Layout
+  anuncios
   tipoOg="article"
   title={entrada.metaTitulo ?? `${tituloVisible} | Actualidad Almanzora`}
   description={descripcion}
@@ -231,8 +232,8 @@ if (!esVistaPrevia) {
   <ReproductorAudio />
 
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
-    <AdRail side="left" client:idle />
-    <AdRail side="right" client:idle />
+    <AdRail side="left" client:load />
+    <AdRail side="right" client:load />
 
     {/*
       EL MISMO CARRIL QUE LAS SECCIONES.

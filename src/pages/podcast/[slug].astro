@@ -94,7 +94,7 @@ Astro.response.headers.set(
 );
 ---
 
-<Layout title={`${episodio.titulo} | Radio Actualidad`} description={descripcion}>
+<Layout anuncios title={`${episodio.titulo} | Radio Actualidad`} description={descripcion}>
   <Fragment slot="head">
     <script is:inline type="application/ld+json" set:html={aJsonLd(jsonLd)} />
   </Fragment>
@@ -102,8 +102,8 @@ Astro.response.headers.set(
   <SiteHeader />
 
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
-    <AdRail side="left" client:idle />
-    <AdRail side="right" client:idle />
+    <AdRail side="left" client:load />
+    <AdRail side="right" client:load />
 
     <div class="min-w-0 flex-1 max-w-7xl px-4 py-8">
       <nav class="mb-6 flex flex-wrap items-center gap-2 font-sans text-xs text-zinc-500">

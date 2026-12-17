@@ -26,6 +26,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, sta
 ---
 
 <Layout
+  anuncios
   title={`${pagina.titulo} | Actualidad Almanzora`}
   description={pagina.descripcion}
   image={pagina.portada ?? undefined}
@@ -34,8 +35,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, sta
   <SiteHeader />
 
   <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
-    <AdRail side="left" client:idle />
-    <AdRail side="right" client:idle />
+    <AdRail side="left" client:load />
+    <AdRail side="right" client:load />
 
     <div class="min-w-0 flex-1 max-w-7xl px-4 py-8">
       <nav class="text-xs font-sans text-zinc-500 mb-6 flex flex-wrap items-center gap-2">

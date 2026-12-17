@@ -18,6 +18,8 @@ interface Props {
   tipoOg?: 'website' | 'article';
   /** Fuera del índice: páginas sin valor para un buscador. */
   noindex?: boolean;
+  /** La página lleva anuncios: se precarga su lista (ver la cabecera). */
+  anuncios?: boolean;
 }
 
 const {
@@ -27,6 +29,7 @@ const {
   canonicalOverride,
   tipoOg = 'website',
   noindex = false,
+  anuncios = false,
 } = Astro.props;
 
 const selfUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
@@ -130,6 +133,14 @@ const datosDelMedio = {
     <Font cssVariable="--fuente-cuerpo" preload={[{ style: 'normal' }]} />
     <Font cssVariable="--fuente-interfaz" preload={[{ style: 'normal' }]} />
     <Font cssVariable="--fuente-rotulos" />
+    <!--
+      La lista de anuncios, pedida a la vez que el resto de la página. Antes se
+      pedía al activarse el carril, 2,3-3,6 s después de abrir una noticia en
+      escritorio, y el anuncio del carril era lo más grande que se pintaba (LCP).
+      Son 2,5 KB. `crossorigin` hace que coincida con el fetch de adsClient.ts
+      (modo cors y credenciales del mismo sitio): sin él, se pediría dos veces.
+    -->
+    {anuncios && <link rel="preload" href="/api/ads.json" as="fetch" crossorigin="anonymous" />}
 
     <!--
       Resuelve el tema antes de pintar, para que quien tiene elegido el oscuro
