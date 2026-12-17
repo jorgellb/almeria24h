@@ -209,7 +209,13 @@ const jsonLd = filtrados.slice(0, 20).map((e) => ({
       {/* -------- Un bloque por mes: calendario y listado -------- */}
       {meses.map((bloque, indice) => (
         <section class="mb-12">
-          <div class="grid grid-cols-1 lg:grid-cols-[19rem_1fr] gap-6 lg:gap-8 items-start">
+          {/*
+            minmax(0, 1fr) y no 1fr a secas: 1fr nunca baja del ancho mínimo de
+            su contenido, y el lugar de un evento va en una sola línea
+            (truncate). Con un lugar largo la columna crecía hasta 1.122 px y la
+            página se salía de lado en escritorio (17-dic, de 1.024 a 1.799 px).
+          */}
+          <div class="grid grid-cols-1 lg:grid-cols-[19rem_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
             <div class="lg:sticky lg:top-20">
               <RejillaMes anio={bloque.anio} mes={bloque.mes} eventos={bloque.eventos} hoy={hoy} />
             </div>

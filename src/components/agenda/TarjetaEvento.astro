@@ -66,8 +66,17 @@ const pie = enMarcha
 
     {evento.imagen && (
       <div class="relative sm:w-44 shrink-0 aspect-16/9 sm:aspect-auto overflow-hidden bg-sky-50 dark:bg-zinc-800">
+        {/*
+          `sizes`: 11rem (sm:w-44) desde 640 px. Por debajo la foto va a lo
+          ancho, pero recortada a 16:9: del cartel se ve una franja. Se declaran
+          256 px a propósito, no 100vw: un móvil de densidad 3 pediría 1.170 px
+          y acabaría bajando el cartel entero; así elige la copia de 768, que ya
+          da el doble de lo que se ve.
+        */}
         <img
           src={evento.imagen}
+          srcset={evento.copias.length > 0 ? evento.copias.map((c) => `${c.url} ${c.ancho}w`).join(', ') : undefined}
+          sizes={evento.copias.length > 0 ? '(min-width: 640px) 11rem, 256px' : undefined}
           alt=""
           loading="lazy"
           class="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-700"

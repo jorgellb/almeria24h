@@ -22,6 +22,11 @@ export interface Evento {
   /** Ficha en el medio de origen. La agenda enlaza allí, no la copia. */
   url: string;
   imagen: string | null;
+  /**
+   * La misma foto en los tamaños que guarda la fuente, de menor a mayor, para
+   * el `srcset`. Vacía si no los da. Ver `copiasDeLaFoto`.
+   */
+  copias: { url: string; ancho: number }[];
   /** «YYYY-MM-DD». Se guarda partido a propósito, ver `partirFecha`. */
   dia: string;
   /** «HH:MM», o null si dura todo el día. */
@@ -116,6 +121,41 @@ function direccion(valor: unknown, respaldo: string | null = null): string | nul
   }
 }
 
+/*
+  LAS COPIAS DE LA FOTO. Los carteles llegan enteros (1.145 × 1.600 y más) y
+  la ficha los enseña a 176 px: la agenda bajaba 14 MB de fotos (17-dic). El
+  WordPress de origen guarda copias reducidas de cada una y las da en
+  `image.sizes`; con ellas el navegador baja la que le sirve.
+
+  Solo valen las que tienen la misma forma que la original: la miniatura de
+  150 × 150 es un recorte cuadrado, otra imagen, y en un `srcset` el navegador
+  podría elegirla. La original va al final, como la mayor.
+*/
+const MISMA_FORMA = 0.02;
+
+function copiasDeLaFoto(imagen: any): { url: string; ancho: number }[] {
+  if (!imagen || typeof imagen !== 'object') return [];
+  const ancho = Number(imagen.width);
+  const alto = Number(imagen.height);
+  const forma = ancho > 0 && alto > 0 ? ancho / alto : null;
+  const copias: { url: string; ancho: number }[] = [];
+
+  for (const copia of Object.values(imagen.sizes ?? {}) as any[]) {
+    const url = direccion(copia?.url);
+    const w = Number(copia?.width);
+    const h = Number(copia?.height);
+    if (!url || !(w > 0) || !(h > 0)) continue;
+    if (forma !== null && Math.abs(w / h - forma) / forma > MISMA_FORMA) continue;
+    copias.push({ url, ancho: w });
+  }
+  const original = direccion(imagen.url);
+  if (copias.length > 0 && original && ancho > 0) copias.push({ url: original, ancho });
+
+  // De menor a mayor y sin dos con el mismo ancho, que el `srcset` no admite.
+  copias.sort((a, b) => a.ancho - b.ancho);
+  return copias.filter((c, i) => i === 0 || c.ancho !== copias[i - 1].ancho);
+}
+
 export function aEvento(crudo: any): Evento | null {
   if (!crudo?.title || !crudo?.start_date) return null;
 
@@ -141,6 +181,7 @@ export function aEvento(crudo: any): Evento | null {
     titulo: limpiar(crudo.title) ?? 'Sin título',
     url: direccion(crudo.url, ORIGEN) ?? ORIGEN,
     imagen: direccion(crudo.image?.url ?? crudo.image),
+    copias: copiasDeLaFoto(crudo.image),
     dia: inicio.dia,
     /* Las 00:00 sin «todo el día» es la hora que deja el calendario cuando no se
        rellena: enseñarla como «00:00 h» sería inventar una sesión a medianoche. */

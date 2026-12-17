@@ -49,7 +49,7 @@ test('una ficha de la fuente pasa a evento con el título limpio y el municipio'
 });
 
 const ev = (id, dia, diaFin = null, hora = '18:00') => ({
-  id, titulo: id, url: 'https://e.example/', imagen: null, dia, hora, diaFin, todoElDia: false,
+  id, titulo: id, url: 'https://e.example/', imagen: null, copias: [], dia, hora, diaFin, todoElDia: false,
   municipio: 'Mojácar', lugar: null, direccion: null, coste: null, resumen: null,
 });
 
@@ -118,4 +118,55 @@ test('una cita a las 00:00 que no es «todo el día» es que la fuente no puso h
   assert.equal(evento.hora, null);
   assert.equal(evento.todoElDia, false);
   assert.equal(aEvento({ id: 10, title: 'Mercado', start_date: '2026-12-18 18:00:00', all_day: false }).hora, '18:00');
+});
+
+test('la foto del evento trae sus copias reducidas, de menor a mayor, para que el navegador elija', () => {
+  // 17-dic: la agenda bajaba 14 MB de carteles enteros para enseñarlos a 176 px.
+  const B = 'https://www.turismolevantealmeriense.es/wp-content/uploads/2026/08/cartel';
+  const evento = aEvento({
+    id: 8,
+    title: 'Cartel',
+    start_date: '2026-12-18 18:00:00',
+    image: {
+      url: `${B}.jpg`,
+      width: 1145,
+      height: 1600,
+      sizes: {
+        medium: { width: 215, height: 300, url: `${B}-215x300.jpg` },
+        large: { width: 733, height: 1024, url: `${B}-733x1024.jpg` },
+        // Recortada en cuadrado: es otra imagen, no una copia más pequeña.
+        thumbnail: { width: 150, height: 150, url: `${B}-150x150.jpg` },
+        medium_large: { width: 768, height: 1073, url: `${B}-768x1073.jpg` },
+        '1536x1536': { width: 1099, height: 1536, url: `${B}-1099x1536.jpg` },
+      },
+    },
+  });
+  // La original se queda: es la que va en los datos para Google.
+  assert.equal(evento.imagen, `${B}.jpg`);
+  assert.deepEqual(evento.copias, [
+    { url: `${B}-215x300.jpg`, ancho: 215 },
+    { url: `${B}-733x1024.jpg`, ancho: 733 },
+    { url: `${B}-768x1073.jpg`, ancho: 768 },
+    { url: `${B}-1099x1536.jpg`, ancho: 1099 },
+    { url: `${B}.jpg`, ancho: 1145 },
+  ]);
+});
+
+test('sin copias reducidas, o con copias raras, la foto va sola', () => {
+  const base = { id: 9, title: 'Sin copias', start_date: '2026-12-18 18:00:00' };
+  assert.deepEqual(aEvento({ ...base }).copias, []);
+  assert.deepEqual(aEvento({ ...base, image: 'https://e.example/a.jpg' }).copias, []);
+  assert.deepEqual(
+    aEvento({
+      ...base,
+      image: {
+        url: 'https://e.example/a.jpg',
+        sizes: {
+          rara: { width: 'ancho', height: 300, url: 'https://e.example/a-x.jpg' },
+          mala: { width: 200, height: 300, url: 'javascript:alert(1)' },
+        },
+      },
+    }).copias,
+    []
+  );
 });
