@@ -134,9 +134,9 @@ export function posicionesDeNoticia(bloques: string[]): number[] {
  * EL GIRO EXISTE POR EL TEXTO DE LAS NOTICIAS (17-dic, Jorge: «si, cámbialo»).
  * Sin él, el primer hueco de cada noticia llevaba siempre la primera campaña,
  * el segundo la segunda… y como la noticia corriente tiene dos o tres
- * anuncios, las últimas campañas casi no salían: con siete y la regla de cada
- * tres, en las sesenta últimas noticias la primera salía en las sesenta y la
- * séptima en ninguna. Con un giro distinto en cada visita, todas salen lo
+ * anuncios, las últimas campañas casi no salían: con las ocho de entonces y
+ * la regla de cada tres, en las sesenta últimas noticias la primera salía en
+ * las sesenta y la séptima y la octava en ninguna. Con un giro distinto en cada visita, todas salen lo
  * mismo, y dentro de una página ninguna se repite hasta haber salido todas.
  */
 export function unidadDelHueco(hueco: number, unidades: number, giro = 0): number {
