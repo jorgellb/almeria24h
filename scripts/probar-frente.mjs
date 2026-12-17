@@ -20,6 +20,7 @@ import test from 'node:test';
 const FRENTE = (process.env.FRENTE ?? 'https://almerianoticias24h.es').replace(/\/+$/, '');
 const CMS = (process.env.CMS ?? 'https://cms.actualidadalmanzora.es').replace(/\/+$/, '');
 const IP = process.env.CMS_IP;
+const PUBLICA = new URL(FRENTE).hostname === 'www.actualidadalmanzora.es';
 const SSH = process.env.CMS_SSH;
 
 /** Una petición sin seguir redirecciones. Con `soloCabeceras` no se baja el cuerpo. */
@@ -60,10 +61,11 @@ async function seguir(url) {
 
 const json = async (url) => JSON.parse((await pedir(url)).cuerpo);
 
-test('la portada sale, sin indexar y con el menú', async () => {
+test('la portada sale con el menú, y solo la web pública se deja indexar', async () => {
   const r = await pedir(FRENTE + '/');
   assert.equal(r.status, 200);
-  assert.equal(r.headers['x-robots-tag'], 'noindex, nofollow');
+  // Desde el día D (17-dic-2026) la web pública va sin SIN_INDEXAR; cualquier otro nombre es un ensayo.
+  assert.equal(r.headers['x-robots-tag'], PUBLICA ? undefined : 'noindex, nofollow');
   assert.match(r.cuerpo, /\/seccion\/noticias/);
 });
 
@@ -147,7 +149,9 @@ test('una visita al frente llega a las estadísticas del gestor', { skip: !SSH }
   while (contar() === antes && Date.now() < hasta) await new Promise(r => setTimeout(r, 1000));
   assert.equal(contar(), antes + 1);
   const guardada = JSON.parse(php('echo wp_json_encode($wpdb->get_row($wpdb->prepare("select s.pais, s.region, s.ciudad, v.seccion from {$p}visitas v join {$p}sesiones s on s.id = v.sesion_id where v.sesion_id = %s order by v.id desc limit 1", $s), ARRAY_A));'));
-  assert.deepEqual(guardada, { pais: 'ES', region: 'Andalusia', ciudad: 'Huércal-Overa', seccion: 'Sucesos' });
+  // Detrás de Cloudflare manda el lugar de verdad de quien prueba, y lo que diga la prueba no cuenta.
+  if (PUBLICA) assert.ok(guardada.pais && guardada.seccion === 'Sucesos', JSON.stringify(guardada));
+  else assert.deepEqual(guardada, { pais: 'ES', region: 'Andalusia', ciudad: 'Huércal-Overa', seccion: 'Sucesos' });
 });
 
 test('una vista y un clic del escaparate llegan al gestor a nombre de Comercial Vera (16-dic)', { skip: !SSH }, async (t) => {
@@ -278,10 +282,9 @@ test('el libro de la feria de Cuevas se monta con su PDF a trozos', async () => 
   const comoNavegador = { 'accept-encoding': 'gzip, deflate, br, zstd' };
   const entero = await pedir(`${FRENTE}/pdf/2026/11/fiestascuevas2026.pdf`, comoNavegador, { soloCabeceras: true });
   const trozoNavegador = await pedir(`${FRENTE}/pdf/2026/11/fiestascuevas2026.pdf`, { ...comoNavegador, range: 'bytes=0-1023' });
-  for (const r of [entero, trozoNavegador]) {
-    assert.equal(r.headers['content-encoding'], 'identity');
-    assert.equal(r.headers['accept-ranges'], 'bytes');
-  }
+  for (const r of [entero, trozoNavegador]) assert.equal(r.headers['content-encoding'], 'identity');
+  // PDF.js decide si pide trozos con la respuesta entera; en un 206, Cloudflare quita esta cabecera.
+  assert.equal(entero.headers['accept-ranges'], 'bytes');
   assert.ok(Number(entero.headers['content-length']) > 1_000_000, 'el PDF entero no dice su tamaño');
   assert.equal(trozoNavegador.headers['content-length'], '1024');
   assert.equal((await pedir(`${FRENTE}/pdf/2026/11/no-es.php`)).status, 404);

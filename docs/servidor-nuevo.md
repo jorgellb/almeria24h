@@ -2,6 +2,17 @@
 
 Guía para pasar Actualidad Almanzora de galeon (pruebas) al Coolify definitivo (Debian 13, 4 núcleos, 8 GB) y para el día del cambio. Estado a 17-dic-2026. No contiene claves: donde hace falta una, se dice dónde está, nunca su valor. Este repositorio es público.
 
+## Día D adelantado: hecho en galeon el 17-dic-2026 (15:48)
+
+El servidor definitivo es el mismo que tenía el Plesk: Jorge lo formatea con Debian 13. Para no dejar la web caída, el día D se hizo antes, sobre galeon, y la mudanza viene después. Lo que sigue de esta guía vale con estos cambios:
+
+- **Hecho:** última pasada del original (sin nada pendiente), cms en modo producción y con `ALMANZORA_FRENTE` en `www`, web con `SITE_URL` definitiva y sin `SIN_INDEXAR`, DNS de `www` y raíz a galeon, «Full (strict)», cabeceras de ubicación de Cloudflare, y el cron de WordPress como tarea de Coolify cada 5 minutos. Las 1.997 direcciones de la lista guardada: 3 sin 200, las esperadas.
+- **En Cloudflare, «Email Address Obfuscation» va apagado:** su programa choca con los enlaces del mapa SVG de la portada y da un error de JavaScript.
+- **Redirecciones en Traefik** (`actualidadalmanzora-redirecciones.yaml`, escrito a mano en la carpeta dinámica del proxy): raíz → `www` con 301 (Coolify lo hace con 302) y `almerianoticias24h.es` → `www` con 302, que pasa a 301 al acabar la mudanza. Hay que llevarlo al servidor definitivo.
+- **Ya no hay vuelta atrás al Plesk.** Queda su última copia (base y ficheros del 17-dic, 15:34) en galeon.
+- **Mudanza al servidor definitivo:** apartados 1 a 3 de esta guía, copiando cms de galeon. Como cms ya es el de verdad: copiar los ficheros con la web en marcha, parar la redacción, repetir la copia de ficheros (solo lo nuevo) y la de la base, y cambiar entonces el DNS de `cms`, `www` y raíz a la vez. Al copiar el servicio hay que volver a crear la tarea del cron.
+- **Pendiente:** correo por Resend (`WPMS_DO_NOT_SEND` sigue puesto: los mensajes del formulario solo se guardan en «Mensajes») y la caché de páginas de Cloudflare.
+
 ## En pocas palabras
 
 - Se mueven dos piezas: la **web** (Astro) y el **gestor** (WordPress con MariaDB, `cms.actualidadalmanzora.es`).
