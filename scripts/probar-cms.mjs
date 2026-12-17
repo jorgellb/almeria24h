@@ -1113,6 +1113,19 @@ test('estadísticas: los totales por día se borran con la retención', { skip: 
   assert.equal(JSON.parse(salida), 0);
 });
 
+test('correo: por el SMTP de Resend, desde la dirección de la web', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `$a = \\Almanzora\\Astro\\ajustes_de_correo('re_prueba');
+    $o = class_exists('\\\\WPMailSMTP\\\\Options') ? \\WPMailSMTP\\Options::init() : null;
+    echo wp_json_encode([$a['WPMS_SMTP_HOST'], $a['WPMS_SMTP_USER'], $a['WPMS_SMTP_PASS'], $a['WPMS_MAIL_FROM'], $a['WPMS_MAIL_FROM_FORCE'],
+      getenv('RESEND_API_KEY') !== false && getenv('RESEND_API_KEY') !== '', defined('WPMS_ON'),
+      $o ? $o->get('mail', 'mailer') : null, $o ? $o->get('mail', 'from_email') : null, defined('WPMS_DO_NOT_SEND')]);`);
+  const [host, usuario, clave, remitente, forzado, conClave, encendido, envio, desde, bloqueado] = JSON.parse(salida);
+  assert.deepEqual([host, usuario, clave, remitente, forzado], ['smtp.resend.com', 'resend', 're_prueba', 'web@actualidadalmanzora.es', true]);
+  // Con la clave en Coolify, WP Mail SMTP manda por Resend; sin ella, nada cambia.
+  assert.equal(encendido, conClave);
+  if (conClave) assert.deepEqual([envio, desde, bloqueado], ['smtp', 'web@actualidadalmanzora.es', false]);
+});
+
 test('API del informe: sin sesión 401', async () => {
   const r = await pedir('/wp-json/almanzora/v1/estadisticas/informe?dias=7');
   assert.equal(r.status, 401);
