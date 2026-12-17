@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aEvento,
+  atributosDeFotoDeEvento,
   fechaConZona,
   hoyEnEspana,
   limpiar,
@@ -169,4 +170,31 @@ test('sin copias reducidas, o con copias raras, la foto va sola', () => {
     }).copias,
     []
   );
+});
+
+test('la foto de la tarjeta se pide reducida y en WebP a la web; si no es de turismo, con las copias de la fuente', () => {
+  // 17-dic: en el móvil el navegador elegía la copia PNG de 768 px de la fuente (1 MB el cartel de Mojácar).
+  const B = 'https://www.turismolevantealmeriense.es/wp-content/uploads/2026/12/MYC27';
+  const deTurismo = aEvento({
+    id: 10,
+    title: 'Mojácar',
+    start_date: '2026-12-18 18:00:00',
+    image: { url: `${B}.png`, width: 1145, height: 1600, sizes: { medium: { width: 215, height: 300, url: `${B}-215x300.png` } } },
+  });
+  const { srcset, sizes } = atributosDeFotoDeEvento(deTurismo);
+  assert.match(srcset, /^\/foto\/turismo\/160\/2026\/12\/MYC27\.png 160w, /);
+  assert.match(srcset, /\/foto\/turismo\/800\/2026\/12\/MYC27\.png 800w/);
+  assert.equal(sizes, '(min-width: 640px) 11rem, 256px');
+
+  const deFuera = aEvento({
+    id: 11,
+    title: 'Otro sitio',
+    start_date: '2026-12-18 18:00:00',
+    image: { url: 'https://e.example/a.jpg', width: 1000, height: 1000, sizes: { m: { width: 300, height: 300, url: 'https://e.example/a-300x300.jpg' } } },
+  });
+  assert.deepEqual(atributosDeFotoDeEvento(deFuera), {
+    srcset: 'https://e.example/a-300x300.jpg 300w, https://e.example/a.jpg 1000w',
+    sizes: '(min-width: 640px) 11rem, 256px',
+  });
+  assert.deepEqual(atributosDeFotoDeEvento(aEvento({ id: 12, title: 'Sin foto', start_date: '2026-12-18 18:00:00' })), {});
 });

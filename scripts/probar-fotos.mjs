@@ -3,6 +3,7 @@
 // Uso: node --test scripts/probar-fotos.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +30,9 @@ test('una foto del gestor se pide a la web al ancho que toca', () => {
 
 test('lo que no es una foto del gestor se deja como está', () => {
   for (const url of [
-    'https://www.turismolevantealmeriense.es/wp-content/uploads/2026/08/cartel.jpg', // otro sitio
+    'https://otra-web.example/wp-content/uploads/2026/08/cartel.jpg', // otro sitio
+    'https://turismolevantealmeriense.es/wp-content/uploads/2026/08/cartel.jpg', // la de turismo, pero sin www: otro origen
+    'http://www.turismolevantealmeriense.es/wp-content/uploads/2026/08/cartel.jpg', // sin https
     'https://cms.actualidadalmanzora.es/wp-content/plugins/x.png', // fuera de las subidas
     `${CMS}/2026/12/documento.pdf`, // no es una foto
     `${CMS}/2026/12/dibujo.svg`, // SVG: puede llevar código dentro
@@ -62,7 +65,7 @@ test('los atributos salen listos para React y para Astro, y vacíos si la foto n
 });
 
 test('la web solo acepta los anchos de la lista y rutas limpias dentro de las subidas', () => {
-  assert.deepEqual(pedidoDeFoto('/foto/480/2026/12/a.png'), { ancho: 480, ruta: '2026/12/a.png' });
+  assert.deepEqual(pedidoDeFoto('/foto/480/2026/12/a.png'), { ancho: 480, ruta: '2026/12/a.png', fuente: 'cms' });
   assert.equal(origenDeFoto('2026/12/a.png'), `${CMS}/2026/12/a.png`);
   for (const pedido of [
     '/foto/481/2026/12/a.png', // ancho fuera de la lista: cada ancho nuevo sería otra conversión
@@ -74,6 +77,11 @@ test('la web solo acepta los anchos de la lista y rutas limpias dentro de las su
     '/foto/480/',
     '/foto/abc/2026/12/a.png',
     '/foto/480/2026//a.png',
+    '/foto/otra/480/2026/12/a.png', // un origen que no está en la lista
+    '/foto/turismo/481/2026/12/a.png',
+    '/foto/turismo/480/../wp-config.png',
+    '/foto/turismo/2026/12/a.png', // sin ancho
+    '/foto/turismo/480/',
   ]) {
     assert.equal(pedidoDeFoto(pedido), null, pedido);
   }
@@ -321,4 +329,59 @@ test('un anuncio del gestor tiene su WebP a su mismo tamaño; lo demás, nada', 
   assert.equal(fotoATamanoPropio('/img/comercial-vera/logo.jpg'), null);
   assert.equal(fotoATamanoPropio(`${CMS}/piezas/anuncio.mp4`), null);
   assert.equal(fotoATamanoPropio(undefined), null);
+});
+
+const TURISMO = 'https://www.turismolevantealmeriense.es/wp-content/uploads';
+
+test('las fotos de la agenda (Turismo Levante Almeriense) también salen reducidas, con su prefijo', () => {
+  // 17-dic: la agenda bajaba 4 MB en el móvil; las copias de la fuente son PNG.
+  assert.equal(fotoReducida(`${TURISMO}/2026/12/MYC27.png`, 480), '/foto/turismo/480/2026/12/MYC27.png');
+  assert.equal(
+    srcsetDeFoto(`${TURISMO}/2026/12/MYC27.png`, 320),
+    '/foto/turismo/160/2026/12/MYC27.png 160w, /foto/turismo/320/2026/12/MYC27.png 320w'
+  );
+  assert.deepEqual(pedidoDeFoto('/foto/turismo/480/2026/12/MYC27.png'), {
+    ancho: 480,
+    ruta: '2026/12/MYC27.png',
+    fuente: 'turismo',
+  });
+  assert.equal(origenDeFoto('2026/12/MYC27.png', 'turismo'), `${TURISMO}/2026/12/MYC27.png`);
+  // Las del gestor no cambian de dirección.
+  assert.equal(origenDeFoto('2026/12/a.png', 'cms'), `${CMS}/2026/12/a.png`);
+});
+
+test('la misma ruta en dos orígenes son dos fotos: cada una se trae de su sitio y se guarda aparte', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const original = await pngDe(600, 400);
+  const pedidas = [];
+  const reductor = crearReductor({
+    dir,
+    topeMB: 50,
+    traer: async (ruta, fuente) => {
+      pedidas.push(`${fuente}:${ruta}`);
+      return original;
+    },
+  });
+  assert.ok(await reductor.foto(480, '2026/12/a.png'));
+  assert.ok(await reductor.foto(480, '2026/12/a.png', 'turismo'));
+  assert.deepEqual(pedidas, ['cms:2026/12/a.png', 'turismo:2026/12/a.png']);
+  // La copia del gestor conserva su nombre de siempre: las que ya hay en disco siguen valiendo.
+  const deSiempre = `480-${createHash('sha1').update('2026/12/a.png').digest('hex')}.webp`;
+  assert.equal(webps(dir).length, 2);
+  assert.ok(webps(dir).includes(deSiempre), webps(dir).join(' '));
+});
+
+test('al comprobar una foto de turismo, se pregunta a su web', async () => {
+  const fetchDeVerdad = globalThis.fetch;
+  const pedidas = [];
+  globalThis.fetch = async (url) => {
+    pedidas.push(String(url));
+    return new Response(null, { status: 200 });
+  };
+  try {
+    assert.equal(await comprobarEnGestor('2026/12/a.jpg', 'turismo'), 'vale');
+    assert.deepEqual(pedidas, [`${TURISMO}/2026/12/a.jpg`]);
+  } finally {
+    globalThis.fetch = fetchDeVerdad;
+  }
 });

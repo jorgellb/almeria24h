@@ -8,7 +8,7 @@ import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } fro
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import sharp from 'sharp';
-import { ANCHOS_DE_FOTO, origenDeFoto } from './fotos.ts';
+import { ANCHOS_DE_FOTO, origenDeFoto, type FuenteDeFoto } from './fotos.ts';
 
 /*
   Una conversión cada vez por hilo de sharp, y sin su caché en memoria: el
@@ -59,9 +59,9 @@ export async function reducirFoto(original: Uint8Array, ancho: number): Promise<
     .toBuffer();
 }
 
-/** La original del gestor, o null si no está, no es una imagen o es demasiado grande. */
-export async function traerDelGestor(ruta: string): Promise<Uint8Array | null> {
-  const respuesta = await fetch(origenDeFoto(ruta), {
+/** La original de su web (el gestor, si no se dice otra), o null si no está, no es una imagen o es demasiado grande. */
+export async function traerDelGestor(ruta: string, fuente: FuenteDeFoto = 'cms'): Promise<Uint8Array | null> {
+  const respuesta = await fetch(origenDeFoto(ruta, fuente), {
     // Una redirección podría llevar a cualquier sitio: no se sigue.
     redirect: 'manual',
     signal: AbortSignal.timeout(ESPERA),
@@ -86,10 +86,10 @@ export async function traerDelGestor(ruta: string): Promise<Uint8Array | null> {
 /** Lo que dice cms de una original: sigue, la quitaron, o no contestó. */
 export type EstadoEnGestor = 'vale' | 'retirada' | 'no se sabe';
 
-/** Pregunta a cms, sin descargarla, si la original sigue publicada. */
-export async function comprobarEnGestor(ruta: string): Promise<EstadoEnGestor> {
+/** Pregunta a su web (el gestor, si no se dice otra), sin descargarla, si la original sigue publicada. */
+export async function comprobarEnGestor(ruta: string, fuente: FuenteDeFoto = 'cms'): Promise<EstadoEnGestor> {
   try {
-    const respuesta = await fetch(origenDeFoto(ruta), {
+    const respuesta = await fetch(origenDeFoto(ruta, fuente), {
       method: 'HEAD',
       redirect: 'manual',
       signal: AbortSignal.timeout(ESPERA_COMPROBACION),
@@ -99,7 +99,8 @@ export async function comprobarEnGestor(ruta: string): Promise<EstadoEnGestor> {
     /*
       Una foto que está la sirve Apache tal cual y nunca redirige. Si hay
       redirección es que respondió WordPress, o sea, que el fichero ya no
-      existe: Rank Math manda a la portada (301) toda dirección perdida.
+      existe: Rank Math manda a la portada (301) toda dirección perdida. La
+      web de turismo también es un WordPress: vale lo mismo.
     */
     if (status === 404 || status === 410 || (status >= 300 && status < 400)) return 'retirada';
     return 'no se sabe';
@@ -110,7 +111,7 @@ export async function comprobarEnGestor(ruta: string): Promise<EstadoEnGestor> {
 
 export interface Reductor {
   /** La foto reducida, o null si no se pudo: entonces se sirve la original. */
-  foto(ancho: number, ruta: string): Promise<Uint8Array | null>;
+  foto(ancho: number, ruta: string, fuente?: FuenteDeFoto): Promise<Uint8Array | null>;
 }
 
 interface Opciones {
@@ -118,8 +119,8 @@ interface Opciones {
   dir?: string;
   /** Lo que pueden ocupar las copias. Al pasarse, se borran las menos usadas hasta el 80 %. */
   topeMB?: number;
-  traer?: (ruta: string) => Promise<Uint8Array | null>;
-  comprobar?: (ruta: string) => Promise<EstadoEnGestor>;
+  traer?: (ruta: string, fuente: FuenteDeFoto) => Promise<Uint8Array | null>;
+  comprobar?: (ruta: string, fuente: FuenteDeFoto) => Promise<EstadoEnGestor>;
   colaMaxima?: number;
   maxFallos?: number;
   vigenciaMs?: number;
@@ -143,7 +144,15 @@ export function crearReductor({
   const fallos = new Map<string, number>();
   let ocupado: number | null = null;
 
-  const nombreDe = (ancho: number, ruta: string) => `${ancho}-${createHash('sha1').update(ruta).digest('hex')}.webp`;
+  /*
+    El nombre de la copia. Las del gestor, como siempre (así siguen valiendo
+    las que ya hay en disco); las de otra web llevan su clave dentro del
+    resumen, para que una misma ruta en dos webs no comparta copia.
+  */
+  const nombreDe = (ancho: number, ruta: string, fuente: FuenteDeFoto) =>
+    `${ancho}-${createHash('sha1')
+      .update(fuente === 'cms' ? ruta : `${fuente}:${ruta}`)
+      .digest('hex')}.webp`;
 
   /*
     Los fallos se recuerdan para no martillear a cms con la misma foto, pero
@@ -230,17 +239,18 @@ export function crearReductor({
   }
 
   /** Una pregunta a cms por foto, aunque la pidan a la vez en varios anchos. */
-  function comprobarUnaVez(ruta: string) {
-    const ya = comprobando.get(ruta);
+  function comprobarUnaVez(ruta: string, fuente: FuenteDeFoto) {
+    const clave = `${fuente}:${ruta}`;
+    const ya = comprobando.get(clave);
     if (ya) return ya;
-    const pregunta = comprobar(ruta).finally(() => comprobando.delete(ruta));
-    comprobando.set(ruta, pregunta);
+    const pregunta = comprobar(ruta, fuente).finally(() => comprobando.delete(clave));
+    comprobando.set(clave, pregunta);
     return pregunta;
   }
 
-  /** Borra las copias de todos los anchos de una foto que ya no está en cms. */
-  async function olvidarFoto(ruta: string) {
-    await Promise.all(ANCHOS_DE_FOTO.map((ancho) => unlink(join(dir, nombreDe(ancho, ruta))).catch(() => {})));
+  /** Borra las copias de todos los anchos de una foto que ya no está en su web. */
+  async function olvidarFoto(ruta: string, fuente: FuenteDeFoto) {
+    await Promise.all(ANCHOS_DE_FOTO.map((ancho) => unlink(join(dir, nombreDe(ancho, ruta, fuente))).catch(() => {})));
     ocupado = null; // se recuenta al guardar la próxima
   }
 
@@ -249,14 +259,14 @@ export function crearReductor({
     que la original sigue en cms, y atime cuándo se sirvió por última vez
     (con eso se eligen las que se borran al llenarse el disco).
   */
-  async function deDisco(ruta: string, fichero: string): Promise<Uint8Array | 'retirada' | null> {
+  async function deDisco(ruta: string, fuente: FuenteDeFoto, fichero: string): Promise<Uint8Array | 'retirada' | null> {
     const info = await stat(fichero).catch(() => null);
     if (!info) return null;
     let comprobada = info.mtime;
     if (Date.now() - info.mtimeMs >= vigenciaMs) {
-      const estado = await comprobarUnaVez(ruta);
+      const estado = await comprobarUnaVez(ruta, fuente);
       if (estado === 'retirada') {
-        await olvidarFoto(ruta);
+        await olvidarFoto(ruta, fuente);
         return 'retirada';
       }
       // Si cms no contesta, la copia se sigue sirviendo y se vuelve a preguntar pasada la vigencia.
@@ -268,14 +278,14 @@ export function crearReductor({
   }
 
   return {
-    async foto(ancho, ruta) {
-      const clave = nombreDe(ancho, ruta);
+    async foto(ancho, ruta, fuente = 'cms') {
+      const clave = nombreDe(ancho, ruta, fuente);
       const fichero = join(dir, clave);
 
-      const guardada = await deDisco(ruta, fichero);
+      const guardada = await deDisco(ruta, fuente, fichero);
       if (guardada === 'retirada') {
-        // En todos los anchos: que ninguno vuelva a pedirla a cms en un rato.
-        for (const otro of ANCHOS_DE_FOTO) apuntarFallo(nombreDe(otro, ruta));
+        // En todos los anchos: que ninguno vuelva a pedirla a su web en un rato.
+        for (const otro of ANCHOS_DE_FOTO) apuntarFallo(nombreDe(otro, ruta, fuente));
         return null;
       }
       if (guardada) return guardada;
@@ -288,8 +298,8 @@ export function crearReductor({
         try {
           // La descarga va dentro del turno: es la que ocupa memoria (hasta PESO_MAXIMO por foto).
           const reducida = await conTurno(async () => {
-            const original = await traer(ruta);
-            if (!original) throw new Error('cms no la dio');
+            const original = await traer(ruta, fuente);
+            if (!original) throw new Error(`${fuente} no la dio`);
             return reducirFoto(original, ancho);
           });
           // Cola llena: se sirve la original esta vez. No es culpa de la foto, así que no cuenta como fallo.
@@ -298,7 +308,7 @@ export function crearReductor({
           return reducida;
         } catch (error) {
           apuntarFallo(clave);
-          console.error('[foto]', ruta, ancho, (error as Error).message);
+          console.error('[foto]', fuente, ruta, ancho, (error as Error).message);
           return null;
         } finally {
           enCurso.delete(clave);

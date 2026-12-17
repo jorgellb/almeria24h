@@ -7,6 +7,8 @@
  * necesita la página. Si mañana rediseñan su web, esto sigue funcionando.
  */
 
+import { atributosDeFoto } from './fotos.ts';
+
 const ORIGEN = 'https://www.turismolevantealmeriense.es';
 const API = `${ORIGEN}/wp-json/tribe/events/v1/events`;
 
@@ -154,6 +156,30 @@ function copiasDeLaFoto(imagen: any): { url: string; ancho: number }[] {
   // De menor a mayor y sin dos con el mismo ancho, que el `srcset` no admite.
   copias.sort((a, b) => a.ancho - b.ancho);
   return copias.filter((c, i) => i === 0 || c.ancho !== copias[i - 1].ancho);
+}
+
+/*
+  LO QUE MIDE LA FOTO DE LA TARJETA: 11rem (sm:w-44) desde 640 px. Por debajo
+  va a lo ancho, pero recortada a 16:9: del cartel se ve una franja. Se
+  declaran 256 px a propósito, no 100vw: un móvil de densidad 3 pediría
+  1.170 px y acabaría bajando el cartel entero; así pide la de 800, que ya da
+  el doble de lo que se ve. Si cambia la tarjeta, cambia esto.
+*/
+const MEDIDA_EN_TARJETA = '(min-width: 640px) 11rem, 256px';
+
+/**
+ * `srcset` y `sizes` de la foto de la tarjeta.
+ *
+ * Las de turismo se piden a la web, reducidas y en WebP (ver lib/fotos.ts):
+ * las copias de la fuente son PNG y, en el móvil, el cartel de 768 px pesaba
+ * 1 MB (17-dic). Si la foto viene de otro sitio, se usan las copias que da la
+ * fuente; y si tampoco hay, va sola en su `src`.
+ */
+export function atributosDeFotoDeEvento(evento: Evento): { srcset?: string; sizes?: string } {
+  const reducida = atributosDeFoto(evento.imagen, MEDIDA_EN_TARJETA);
+  if (reducida.srcset) return reducida;
+  if (evento.copias.length === 0) return {};
+  return { srcset: evento.copias.map((c) => `${c.url} ${c.ancho}w`).join(', '), sizes: MEDIDA_EN_TARJETA };
 }
 
 export function aEvento(crudo: any): Evento | null {

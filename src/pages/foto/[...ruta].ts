@@ -6,12 +6,14 @@ import { crearReductor } from '../../lib/fotosServidor';
 export const prerender = false;
 
 /**
- * Una foto del gestor reducida y en WebP: `/foto/<ancho>/<año>/<mes>/<fichero>`
- * (ver lib/fotos.ts, que explica el porqué).
+ * Una foto del gestor reducida y en WebP: `/foto/<ancho>/<año>/<mes>/<fichero>`;
+ * o de otra web de la lista cerrada de lib/fotos.ts (la agenda):
+ * `/foto/turismo/<ancho>/<año>/<mes>/<fichero>`. Ver lib/fotos.ts, que explica
+ * el porqué.
  *
- * Solo anchos de la lista y solo fotos de las subidas de cms; lo demás, 404 sin
- * preguntar a nadie. Si cms no la da o no se puede convertir, se redirige a la
- * original: la foto se ve igual, solo que sin reducir.
+ * Solo anchos de la lista y solo fotos de las subidas de esas webs; lo demás,
+ * 404 sin preguntar a nadie. Si su web no la da o no se puede convertir, se
+ * redirige a la original: la foto se ve igual, solo que sin reducir.
  *
  * Las copias van a disco (FOTOS_DIR, por defecto en el temporal del sistema) con
  * un tope (FOTOS_TOPE_MB, 300 por defecto). Que se pierdan al redesplegar no
@@ -29,12 +31,12 @@ export const GET: APIRoute = async ({ url }) => {
     return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'public, max-age=60' } });
   }
 
-  const foto = await reductor.foto(pedido.ancho, pedido.ruta);
+  const foto = await reductor.foto(pedido.ancho, pedido.ruta, pedido.fuente);
   if (!foto) {
     return new Response(null, {
       status: 302,
       // Sin guardar: la próxima vez puede que sí salga reducida.
-      headers: { Location: origenDeFoto(pedido.ruta), 'Cache-Control': 'no-store' },
+      headers: { Location: origenDeFoto(pedido.ruta, pedido.fuente), 'Cache-Control': 'no-store' },
     });
   }
 

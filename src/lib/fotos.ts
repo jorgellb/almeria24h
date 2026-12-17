@@ -31,6 +31,30 @@ const SUBIDAS = '/wp-content/uploads/';
 const PREFIJO = '/foto/';
 
 /**
+ * Las otras webs cuyas fotos también se sirven reducidas, con su clave en la
+ * dirección: `/foto/<clave>/<ancho>/<ruta>`. Una lista cerrada: la web solo
+ * trae fotos de los sitios que se escriben aquí, nunca de uno que venga en la
+ * petición.
+ *
+ *  - turismo: la agenda (17-dic). Sus carteles llegan en PNG y, en un móvil,
+ *    el navegador elegía la copia de 768 px de la fuente: 1 MB por cartel.
+ *
+ * Las del gestor siguen en `/foto/<ancho>/<ruta>`, sin clave: sus direcciones
+ * y las copias que ya hay en disco no cambian.
+ */
+const OTROS_ORIGENES = {
+  turismo: 'https://www.turismolevantealmeriense.es',
+} as const;
+
+/** De qué web es una foto: `cms` (el gestor) o una de `OTROS_ORIGENES`. */
+export type FuenteDeFoto = 'cms' | keyof typeof OTROS_ORIGENES;
+
+const ORIGEN_DE: Record<FuenteDeFoto, string> = { cms: ORIGEN_DE_FOTOS, ...OTROS_ORIGENES };
+
+/** El tramo de la dirección que va antes del ancho: nada para el gestor. */
+const tramoDe = (fuente: FuenteDeFoto) => (fuente === 'cms' ? '' : `${fuente}/`);
+
+/**
  * Los únicos anchos que se sirven. Una lista cerrada, porque cada ancho es una
  * conversión y una copia en disco: aceptar cualquiera dejaría a quien quisiera
  * pedir la misma foto a 1, 2, 3… píxeles y llenar el disco.
@@ -63,8 +87,8 @@ function rutaLimpia(ruta: string): string | null {
   return ruta;
 }
 
-/** La ruta dentro de las subidas si `url` es una foto del gestor; si no, null. */
-function rutaDeFoto(url: string | null | undefined): string | null {
+/** De qué web es y su ruta dentro de las subidas, si `url` es una foto de una web de la lista; si no, null. */
+function rutaDeFoto(url: string | null | undefined): { fuente: FuenteDeFoto; ruta: string } | null {
   if (!url) return null;
   let direccion: URL;
   try {
@@ -72,15 +96,17 @@ function rutaDeFoto(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
-  if (direccion.origin !== ORIGEN_DE_FOTOS) return null;
+  const fuente = (Object.keys(ORIGEN_DE) as FuenteDeFoto[]).find((f) => ORIGEN_DE[f] === direccion.origin);
+  if (!fuente) return null;
   if (!direccion.pathname.startsWith(SUBIDAS)) return null;
-  return rutaLimpia(direccion.pathname.slice(SUBIDAS.length));
+  const ruta = rutaLimpia(direccion.pathname.slice(SUBIDAS.length));
+  return ruta ? { fuente, ruta } : null;
 }
 
-/** `/foto/<ancho>/<ruta>` para una foto del gestor; null para cualquier otra. */
+/** `/foto/<ancho>/<ruta>` para una foto del gestor (con su clave delante si es de otra web de la lista); null para cualquier otra. */
 export function fotoReducida(url: string | null | undefined, ancho: number): string | null {
-  const ruta = rutaDeFoto(url);
-  return ruta ? `${PREFIJO}${ancho}/${ruta}` : null;
+  const foto = rutaDeFoto(url);
+  return foto ? `${PREFIJO}${tramoDe(foto.fuente)}${ancho}/${foto.ruta}` : null;
 }
 
 /**
@@ -103,28 +129,38 @@ export function fotoATamanoPropio(url: string | null | undefined): string | null
  * ocupa toda la pantalla y baja la mayor.
  */
 export function srcsetDeFoto(url: string | null | undefined, tope: number = TOPE_DE_LISTA): string | undefined {
-  const ruta = rutaDeFoto(url);
-  if (!ruta) return undefined;
+  const foto = rutaDeFoto(url);
+  if (!foto) return undefined;
   return ANCHOS_DE_FOTO.filter((ancho) => ancho <= tope)
-    .map((ancho) => `${PREFIJO}${ancho}/${ruta} ${ancho}w`)
+    .map((ancho) => `${PREFIJO}${tramoDe(foto.fuente)}${ancho}/${foto.ruta} ${ancho}w`)
     .join(', ');
 }
 
-/** Lee `/foto/<ancho>/<ruta>`. Null si el ancho no es de la lista o la ruta no es limpia. */
-export function pedidoDeFoto(camino: string): { ancho: number; ruta: string } | null {
+/**
+ * Lee `/foto/<ancho>/<ruta>` (del gestor) o `/foto/<clave>/<ancho>/<ruta>` (de
+ * otra web de la lista). Null si la clave no está en la lista, el ancho no es
+ * de la lista o la ruta no es limpia.
+ */
+export function pedidoDeFoto(camino: string): { ancho: number; ruta: string; fuente: FuenteDeFoto } | null {
   if (!camino.startsWith(PREFIJO)) return null;
-  const resto = camino.slice(PREFIJO.length);
+  let resto = camino.slice(PREFIJO.length);
+  let fuente: FuenteDeFoto = 'cms';
+  const clave = resto.slice(0, resto.indexOf('/'));
+  if (Object.hasOwn(OTROS_ORIGENES, clave)) {
+    fuente = clave as FuenteDeFoto;
+    resto = resto.slice(clave.length + 1);
+  }
   const barra = resto.indexOf('/');
   if (barra < 1) return null;
   const ancho = Number(resto.slice(0, barra));
   if (!(ANCHOS_DE_FOTO as readonly number[]).includes(ancho)) return null;
   const ruta = rutaLimpia(resto.slice(barra + 1));
-  return ruta ? { ancho, ruta } : null;
+  return ruta ? { ancho, ruta, fuente } : null;
 }
 
-/** La dirección de la original en el gestor. */
-export function origenDeFoto(ruta: string): string {
-  return `${ORIGEN_DE_FOTOS}${SUBIDAS}${ruta}`;
+/** La dirección de la original en su web (el gestor, si no se dice otra). */
+export function origenDeFoto(ruta: string, fuente: FuenteDeFoto = 'cms'): string {
+  return `${ORIGEN_DE[fuente]}${SUBIDAS}${ruta}`;
 }
 
 /**
