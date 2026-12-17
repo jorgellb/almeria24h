@@ -23,6 +23,7 @@ El servidor definitivo es el mismo que tenía el Plesk: Jorge lo formatea con De
 - **Ya no hay vuelta atrás al Plesk.** Queda su última copia (base y ficheros del 17-dic, 15:34) en galeon.
 - **Mudanza al servidor definitivo:** apartados 1 a 3 de esta guía, copiando cms de galeon. Como cms ya es el de verdad: copiar los ficheros con la web en marcha, parar la redacción, repetir la copia de ficheros (solo lo nuevo) y la de la base, y cambiar entonces el DNS de `cms`, `www` y raíz a la vez. Al copiar el servicio hay que volver a crear la tarea del cron.
 - **Correo por Resend desde el 17-dic (23:30):** ver «Correo» en WORDPRESS.md. `WPMS_DO_NOT_SEND` ya no está en wp-config.
+- **Correo entrante desde el 18-dic (01:05):** `actualidadalmanzora.es` sigue sin buzones, pero `redaccion@actualidadalmanzora.es` (el que enseña la web) se reenvía a publicidad@ y redaccion@grupoactualidadalmanzora.com y al Gmail. Va por Email Routing de Cloudflare (MX route1-3, SPF `include:_spf.mx.cloudflare.net ~all`, DKIM cf2024-1) y el Worker `reenvio-redaccion` (`cloudflare/reenvio-redaccion.js`), porque una regla sola solo admite un destino. Cualquier otra dirección del dominio rebota.
 
 ## En pocas palabras
 
