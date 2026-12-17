@@ -143,6 +143,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       if (q.get('offset') === '420') return json([noticia]);
       if (q.get('slug') === 'completa') return json([completa]);
       if (q.get('slug') === 'solo-acf') return json([soloAcf]);
+      // Noticia publicada que conserva la marca de papelera de WordPress (dos así en el original).
+      if (q.get('slug') === '__trashed-2') return json([{ ...noticia, id: 15, slug: '__trashed-2', title: { rendered: 'Recuperada de la papelera' } }]);
       if (q.get('include')) {
         const todas = [noticia, principal, completa, soloRelacionada, ...ocultas];
         return json(q.get('include').split(',').map(Number).map(id => todas.find(p => p.id === id)).filter(Boolean));
@@ -304,6 +306,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.doesNotMatch(completaHtml, /borrador-relacionado/);
   for (const p of ocultas) assert.equal((await pedir('/' + p.slug + '/')).status, 404, p.slug);
   assert.equal((await pedir('/no-existe/')).status, 404);
+  // Una noticia recuperada de la papelera conserva «__trashed-N» como dirección y se abre (17-dic).
+  assert.match(await html('/__trashed-2/'), /Recuperada de la papelera/);
   const noticias = JSON.parse(await html('/api/seccion/noticias.json?desde=420'));
   assert.equal(noticias.piezas.length, 1);
   assert.equal(noticias.piezas[0].href, '/ensayo/');
