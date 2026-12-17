@@ -107,6 +107,8 @@ El gestor es `https://cms.actualidadalmanzora.es` y la web, `https://www.actuali
 
 Las estadísticas no usan cookies. Astro junta las visitas y las manda en lotes, como mucho uno cada dos segundos y más espaciados si el gestor falla. El gestor guarda un visitante cifrado con una sal que cambia cada día y se borra a la semana; la sesión del navegador se cifra con la misma sal y se corta a medianoche. Así una persona no se puede seguir de un día a otro. El anunciante de cada impresión sale de la campaña del hueco, no de lo que diga el navegador. Visitas y sesiones se borran a los 400 días; la publicidad, a los 800.
 
+Las visitas del 18 de octubre al 17 de diciembre de 2026 vienen de la estadística de la web antigua (Independent Analytics), importadas el 17 de diciembre a las mismas tablas. Son visitas y sesiones como las demás, con tres diferencias: no traen hasta dónde se leyó (la pantalla enseña «—» si nadie lo midió en el periodo) ni el idioma, y su tiempo de lectura solo existe cuando el lector abrió otra página después. Antes del 18 de octubre no hay datos: en 90 y 365 días esos días salen a cero.
+
 **Portada, ajustes y publicidad entre gestores.** `wp almanzora portal exportar > portal.json` saca las tres cosas en JSON. `wp almanzora portal importar portal.json` (o `-` para leerlo de la entrada) las escribe. Los ajustes se mezclan con los que haya; los vídeos y las campañas se sustituyen. Para traerlos de la base Postgres antigua:
 
 ```sh
