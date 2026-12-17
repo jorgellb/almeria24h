@@ -974,6 +974,15 @@ test('informe 2: solo noticias en lo más leído, secciones y pico', { skip: !SS
     { fecha: '2030-06-15', visitas: 8, titulo: 'Noticia A', ruta: '/a/' }, 8]);
 });
 
+test('informe 2: sin medir hasta dónde se lee, la profundidad va vacía y no a cero', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
+    global $wpdb; $wpdb->query('START TRANSACTION'); $h = str_repeat('d4', 32);
+    guardar_lote([['t' => 'vista', 'sesion' => 'pf-1', 'ruta' => '/a/', 'huella' => $h, 'titulo' => 'A', 'seccion' => 'Sucesos']], gmmktime(10, 0, 0, 6, 15, 2030));
+    $i = informe_estadisticas(7, '2030-06-16'); $wpdb->query('ROLLBACK');
+    echo wp_json_encode([$i['resumen']['profundidad'], $i['paginas'][0]['profundidadMedia'], $i['resumen']['visitas']]);`);
+  assert.deepEqual(JSON.parse(salida), [null, null, 1]);
+});
+
 test('informe 2: hora de Madrid en verano, en invierno y en el cambio de hora', { skip: !SSH }, () => {
   const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_lote, informe_estadisticas};
     global $wpdb; $wpdb->query('START TRANSACTION'); $h = str_repeat('f', 64);

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { esDeCloudflare } from '../src/lib/cloudflare.ts';
 import { origenDe } from '../src/lib/limitador.ts';
-import { geoDe } from '../src/lib/stats/agente.ts';
+import { geoDe, leerAgente } from '../src/lib/stats/agente.ts';
 
 const h = (o) => new Headers(o);
 
@@ -51,4 +51,16 @@ test('geoDe arregla el UTF-8 que Cloudflare manda tal cual y Node lee como latin
 
 test('geoDe sigue aceptando las de Vercel', () => {
   assert.deepEqual(geoDe(h({ 'x-vercel-ip-country': 'FR', 'x-vercel-ip-city': 'Paris' })), { pais: 'FR', region: null, ciudad: 'Paris' });
+});
+
+test('quien lee dentro de la app de Facebook o de Instagram no cuenta como Chrome ni como «Otro»', () => {
+  const android = 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/125.0.6422.165 Mobile Safari/537.36';
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+  const ver = (ua) => { const a = leerAgente(ua); return [a.navegador, a.sistema, a.dispositivo, a.esBot]; };
+  assert.deepEqual(ver(`${android} [FB_IAB/FB4A;FBAV/466.0.0.55.85;]`), ['Facebook', 'Android', 'Móvil', false]);
+  assert.deepEqual(ver(`${iphone} [FBAN/FBIOS;FBAV/465.0.0.41.104;FBDV/iPhone14,5]`), ['Facebook', 'iOS', 'Móvil', false]);
+  assert.deepEqual(ver(`${iphone} Instagram 333.0.0.35.90 (iPhone14,5; iOS 17_5)`), ['Instagram', 'iOS', 'Móvil', false]);
+  assert.deepEqual(ver(android), ['Chrome', 'Android', 'Móvil', false]);
+  // El robot que Facebook manda a por la foto del enlace sigue sin contar.
+  assert.equal(leerAgente('facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)').esBot, true);
 });

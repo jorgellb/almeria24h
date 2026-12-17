@@ -58,6 +58,7 @@ test('variaciones', () => {
   assert.deepEqual(variacion(0, 0), { texto: '=', tono: 'igual' });
   assert.deepEqual(variacion(5, null), { texto: '', tono: 'neutro' });
   assert.deepEqual(variacion(5, undefined), { texto: '', tono: 'neutro' });
+  assert.deepEqual(variacion(null, 62, { puntos: true }), { texto: '', tono: 'neutro' }, 'sin dato ahora no hay nada que comparar');
 });
 
 test('trazados con el eje en cero', () => {
@@ -225,6 +226,24 @@ test('un periodo vacío dice «Todavía no hay datos» en cada bloque y explica 
   assert.ok(html.includes('Todavía no hay datos de lugar: llegarán cuando la web esté detrás de Cloudflare.'));
   assert.ok(html.includes('Ninguna visita con etiquetas de campaña.'));
   assert.ok(!/NaN|Infinity|undefined/.test(html));
+});
+
+test('lo que no se midió no se enseña como un 0 %', () => {
+  // Las visitas traídas de la web antigua no saben hasta dónde se leyó.
+  const base = informeEjemplo();
+  const noticia = { ruta: '/a/', titulo: 'Una', seccion: 'Sucesos', visitas: 3, segundosMedia: 10, profundidadMedia: null };
+  const html = pintar({
+    estado: 'listo', dias: 30, csv,
+    informe: { ...base, resumen: { ...base.resumen, profundidad: null }, paginas: [noticia] },
+  });
+  assert.match(html, /Leído hasta<\/p><p class="aa-est-cifra-valor">—<\/p><\/div>/);
+  assert.ok(html.includes('Sucesos · 0:10'));
+  assert.ok(!html.includes('leído hasta'));
+  const anterior = pintar({
+    estado: 'listo', dias: 30, csv,
+    informe: { ...base, resumenAnterior: { ...base.resumenAnterior, profundidad: null } },
+  });
+  assert.match(anterior, /Leído hasta<\/p><p class="aa-est-cifra-valor">64\s%<\/p><\/div>/, 'sin dato antes no hay variación');
 });
 
 test('los textos ajenos salen escapados', () => {

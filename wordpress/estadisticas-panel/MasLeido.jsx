@@ -18,7 +18,12 @@ export function MasLeido({ paginas }) {
             <div className="aa-est-noticia-texto">
               <p className="aa-est-noticia-titulo" title={p.titulo ?? p.ruta}>{p.titulo ?? p.ruta}</p>
               <p className="aa-est-meta">
-                {p.seccion} · leído hasta {porcentaje(p.profundidadMedia / 100)} · {duracion(p.segundosMedia)}
+                {[
+                  p.seccion,
+                  // Las visitas de la web antigua no saben hasta dónde se leyó.
+                  p.profundidadMedia !== null && `leído hasta ${porcentaje(p.profundidadMedia / 100)}`,
+                  duracion(p.segundosMedia),
+                ].filter(Boolean).join(' · ')}
               </p>
             </div>
             <span className="aa-est-vistas">{numero(p.visitas)}</span>

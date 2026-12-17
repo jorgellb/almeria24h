@@ -56,7 +56,7 @@ type Reparto = { total: number; sinDato: number; filas: { etiqueta: string; valo
 type Resumen = {
   visitas: number; visitantes: number; sesiones: number;
   segundosLectura: number;   // AVG(NULLIF(visitas.segundos,0)), entero
-  profundidad: number;       // AVG(NULLIF(visitas.profundidad,0)), entero 0-100
+  profundidad: number | null; // AVG(NULLIF(visitas.profundidad,0)), entero 0-100; null si no se midió (17-dic)
   segundosSesion: number;    // AVG(NULLIF(sesiones.segundos,0)), entero
   paginasPorSesion: number;  // AVG(sesiones.paginas), 2 decimales
   rebote: number;            // AVG(sesiones.paginas = 1), 4 decimales, 0-1
@@ -74,7 +74,7 @@ type Informe = {
   serieAnterior: { fecha: string; visitas: number }[] | null;                         // N, alineada por índice
   pico: { fecha: string; visitas: number; titulo: string | null; ruta: string | null } | null;
   paginas: { ruta: string; titulo: string | null; seccion: string; visitas: number;
-             segundosMedia: number; profundidadMedia: number }[];   // ≤25, solo noticias
+             segundosMedia: number; profundidadMedia: number | null }[];   // ≤25, solo noticias
   secciones: Reparto;      // ≤15, visitas con sección
   procedencias: Reparto;   // ≤8, sesiones.referente_tipo
   referentes: Reparto;     // ≤15, sesiones.referente

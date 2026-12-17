@@ -92,7 +92,7 @@ export function informeVacio(dias = 30) {
     dias,
     anterior: { desde: '2026-10-16', hasta: '2026-11-14', comparable: false },
     hoy: { fecha: '2026-12-15', visitas: 0, visitantes: 0, sesiones: 0 },
-    resumen: { visitas: 0, visitantes: 0, sesiones: 0, segundosLectura: 0, profundidad: 0, segundosSesion: 0, paginasPorSesion: 0, rebote: 0 },
+    resumen: { visitas: 0, visitantes: 0, sesiones: 0, segundosLectura: 0, profundidad: null, segundosSesion: 0, paginasPorSesion: 0, rebote: 0 },
     resumenAnterior: null,
     serie,
     serieAnterior: null,

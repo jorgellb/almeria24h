@@ -231,7 +231,8 @@ function resumen_estadisticas(string $desde, string $hasta): array
         'visitantes' => (int) $f['visitantes'],
         'sesiones' => (int) $f['sesiones'],
         'segundosLectura' => (int) round($parte($f['lectura_suma'], $f['lectura_n'])),
-        'profundidad' => (int) round($parte($f['profundidad_suma'], $f['profundidad_n'])),
+        // Null si no se midió en ninguna visita: las traídas de la web antigua no lo saben.
+        'profundidad' => (int) $f['profundidad_n'] > 0 ? (int) round($parte($f['profundidad_suma'], $f['profundidad_n'])) : null,
         'segundosSesion' => (int) round($parte($f['sesion_suma'], $f['sesion_n'])),
         'paginasPorSesion' => round($parte($f['paginas'], $f['sesiones']), 2),
         'rebote' => round($parte($f['rebotes'], $f['sesiones']), 4),
@@ -298,7 +299,7 @@ function noticias_mas_leidas(string $desde, string $hasta, int $tope): array
         'seccion' => (string) ($ultimas[$f['ultima']]->seccion ?? ''),
         'visitas' => (int) $f['visitas'],
         'segundosMedia' => (int) round((float) $f['segundos']),
-        'profundidadMedia' => (int) round((float) $f['profundidad']),
+        'profundidadMedia' => $f['profundidad'] === null ? null : (int) round((float) $f['profundidad']),
     ], $filas);
 }
 
@@ -439,7 +440,7 @@ function informe_estadisticas(int $dias, string $hoy): array
 function informe_guardado(int $dias, string $hoy): array
 {
     $dias = in_array($dias, RANGOS_ESTADISTICAS, true) ? $dias : 30;
-    $clave = 'almanzora_informe2_' . $dias . '_' . $hoy;
+    $clave = 'almanzora_informe3_' . $dias . '_' . $hoy;
     $informe = get_transient($clave);
     if (!is_array($informe)) {
         $informe = informe_estadisticas($dias, $hoy);

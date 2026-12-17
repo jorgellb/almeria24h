@@ -38,6 +38,10 @@ export function leerAgente(ua: string | null): Agente {
 
 function navegador(ua: string): string {
   // De más específico a más general: todos mienten sobre los anteriores.
+  // Las apps primero: casi todos los lectores abren la noticia dentro de la de
+  // Facebook, que en Android se anuncia como Chrome y en el iPhone como nadie.
+  if (/Instagram/.test(ua)) return 'Instagram';
+  if (/FBAN|FBAV|FB_IAB/.test(ua)) return 'Facebook';
   if (/Edg[A-Z]?\//.test(ua)) return 'Edge';
   if (/OPR\/|Opera/.test(ua)) return 'Opera';
   if (/SamsungBrowser/.test(ua)) return 'Samsung Internet';

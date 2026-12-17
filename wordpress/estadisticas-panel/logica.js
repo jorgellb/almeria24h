@@ -62,12 +62,13 @@ export function rango(desde, hasta) {
 
 /**
  * La variación frente al periodo anterior. En porcentaje, o en puntos para
- * lo que ya es un porcentaje (con `escala: 100` si va de 0 a 1). El tono dice
+ * lo que ya es un porcentaje (con `escala: 100` si va de 0 a 1). Si falta el
+ * dato de ahora o el de antes no se compara. El tono dice
  * si es buena noticia: donde bajar es bueno (sesiones de una sola página), al
  * revés.
  */
 export function variacion(actual, anterior, { bajarEsBueno = false, puntos = false, escala = 1 } = {}) {
-  if (anterior === null || anterior === undefined) return { texto: '', tono: 'neutro' };
+  if ((actual ?? null) === null || (anterior ?? null) === null) return { texto: '', tono: 'neutro' };
   let cambio;
   let texto;
   if (puntos) {

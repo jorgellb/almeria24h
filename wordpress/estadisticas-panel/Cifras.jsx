@@ -24,7 +24,7 @@ export function Cifras({ informe }) {
           nota="Se cuentan por día, sin cookies." />
         <Cifra nombre="Tiempo de lectura" valor={duracion(r.segundosLectura)}
           cambio={variacion(r.segundosLectura, a?.segundosLectura)} />
-        <Cifra nombre="Leído hasta" valor={porcentaje(r.profundidad / 100)}
+        <Cifra nombre="Leído hasta" valor={r.profundidad === null ? '—' : porcentaje(r.profundidad / 100)}
           cambio={variacion(r.profundidad, a?.profundidad, { puntos: true })} />
       </div>
       <div className="aa-est-cifras-menores">
