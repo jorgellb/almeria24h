@@ -2,6 +2,16 @@
 
 Guía para pasar Actualidad Almanzora de galeon (pruebas) al Coolify definitivo (Debian 13, 4 núcleos, 8 GB) y para el día del cambio. Estado a 17-dic-2026. No contiene claves: donde hace falta una, se dice dónde está, nunca su valor. Este repositorio es público.
 
+## Mudado al servidor definitivo el 17-dic-2026 (17:52)
+
+La web y el gestor ya están en el Coolify definitivo. Lo que sigue de esta guía queda como referencia de cómo se hizo y para volver a montarlo.
+
+- **Copia:** cms de galeon en solo lectura (`SET GLOBAL read_only=ON` en MariaDB: la web se ve, nadie guarda), ficheros y base de servidor a servidor, bases comparadas, y cambio de los registros A de `cms`, `www` y raíz a la vez. La base tarda unos 2 minutos.
+- **Ensayo antes del cambio:** los puertos 80 y 443 cerrados salvo para quien prueba, los certificados de galeon copiados a `acme.json` (con el proxy **parado**: si está en marcha, lo sobrescribe al cerrarse) y `--add-host` para que la web nueva hablase con el cms nuevo. Las pruebas, con el DNS desviado solo dentro del proceso.
+- **DNS del servidor:** Cloudflare y Quad9 en `/etc/systemd/resolved.conf.d/almanzora.conf`. El del proveedor no respeta el TTL: tras el cambio siguió dando galeon y, durante unos 4 minutos, la web no pudo guardar visitas ni formularios.
+- **galeon** conserva su copia de cms, parada en solo lectura y sin cron, y sigue redirigiendo `almerianoticias24h.es` a `www`. Volver atrás es cambiar los tres registros A y quitar el solo lectura, pero se perdería lo guardado después de la mudanza.
+- **Pendiente:** correo por Resend, copias de seguridad (D12), comprobar un reinicio del servidor y pasar `almerianoticias24h.es` al servidor nuevo con 301.
+
 ## Día D adelantado: hecho en galeon el 17-dic-2026 (15:48)
 
 El servidor definitivo es el mismo que tenía el Plesk: Jorge lo formatea con Debian 13. Para no dejar la web caída, el día D se hizo antes, sobre galeon, y la mudanza viene después. Lo que sigue de esta guía vale con estos cambios:
@@ -182,18 +192,11 @@ Devolver `www` y el dominio raíz a la IP del Plesk (en Cloudflare es inmediato)
 - Retirar el código de Postgres de la web (gestor propio, panel `/admin` antiguo, `DATABASE_URL`).
 - **Copias de seguridad (D12, aplazada por Jorge el 14-dic).** Desde que se retire el Plesk, todo lo publicado está solo en el servidor nuevo. La propuesta sigue siendo una copia diaria cifrada de la base y de `uploads` a un almacenamiento externo, con una restauración probada.
 
-## Lo que está atado a galeon en el repo
+## Los guiones y el servidor
 
-Al pasar al servidor nuevo hay que cambiar el servidor (`galeon`) y la uuid del servicio en:
-
-- `wordpress/cms/desplegar.sh`: `SERVIDOR` ya se puede cambiar por variable; el contenedor (`wordpress-v23z2qomfrwqlvvjvqm5nja0`) está escrito en el guion.
-- `wordpress/cms/wp.sh`: contenedor y red del servicio.
-- `wordpress/cms/traer-del-original.mjs`: `ssh galeon`, `WP_CMS`, `BD_CMS` y la carpeta de copias `/root/migracion-almanzora/db`.
-- `wordpress/cms/compose.yaml`: el comentario con la uuid.
-- `WORDPRESS.md`: uuid, `CMS_IP` de los ejemplos y la ruta de `wp.sh`.
-- `desplegar.sh` copia Solid Security Pro desde la copia del Plesk en galeon (`/root/migracion-almanzora/httpdocs`) si falta en el contenedor. Al copiar el volumen de cms ya va dentro, pero si algún día se monta desde cero hay que llevar esa carpeta.
-
-La propuesta es convertir la uuid y el servidor en variables (`SERVIDOR`, `SERVICIO`) durante el ensayo, cuando exista el servicio nuevo.
+- `wordpress/cms/desplegar.sh` va por defecto a la entrada SSH `almanzora` (`SERVIDOR=…` para otra) y, como `wp.sh`, encuentra solo el contenedor del gestor: no llevan escrita la uuid del servicio.
+- `wordpress/cms/traer-del-original.mjs` ya no sirve: el Plesk del que leía no existe.
+- `desplegar.sh` copia Solid Security Pro desde `/root/migracion-almanzora/httpdocs` si falta en el contenedor. En el volumen copiado ya va dentro; para montar desde cero hay que llevar esa carpeta, que está en galeon.
 
 ## Mantenimiento
 
@@ -203,7 +206,5 @@ La propuesta es convertir la uuid y el servidor en variables (`SERVIDOR`, `SERVI
 
 ## Pendiente de Jorge
 
-- Fecha del día D y ventana sin publicar (D10).
 - Dirección principal: `www.actualidadalmanzora.es` (la de siempre, con el raíz redirigiendo) o el dominio sin `www`.
 - Copias de seguridad (D12).
-- Acceso al servidor nuevo para Claude.
