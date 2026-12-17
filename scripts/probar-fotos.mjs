@@ -10,6 +10,7 @@ import sharp from 'sharp';
 import {
   ANCHOS_DE_FOTO,
   atributosDeFoto,
+  fotoATamanoPropio,
   fotoReducida,
   origenDeFoto,
   pedidoDeFoto,
@@ -310,4 +311,14 @@ test('las fotos del texto de la noticia salen comprimidas, al mismo tamaño', as
   assert.match(sanitizePagina(html, { fotosReducidas: true }), /src="\/foto\/1600\/2026\/12\/mapa\.png"/);
   // Y lo peligroso sigue fuera.
   assert.doesNotMatch(sanitizeBody('<img src="javascript:alert(1)" onerror="x()">', { fotosReducidas: true }), /javascript|onerror/);
+});
+
+test('un anuncio del gestor tiene su WebP a su mismo tamaño; lo demás, nada', () => {
+  // Las piezas de publicidad se suben al gestor, a uploads/piezas.
+  assert.equal(fotoATamanoPropio(`${CMS}/piezas/c7f7ed21fa500f86.gif`), '/foto/1600/piezas/c7f7ed21fa500f86.gif');
+  assert.equal(fotoATamanoPropio(`${CMS}/2026/12/a.jpg`), '/foto/1600/2026/12/a.jpg');
+  assert.equal(fotoATamanoPropio('https://www.youtube.com/watch?v=abc'), null);
+  assert.equal(fotoATamanoPropio('/img/comercial-vera/logo.jpg'), null);
+  assert.equal(fotoATamanoPropio(`${CMS}/piezas/anuncio.mp4`), null);
+  assert.equal(fotoATamanoPropio(undefined), null);
 });

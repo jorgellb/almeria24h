@@ -84,6 +84,18 @@ export function fotoReducida(url: string | null | undefined, ancho: number): str
 }
 
 /**
+ * La misma foto, con sus mismos píxeles, pero en WebP: la copia al mayor
+ * ancho de la lista, que nunca se agranda (como mucho 1.600 px). Para lo que
+ * se pinta a su tamaño natural y no trae su ancho escrito (las fotos del
+ * texto) o va en huecos de varios tamaños con un mismo componente (los
+ * anuncios), donde un srcset podría estirarlas o pedir la copia equivocada.
+ * Un GIF animado sale como WebP animado.
+ */
+export function fotoATamanoPropio(url: string | null | undefined): string | null {
+  return fotoReducida(url, ANCHOS_DE_FOTO[ANCHOS_DE_FOTO.length - 1]);
+}
+
+/**
  * El `srcset` de una foto del gestor, con los anchos de la lista hasta `tope`;
  * undefined para cualquier otra, que va sola en su `src`.
  *

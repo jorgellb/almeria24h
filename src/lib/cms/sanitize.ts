@@ -1,5 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
-import { ANCHOS_DE_FOTO, fotoReducida } from '../fotos.ts';
+import { fotoATamanoPropio } from '../fotos.ts';
 
 /**
  * Saneado del HTML que produce el editor visual.
@@ -144,11 +144,8 @@ interface Ajustes {
   Las fotos del texto casi nunca traen su ancho escrito (1 de 261 el 17-dic),
   y se pintan a su tamaño natural con la columna como tope. Con un srcset el
   navegador les daría el ancho de `sizes` y estiraría las pequeñas, así que
-  van sin él: una sola copia al mayor ancho, que nunca agranda, o sea, la
-  misma foto al mismo tamaño (como mucho 1.600 px, más que la columna) pero
-  en WebP.
+  van sin él: la misma foto al mismo tamaño, pero en WebP (fotoATamanoPropio).
 */
-const MAYOR_ANCHO = ANCHOS_DE_FOTO[ANCHOS_DE_FOTO.length - 1];
 
 function conFotosReducidas(config: sanitizeHtml.IOptions): sanitizeHtml.IOptions {
   return {
@@ -156,8 +153,8 @@ function conFotosReducidas(config: sanitizeHtml.IOptions): sanitizeHtml.IOptions
     transformTags: {
       ...config.transformTags,
       img: (tagName, attribs) => {
-        // fotoReducida solo acepta fotos de las subidas de cms; lo demás sigue igual y lo filtra el saneado.
-        const src = attribs.src && fotoReducida(attribs.src, MAYOR_ANCHO);
+        // Solo acepta fotos de las subidas de cms; lo demás sigue igual y lo filtra el saneado.
+        const src = fotoATamanoPropio(attribs.src);
         return { tagName, attribs: src ? { ...attribs, src } : attribs };
       },
     },

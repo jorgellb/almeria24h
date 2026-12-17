@@ -11,6 +11,7 @@ import {
 import { DOMINIO } from '../data/legal';
 import { contador } from '../lib/contadorAnuncios';
 import type { VistaAnuncio } from '../lib/anunciosVistos';
+import { fotoATamanoPropio } from '../lib/fotos';
 
 /**
  * Pinta las piezas de un hueco: una imagen, un vídeo, o varias rotando.
@@ -230,7 +231,7 @@ const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }
     return <AdVideo piece={piece} isActive={isActive} />;
   }
 
-  return (
+  const imagen = (
     <img
       src={piece.url}
       alt={advertiser ?? ''}
@@ -239,6 +240,20 @@ const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }
       loading="lazy"
       className="w-full h-full object-contain"
     />
+  );
+  /*
+    La pieza en WebP, con sus mismos píxeles, hecha por la web (lib/fotos.ts):
+    un GIF animado sigue animado y pesa unas cinco veces menos (el de 560 KB,
+    108 KB). El navegador que no entienda WebP se queda con el original del
+    `img`. Solo las piezas subidas al gestor; las demás, tal cual.
+  */
+  const webp = fotoATamanoPropio(piece.url);
+  if (!webp) return imagen;
+  return (
+    <picture className="block w-full h-full">
+      <source type="image/webp" srcSet={webp} />
+      {imagen}
+    </picture>
   );
 };
 
