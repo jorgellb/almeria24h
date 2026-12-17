@@ -101,6 +101,13 @@ test('/category/<x>/ lleva a su sección, o a la portada si no existe', async ()
   assert.deepEqual(await a('/category/actualidad/page/2/'), { destino: '/seccion/actualidad', estado: 301 });
 });
 
+test('la página de los trenes del original lleva a su sección de Astro (Jorge, 17-dic)', async () => {
+  const seccion = { destino: '/seccion/accidentes-trenes', estado: 301 };
+  assert.deepEqual(await a('/accidentes-de-trenes-y-responsabilidades/'), seccion);
+  assert.deepEqual(await a('/accidentes-de-trenes-y-responsabilidades'), seccion);
+  assert.equal(await a('/accidentes-de-trenes-y-responsabilidades-2/'), null);
+});
+
 test('el enlace corto ?p=<número> lleva a la noticia o al episodio; si no existe, no se toca', async () => {
   assert.deepEqual(await a('/?p=22476'), { destino: '/sotomayor/', estado: 301 });
   assert.deepEqual(await a('/?p=23660'), { destino: '/podcast/informativo-14-11-2026/', estado: 301 });

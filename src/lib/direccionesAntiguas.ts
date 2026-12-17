@@ -42,6 +42,9 @@ const AMP = new RegExp(`^/(${SLUG})/amp/?$`, 'i');
 const CATEGORIA = new RegExp(`^/category/(?:${SLUG}/)*(${SLUG})/?$`, 'i');
 
 const portada: Redireccion = { destino: '/', estado: 301 };
+/** Páginas del original que en esta web son una sección propia (Jorge, 17-dic: la de
+    los trenes ya está en Astro como serie, en /seccion/accidentes-trenes). */
+const PAGINAS_QUE_SON_SECCION = new Map([['accidentes-de-trenes-y-responsabilidades', 'accidentes-trenes']]);
 
 /** Adónde redirigir `url`, o null si es una dirección de esta web (o no se sabe). */
 export async function redireccionAntigua(url: URL, gestor: string, consultas: ConsultasAntiguas): Promise<Redireccion | null> {
@@ -71,6 +74,10 @@ export async function redireccionAntigua(url: URL, gestor: string, consultas: Co
 
   const categoria = CATEGORIA.exec(ruta);
   if (categoria) return deSeccion(await consultas.seccionDe(categoria[1])) ?? portada;
+
+  const pagina = /^\/([^/]+)\/?$/.exec(ruta);
+  const seccionDePagina = pagina && PAGINAS_QUE_SON_SECCION.get(pagina[1]);
+  if (seccionDePagina) return { destino: `/seccion/${seccionDePagina}`, estado: 301 };
 
   // El enlace corto de WordPress, «/?p=<número>», que se comparte tal cual.
   const id = url.searchParams.get('p');

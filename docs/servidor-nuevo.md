@@ -7,7 +7,7 @@ Guía para pasar Actualidad Almanzora de galeon (pruebas) al Coolify definitivo 
 - Se mueven dos piezas: la **web** (Astro) y el **gestor** (WordPress con MariaDB, `cms.actualidadalmanzora.es`).
 - El gestor se copia **desde cms de galeon**, no desde el Plesk. Desde el 14-dic cms tiene trabajo que el original no tiene; un volcado nuevo del Plesk lo borraría (ver «Por qué no se vuelca el Plesk otra vez»). Lo publicado en el original después de la copia se trae con `wordpress/cms/traer-del-original.mjs`, la última vez con la redacción parada.
 - Primero se mudan cms y la web de prueba (`almerianoticias24h.es`) al servidor nuevo y se ensaya allí con el tráfico de verdad todavía en el Plesk. El día D solo cambian `www` y el dominio raíz, y unas pocas variables.
-- No se mueven: la emisora (sigue en Aruba, decisión de Jorge del 15-dic), los buzones (IONOS) y, si Jorge lo confirma, la base Postgres y el volumen `/img` de la etapa anterior de la web.
+- No se mueven: la emisora (sigue en Aruba, decisión de Jorge del 15-dic), los buzones (IONOS) ni lo que la web ya no usa: la base Postgres, el volumen `/img` y las variables de la etapa anterior (decisión de Jorge del 17-dic).
 
 ## Qué hay hoy en galeon
 
@@ -78,7 +78,7 @@ Una app de Coolify desde GitHub (`jorgellb/almeria24h`), con Dockerfile, rama `m
 
 **Volumen**: uno nuevo montado en `/var/cache/almanzora-fotos`. La imagen ya pone `FOTOS_DIR` ahí y deja la carpeta a nombre del usuario `node`; un volumen nuevo hereda ese dueño. Si el volumen no existe, las copias reducidas de las fotos se hacen en el contenedor y se pierden en cada despliegue, que es lo que pasaba antes del 17-dic. Al crear un almacenamiento por la API, Coolify antepone la uuid de la app al nombre que se le da; al cambiarlo con PATCH, no.
 
-**`/img` (17 GB)**: no hace falta en modo WordPress. Propuesta: no moverlo y dejar la copia en galeon hasta retirar el Plesk. Decide Jorge.
+**`/img` (17 GB)**: no se mueve (Jorge, 17-dic). El modo WordPress no lo usa. La copia de galeon se queda hasta retirar el Plesk.
 
 **Variables** (las mismas en construcción y en ejecución):
 
@@ -91,7 +91,7 @@ Una app de Coolify desde GitHub (`jorgellb/almeria24h`), con Dockerfile, rama `m
 | `OPENROUTER_API_KEY` | La de galeon | Asistente de lectores y texto alternativo de las fotos |
 | `SIN_INDEXAR` | `1` hasta el día D | Pone `noindex` en todo. Se quita el día D |
 
-Variables de galeon que no hacen falta en modo WordPress: `DATABASE_URL`, `PGSSLROOTCERT`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `DEPLOY_HOOK_URL` y `DEPLOY_HOOK_TOKEN` son del gestor propio de Postgres. `AEMET_API_KEY` y `TRANSCRIPCION_API_KEY` ya no las lee el código: el tiempo sale de MET Norway. Si el ensayo pasa sin ellas, no se copian.
+Variables de galeon que no hacen falta en modo WordPress: `DATABASE_URL`, `PGSSLROOTCERT`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `DEPLOY_HOOK_URL` y `DEPLOY_HOOK_TOKEN` son del gestor propio de Postgres. `AEMET_API_KEY` y `TRANSCRIPCION_API_KEY` ya no las lee el código: el tiempo sale de MET Norway. No se copian (Jorge, 17-dic).
 
 **Dominio**: en el ensayo, `almerianoticias24h.es` (registro A en GoDaddy a la IP nueva). El día D, `https://www.actualidadalmanzora.es` y `https://actualidadalmanzora.es`, con la redirección de Coolify al `www` (ajuste `redirect`: `www`; hoy está en `both`).
 
@@ -113,8 +113,7 @@ Lo activa Jorge con su cuenta. Antes de cambiar los servidores de nombres en ION
 Con cms y `almerianoticias24h.es` ya en el servidor nuevo:
 
 - [ ] `CMS_IP=<ip nueva> CMS_SSH=<nuevo> npm run test:cms` y `FRENTE=https://almerianoticias24h.es CMS_IP=<ip nueva> CMS_SSH=<nuevo> node --test scripts/probar-frente.mjs`.
-- [ ] `DESTINO=https://almerianoticias24h.es node scripts/comprobar-direcciones.mjs`: todas las direcciones del mapa del sitio original, más las formas que no salen en él (fotos, `/wp-admin`, paginación, feeds…), tienen que acabar en 200. La pasada completa del 17-dic (1.997 direcciones) dejó 4 que no dan 200, y está bien:
-  - `/accidentes-de-trenes-y-responsabilidades/` (Elementor sin convertir, pendiente de Jorge);
+- [ ] `DESTINO=https://almerianoticias24h.es node scripts/comprobar-direcciones.mjs`: todas las direcciones del mapa del sitio original, más las formas que no salen en él (fotos, `/wp-admin`, paginación, feeds…), tienen que acabar en 200. La pasada completa del 17-dic (1.997 direcciones) dejó 3 que no dan 200, y está bien:
   - dos del visor de PDF (`themencode-pdf-viewer`, `-sc`), que deben dar 404;
   - `/podcast/informativo-20-10-2026/`, que no tiene audio ni en el original. La web no publica episodios sin audio; aparece cuando se le sube el MP3.
 - [ ] Portada con la última noticia; fijar, desfijar, editar y retirar una noticia de ensayo, y verlo en la web.
@@ -168,7 +167,7 @@ Devolver `www` y el dominio raíz a la IP del Plesk (en Cloudflare es inmediato)
 
 ## Después del cambio
 
-- Unas semanas sin incidencias: retirar el Plesk, la copia de galeon (`/root/migracion-almanzora`, el servicio y la app de prueba), la base Postgres y, si Jorge lo confirma, `/img`. Quitar la llave SSH de Claude del Plesk.
+- Unas semanas sin incidencias: retirar el Plesk, la copia de galeon (`/root/migracion-almanzora`, el servicio y la app de prueba), la base Postgres y `/img`. Quitar la llave SSH de Claude del Plesk.
 - Retirar el código de Postgres de la web (gestor propio, panel `/admin` antiguo, `DATABASE_URL`).
 - **Copias de seguridad (D12, aplazada por Jorge el 14-dic).** Desde que se retire el Plesk, todo lo publicado está solo en el servidor nuevo. La propuesta sigue siendo una copia diaria cifrada de la base y de `uploads` a un almacenamiento externo, con una restauración probada.
 
@@ -196,6 +195,4 @@ La propuesta es convertir la uuid y el servidor en variables (`SERVIDOR`, `SERVI
 - Fecha del día D y ventana sin publicar (D10).
 - Cloudflare para `actualidadalmanzora.es` (D11) y, con él, si se programa la caché de páginas.
 - Copias de seguridad (D12).
-- No mover `/img` (17 GB) ni la base Postgres.
-- La página de Elementor `/accidentes-de-trenes-y-responsabilidades/`: convertirla o dejarla en 404.
 - Acceso al servidor nuevo para Claude.
