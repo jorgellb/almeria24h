@@ -97,10 +97,12 @@ almanzora_paso('tablas del plugin al día');
 
 // El candado de Access se comprueba también en WordPress (inc/acceso.php). Los datos son
 // de cada instalación: `wp option update almanzora_acceso '{"equipo":"…","aud":"…"}' --format=json`.
+// Sin ella el despliegue acaba en error (al final de este fichero) y Solid Security no se apaga.
 $acceso = (array) get_option('almanzora_acceso', []);
-almanzora_paso(empty($acceso['equipo']) || empty($acceso['aud'])
-    ? 'AVISO: falta la opción almanzora_acceso; WordPress no comprueba el pase de Cloudflare Access'
-    : 'Cloudflare Access: pase comprobado');
+$con_candado = !empty($acceso['equipo']) && !empty($acceso['aud']);
+if ($con_candado) {
+    almanzora_paso('Cloudflare Access: pase comprobado');
+}
 
 // Plugins que sobran con Astro delante. Se desactivan, no se borran: para volver
 // atrás basta con activarlos. Jorge los borró de cms el 16-dic: que falten es lo
@@ -123,6 +125,9 @@ $retirados = [
     'imagify/imagify.php', 'ithemes-security-pro/ithemes-security-pro.php',
 ];
 foreach ($retirados as $retirado) {
+    if (!$con_candado && str_starts_with($retirado, 'ithemes-security-pro/')) {
+        continue;
+    }
     if (!file_exists(WP_PLUGIN_DIR . '/' . $retirado)) {
         almanzora_paso("$retirado ya no está");
     } elseif (is_plugin_active($retirado)) {
@@ -131,4 +136,8 @@ foreach ($retirados as $retirado) {
     } else {
         almanzora_paso("$retirado ya desactivado");
     }
+}
+
+if (!$con_candado) {
+    WP_CLI::error('Falta la opción almanzora_acceso (¿se ha importado una base?): WordPress no comprueba el pase de Cloudflare Access.');
 }

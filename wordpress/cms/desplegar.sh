@@ -39,18 +39,26 @@ docker exec "$C" rm -f /var/www/html/wp-content/mu-plugins/aaa-wp-cerber.php
 CONF=/etc/apache2/conf-enabled/zz-almanzora-audios.conf
 FUERA=$(docker inspect "$C" --format "{{range .Mounts}}{{if eq .Destination \"$CONF\"}}{{.Source}}{{end}}{{end}}")
 [ -n "$FUERA" ] || { echo "El servicio no monta $CONF (ver compose.yaml)" >&2; exit 1; }
-if cmp -s "$D/cms/apache/zz-almanzora-audios.conf" "$FUERA"; then
-  echo "Apache ya al día"
-else
+if ! cmp -s "$D/cms/apache/zz-almanzora-audios.conf" "$FUERA"; then
   cp "$FUERA" "$D/antes.conf"
   cat "$D/cms/apache/zz-almanzora-audios.conf" > "$FUERA"
   if ! docker exec "$C" apache2ctl -t 2> "$D/apache.txt"; then
     cat "$D/antes.conf" > "$FUERA"; cat "$D/apache.txt" >&2; exit 1
   fi
-  docker exec "$C" apache2ctl graceful 2> /dev/null
-  docker exec coolify php artisan tinker --execute="App\\Models\\LocalFileVolume::where('mount_path', '$CONF')->get()->each->loadStorageOnServer();" > /dev/null
-  echo "Apache al día y recargado"
 fi
+# Recarga, copia en Coolify y comprobación van en todos los despliegues: si uno se quedó a
+# medias, el siguiente lo arregla.
+docker exec "$C" apache2ctl graceful 2> /dev/null
+HUELLA=$(printf %s "$(cat "$FUERA")" | md5sum | cut -d' ' -f1)
+EN_COOLIFY=$(docker exec coolify php artisan tinker --execute="\$f = App\\Models\\LocalFileVolume::where('mount_path', '$CONF')->sole(); \$f->loadStorageOnServer(); echo md5(rtrim(\$f->fresh()->content));")
+[[ "$EN_COOLIFY" == *"$HUELLA"* ]] || { echo "Coolify no tiene la configuración de Apache al día: un redespliegue pondría la vieja" >&2; exit 1; }
+for _ in 1 2 3 4 5; do
+  CODIGO=$(docker exec "$C" curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/wp-content/uploads/no-existe.php)
+  [ "$CODIGO" = 403 ] && break
+  sleep 1
+done
+[ "$CODIGO" = 403 ] || { echo "Apache no bloquea el PHP de uploads (responde $CODIGO)" >&2; exit 1; }
+echo "Apache al día, recargado y comprobado"
 /root/migracion-almanzora/wp.sh eval-file - < "$D/cms/configurar.php"
 FIN
 )
