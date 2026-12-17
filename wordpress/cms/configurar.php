@@ -143,12 +143,16 @@ if (!class_exists('ITSEC_Modules')) {
 // analítica y el aviso de cookies son cosa del frente. Code Snippets se va con
 // sus snippets: el podcast del día y las relacionadas los pinta Astro, el estilo
 // de ACF lo carga el plugin (escritorio.css) y el CORS de los PDF solo servía al
-// visor de Elementor.
+// visor de Elementor. Imagify (17-dic, Jorge «si»): las copias ligeras para el
+// visitante las hace la web (/foto/, en WebP), y WordPress ya reduce solo las
+// fotos de más de 2.560 px; sus WebP y copias de seguridad (unos 1,75 GB) se
+// quedan en uploads, sin borrar.
 $retirados = [
     'elementor/elementor.php', 'pro-elements/pro-elements.php', 'anywhere-elementor/anywhere-elementor.php',
     'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
     'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
     'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php',
+    'imagify/imagify.php',
 ];
 foreach ($retirados as $retirado) {
     if (!file_exists(WP_PLUGIN_DIR . '/' . $retirado)) {
