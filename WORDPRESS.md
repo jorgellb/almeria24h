@@ -191,6 +191,8 @@ node wordpress/cms/traer-del-original.mjs --lote /tmp/lote.json --copia --ficher
 
 ## Antes de cambiar el tráfico
 
+La mudanza al servidor definitivo y el día del cambio, paso a paso, están en `docs/servidor-nuevo.md`.
+
 - Confirma que la portada muestra la última noticia y que fijar, desfijar, editar y retirar una noticia de ensayo actualiza la copia.
 - Revisa en móvil y escritorio una noticia antigua sin foto, una con audio, un artículo con varias categorías, una columna con firma y el buscador. Las noticias mantienen `/titular/`. Las secciones anteriores y sus categorías conocidas redirigen a `/seccion/…`.
 - Verifica la radio en directo, la reproducción y descarga de podcasts y los identificadores del feed de suscripción. Conserva el complemento de podcasts y las integraciones de autoría que proporcionan los datos en WordPress.

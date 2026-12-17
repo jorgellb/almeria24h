@@ -1,0 +1,201 @@
+# El periódico en el servidor nuevo
+
+Guía para pasar Actualidad Almanzora de galeon (pruebas) al Coolify definitivo (Debian 13, 4 núcleos, 8 GB) y para el día del cambio. Estado a 17-dic-2026. No contiene claves: donde hace falta una, se dice dónde está, nunca su valor. Este repositorio es público.
+
+## En pocas palabras
+
+- Se mueven dos piezas: la **web** (Astro) y el **gestor** (WordPress con MariaDB, `cms.actualidadalmanzora.es`).
+- El gestor se copia **desde cms de galeon**, no desde el Plesk. Desde el 14-dic cms tiene trabajo que el original no tiene; un volcado nuevo del Plesk lo borraría (ver «Por qué no se vuelca el Plesk otra vez»). Lo publicado en el original después de la copia se trae con `wordpress/cms/traer-del-original.mjs`, la última vez con la redacción parada.
+- Primero se mudan cms y la web de prueba (`almerianoticias24h.es`) al servidor nuevo y se ensaya allí con el tráfico de verdad todavía en el Plesk. El día D solo cambian `www` y el dominio raíz, y unas pocas variables.
+- No se mueven: la emisora (sigue en Aruba, decisión de Jorge del 15-dic), los buzones (IONOS) y, si Jorge lo confirma, la base Postgres y el volumen `/img` de la etapa anterior de la web.
+
+## Qué hay hoy en galeon
+
+| Pieza | En Coolify | Datos | Memoria (15-dic) |
+| --- | --- | --- | --- |
+| Web | app `almeria24h` (`uxjn9gl4tnhh1ftbykqkgybf`), Dockerfile, repo `jorgellb/almeria24h`, rama `wordpress-sin-cabeza` (igual a `main`), puerto 4321 | volumen `…-fotos-reducidas` → `/var/cache/almanzora-fotos` (copias WebP de las fotos, unos MB); volumen `…-ImagenesActualidad` → `/img` (17 GB, sin uso en modo WordPress) | ~120 MB |
+| Gestor | servicio `cms-actualidadalmanzora` (`v23z2qomfrwqlvvjvqm5nja0`), compose en `wordpress/cms/compose.yaml`: `wordpress:php8.5-apache` y `mariadb:12.3` | `wordpress-files` 34 GB (31 GB de MP3), `mariadb-data` 1,9 GB | ~280 MB + ~140 MB |
+| Base de la etapa anterior | Postgres `vodcs07vf0l4suoriusvgjis` | noticias y estadísticas del gestor propio de Astro, sin uso en modo WordPress | — |
+
+En la web, el modo WordPress no lee Postgres ni `/img`: noticias, fotos y audios salen del gestor (comprobado en el código el 17-dic).
+
+## Por qué no se vuelca el Plesk otra vez
+
+El plan del 14-dic (diseño, «El cambio», paso 3) era volcar el Plesk de nuevo el día D y sobrescribir cms. Ya no vale: desde entonces se ha trabajado directamente en cms y nada de esto está en el original:
+
+- la publicidad (22 huecos, campañas y enlaces corregidos por Jorge en el panel);
+- la portada y los ajustes del menú «Almanzora»;
+- las páginas especiales convertidas de Elementor a bloques;
+- los cinco libros (flipbooks) creados para los cuadernillos;
+- los nombres y cargos de las entrevistas;
+- la foto repuesta de la noticia 23903 y los datos de medios (texto alternativo, créditos).
+
+Por eso se copia cms tal cual y lo nuevo del original se trae encima. `traer-del-original.mjs` no pisa lo que cms ha cambiado por su cuenta (ver `WORDPRESS.md`, «Traer lo nuevo de la web de siempre»). Lo que no trae: comentarios, usuarios nuevos y ajustes. Si la redacción crea una cuenta o cambia una contraseña en el original después del 14-dic, en cms hay que hacerlo a mano.
+
+## Orden
+
+1. Preparar el servidor nuevo.
+2. Copiar el gestor de galeon al servidor nuevo y apuntar `cms.actualidadalmanzora.es` allí.
+3. Montar la web en el servidor nuevo con `almerianoticias24h.es` (sigue sin indexar).
+4. Ensayar y comprobar (lista más abajo). Desde aquí, todo lo que se toque en el escritorio se toca en el servidor nuevo, no en galeon.
+5. Cloudflare para `actualidadalmanzora.es` (D11), si Jorge lo activa antes del día D.
+6. Día D.
+7. Unas semanas después: retirar el Plesk, la copia de galeon y lo que sobre.
+
+## 1. Preparar el servidor
+
+- Debian 13 con Coolify (galeon va con la 4.7.11). Igual que galeon: cortafuegos con 22, 80 y 443 abiertos y el panel de Coolify sin publicar (se usa por túnel SSH), fail2ban y actualizaciones automáticas de seguridad (`unattended-upgrades`).
+- Disco: el periódico ocupa unos 37 GB. Durante la copia hace falta el doble si los ficheros pasan por una carpeta intermedia.
+- Memoria: el periódico gasta unos 550 MB de 8 GB.
+- Si Cloudflare va delante (D11), Traefik tiene que confiar en sus rangos de IP para `X-Forwarded-For`, como en galeon. La web lee la IP real de `CF-Connecting-IP` solo si la petición viene de Cloudflare (`src/lib/cloudflare.ts`), y Solid Security la toma de `X-Forwarded-For`.
+- Acceso para Claude: una entrada SSH propia (en esta guía, `<nuevo>`) y un token de la API de Coolify guardado fuera del repo, como el de galeon.
+
+## 2. El gestor
+
+1. **Crear el servicio** en Coolify a partir de `wordpress/cms/compose.yaml`, con el dominio `https://cms.actualidadalmanzora.es`. Coolify genera las contraseñas (`SERVICE_PASSWORD_*`, `SERVICE_USER_*`). `ALMANZORA_TRANSCRIPCION_CLAVE` se pone a mano si se va a usar el botón de transcripción.
+2. **Arrancarlo dormido**, como el 14-dic: `command: sleep infinity` en `wordpress` mientras se cargan los datos, para que nadie vea el instalador de WordPress.
+3. **Copiar la base** desde galeon. El volcado se hace dentro del contenedor, sin mostrar la contraseña:
+
+   ```sh
+   # en galeon
+   docker exec mariadb-v23z2qomfrwqlvvjvqm5nja0 sh -c \
+     'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction --routines aa_zora' | gzip > cms.sql.gz
+   # en el servidor nuevo, con el contenedor de MariaDB del servicio nuevo
+   gunzip -c cms.sql.gz | docker exec -i mariadb-<servicio> sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb aa_zora'
+   ```
+
+4. **Copiar los ficheros**: el contenido del volumen `wordpress-files` de galeon (34 GB, de servidor a servidor con una llave temporal, como el 14-dic) al volumen nuevo, y luego `chown -R 33:33`. `wp-config.php` va dentro: lee la base de las variables de Coolify y conserva las sales, de las que sale el secreto de la vista previa, así que los enlaces firmados siguen valiendo.
+5. **Despertarlo**: quitar el `sleep infinity` y redesplegar.
+6. **DNS de cms**: el registro A de `cms` a la IP nueva. Va **sin el proxy de Cloudflare** (nube gris): el plan gratuito corta las subidas de más de 100 MB y hay MP3 de hasta 166 MB (5 pasan de 100 MB a 17-dic). Let's Encrypt emite el certificado en cuanto el nombre apunta al servidor.
+7. **Instalar las herramientas** con `wordpress/cms/desplegar.sh` (plugin, tema y `configurar.php`; ver «Lo que está atado a galeon»).
+8. **Comprobar**: `CMS_IP=<ip nueva> CMS_SSH=<nuevo> npm run test:cms`.
+
+Los guiones que prepararon la primera copia (14-dic) están en `wordpress/cms/copia-inicial/`: `cms-final.sh` (ficheros al volumen y wp-config), `cms-wpconfig.py`, `cms-wpcli.sh` (direcciones de fotos y audios a cms, `home` y `siteurl`) y `cms-check.sql`. No hay que repetirlos al copiar desde galeon, porque la base ya está convertida. Se guardan por si alguna vez hay que partir otra vez del Plesk.
+
+## 3. La web
+
+Una app de Coolify desde GitHub (`jorgellb/almeria24h`), con Dockerfile, rama `main` y puerto 4321.
+
+**Volumen**: uno nuevo montado en `/var/cache/almanzora-fotos`. La imagen ya pone `FOTOS_DIR` ahí y deja la carpeta a nombre del usuario `node`; un volumen nuevo hereda ese dueño. Si el volumen no existe, las copias reducidas de las fotos se hacen en el contenedor y se pierden en cada despliegue, que es lo que pasaba antes del 17-dic. Al crear un almacenamiento por la API, Coolify antepone la uuid de la app al nombre que se le da; al cambiarlo con PATCH, no.
+
+**`/img` (17 GB)**: no hace falta en modo WordPress. Propuesta: no moverlo y dejar la copia en galeon hasta retirar el Plesk. Decide Jorge.
+
+**Variables** (las mismas en construcción y en ejecución):
+
+| Variable | Valor | Nota |
+| --- | --- | --- |
+| `WORDPRESS_URL` | `https://cms.actualidadalmanzora.es` | Siempre puesta: sin ella y sin `DATABASE_URL`, la web lee de `www`, que el día D es ella misma |
+| `WORDPRESS_PORTAL` | `1` | |
+| `SITE_URL` | `https://almerianoticias24h.es` en el ensayo; `https://www.actualidadalmanzora.es` el día D | Dirección canónica, mapas del sitio y feeds. Es de construcción: al cambiarla hay que redesplegar |
+| `ALMANZORA_CLAVE` | La misma que `SERVICE_PASSWORD_64_ALMANZORA` del servicio nuevo de cms | Sin ella no se cuentan las visitas ni se guardan los mensajes |
+| `OPENROUTER_API_KEY` | La de galeon | Asistente de lectores y texto alternativo de las fotos |
+| `SIN_INDEXAR` | `1` hasta el día D | Pone `noindex` en todo. Se quita el día D |
+
+Variables de galeon que no hacen falta en modo WordPress: `DATABASE_URL`, `PGSSLROOTCERT`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `DEPLOY_HOOK_URL` y `DEPLOY_HOOK_TOKEN` son del gestor propio de Postgres. `AEMET_API_KEY` y `TRANSCRIPCION_API_KEY` ya no las lee el código: el tiempo sale de MET Norway. Si el ensayo pasa sin ellas, no se copian.
+
+**Dominio**: en el ensayo, `almerianoticias24h.es` (registro A en GoDaddy a la IP nueva). El día D, `https://www.actualidadalmanzora.es` y `https://actualidadalmanzora.es`, con la redirección de Coolify al `www` (ajuste `redirect`: `www`; hoy está en `both`).
+
+**Compresión**: Traefik comprime las respuestas (etiqueta `gzip` de Coolify). Los PDF de los libros (`/pdf/…`) se piden a trozos y la web ya marca su propia `Content-Encoding` para que Traefik no los toque. No hay nada que configurar, pero en el ensayo hay que abrir un libro.
+
+## 4. Cloudflare (D11)
+
+Lo activa Jorge con su cuenta. Antes de cambiar los servidores de nombres en IONOS se copian **todos** los registros, también los del correo (MX de IONOS, SPF y demás TXT). La caída del 7-dic en la tienda fue por una avalancha, y el periódico compartirá servidor con lo que se instale allí.
+
+- `www` y el dominio raíz con proxy (nube naranja); `cms` sin proxy (ver el punto 6 del gestor).
+- SSL «Full (strict)».
+- «Add visitor location headers» (Reglas → Transformaciones gestionadas): de ahí salen la región y la ciudad de las estadísticas.
+- Límite de peticiones a `wp-login.php` en `cms` solo si `cms` pasa algún día por Cloudflare. Mientras vaya sin proxy, el bloqueo lo hace Solid Security (5 intentos en 5 minutos).
+- En `configurar.php`, Solid toma la IP de `X-Forwarded-For`. Si `cms` pasa por Cloudflare, cambia a `HTTP_CF_CONNECTING_IP`, y el captcha vuelve con Turnstile o con claves que admitan `cms`.
+- **Caché de páginas: pendiente de programar.** La web todavía no marca su HTML para la caché de Cloudflare. Hay que hacer lo mismo que en la tienda: cabecera `Cloudflare-CDN-Cache-Control` en las páginas públicas y purga cuando la redacción publica. La web funciona sin ella, pero no aguanta una avalancha como la del 7-dic.
+
+## 5. Ensayo: lista de comprobación
+
+Con cms y `almerianoticias24h.es` ya en el servidor nuevo:
+
+- [ ] `CMS_IP=<ip nueva> CMS_SSH=<nuevo> npm run test:cms` y `FRENTE=https://almerianoticias24h.es CMS_IP=<ip nueva> CMS_SSH=<nuevo> node --test scripts/probar-frente.mjs`.
+- [ ] `DESTINO=https://almerianoticias24h.es node scripts/comprobar-direcciones.mjs`: todas las direcciones del mapa del sitio original, más las formas que no salen en él (fotos, `/wp-admin`, paginación, feeds…), tienen que acabar en 200. La pasada completa del 17-dic (1.997 direcciones) dejó 4 que no dan 200, y está bien:
+  - `/accidentes-de-trenes-y-responsabilidades/` (Elementor sin convertir, pendiente de Jorge);
+  - dos del visor de PDF (`themencode-pdf-viewer`, `-sc`), que deben dar 404;
+  - `/podcast/informativo-20-10-2026/`, que no tiene audio ni en el original. La web no publica episodios sin audio; aparece cuando se le sube el MP3.
+- [ ] Portada con la última noticia; fijar, desfijar, editar y retirar una noticia de ensayo, y verlo en la web.
+- [ ] Una noticia con audio, una columna de opinión con firma, una entrevista, el buscador y el tiempo.
+- [ ] Un podcast de principio a fin **en cms de pruebas, nunca en producción**: cada descarga de `/podcast-download/` cuenta como una escucha.
+- [ ] Un libro de feria abierto (PDF a trozos).
+- [ ] Publicidad: los anuncios rotan y las estadísticas cuentan la vista.
+- [ ] Formulario de contacto: el mensaje aparece en «Mensajes» del escritorio. El correo de aviso solo sale el día D.
+- [ ] La vista previa de un borrador desde el editor.
+- [ ] Copias reducidas de fotos en el volumen (`/var/cache/almanzora-fotos`), y que siguen ahí después de redesplegar.
+- [ ] Cron (ver el día D, paso 4): `wp cron event list` muestra las tareas al día.
+
+## 6. Día D
+
+1. **Fecha y aviso** (D10, la pone Jorge): ventana sin publicar para la redacción.
+2. **Guardar la lista de direcciones del original**, con `www` todavía en el Plesk:
+
+   ```sh
+   GUARDAR=direcciones-originales.tsv node scripts/comprobar-direcciones.mjs
+   ```
+
+   Después del cambio, el mapa de `www` ya es el de la web nueva y no sirve de referencia.
+3. **Última pasada** con la redacción parada: `node wordpress/cms/traer-del-original.mjs --lote <fichero> --copia --ficheros --aplicar` (ver `WORDPRESS.md`).
+4. **Gestor en modo producción**. En `wp-config.php`, en el bloque «Copia de trabajo»:
+   - `WP_ENVIRONMENT_TYPE` pasa de `staging` a `production`;
+   - se quita `WPMS_DO_NOT_SEND`, para que salgan los correos;
+   - `DISABLE_WP_CRON` se queda, y una **tarea programada de Coolify** en el contenedor `wordpress`, cada 5 minutos (`*/5 * * * *`), lanza el cron:
+     `curl -fsS -o /dev/null "http://127.0.0.1/wp-cron.php?doing_wp_cron"`.
+     Sin él no se publican las noticias programadas ni se limpian las estadísticas. (El diseño decía quitar `DISABLE_WP_CRON`. Con un cron de verdad es mejor dejarlo, para que las visitas no lo disparen también.)
+
+   Después:
+   - En WP Mail SMTP, Jorge vuelve a autorizar Gmail desde cms con la cuenta del periódico y manda un correo de prueba.
+   - En Rank Math, «Instant Indexing» se apaga o pasa a avisar con la dirección de `www`. Con la de cms, avisaría a IndexNow con direcciones que no ven los lectores.
+   - En `wordpress/cms/compose.yaml`, `ALMANZORA_FRENTE` pasa a `https://www.actualidadalmanzora.es`. Es adonde el tema manda las visitas públicas y la vista previa. Se aplica por la API de Coolify y se redespliega el servicio.
+   - `blog_public` sigue en 0: es el escritorio, no la web. El `noindex` de cada noticia sale de su ajuste de Rank Math (`rank_math_robots`), no de ahí.
+5. **Web**: quitar `SIN_INDEXAR`; `SITE_URL=https://www.actualidadalmanzora.es`; añadir los dominios `www` y raíz; redesplegar.
+6. **DNS**: `www` y el dominio raíz a la IP nueva (en Cloudflare o en IONOS; si es en IONOS, bajar antes el TTL a 300 s). Con Cloudflare en «Full (strict)», el minuto que tarda Let's Encrypt en emitir el certificado da error. Se puede poner «Full» durante el cambio y volver a «Full (strict)» al ver el certificado.
+7. **Comprobar** con la lista guardada:
+
+   ```sh
+   LISTA=direcciones-originales.tsv DESTINO=https://www.actualidadalmanzora.es node scripts/comprobar-direcciones.mjs
+   ```
+
+   Repasar también la lista del ensayo con la redacción: entrar, publicar una noticia y verla en la portada.
+8. **`almerianoticias24h.es`** pasa a 301 hacia `www` (D8). **Pendiente de programar**: una redirección por nombre de dominio en la web o en Traefik.
+9. **El Plesk**: se queda encendido pero sin tráfico unas semanas, como vuelta atrás.
+
+## Vuelta atrás
+
+Devolver `www` y el dominio raíz a la IP del Plesk (en Cloudflare es inmediato). La redacción vuelve a publicar allí. Lo que se haya publicado en cms entre medias no está en el Plesk: hay que volver a meterlo a mano o con un guion, nunca sobrescribiendo lo nuevo.
+
+## Después del cambio
+
+- Unas semanas sin incidencias: retirar el Plesk, la copia de galeon (`/root/migracion-almanzora`, el servicio y la app de prueba), la base Postgres y, si Jorge lo confirma, `/img`. Quitar la llave SSH de Claude del Plesk.
+- Retirar el código de Postgres de la web (gestor propio, panel `/admin` antiguo, `DATABASE_URL`).
+- **Copias de seguridad (D12, aplazada por Jorge el 14-dic).** Desde que se retire el Plesk, todo lo publicado está solo en el servidor nuevo. La propuesta sigue siendo una copia diaria cifrada de la base y de `uploads` a un almacenamiento externo, con una restauración probada.
+
+## Lo que está atado a galeon en el repo
+
+Al pasar al servidor nuevo hay que cambiar el servidor (`galeon`) y la uuid del servicio en:
+
+- `wordpress/cms/desplegar.sh`: `SERVIDOR` ya se puede cambiar por variable; el contenedor (`wordpress-v23z2qomfrwqlvvjvqm5nja0`) está escrito en el guion.
+- `wordpress/cms/wp.sh`: contenedor y red del servicio.
+- `wordpress/cms/traer-del-original.mjs`: `ssh galeon`, `WP_CMS`, `BD_CMS` y la carpeta de copias `/root/migracion-almanzora/db`.
+- `wordpress/cms/compose.yaml`: el comentario con la uuid.
+- `WORDPRESS.md`: uuid, `CMS_IP` de los ejemplos y la ruta de `wp.sh`.
+- `desplegar.sh` copia Solid Security Pro desde la copia del Plesk en galeon (`/root/migracion-almanzora/httpdocs`) si falta en el contenedor. Al copiar el volumen de cms ya va dentro, pero si algún día se monta desde cero hay que llevar esa carpeta.
+
+La propuesta es convertir la uuid y el servidor en variables (`SERVIDOR`, `SERVICIO`) durante el ensayo, cuando exista el servicio nuevo.
+
+## Mantenimiento
+
+- **Node** va con la versión exacta en el `Dockerfile` (`node:26.15.0-alpine`, en las dos etapas) para que un arreglo de seguridad no llegue sin verlo. Se sube a mano con cada versión de seguridad que tenga más de 7 días. `scripts/probar-imagen.mjs` comprueba que es exacta, igual en las dos etapas y no anterior a la primera con el arreglo conocido.
+- **WordPress y MariaDB** van con las etiquetas del compose (`wordpress:php8.5-apache`, `mariadb:12.3`), las mismas que el Plesk.
+- **Desplegar el gestor**: `wordpress/cms/desplegar.sh`. **La web**: «Redeploy» en Coolify, o `POST /api/v1/deploy?uuid=<app>` por la API, después de subir a la rama.
+
+## Pendiente de Jorge
+
+- Fecha del día D y ventana sin publicar (D10).
+- Cloudflare para `actualidadalmanzora.es` (D11) y, con él, si se programa la caché de páginas.
+- Copias de seguridad (D12).
+- No mover `/img` (17 GB) ni la base Postgres.
+- La página de Elementor `/accidentes-de-trenes-y-responsabilidades/`: convertirla o dejarla en 404.
+- Acceso al servidor nuevo para Claude.
