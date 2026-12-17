@@ -89,6 +89,20 @@ COPY --from=build /app/servidor.mjs ./servidor.mjs
 COPY --from=build /app/scripts/auditar-exif.mjs ./scripts/auditar-exif.mjs
 COPY --from=build /app/src/lib/medios/exif.ts ./src/lib/medios/exif.ts
 
+# Fotos reducidas (/foto/…): una carpeta con volumen propio en Coolify
+# («fotos-reducidas», montado aquí) para que no se pierdan al redesplegar. En el
+# temporal del contenedor se perdían todas en cada despliegue, y cada foto se
+# rehacía la primera vez que alguien la veía (1,4-1,9 s una de la agenda).
+#
+# La carpeta se crea en la imagen y es de `node`: Docker estrena el volumen con
+# el dueño que la carpeta tenga aquí, y sin eso el proceso no podría escribir.
+# Si el volumen falta (en local, o en un servidor nuevo antes de crearlo), todo
+# funciona igual: las copias van a la capa del contenedor y se pierden al
+# redesplegar, como antes. El tope (FOTOS_TOPE_MB, 300) se vuelve a contar
+# desde el disco tras cada arranque.
+ENV FOTOS_DIR=/var/cache/almanzora-fotos
+RUN mkdir -p /var/cache/almanzora-fotos && chown node:node /var/cache/almanzora-fotos
+
 EXPOSE 4321
 
 # Comprobación de salud: si el proceso sigue vivo pero no sirve, Coolify lo

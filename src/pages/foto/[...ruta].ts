@@ -15,9 +15,10 @@ export const prerender = false;
  * 404 sin preguntar a nadie. Si su web no la da o no se puede convertir, se
  * redirige a la original: la foto se ve igual, solo que sin reducir.
  *
- * Las copias van a disco (FOTOS_DIR, por defecto en el temporal del sistema) con
- * un tope (FOTOS_TOPE_MB, 300 por defecto). Que se pierdan al redesplegar no
- * importa: se rehacen al pedirlas.
+ * Las copias van a disco (FOTOS_DIR; fuera de la imagen, en el temporal del
+ * sistema) con un tope (FOTOS_TOPE_MB, 300 por defecto). En el servidor, la
+ * imagen apunta FOTOS_DIR a un volumen propio y sobreviven a los despliegues;
+ * si se pierden, se rehacen al pedirlas.
  */
 const reductor = crearReductor({
   dir: envSecreto('FOTOS_DIR') || undefined,

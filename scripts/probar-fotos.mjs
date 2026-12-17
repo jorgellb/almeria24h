@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -384,4 +384,59 @@ test('al comprobar una foto de turismo, se pregunta a su web', async () => {
   } finally {
     globalThis.fetch = fetchDeVerdad;
   }
+});
+
+/*
+  La carpeta permanente (volumen de Coolify) para que las copias no se pierdan
+  al redesplegar. Lo que pide al código lo fijan las dos pruebas siguientes; lo
+  que pide a la imagen, la última.
+*/
+test('con la carpeta permanente, tras reiniciar se sirven las copias guardadas sin volver a convertirlas', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const original = await pngDe(600, 400);
+  let traidas = 0;
+  const opciones = {
+    dir,
+    topeMB: 50,
+    traer: async () => {
+      traidas++;
+      return original;
+    },
+    comprobar: async () => 'vale',
+  };
+  const antes = await crearReductor(opciones).foto(320, '2026/12/p.png');
+  // Otro reductor sobre la misma carpeta: lo que queda tras un despliegue.
+  const despues = await crearReductor(opciones).foto(320, '2026/12/p.png');
+  assert.equal(traidas, 1);
+  assert.deepEqual(Buffer.from(despues), Buffer.from(antes));
+});
+
+test('tras reiniciar, el tope cuenta las copias que ya había en la carpeta', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const ruido = await sharp(Buffer.from(Array.from({ length: 800 * 800 * 3 }, () => Math.floor(Math.random() * 256))), {
+    raw: { width: 800, height: 800, channels: 3 },
+  })
+    .png()
+    .toBuffer();
+  const holgado = crearReductor({ dir, topeMB: 50, traer: async () => ruido });
+  for (let i = 0; i < 6; i++) await holgado.foto(800, `2026/12/r${i}.png`);
+  assert.equal(webps(dir).length, 6);
+  // Tras el reinicio no sabe cuánto hay hasta contarlo: al guardar la primera, barre.
+  const ajustado = crearReductor({ dir, topeMB: 0.4, traer: async () => ruido });
+  await ajustado.foto(800, '2026/12/r6.png');
+  assert.ok(webps(dir).length < 7, `quedan ${webps(dir).length}`);
+  assert.ok(webps(dir).some((n) => n === `800-${createHash('sha1').update('2026/12/r6.png').digest('hex')}.webp`));
+});
+
+test('en la imagen, las fotos reducidas van a una carpeta de node, fuera del temporal y de los medios', () => {
+  const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+  const etapa = dockerfile.slice(dockerfile.indexOf('AS runtime'));
+  const carpeta = /^ENV FOTOS_DIR=(\S+)$/m.exec(etapa)?.[1];
+  assert.ok(carpeta, 'la imagen fija FOTOS_DIR');
+  assert.ok(!carpeta.startsWith('/tmp') && !carpeta.startsWith('/img'), carpeta);
+  // Docker estrena el volumen con el dueño que la carpeta tenga en la imagen.
+  assert.ok(etapa.includes(`mkdir -p ${carpeta}`), 'la imagen crea la carpeta');
+  const dueno = etapa.indexOf(`chown node:node ${carpeta}`);
+  assert.ok(dueno > -1, 'la carpeta es de node');
+  assert.ok(dueno < etapa.indexOf('USER node'), 'y se le da antes de dejar de ser root');
 });
