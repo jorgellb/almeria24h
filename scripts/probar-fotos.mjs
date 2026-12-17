@@ -16,7 +16,7 @@ import {
   propsDeFoto,
   srcsetDeFoto,
 } from '../src/lib/fotos.ts';
-import { crearReductor, reducirFoto } from '../src/lib/fotosServidor.ts';
+import { comprobarEnGestor, crearReductor, reducirFoto } from '../src/lib/fotosServidor.ts';
 
 const CMS = 'https://cms.actualidadalmanzora.es/wp-content/uploads';
 
@@ -149,4 +149,150 @@ test('el disco no pasa del tope: se van las copias menos usadas', async () => {
   assert.ok(quedan.length < 8, `quedan ${quedan.length}`);
   // La última se queda siempre, aunque ella sola pase del tope: es la que se acaba de pedir.
   assert.ok(quedan.length >= 1);
+});
+
+const espera = (ms) => new Promise((seguir) => setTimeout(seguir, ms));
+const webps = (dir) => readdirSync(dir).filter((n) => n.endsWith('.webp'));
+
+test('la descarga de la original también espera turno: nunca más de dos a la vez', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const original = await pngDe(300, 200);
+  let dentro = 0;
+  let maximo = 0;
+  const reductor = crearReductor({
+    dir,
+    topeMB: 50,
+    traer: async () => {
+      maximo = Math.max(maximo, ++dentro);
+      await espera(30);
+      dentro--;
+      return original;
+    },
+  });
+  const hechas = await Promise.all([1, 2, 3, 4, 5, 6].map((i) => reductor.foto(160, `2026/12/f${i}.png`)));
+  assert.ok(hechas.every(Boolean));
+  assert.equal(maximo, 2);
+});
+
+test('con la cola llena no se espera: se sirve la original y no cuenta como fallo', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const original = await pngDe(300, 200);
+  let soltar;
+  const parado = new Promise((seguir) => (soltar = seguir));
+  const reductor = crearReductor({ dir, topeMB: 50, colaMaxima: 1, traer: () => parado.then(() => original) });
+  // Dos con turno y una en la cola.
+  const enMarcha = ['a', 'b', 'c'].map((n) => reductor.foto(160, `2026/12/${n}.png`));
+  await espera(50);
+  const cuarta = await Promise.race([reductor.foto(160, '2026/12/d.png'), espera(300).then(() => 'esperando')]);
+  assert.equal(cuarta, null);
+  soltar();
+  assert.ok((await Promise.all(enMarcha)).every(Boolean));
+  // Pasada la carga, la misma foto sale reducida: no quedó apuntada como fallo.
+  assert.ok(await reductor.foto(160, '2026/12/d.png'));
+});
+
+test('la lista de fallos tiene tope: se olvidan los más viejos', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const pedidas = [];
+  const reductor = crearReductor({
+    dir,
+    topeMB: 50,
+    maxFallos: 2,
+    traer: async (ruta) => {
+      pedidas.push(ruta);
+      return null;
+    },
+  });
+  for (const n of ['a', 'b', 'c']) await reductor.foto(160, `2026/12/${n}.png`);
+  await reductor.foto(160, '2026/12/c.png'); // sigue apuntada: no se vuelve a pedir
+  await reductor.foto(160, '2026/12/a.png'); // la más vieja se olvidó: se pide otra vez
+  assert.deepEqual(pedidas, ['2026/12/a.png', '2026/12/b.png', '2026/12/c.png', '2026/12/a.png']);
+});
+
+test('una foto retirada del gestor deja de servirse y se borran todas sus copias', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const original = await pngDe(600, 400);
+  let estado = 'vale';
+  let comprobadas = 0;
+  let traidas = 0;
+  const reductor = crearReductor({
+    dir,
+    topeMB: 50,
+    vigenciaMs: 0,
+    traer: async () => {
+      traidas++;
+      return original;
+    },
+    comprobar: async () => {
+      comprobadas++;
+      return estado;
+    },
+  });
+  assert.ok(await reductor.foto(160, '2026/12/x.png'));
+  assert.ok(await reductor.foto(320, '2026/12/x.png'));
+  assert.equal(webps(dir).length, 2);
+  // Sigue en cms: sale del disco, sin volver a traerla.
+  assert.ok(await reductor.foto(160, '2026/12/x.png'));
+  assert.equal(comprobadas, 1);
+  assert.equal(traidas, 2);
+  estado = 'retirada';
+  assert.equal(await reductor.foto(160, '2026/12/x.png'), null);
+  assert.deepEqual(webps(dir), []);
+  assert.equal(await reductor.foto(320, '2026/12/x.png'), null);
+  assert.equal(traidas, 2);
+});
+
+test('si cms no contesta al comprobar, la copia se sigue sirviendo', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const original = await pngDe(600, 400);
+  const reductor = crearReductor({
+    dir,
+    topeMB: 50,
+    vigenciaMs: 0,
+    traer: async () => original,
+    comprobar: async () => 'no se sabe',
+  });
+  const primera = await reductor.foto(160, '2026/12/y.png');
+  assert.deepEqual(await reductor.foto(160, '2026/12/y.png'), primera);
+  assert.equal(webps(dir).length, 1);
+});
+
+test('mientras la copia está vigente no se pregunta a cms', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'probar-fotos-'));
+  const original = await pngDe(600, 400);
+  let comprobadas = 0;
+  const reductor = crearReductor({
+    dir,
+    topeMB: 50,
+    traer: async () => original,
+    comprobar: async () => {
+      comprobadas++;
+      return 'vale';
+    },
+  });
+  await reductor.foto(160, '2026/12/z.png');
+  await reductor.foto(160, '2026/12/z.png');
+  await reductor.foto(160, '2026/12/z.png');
+  assert.equal(comprobadas, 0);
+});
+
+test('al comprobar, una foto que cms redirige o da por perdida cuenta como retirada', async () => {
+  const fetchDeVerdad = globalThis.fetch;
+  const respuestas = [];
+  globalThis.fetch = async (url, opciones) => {
+    respuestas.push([String(url), opciones?.method]);
+    const siguiente = estados.shift();
+    if (siguiente === 'cae') throw new TypeError('fetch failed');
+    return new Response(null, { status: siguiente });
+  };
+  const estados = [200, 301, 302, 404, 410, 503, 403, 'cae'];
+  try {
+    const vistos = [];
+    for (let i = 0; i < 8; i++) vistos.push(await comprobarEnGestor('2026/12/a.jpg'));
+    // 301: Rank Math manda a la portada cualquier dirección que no existe; una foto que está nunca redirige.
+    assert.deepEqual(vistos, ['vale', 'retirada', 'retirada', 'retirada', 'retirada', 'no se sabe', 'no se sabe', 'no se sabe']);
+    assert.deepEqual(respuestas[0], ['https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/a.jpg', 'HEAD']);
+  } finally {
+    globalThis.fetch = fetchDeVerdad;
+  }
 });

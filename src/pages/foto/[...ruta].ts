@@ -43,8 +43,13 @@ export const GET: APIRoute = async ({ url }) => {
     headers: {
       'Content-Type': 'image/webp',
       'Content-Length': String(foto.byteLength),
-      // WordPress no reutiliza nombres de fichero: la misma dirección es siempre la misma foto.
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      /*
+        Un día y no un año: si se borra una foto en el gestor, el servidor deja
+        de darla en cuanto lo comprueba (fotosServidor.ts, VIGENCIA), pero lo
+        que ya guardó un navegador no se puede recoger. Un día es lo más que
+        sigue a la vista; las visitas de siempre la tienen igual en caché.
+      */
+      'Cache-Control': 'public, max-age=86400',
       'X-Content-Type-Options': 'nosniff',
     },
   });

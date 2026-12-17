@@ -8,7 +8,7 @@ import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } fro
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import sharp from 'sharp';
-import { origenDeFoto } from './fotos.ts';
+import { ANCHOS_DE_FOTO, origenDeFoto } from './fotos.ts';
 
 /*
   Una conversión cada vez por hilo de sharp, y sin su caché en memoria: el
@@ -25,10 +25,22 @@ const PIXELES_MAXIMOS = 60_000_000;
 const PESO_MAXIMO = 25 * 1024 * 1024;
 /** Lo que se espera a cms. Si tarda más, la web redirige a la original. */
 const ESPERA = 15_000;
-/** Conversiones a la vez. Las demás esperan turno. */
+/** Fotos que se traen y convierten a la vez (la descarga cuenta: es memoria). Las demás esperan turno. */
 const A_LA_VEZ = 2;
+/** Las que pueden esperar turno. Si hay más, se sirve la original sin esperar. */
+const COLA_MAXIMA = 40;
 /** Una foto que cms no dio no se vuelve a pedir hasta pasado este tiempo. */
 const OLVIDO_DE_FALLOS = 5 * 60_000;
+/** Fallos que se recuerdan a la vez. Pasado el tope se olvidan los más viejos. */
+const MAX_FALLOS = 2_000;
+/**
+ * Lo que vale una copia sin volver a preguntar a cms si la original sigue
+ * ahí. Una foto borrada en el gestor deja de servirse, como mucho, en este
+ * tiempo (más lo que la guarde el navegador: ver la cabecera de la ruta).
+ */
+const VIGENCIA = 15 * 60_000;
+/** Lo que se espera a cms al comprobar. Si no contesta, la copia se sigue sirviendo. */
+const ESPERA_COMPROBACION = 3_000;
 
 const esGif = (datos: Uint8Array) =>
   datos.length > 3 && datos[0] === 0x47 && datos[1] === 0x49 && datos[2] === 0x46 && datos[3] === 0x38;
@@ -71,6 +83,31 @@ export async function traerDelGestor(ruta: string): Promise<Uint8Array | null> {
   return Buffer.concat(trozos);
 }
 
+/** Lo que dice cms de una original: sigue, la quitaron, o no contestó. */
+export type EstadoEnGestor = 'vale' | 'retirada' | 'no se sabe';
+
+/** Pregunta a cms, sin descargarla, si la original sigue publicada. */
+export async function comprobarEnGestor(ruta: string): Promise<EstadoEnGestor> {
+  try {
+    const respuesta = await fetch(origenDeFoto(ruta), {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(ESPERA_COMPROBACION),
+    });
+    const { status } = respuesta;
+    if (status === 200) return 'vale';
+    /*
+      Una foto que está la sirve Apache tal cual y nunca redirige. Si hay
+      redirección es que respondió WordPress, o sea, que el fichero ya no
+      existe: Rank Math manda a la portada (301) toda dirección perdida.
+    */
+    if (status === 404 || status === 410 || (status >= 300 && status < 400)) return 'retirada';
+    return 'no se sabe';
+  } catch {
+    return 'no se sabe';
+  }
+}
+
 export interface Reductor {
   /** La foto reducida, o null si no se pudo: entonces se sirve la original. */
   foto(ancho: number, ruta: string): Promise<Uint8Array | null>;
@@ -82,22 +119,66 @@ interface Opciones {
   /** Lo que pueden ocupar las copias. Al pasarse, se borran las menos usadas hasta el 80 %. */
   topeMB?: number;
   traer?: (ruta: string) => Promise<Uint8Array | null>;
+  comprobar?: (ruta: string) => Promise<EstadoEnGestor>;
+  colaMaxima?: number;
+  maxFallos?: number;
+  vigenciaMs?: number;
 }
+
+/** Lo que devuelve el turno cuando la cola está llena. */
+const COLA_LLENA = Symbol('cola llena');
 
 export function crearReductor({
   dir = join(tmpdir(), 'almanzora-fotos'),
   topeMB = 300,
   traer = traerDelGestor,
+  comprobar = comprobarEnGestor,
+  colaMaxima = COLA_MAXIMA,
+  maxFallos = MAX_FALLOS,
+  vigenciaMs = VIGENCIA,
 }: Opciones = {}): Reductor {
   const tope = topeMB * 1024 * 1024;
   const enCurso = new Map<string, Promise<Uint8Array | null>>();
+  const comprobando = new Map<string, Promise<EstadoEnGestor>>();
   const fallos = new Map<string, number>();
   let ocupado: number | null = null;
 
+  const nombreDe = (ancho: number, ruta: string) => `${ancho}-${createHash('sha1').update(ruta).digest('hex')}.webp`;
+
+  /*
+    Los fallos se recuerdan para no martillear a cms con la misma foto, pero
+    con tope: si no, quien pida miles de direcciones que no existen haría
+    crecer la lista sin fin. Al llenarse se va lo caducado y, si no basta, lo
+    más viejo (un Map guarda el orden en que entró cada clave).
+  */
+  function apuntarFallo(clave: string) {
+    const ahora = Date.now();
+    if (fallos.size >= maxFallos) {
+      for (const [otra, hasta] of fallos) if (hasta <= ahora) fallos.delete(otra);
+      for (const otra of fallos.keys()) {
+        if (fallos.size < maxFallos) break;
+        fallos.delete(otra);
+      }
+    }
+    fallos.delete(clave);
+    fallos.set(clave, ahora + OLVIDO_DE_FALLOS);
+  }
+
+  function fallaTodavia(clave: string) {
+    const hasta = fallos.get(clave);
+    if (hasta === undefined) return false;
+    if (hasta > Date.now()) return true;
+    fallos.delete(clave);
+    return false;
+  }
+
   let activas = 0;
   const cola: (() => void)[] = [];
-  async function conTurno<T>(trabajo: () => Promise<T>): Promise<T> {
-    if (activas >= A_LA_VEZ) await new Promise<void>((seguir) => cola.push(seguir));
+  async function conTurno<T>(trabajo: () => Promise<T>): Promise<T | typeof COLA_LLENA> {
+    if (activas >= A_LA_VEZ) {
+      if (cola.length >= colaMaxima) return COLA_LLENA;
+      await new Promise<void>((seguir) => cola.push(seguir));
+    }
     activas++;
     try {
       return await trabajo();
@@ -114,7 +195,8 @@ export function crearReductor({
         .filter((n) => n.endsWith('.webp'))
         .map(async (n) => {
           const info = await stat(join(dir, n)).catch(() => null);
-          return info ? { n, peso: info.size, usada: info.mtimeMs } : null;
+          // atime = la última vez que se sirvió (mtime es otra cosa: ver foto()).
+          return info ? { n, peso: info.size, usada: info.atimeMs } : null;
         })
     );
     return lista.filter((c) => c !== null);
@@ -147,33 +229,75 @@ export function crearReductor({
     if (ocupado > tope) await barrer(basename(fichero));
   }
 
+  /** Una pregunta a cms por foto, aunque la pidan a la vez en varios anchos. */
+  function comprobarUnaVez(ruta: string) {
+    const ya = comprobando.get(ruta);
+    if (ya) return ya;
+    const pregunta = comprobar(ruta).finally(() => comprobando.delete(ruta));
+    comprobando.set(ruta, pregunta);
+    return pregunta;
+  }
+
+  /** Borra las copias de todos los anchos de una foto que ya no está en cms. */
+  async function olvidarFoto(ruta: string) {
+    await Promise.all(ANCHOS_DE_FOTO.map((ancho) => unlink(join(dir, nombreDe(ancho, ruta))).catch(() => {})));
+    ocupado = null; // se recuenta al guardar la próxima
+  }
+
+  /*
+    Cada copia lleva dos fechas: mtime es cuándo se comprobó por última vez
+    que la original sigue en cms, y atime cuándo se sirvió por última vez
+    (con eso se eligen las que se borran al llenarse el disco).
+  */
+  async function deDisco(ruta: string, fichero: string): Promise<Uint8Array | 'retirada' | null> {
+    const info = await stat(fichero).catch(() => null);
+    if (!info) return null;
+    let comprobada = info.mtime;
+    if (Date.now() - info.mtimeMs >= vigenciaMs) {
+      const estado = await comprobarUnaVez(ruta);
+      if (estado === 'retirada') {
+        await olvidarFoto(ruta);
+        return 'retirada';
+      }
+      // Si cms no contesta, la copia se sigue sirviendo y se vuelve a preguntar pasada la vigencia.
+      comprobada = new Date();
+    }
+    const guardada = await readFile(fichero).catch(() => null);
+    if (guardada) utimes(fichero, new Date(), comprobada).catch(() => {});
+    return guardada;
+  }
+
   return {
     async foto(ancho, ruta) {
-      const clave = `${ancho}-${createHash('sha1').update(ruta).digest('hex')}.webp`;
+      const clave = nombreDe(ancho, ruta);
       const fichero = join(dir, clave);
 
-      try {
-        const guardada = await readFile(fichero);
-        const ahora = new Date();
-        utimes(fichero, ahora, ahora).catch(() => {});
-        return guardada;
-      } catch {
-        // No estaba: se hace.
+      const guardada = await deDisco(ruta, fichero);
+      if (guardada === 'retirada') {
+        // En todos los anchos: que ninguno vuelva a pedirla a cms en un rato.
+        for (const otro of ANCHOS_DE_FOTO) apuntarFallo(nombreDe(otro, ruta));
+        return null;
       }
+      if (guardada) return guardada;
 
-      if ((fallos.get(clave) ?? 0) > Date.now()) return null;
+      if (fallaTodavia(clave)) return null;
       const yaEnCurso = enCurso.get(clave);
       if (yaEnCurso) return yaEnCurso;
 
       const trabajo = (async () => {
         try {
-          const original = await traer(ruta);
-          if (!original) throw new Error('cms no la dio');
-          const reducida = await conTurno(() => reducirFoto(original, ancho));
+          // La descarga va dentro del turno: es la que ocupa memoria (hasta PESO_MAXIMO por foto).
+          const reducida = await conTurno(async () => {
+            const original = await traer(ruta);
+            if (!original) throw new Error('cms no la dio');
+            return reducirFoto(original, ancho);
+          });
+          // Cola llena: se sirve la original esta vez. No es culpa de la foto, así que no cuenta como fallo.
+          if (reducida === COLA_LLENA) return null;
           await guardar(fichero, reducida);
           return reducida;
         } catch (error) {
-          fallos.set(clave, Date.now() + OLVIDO_DE_FALLOS);
+          apuntarFallo(clave);
           console.error('[foto]', ruta, ancho, (error as Error).message);
           return null;
         } finally {
