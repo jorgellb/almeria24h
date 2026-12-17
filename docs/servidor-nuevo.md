@@ -11,7 +11,7 @@ La web y el gestor ya están en el Coolify definitivo. Lo que sigue de esta guí
 - **DNS del servidor:** Cloudflare y Quad9 en `/etc/systemd/resolved.conf.d/almanzora.conf`. El del proveedor no respeta el TTL: tras el cambio siguió dando galeon y, durante unos 4 minutos, la web no pudo guardar visitas ni formularios.
 - **Reinicio probado** el 17-dic: todo vuelve solo en minuto y medio.
 - **galeon** conserva su copia de cms, parada en solo lectura y sin cron, y sigue redirigiendo `almerianoticias24h.es` a `www`. Volver atrás es cambiar los tres registros A y quitar el solo lectura, pero se perdería lo guardado después de la mudanza.
-- **Pendiente:** correo por Resend, copias de seguridad (D12) y pasar `almerianoticias24h.es` al servidor nuevo con 301.
+- **Pendiente:** copias de seguridad (D12) y pasar `almerianoticias24h.es` al servidor nuevo con 301.
 
 ## Día D adelantado: hecho en galeon el 17-dic-2026 (15:48)
 
@@ -22,7 +22,7 @@ El servidor definitivo es el mismo que tenía el Plesk: Jorge lo formatea con De
 - **Redirecciones en Traefik** (`actualidadalmanzora-redirecciones.yaml`, escrito a mano en la carpeta dinámica del proxy): raíz → `www` con 301 (Coolify lo hace con 302) y `almerianoticias24h.es` → `www` con 302, que pasa a 301 al acabar la mudanza. Hay que llevarlo al servidor definitivo.
 - **Ya no hay vuelta atrás al Plesk.** Queda su última copia (base y ficheros del 17-dic, 15:34) en galeon.
 - **Mudanza al servidor definitivo:** apartados 1 a 3 de esta guía, copiando cms de galeon. Como cms ya es el de verdad: copiar los ficheros con la web en marcha, parar la redacción, repetir la copia de ficheros (solo lo nuevo) y la de la base, y cambiar entonces el DNS de `cms`, `www` y raíz a la vez. Al copiar el servicio hay que volver a crear la tarea del cron.
-- **Pendiente:** correo por Resend (`WPMS_DO_NOT_SEND` sigue puesto: los mensajes del formulario solo se guardan en «Mensajes»).
+- **Correo por Resend desde el 17-dic (23:30):** ver «Correo» en WORDPRESS.md. `WPMS_DO_NOT_SEND` ya no está en wp-config.
 
 ## En pocas palabras
 
