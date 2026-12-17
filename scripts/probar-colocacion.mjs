@@ -2,7 +2,9 @@
 // Uso: node --test scripts/probar-colocacion.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularPosiciones, posicionesDeNoticia, posicionesDePortada, REGLAS_ARTICULO, REGLAS_PORTADA } from '../src/lib/adPlacement.ts';
+import {
+  calcularPosiciones, posicionesDeNoticia, posicionesDePortada, REGLAS_ARTICULO, REGLAS_PORTADA, unidadDelHueco,
+} from '../src/lib/adPlacement.ts';
 
 const deSiempre = (bloques, campanas) => calcularPosiciones(bloques, { ...REGLAS_PORTADA, maximo: campanas });
 
@@ -55,4 +57,25 @@ test('noticia: un párrafo largo en negrita no es un ladillo', () => {
   const p = (n) => `<p>Párrafo ${n}.</p>`;
   const entradilla = `<p><strong>${'Una entradilla destacada que se alarga bastante más que un ladillo. '.repeat(3)}</strong></p>`;
   assert.deepEqual(posicionesDeNoticia([p(0), entradilla, p(2), p(3)]), [2]);
+});
+
+test('sin giro, los huecos llevan las campañas en su orden y vuelven a empezar', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].map((h) => unidadDelHueco(h, 7)), [0, 1, 2, 3, 4, 5, 6, 0, 1]);
+  assert.equal(unidadDelHueco(0, 0), -1);
+});
+
+test('con giro, la página empieza por otra campaña y no repite hasta haberlas dado todas', () => {
+  // 17-dic, Jorge: «si, cámbialo». Cada visita a una noticia arranca por una campaña distinta.
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((h) => unidadDelHueco(h, 7, 5)), [5, 6, 0, 1, 2, 3, 4]);
+  // Un giro mayor que el número de campañas vale lo mismo que su resto.
+  assert.equal(unidadDelHueco(0, 7, 12), 5);
+});
+
+test('con giro, en una noticia de dos anuncios las siete campañas salen lo mismo', () => {
+  // Sin giro, la séptima no salía nunca en una noticia de dos anuncios.
+  const veces = Array(7).fill(0);
+  for (let giro = 0; giro < 7 * 100; giro++) {
+    for (const hueco of [0, 1]) veces[unidadDelHueco(hueco, 7, giro)]++;
+  }
+  assert.deepEqual(veces, Array(7).fill(200));
 });

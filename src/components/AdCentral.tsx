@@ -7,7 +7,7 @@ import {
   type AdSlot,
 } from '../data/ads';
 import { useAdSlots } from '../lib/adsClient';
-import { calcularPosiciones, REGLAS_CASCADA } from '../lib/adPlacement';
+import { calcularPosiciones, REGLAS_CASCADA, unidadDelHueco } from '../lib/adPlacement';
 import { AdCreative } from './AdCreative';
 
 /**
@@ -80,6 +80,20 @@ export function useAnunciosDeSeccion(totalCeldas: number): number[] {
   );
 }
 
+/*
+  EL GIRO DE LA VISITA. Un número al azar, el mismo para todos los anuncios de
+  la página: cada anuncio es una isla de React aparte, pero todas comparten
+  este módulo en el navegador, así que siguen la misma rueda y no repiten
+  campaña hasta haberlas dado todas. Se saca la primera vez que hace falta, y
+  eso solo pasa en el navegador: en el servidor no hay campañas cargadas y el
+  anuncio sale vacío, así que tampoco hay nada que no cuadre al hidratar.
+*/
+let giro: number | null = null;
+function giroDeLaVisita(): number {
+  giro ??= Math.floor(Math.random() * 1_000_000);
+  return giro;
+}
+
 /**
  * Pinta la unidad que ocupa una posición.
  *
@@ -87,12 +101,16 @@ export function useAnunciosDeSeccion(totalCeldas: number): number[] {
  * ciclo: con dos campañas y tres huecos, la primera vuelve a salir abajo.
  * Es lo que hace cualquier gestor publicitario cuando falta inventario, y
  * evita dejar huecos vacíos a mitad de página.
+ *
+ * `girar`: solo en el texto de las noticias, las columnas y las entrevistas
+ * (unidadDelHueco, en lib/adPlacement.ts, explica por qué). La portada y las
+ * secciones conservan el orden del panel.
  */
-export const AdCentralUnidad: React.FC<{ indice: number }> = ({ indice }) => {
+export const AdCentralUnidad: React.FC<{ indice: number; girar?: boolean }> = ({ indice, girar = false }) => {
   const unidades = useUnidadesCentrales();
   if (unidades.length === 0) return null;
 
-  const unidad = unidades[indice % unidades.length];
+  const unidad = unidades[unidadDelHueco(indice, unidades.length, girar ? giroDeLaVisita() : 0)];
 
   return (
     <div className="my-8" aria-hidden="true">

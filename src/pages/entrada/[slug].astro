@@ -377,7 +377,7 @@ if (!esVistaPrevia) {
             <>
               <Fragment set:html={bloque} />
               {posicionesAnuncio.includes(indice + 1) && (
-                <AdCentralUnidad indice={posicionesAnuncio.indexOf(indice + 1)} client:idle />
+                <AdCentralUnidad indice={posicionesAnuncio.indexOf(indice + 1)} girar client:idle />
               )}
             </>
           ))}

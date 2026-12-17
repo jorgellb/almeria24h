@@ -127,6 +127,23 @@ export function posicionesDeNoticia(bloques: string[]): number[] {
   return [...new Set(posiciones)].filter((p) => !esLadillo(bloques[p - 1]));
 }
 
+/**
+ * Qué campaña central lleva un hueco: la de su número, empezando por la que
+ * marque el giro y volviendo a empezar al acabarlas. -1 si no hay ninguna.
+ *
+ * EL GIRO EXISTE POR EL TEXTO DE LAS NOTICIAS (17-dic, Jorge: «si, cámbialo»).
+ * Sin él, el primer hueco de cada noticia llevaba siempre la primera campaña,
+ * el segundo la segunda… y como la noticia corriente tiene dos o tres
+ * anuncios, las últimas campañas casi no salían: con siete y la regla de cada
+ * tres, en las sesenta últimas noticias la primera salía en las sesenta y la
+ * séptima en ninguna. Con un giro distinto en cada visita, todas salen lo
+ * mismo, y dentro de una página ninguna se repite hasta haber salido todas.
+ */
+export function unidadDelHueco(hueco: number, unidades: number, giro = 0): number {
+  if (unidades <= 0) return -1;
+  return (hueco + (giro % unidades)) % unidades;
+}
+
 /** Portada: bloques de sección, que son mucho más altos que un párrafo. */
 export const REGLAS_PORTADA: Omit<ReglasColocacion, 'maximo'> = {
   minimoAntes: 1,
