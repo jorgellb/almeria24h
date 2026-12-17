@@ -85,17 +85,19 @@ const telefono = ajustes.contactoTelefono;
       suena de verdad. Por eso su antena es lo único de la página que se mueve
       siempre.
 
-      La del correo es más ancha porque la dirección es larga: a un tercio del
-      ancho se partiría en dos líneas.
+      El ancho va repartido según lo que mide cada dato —la dirección de
+      correo es lo más largo; el teléfono, lo más corto— para que ninguno se
+      parta en dos líneas. Entre el móvil y el escritorio no caben tres: el
+      correo va en su fila y el teléfono y la radio debajo.
     */}
     <ul
       class:list={[
         'mt-9 grid grid-cols-1 gap-3',
-        correo && telefono ? 'sm:grid-cols-[1.45fr_1fr_1fr]' : 'sm:grid-cols-2',
+        correo && telefono ? 'sm:grid-cols-2 lg:grid-cols-[1.4fr_0.9fr_1.2fr]' : 'sm:grid-cols-2',
       ]}
     >
       {correo && (
-        <li>
+        <li class:list={[telefono && 'sm:col-span-2 lg:col-span-1']}>
           <a href={`mailto:${correo}`} class="canal con-gesto">
             <FichaCanal tipo="correo" />
             <span class="min-w-0">
