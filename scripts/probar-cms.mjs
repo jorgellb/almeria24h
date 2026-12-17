@@ -1528,12 +1528,12 @@ const RETIRADOS = [
   'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
   'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
   'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php', 'imagify/imagify.php',
-  'ithemes-security-pro/ithemes-security-pro.php',
+  'ithemes-security-pro/ithemes-security-pro.php', 'seo-by-rank-math-pro/rank-math-pro.php',
 ];
 const SE_QUEDAN = [
   'advanced-custom-fields/acf.php', 'publishpress-authors/publishpress-authors.php', 'post-types-order/post-types-order.php',
   'seriously-simple-podcasting/seriously-simple-podcasting.php', 'seriously-simple-stats/seriously-simple-stats.php',
-  'seo-by-rank-math/rank-math.php', 'seo-by-rank-math-pro/rank-math-pro.php',
+  'seo-by-rank-math/rank-math.php',
   'wp-mail-smtp-pro/wp_mail_smtp.php', 'duplicate-post/duplicate-post.php',
   'aa-ediciones-especiales/aa-ediciones-especiales.php', 'actualidad-almanzora-flipbook/actualidad-almanzora-flipbook.php',
   'almanzora-astro/almanzora-astro.php',

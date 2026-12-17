@@ -116,13 +116,15 @@ if ($con_candado) {
 // fotos de más de 2.560 px; sus WebP y copias de seguridad (unos 1,75 GB) se
 // quedan en uploads, sin borrar. Solid Security (17-dic, Jorge «sí»): la entrada la
 // guarda Cloudflare Access, y lo que escribía en .htaccess está en apache/ y en
-// inc/seguridad.php.
+// inc/seguridad.php. Rank Math Pro (17-dic, Jorge): el mapa de Google News lo hace la
+// web y no tenía redirecciones; Rank Math, el gratuito, se queda.
 $retirados = [
     'elementor/elementor.php', 'pro-elements/pro-elements.php', 'anywhere-elementor/anywhere-elementor.php',
     'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
     'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
     'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php',
     'imagify/imagify.php', 'ithemes-security-pro/ithemes-security-pro.php',
+    'seo-by-rank-math-pro/rank-math-pro.php',
 ];
 foreach ($retirados as $retirado) {
     if (!$con_candado && str_starts_with($retirado, 'ithemes-security-pro/')) {

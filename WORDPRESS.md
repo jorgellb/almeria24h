@@ -140,7 +140,8 @@ El script hace esto:
 | CookieYes, WP Rocket y GeneratePress Pro | Se desactivan si están activos. En cms ya estaban apagados y WP Rocket ni siquiera está copiado. |
 | ACF, PublishPress Authors y Post Types Order | Se quedan: dan los campos, las firmas y el orden de las noticias. |
 | Seriously Simple Podcasting y Seriously Simple Stats | Se quedan: los podcasts y sus descargas. |
-| Rank Math y Rank Math Pro | Se quedan: títulos y descripciones para buscadores. |
+| Rank Math | Se queda: títulos y descripciones para buscadores. |
+| Rank Math Pro | Se desactiva (17-dic-2026): el mapa de Google News lo hace la web y lo demás no se usaba. |
 | WP Mail SMTP Pro, Imagify y Duplicate Post | Se quedan: el correo, las imágenes y duplicar entradas. |
 | Cuadernillos (`aa-ediciones-especiales`) y flipbooks | Se quedan: la redacción los edita y la API los lee. |
 | Solid Security Pro | Se desactiva (17-dic-2026): ver «Seguridad». |
