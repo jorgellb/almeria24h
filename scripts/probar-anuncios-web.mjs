@@ -135,3 +135,15 @@ test('los carriles se activan al cargar, sin esperar a que el navegador esté oc
     for (const c of carriles) assert.match(c, /client:load/, `${p}: ${c}`);
   }
 });
+
+test('la lista sigue fresca cuando el carril usa la precarga', async () => {
+  // Con `max-age=0`, el navegador daba por caducada la respuesta precargada al
+  // usarla (el carril se activa 1-3 s después) y, por `stale-while-revalidate`,
+  // volvía a pedirla en segundo plano: dos peticiones por visita (17-dic).
+  // Pocos segundos bastan; más alargaría lo que tarda en verse un cambio del panel.
+  const { readFile } = await import('node:fs/promises');
+  const fuente = await readFile(new URL('../src/pages/api/ads.json.ts', import.meta.url), 'utf8');
+  const cabecera = /'Cache-Control': '(public[^']*)'/.exec(fuente)?.[1] ?? '';
+  const maxAge = Number(/(?:^|[ ,])max-age=(\d+)/.exec(cabecera)?.[1]);
+  assert.ok(maxAge >= 10 && maxAge <= 30, `max-age=${maxAge} en «${cabecera}»`);
+});

@@ -118,7 +118,7 @@ const datosDelMedio = {
     <!-- Cabecera extra por página (canonical de origen, JSON-LD, etc.) -->
     <slot name="head" />
 
-    <!--
+    {/*
       Tipografías, servidas desde la propia web (ver `fonts` en astro.config).
       Se precargan solo las letras rectas de titulares, cuerpo e interfaz, que
       salen arriba en casi todas las páginas: tres ficheros, porque cada uno
@@ -128,18 +128,20 @@ const datosDelMedio = {
       Se filtra por estilo y no por grosor: Astro apunta cada fichero con el
       primer grosor que cubre (Merriweather, 300), y pedir el 400 no lo
       encontraba.
-    -->
+    */}
     <Font cssVariable="--fuente-titulares" preload={[{ style: 'normal' }]} />
     <Font cssVariable="--fuente-cuerpo" preload={[{ style: 'normal' }]} />
     <Font cssVariable="--fuente-interfaz" preload={[{ style: 'normal' }]} />
     <Font cssVariable="--fuente-rotulos" />
-    <!--
+    {/*
       La lista de anuncios, pedida a la vez que el resto de la página. Antes se
       pedía al activarse el carril, 2,3-3,6 s después de abrir una noticia en
       escritorio, y el anuncio del carril era lo más grande que se pintaba (LCP).
       Son 2,5 KB. `crossorigin` hace que coincida con el fetch de adsClient.ts
       (modo cors y credenciales del mismo sitio): sin él, se pediría dos veces.
-    -->
+      La lista vale 15 s en el navegador (api/ads.json.ts) para que siga fresca
+      cuando el carril la usa.
+    */}
     {anuncios && <link rel="preload" href="/api/ads.json" as="fetch" crossorigin="anonymous" />}
 
     <!--

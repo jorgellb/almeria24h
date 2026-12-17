@@ -7,10 +7,17 @@ export const prerender = false;
 /**
  * Anuncios que sirve la web. Público y sólo de lectura.
  *
- * Se cachea 60 segundos en el CDN con `stale-while-revalidate`, así que:
+ * El servidor guarda la lista un minuto en memoria (`readSlots`) y un CDN
+ * delante puede guardarla otro tanto (`s-maxage`), así que:
  *  - la base de datos recibe como mucho una consulta por minuto, aunque haya
  *    miles de visitas —el pool son dos conexiones y no hay agrupador delante—,
- *  - un cambio en el panel se ve en menos de un minuto, sin reconstruir nada.
+ *  - un cambio en el panel se ve en un par de minutos como mucho, sin
+ *    reconstruir nada.
+ *
+ * En el navegador vale 15 segundos (`max-age`). Las páginas la precargan desde
+ * la cabecera (Layout, `anuncios`) y el carril la usa 1-3 s después: con
+ * `max-age=0` ya estaba caducada al usarla y, por `stale-while-revalidate`, el
+ * navegador la volvía a pedir en segundo plano. Dos peticiones por visita.
  *
  * Si la base falla, se devuelven los huecos vacíos en vez de un error: la web
  * debe seguir funcionando aunque la publicidad no cargue.
@@ -18,7 +25,7 @@ export const prerender = false;
 export const GET: APIRoute = async () => {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=600',
+    'Cache-Control': 'public, max-age=15, s-maxage=60, stale-while-revalidate=600',
   };
 
   try {
