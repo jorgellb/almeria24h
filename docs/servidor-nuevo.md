@@ -11,7 +11,7 @@ El servidor definitivo es el mismo que tenía el Plesk: Jorge lo formatea con De
 - **Redirecciones en Traefik** (`actualidadalmanzora-redirecciones.yaml`, escrito a mano en la carpeta dinámica del proxy): raíz → `www` con 301 (Coolify lo hace con 302) y `almerianoticias24h.es` → `www` con 302, que pasa a 301 al acabar la mudanza. Hay que llevarlo al servidor definitivo.
 - **Ya no hay vuelta atrás al Plesk.** Queda su última copia (base y ficheros del 17-dic, 15:34) en galeon.
 - **Mudanza al servidor definitivo:** apartados 1 a 3 de esta guía, copiando cms de galeon. Como cms ya es el de verdad: copiar los ficheros con la web en marcha, parar la redacción, repetir la copia de ficheros (solo lo nuevo) y la de la base, y cambiar entonces el DNS de `cms`, `www` y raíz a la vez. Al copiar el servicio hay que volver a crear la tarea del cron.
-- **Pendiente:** correo por Resend (`WPMS_DO_NOT_SEND` sigue puesto: los mensajes del formulario solo se guardan en «Mensajes») y la caché de páginas de Cloudflare.
+- **Pendiente:** correo por Resend (`WPMS_DO_NOT_SEND` sigue puesto: los mensajes del formulario solo se guardan en «Mensajes»).
 
 ## En pocas palabras
 
@@ -49,7 +49,7 @@ Por eso se copia cms tal cual y lo nuevo del original se trae encima. `traer-del
 2. Copiar el gestor de galeon al servidor nuevo y apuntar `cms.actualidadalmanzora.es` allí.
 3. Montar la web en el servidor nuevo con `almerianoticias24h.es` (sigue sin indexar).
 4. Ensayar y comprobar (lista más abajo). Desde aquí, todo lo que se toque en el escritorio se toca en el servidor nuevo, no en galeon.
-5. Cloudflare para `actualidadalmanzora.es` (D11): activo desde el 17-dic. Falta dejar `cms` sin proxy, poner «Full (strict)» y programar la caché de páginas.
+5. Cloudflare para `actualidadalmanzora.es` (D11): activo desde el 17-dic. Hecho: `cms` sin proxy, «Full (strict)» y la caché de páginas.
 6. Día D.
 7. Unas semanas después: retirar el Plesk, la copia de galeon y lo que sobre.
 
@@ -117,7 +117,7 @@ Variables de galeon que no hacen falta en modo WordPress: `DATABASE_URL`, `PGSSL
 - «Add visitor location headers» (Reglas → Transformaciones gestionadas): de ahí salen la región y la ciudad de las estadísticas.
 - Límite de peticiones a `wp-login.php` en `cms` solo si `cms` pasa algún día por Cloudflare. Mientras vaya sin proxy, el bloqueo lo hace Solid Security (5 intentos en 5 minutos).
 - En `configurar.php`, Solid toma la IP de `X-Forwarded-For`. Si `cms` pasa por Cloudflare, cambia a `HTTP_CF_CONNECTING_IP`, y el captcha vuelve con Turnstile o con claves que admitan `cms`.
-- **Caché de páginas: pendiente de programar.** La web todavía no marca su HTML para la caché de Cloudflare. Hay que hacer lo mismo que en la tienda: cabecera `Cloudflare-CDN-Cache-Control` en las páginas públicas y purga cuando la redacción publica. La web funciona sin ella, pero no aguanta una avalancha como la del 7-dic.
+- **Caché de páginas: encendida el 17-dic (16:09).** La web dice en `Cache-Control` cuánto se puede guardar cada cosa (`s-maxage`: 60 s portada, noticias y secciones; 5-15 min agenda, tiempo y podcast; 1 h el mapa del sitio). Una regla de caché de Cloudflare («Páginas del periódico…») lo respeta, y lo que no lo dice no se guarda. Fuera de la regla: `/podcast-download/` (cada petición es una escucha), `/radio/`, `/entrada/` (vistas previas) y todo lo que tenga extensión salvo `.xml` y `.json`. No hace falta purgar: lo publicado sale en un minuto más lo que tarde la web (30 s en noticias, 5 min en podcast). «Browser Cache TTL» va en «Respect Existing Headers»: con las 4 h de fábrica, el navegador se quedaría con páginas viejas. Para apagarla de golpe: desactivar la regla y purgar.
 
 ## 5. Ensayo: lista de comprobación
 
@@ -204,7 +204,6 @@ La propuesta es convertir la uuid y el servidor en variables (`SERVIDOR`, `SERVI
 ## Pendiente de Jorge
 
 - Fecha del día D y ventana sin publicar (D10).
-- Si se programa la caché de páginas de Cloudflare.
 - Dirección principal: `www.actualidadalmanzora.es` (la de siempre, con el raíz redirigiendo) o el dominio sin `www`.
 - Copias de seguridad (D12).
 - Acceso al servidor nuevo para Claude.
