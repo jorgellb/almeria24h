@@ -69,6 +69,20 @@ test('la portada sale con el menú, y solo la web pública se deja indexar', asy
   assert.match(r.cuerpo, /\/seccion\/noticias/);
 });
 
+test('Cloudflare puede guardar un minuto la portada y las noticias, y nunca una descarga ni la búsqueda', async () => {
+  // La regla de caché de Cloudflare respeta estas cabeceras: sin s-maxage, cada lector llega al servidor.
+  const [ultima] = await json(CMS + '/wp-json/wp/v2/posts?per_page=1&_fields=slug');
+  for (const ruta of ['/', `/${ultima.slug}/`, '/seccion/noticias/']) {
+    assert.match(String((await pedir(FRENTE + ruta)).headers['cache-control']), /\bs-maxage=60\b/, ruta);
+  }
+  const [episodio] = await json(CMS + '/wp-json/wp/v2/podcast?per_page=1&_fields=id,slug');
+  // Sin seguir la redirección: la escucha la cuenta el gestor, no la web.
+  const descarga = await pedir(`${FRENTE}/podcast-download/${episodio.id}/${episodio.slug}.mp3`);
+  assert.doesNotMatch(String(descarga.headers['cache-control']), /s-maxage|max-age=[1-9]/);
+  assert.notEqual(descarga.headers['cf-cache-status'], 'HIT');
+  assert.equal((await pedir(FRENTE + '/api/buscar.json?q=vera')).headers['cache-control'], 'no-store');
+});
+
 test('la portada lleva el escaparate de Comercial Vera con sus dos imágenes (16-dic)', async () => {
   const { cuerpo } = await pedir(FRENTE + '/');
   assert.match(cuerpo, /aria-label="Publicidad: Comercial Vera"/);

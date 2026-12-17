@@ -13,7 +13,8 @@ import { piezasDeBloquesDePortada } from '../lib/cms/bloquesDePortada';
 import { SLUGS_BANDAS } from '../lib/destacados';
 
 export const prerender = false;
-Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+// Como las noticias: el navegador pregunta siempre; Cloudflare la guarda un minuto (ver docs/servidor-nuevo.md, «Cloudflare»).
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
 
 /*
   Las piezas propias de cada bloque de sección: diez para tener de dónde
