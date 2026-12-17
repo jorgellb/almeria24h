@@ -198,7 +198,10 @@ test('una vista y un clic del escaparate llegan al gestor a nombre de Comercial 
     despues = cifras();
   }
   sumado = despues[0].i > antes[0].i;
-  assert.deepEqual(despues.map((x, i) => [x.i - antes[i].i, x.c - antes[i].c]), [[1, 1], [1, 1]], 'empresa y pieza, una vista y un clic');
+  const sumas = despues.map((x, i) => [x.i - antes[i].i, x.c - antes[i].c]);
+  // En la web pública también cuentan los lectores de esos segundos: al menos una, y no exactamente una.
+  if (PUBLICA) assert.ok(sumas.flat().every((n) => n >= 1), `empresa y pieza, al menos una vista y un clic: ${JSON.stringify(sumas)}`);
+  else assert.deepEqual(sumas, [[1, 1], [1, 1]], 'empresa y pieza, una vista y un clic');
 });
 
 test('la noticia declara su sección y la analítica la lee', async () => {
