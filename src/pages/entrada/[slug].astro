@@ -26,6 +26,7 @@ import { sinFirmaEscrita } from '../../lib/firma';
 import { publicidadDeEntrevista, SLUG_ENTREVISTAS } from '../../lib/entrevistas';
 import CabeceraTribuna from '../../components/opinion/CabeceraTribuna.astro';
 import AutorTribuna from '../../components/opinion/AutorTribuna.astro';
+import { atributosDeFoto } from '../../lib/fotos';
 
 /*
   Se renderiza en el servidor y no en el build: una entrada recién publicada
@@ -323,7 +324,7 @@ if (!esVistaPrevia) {
               de pantalla lo que acaba de oír.
             */}
             <img
-              src={entrada.imagenUrl}
+              src={entrada.imagenUrl} {...atributosDeFoto(entrada.imagenUrl, '(min-width: 1024px) 1248px, (min-width: 640px) 96vw, 93vw', 1600)}
               alt={entrada.imagenAlt || entrada.imagenPie || entrada.titulo}
               loading="eager"
               fetchpriority="high"
@@ -417,7 +418,7 @@ if (!esVistaPrevia) {
                 >
                   {item.imagen ? (
                     <img
-                      src={item.imagen}
+                      src={item.imagen} {...atributosDeFoto(item.imagen, '144px')}
                       alt=""
                       loading="lazy"
                       class="w-24 h-18 object-cover rounded shrink-0 bg-zinc-100 dark:bg-zinc-900"

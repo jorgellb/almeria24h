@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * El buscador del diario, en ventana emergente.
@@ -235,7 +236,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
                       </span>
                       {r.imagen && (
                         <img
-                          src={r.imagen}
+                          src={r.imagen} {...propsDeFoto(r.imagen, '120px')}
                           alt=""
                           loading="lazy"
                           className="h-16 w-16 shrink-0 rounded-lg object-cover object-[center_38%]"

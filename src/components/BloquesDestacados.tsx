@@ -8,6 +8,7 @@ import {
   type BloqueDestacado,
   type PiezaDestacada,
 } from '../lib/destacados';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * Los cuatro bloques con peso editorial propio de la portada.
@@ -224,7 +225,7 @@ const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
               className="md:col-span-5 group relative block overflow-hidden rounded-xl bg-zinc-800 aspect-4/5 md:aspect-auto md:min-h-[340px]"
             >
               <img
-                src={principal.imagen}
+                src={principal.imagen} {...propsDeFoto(principal.imagen, '(min-width: 1024px) 608px, (min-width: 640px) 173vw, 184vw')}
                 alt=""
                 loading="lazy"
                 className="absolute inset-0 w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700"
@@ -272,7 +273,7 @@ const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
                   <span className="shrink-0 w-12 h-12 rounded-full overflow-hidden bg-zinc-800 grid place-items-center">
                     {pieza.imagen ? (
                       <img
-                        src={pieza.imagen}
+                        src={pieza.imagen} {...propsDeFoto(pieza.imagen, '88px')}
                         alt=""
                         loading="lazy"
                         className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
@@ -367,7 +368,7 @@ const ColumnaOpinion: React.FC<{ pieza: PiezaDestacada }> = ({ pieza }) => {
       <div className="flex items-center gap-3.5">
         <span className="shrink-0 w-14 h-14 rounded-full overflow-hidden bg-amber-900/10 dark:bg-amber-100/10 grid place-items-center ring-1 ring-amber-900/20 dark:ring-amber-100/15">
           {pieza.imagen ? (
-            <img src={pieza.imagen} alt="" loading="lazy" className="w-full h-full object-cover" />
+            <img src={pieza.imagen} {...propsDeFoto(pieza.imagen, '(min-width: 1024px) 96px, (min-width: 640px) 15vw, 24vw')} alt="" loading="lazy" className="w-full h-full object-cover" />
           ) : (
             <span className="font-serif-title text-base font-black text-amber-900/70 dark:text-amber-500/80">
               {iniciales(pieza.autor)}
@@ -445,7 +446,7 @@ const PortadaCuadernillo: React.FC<{ pieza: PiezaDestacada }> = ({ pieza }) => (
     <span className="relative block aspect-4/5 overflow-hidden rounded-lg bg-black/25 shadow-lg ring-1 ring-white/20">
       {pieza.imagen ? (
         <img
-          src={pieza.imagen}
+          src={pieza.imagen} {...propsDeFoto(pieza.imagen, '(min-width: 1024px) 448px, (min-width: 640px) 57vw, 78vw')}
           alt=""
           loading="lazy"
           className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

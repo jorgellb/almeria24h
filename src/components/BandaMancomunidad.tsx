@@ -6,6 +6,7 @@ import { PUEBLO_POR_SLUG } from '../lib/pueblosLevante';
 import { rondaDesde } from '../lib/rondaLevante';
 import { RIOS_SILUETA, TERMINOS, VISTA_SILUETA, type TerminoSilueta } from '../data/levanteSilueta';
 import '../styles/mancomunidad.css';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * La banda de la Mancomunidad en portada.
@@ -128,7 +129,7 @@ export const BandaMancomunidad: React.FC<Props> = ({ bloque, piezas }) => {
         >
           {principal.imagen && (
             <img
-              src={principal.imagen}
+              src={principal.imagen} {...propsDeFoto(principal.imagen, '(min-width: 1024px) 672px, (min-width: 640px) 89vw, 92vw')}
               alt=""
               loading="lazy"
               className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
@@ -203,7 +204,7 @@ export const BandaMancomunidad: React.FC<Props> = ({ bloque, piezas }) => {
                     <span className="shrink-0 block w-28 aspect-4/3 overflow-hidden rounded-lg bg-white/10">
                       {pieza.imagen && (
                         <img
-                          src={pieza.imagen}
+                          src={pieza.imagen} {...propsDeFoto(pieza.imagen, '160px')}
                           alt=""
                           loading="lazy"
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"

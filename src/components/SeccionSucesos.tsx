@@ -6,6 +6,7 @@ import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * Sucesos: el parte. Un registro fechado, no un escaparate.
@@ -158,7 +159,7 @@ export const SeccionSucesos: React.FC<Props> = ({
             {hayFoto(abre.imageUrl) && (
               <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-lg bg-[#3a4452]/10 shadow-[0_18px_44px_-28px_rgba(58,68,82,0.6)] ring-1 ring-[#3a4452]/10 dark:ring-slate-300/10">
                 <img
-                  src={abre.imageUrl}
+                  src={abre.imageUrl} {...propsDeFoto(abre.imageUrl, '(min-width: 1024px) 1024px, (min-width: 640px) 96vw, 92vw')}
                   alt=""
                   fetchPriority="high"
                   className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.4/1] lg:aspect-[2.8/1]"
@@ -216,7 +217,7 @@ export const SeccionSucesos: React.FC<Props> = ({
                     {hayFoto(p.imageUrl) && (
                       <span className="block shrink-0 overflow-hidden rounded bg-[#3a4452]/10">
                         <img
-                          src={p.imageUrl}
+                          src={p.imageUrl} {...propsDeFoto(p.imageUrl, '96px')}
                           alt=""
                           loading="lazy"
                           className="h-12 w-12 object-cover transition-transform duration-700 group-hover:scale-[1.06]"

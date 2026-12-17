@@ -6,6 +6,7 @@ import { MostrarMas, useReveladas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * La Mancomunidad: el archivo de la sección con maqueta propia.
@@ -184,7 +185,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
           >
             {abre.imageUrl && (
               <img
-                src={abre.imageUrl}
+                src={abre.imageUrl} {...propsDeFoto(abre.imageUrl, '(min-width: 1024px) 1248px, (min-width: 640px) 96vw, 92vw')}
                 alt=""
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
               />
@@ -276,7 +277,7 @@ export const SeccionMancomunidad: React.FC<Props> = ({
                 <a href={enlace(p)} className="group block">
                   <span className="block overflow-hidden rounded-lg bg-white/10">
                     <img
-                      src={p.imageUrl}
+                      src={p.imageUrl} {...propsDeFoto(p.imageUrl, '(min-width: 1024px) 816px, (min-width: 640px) 95vw, 190vw')}
                       alt=""
                       loading="lazy"
                       className="aspect-3/2 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"

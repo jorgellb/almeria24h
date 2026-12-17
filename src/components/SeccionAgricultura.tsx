@@ -7,6 +7,7 @@ import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
 import { calcularPosiciones, REGLAS_CASCADA } from '../lib/adPlacement';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * Agricultura: el archivo de la sección colgado de una acequia.
@@ -125,7 +126,7 @@ const Destacada: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
   <a href={href} className="group block max-w-3xl">
     {hayFoto(p.imageUrl) && (
       <span className="mb-3.5 block overflow-hidden rounded-lg bg-[#3d5a22]/10">
-        <img src={p.imageUrl} alt="" loading="lazy" className={`aspect-16/9 w-full ${FOTO}`} />
+        <img src={p.imageUrl} {...propsDeFoto(p.imageUrl, '(min-width: 1024px) 792px, (min-width: 640px) 94vw, 88vw')} alt="" loading="lazy" className={`aspect-16/9 w-full ${FOTO}`} />
       </span>
     )}
     <Antetitulo p={p} pueblos={pueblos} />
@@ -166,7 +167,7 @@ const Compacta: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
     </span>
     {hayFoto(p.imageUrl) && (
       <span className="block shrink-0 overflow-hidden rounded-md bg-[#3d5a22]/10">
-        <img src={p.imageUrl} alt="" loading="lazy" className={`h-[4.5rem] w-24 ${FOTO}`} />
+        <img src={p.imageUrl} {...propsDeFoto(p.imageUrl, '136px')} alt="" loading="lazy" className={`h-[4.5rem] w-24 ${FOTO}`} />
       </span>
     )}
   </a>
@@ -347,7 +348,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
             {hayFoto(abre.imageUrl) && (
               <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-xl bg-[#3d5a22]/10 shadow-[0_18px_44px_-28px_rgba(61,90,34,0.6)] ring-1 ring-[#3d5a22]/10 dark:ring-lime-200/10">
                 <img
-                  src={abre.imageUrl}
+                  src={abre.imageUrl} {...propsDeFoto(abre.imageUrl, '(min-width: 1024px) 1024px, (min-width: 640px) 96vw, 92vw')}
                   alt=""
                   fetchPriority="high"
                   className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.2/1] lg:aspect-[2.5/1]"

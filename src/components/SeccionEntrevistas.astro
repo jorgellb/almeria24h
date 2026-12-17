@@ -9,6 +9,7 @@ import { anioDeColumna, fechaDeColumna } from '../lib/fechaDeColumna';
 import {
   entradillaDeEntrevista, indiceDeVoces, primerIntercambio, sinRepetidas, type Voz,
 } from '../lib/entrevistas';
+import { atributosDeFoto } from '../lib/fotos';
 
 /*
   Entrevistas: la cita manda, y se sabe quién la dice.
@@ -139,7 +140,7 @@ const FOCO = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 
         <a href={enlace(abre)} class="group block self-start overflow-hidden rounded-md bg-[#5d2a4a]/10" tabindex="-1" aria-hidden="true">
           {hayFoto(abre.imageUrl) ? (
             <img
-              src={abre.imageUrl}
+              src={abre.imageUrl} {...atributosDeFoto(abre.imageUrl, '(min-width: 1024px) 752px, (min-width: 640px) 113vw, 109vw')}
               alt=""
               class="aspect-3/2 w-full object-cover object-[50%_28%] transition-transform duration-700 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
@@ -214,7 +215,7 @@ const FOCO = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 
                 {hayFoto(p.imageUrl) ? (
                   <span class="block self-start overflow-hidden rounded-md bg-[#5d2a4a]/10 sm:mb-3.5">
                     <img
-                      src={p.imageUrl}
+                      src={p.imageUrl} {...atributosDeFoto(p.imageUrl, '(min-width: 1024px) 472px, (min-width: 640px) 55vw, 39vw')}
                       alt=""
                       loading="lazy"
                       class="aspect-square w-full object-cover object-[50%_28%] transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100 sm:aspect-3/2"

@@ -1,0 +1,51 @@
+import type { APIRoute } from 'astro';
+import { envSecreto } from '../../lib/env';
+import { origenDeFoto, pedidoDeFoto } from '../../lib/fotos';
+import { crearReductor } from '../../lib/fotosServidor';
+
+export const prerender = false;
+
+/**
+ * Una foto del gestor reducida y en WebP: `/foto/<ancho>/<año>/<mes>/<fichero>`
+ * (ver lib/fotos.ts, que explica el porqué).
+ *
+ * Solo anchos de la lista y solo fotos de las subidas de cms; lo demás, 404 sin
+ * preguntar a nadie. Si cms no la da o no se puede convertir, se redirige a la
+ * original: la foto se ve igual, solo que sin reducir.
+ *
+ * Las copias van a disco (FOTOS_DIR, por defecto en el temporal del sistema) con
+ * un tope (FOTOS_TOPE_MB, 300 por defecto). Que se pierdan al redesplegar no
+ * importa: se rehacen al pedirlas.
+ */
+const reductor = crearReductor({
+  dir: envSecreto('FOTOS_DIR') || undefined,
+  topeMB: Number(envSecreto('FOTOS_TOPE_MB')) || undefined,
+});
+
+export const GET: APIRoute = async ({ url }) => {
+  // `pathname` va con sus %XX tal cual: así se pide a cms, sin descodificar dos veces.
+  const pedido = pedidoDeFoto(url.pathname);
+  if (!pedido) {
+    return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'public, max-age=60' } });
+  }
+
+  const foto = await reductor.foto(pedido.ancho, pedido.ruta);
+  if (!foto) {
+    return new Response(null, {
+      status: 302,
+      // Sin guardar: la próxima vez puede que sí salga reducida.
+      headers: { Location: origenDeFoto(pedido.ruta), 'Cache-Control': 'no-store' },
+    });
+  }
+
+  // Uint8Array propio: el Buffer de sharp no encaja con el tipo del cuerpo de Response.
+  return new Response(new Uint8Array(foto), {
+    headers: {
+      'Content-Type': 'image/webp',
+      'Content-Length': String(foto.byteLength),
+      // WordPress no reutiliza nombres de fichero: la misma dirección es siempre la misma foto.
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+};

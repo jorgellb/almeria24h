@@ -1,4 +1,5 @@
 ---
+import { atributosDeFoto } from '../../lib/fotos';
 /**
  * Quién firma, al pie de la columna: el retrato, el nombre y la nota del
  * asterisco entera («Alfonso García es alcalde de Vera.»), que en cms va como
@@ -22,7 +23,7 @@ const iniciales = firma
 <aside class="autor" aria-label="Quién firma esta tribuna">
   {
     retrato ? (
-      <img class="autor-foto" src={retrato} alt={`Retrato de ${firma}`} loading="lazy" />
+      <img class="autor-foto" src={retrato} {...atributosDeFoto(retrato, '88px')} alt={`Retrato de ${firma}`} loading="lazy" />
     ) : (
       <span class="autor-foto autor-iniciales" aria-hidden="true">{iniciales}</span>
     )

@@ -28,6 +28,7 @@ import {
 } from '../lib/destacados';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
 import { claveDePieza, repartirPorSeccion } from '../lib/bloquesDeSeccion';
+import { propsDeFoto } from '../lib/fotos';
 
 interface NewsPortalProps {
   articles: ArticuloEnPortada[];
@@ -632,7 +633,7 @@ const ThumbCard: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
         se trata —reconocer la pieza de un vistazo—. */}
     <div className="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900">
       <img
-        src={article.imageUrl}
+        src={article.imageUrl} {...propsDeFoto(article.imageUrl, '(min-width: 1024px) 616px, (min-width: 640px) 58vw, 105vw')}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"

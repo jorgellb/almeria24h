@@ -6,6 +6,7 @@ import { MostrarMas, POR_TANDA } from './MostrarMas';
 import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * Turismo: el archivo montado como una guía de destinos.
@@ -84,7 +85,7 @@ const Ficha: React.FC<{ pieza: ArticuloEnPortada }> = ({ pieza }) => {
         {hayFoto(pieza.imageUrl) && (
           <span className="block overflow-hidden rounded-lg bg-[#0f5a54]/10">
             <img
-              src={pieza.imageUrl}
+              src={pieza.imageUrl} {...propsDeFoto(pieza.imageUrl, '(min-width: 1024px) 648px, (min-width: 640px) 75vw, 145vw')}
               alt=""
               loading="lazy"
               className="aspect-4/3 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
@@ -216,7 +217,7 @@ export const SeccionTurismo: React.FC<Props> = ({
             {hayFoto(abre.imageUrl) && (
               <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-xl bg-[#0f5a54]/10 shadow-[0_18px_44px_-28px_rgba(15,90,84,0.6)] ring-1 ring-[#0f5a54]/10 dark:ring-teal-200/10">
                 <img
-                  src={abre.imageUrl}
+                  src={abre.imageUrl} {...propsDeFoto(abre.imageUrl, '(min-width: 1024px) 1024px, (min-width: 640px) 96vw, 92vw')}
                   alt=""
                   fetchPriority="high"
                   className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.2/1] lg:aspect-[2.5/1]"

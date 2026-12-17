@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { rutaDe, type ArticuloEnPortada } from '../data/newsData';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * «Todas las noticias»: el cierre de la portada.
@@ -136,7 +137,7 @@ const Ancha: React.FC<{ article: ArticuloEnPortada; invertida?: boolean }> = ({
       }`}
     >
       <img
-        src={article.imageUrl}
+        src={article.imageUrl} {...propsDeFoto(article.imageUrl, '(min-width: 1024px) 608px, (min-width: 640px) 46vw, 92vw')}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
@@ -164,7 +165,7 @@ const Media: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
   <a href={rutaDe(article)} className="group block">
     <div className="relative overflow-hidden rounded-lg aspect-16/9 bg-zinc-100 dark:bg-zinc-900">
       <img
-        src={article.imageUrl}
+        src={article.imageUrl} {...propsDeFoto(article.imageUrl, '(min-width: 1024px) 608px, (min-width: 640px) 46vw, 92vw')}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
@@ -188,7 +189,7 @@ const Tarjeta: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
   <a href={rutaDe(article)} className="group block">
     <div className="relative overflow-hidden rounded-lg aspect-16/10 bg-zinc-100 dark:bg-zinc-900">
       <img
-        src={article.imageUrl}
+        src={article.imageUrl} {...propsDeFoto(article.imageUrl, '(min-width: 1024px) 616px, (min-width: 640px) 58vw, 105vw')}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"

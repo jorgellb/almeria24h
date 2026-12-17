@@ -6,6 +6,7 @@ import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * Cultura: el suplemento. Jerarquía escalonada y ningún índice.
@@ -137,7 +138,7 @@ export const SeccionCultura: React.FC<Props> = ({
             {hayFoto(abre.imageUrl) && (
               <span className="mb-5 block w-full max-w-5xl overflow-hidden rounded-xl bg-[#8a3d2a]/10 shadow-[0_18px_44px_-28px_rgba(138,61,42,0.6)] ring-1 ring-[#8a3d2a]/10 dark:ring-orange-200/10">
                 <img
-                  src={abre.imageUrl}
+                  src={abre.imageUrl} {...propsDeFoto(abre.imageUrl, '(min-width: 1024px) 1024px, (min-width: 640px) 96vw, 92vw')}
                   alt=""
                   fetchPriority="high"
                   className="aspect-16/9 w-full object-cover object-[center_38%] transition-transform duration-[900ms] ease-out group-hover:scale-[1.02] sm:aspect-[2.2/1] lg:aspect-[2.5/1]"
@@ -172,7 +173,7 @@ export const SeccionCultura: React.FC<Props> = ({
                     {hayFoto(p.imageUrl) && (
                       <span className="block overflow-hidden rounded-md bg-[#8a3d2a]/10">
                         <img
-                          src={p.imageUrl}
+                          src={p.imageUrl} {...propsDeFoto(p.imageUrl, '(min-width: 1024px) 336px, (min-width: 640px) 25vw, 109vw')}
                           alt=""
                           loading="lazy"
                           className="aspect-3/2 w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
@@ -227,7 +228,7 @@ export const SeccionCultura: React.FC<Props> = ({
                     {hayFoto(p.imageUrl) && (
                       <span className="block shrink-0 overflow-hidden rounded bg-[#8a3d2a]/10">
                         <img
-                          src={p.imageUrl}
+                          src={p.imageUrl} {...propsDeFoto(p.imageUrl, '112px')}
                           alt=""
                           loading="lazy"
                           className="h-14 w-14 object-cover transition-transform duration-700 group-hover:scale-[1.06]"

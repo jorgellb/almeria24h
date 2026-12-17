@@ -4,6 +4,7 @@ import { rutaDe, type ArticuloEnPortada } from '../data/newsData';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
 import { colorValido, definicionDe, pideTextoOscuro, type EstiloPortada } from '../lib/portadaEstilos';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * El bloque de apertura de la portada, en sus siete maquetas.
@@ -73,7 +74,7 @@ const FotoApertura: React.FC<{
 }> = ({ article, className = '', selloAbajo = 'left-3 bottom-3' }) => (
   <div className={`relative overflow-hidden bg-zinc-100 dark:bg-zinc-900 ${className}`}>
     <img
-      src={article.imageUrl}
+      src={article.imageUrl} {...propsDeFoto(article.imageUrl, '(min-width: 1024px) 616px, (min-width: 640px) 95vw, 92vw')}
       alt=""
       loading="eager"
       className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
@@ -185,7 +186,7 @@ const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada; talla?: TallaApoyo }
       className={`relative ${MINIATURA[talla]} shrink-0 overflow-hidden rounded bg-zinc-100 dark:bg-zinc-900`}
     >
       <img
-        src={article.imageUrl}
+        src={article.imageUrl} {...propsDeFoto(article.imageUrl, '200px')}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -215,7 +216,7 @@ const ApoyoTarjeta: React.FC<{ article: ArticuloEnPortada; grande?: boolean }> =
       }`}
     >
       <img
-        src={article.imageUrl}
+        src={article.imageUrl} {...propsDeFoto(article.imageUrl, '(min-width: 1024px) 616px, (min-width: 640px) 58vw, 105vw')}
         alt=""
         loading="lazy"
         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
@@ -259,7 +260,7 @@ const ApoyoTexto: React.FC<{ article: ArticuloEnPortada; numero?: number }> = ({
     */}
     <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-zinc-100 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
       <img
-        src={article.imageUrl}
+        src={article.imageUrl} {...propsDeFoto(article.imageUrl, '96px')}
         alt=""
         loading="lazy"
         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
@@ -440,7 +441,7 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
             casi completa, y moverla entera al rozarla con el ratón desplaza
             también el titular que lleva encima. */}
         <img
-          src={lead.imageUrl}
+          src={lead.imageUrl} {...propsDeFoto(lead.imageUrl, '(min-width: 1024px) 1000px, (min-width: 640px) 120vw, 134vw')}
           alt=""
           loading="eager"
           className="absolute inset-0 h-full w-full object-cover"
@@ -522,7 +523,13 @@ const Tesela: React.FC<{
     className={`group relative block overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-white/10 transition-shadow duration-500 hover:ring-2 hover:ring-brand-500/60 ${className}`}
   >
     <img
-      src={article.imageUrl}
+      src={article.imageUrl} {...propsDeFoto(
+        article.imageUrl,
+        /* La apertura del mosaico ocupa 7 de 12 columnas y dos filas; las demás,
+           5 o 3. En móvil la apertura va a lo ancho y las otras a media pantalla,
+           recortadas a 4:3 (de ahí más de 50vw). */
+        grande ? '(min-width: 1024px) 800px, 134vw' : '(min-width: 1024px) 420px, 67vw'
+      )}
       alt=""
       loading={prioritaria ? 'eager' : 'lazy'}
       className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
@@ -644,7 +651,7 @@ const Tipografico: React.FC<Props> = ({ lead, support }) => (
       */}
       <div className="relative overflow-hidden rounded-xl bg-zinc-900 aspect-4/3 sm:aspect-16/9 md:aspect-3/2 max-h-[760px]">
         <img
-          src={lead.imageUrl}
+          src={lead.imageUrl} {...propsDeFoto(lead.imageUrl, '(min-width: 1024px) 1000px, (min-width: 640px) 120vw, 134vw')}
           alt=""
           loading="eager"
           className="absolute inset-0 h-full w-full object-cover"
@@ -878,7 +885,7 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
                 que se mueve era demasiado ruido en el sitio donde el lector
                 está intentando leer el titular del día. */}
             <img
-              src={lead.imageUrl}
+              src={lead.imageUrl} {...propsDeFoto(lead.imageUrl, '(min-width: 1024px) 968px, (min-width: 640px) 170vw, 112vw')}
               alt=""
               loading="eager"
               className="absolute inset-0 w-full h-full object-cover"

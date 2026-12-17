@@ -4,6 +4,7 @@ import { sinPrefijoMancomunidad } from '../lib/titulos';
 import { sinFirmaDuplicada } from './BloquesDestacados';
 import { hoyEnEspana, obtenerAgenda } from '../lib/eventos';
 import type { ArticuloEnPortada } from '../data/newsData';
+import { atributosDeFoto } from '../lib/fotos';
 
 /*
   Actividades: la hermana de la Agenda.
@@ -171,7 +172,7 @@ const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
                   {hayFoto(p.imageUrl) && (
                     <span class="block overflow-hidden rounded-lg bg-[#02224d]/10">
                       <img
-                        src={p.imageUrl}
+                        src={p.imageUrl} {...atributosDeFoto(p.imageUrl, '(min-width: 1024px) 648px, (min-width: 640px) 75vw, 145vw')}
                         alt=""
                         loading="lazy"
                         class="aspect-4/3 w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"

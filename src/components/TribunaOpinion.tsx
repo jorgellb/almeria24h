@@ -8,6 +8,7 @@ import { MostrarMas, useReveladas, POR_TANDA } from './MostrarMas';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
 import { enCapital, esLaCasa } from '../lib/opinion';
 import '../styles/tribuna.css';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * La sección de Opinión.
@@ -93,7 +94,7 @@ const Sello: React.FC<{ firma: string | null; retrato: string | null }> = ({ fir
   return (
     <div className="trib-sello gira" aria-hidden="true">
       {retrato ? (
-        <img className="trib-sello-foto" src={retrato} alt="" />
+        <img className="trib-sello-foto" src={retrato} {...propsDeFoto(retrato, '(min-width: 1024px) 128px, (min-width: 640px) 14vw, 20vw')} alt="" />
       ) : (
         <span className="trib-sello-foto trib-sello-vacio">{letras || '“'}</span>
       )}
@@ -119,7 +120,7 @@ const Credito: React.FC<{ c: Columna }> = ({ c }) => (
     <span className="flex items-center gap-3.5">
       <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-amber-900/10 ring-1 ring-amber-900/20 dark:bg-amber-100/10 dark:ring-amber-100/15">
         {c.retrato ? (
-          <img src={c.retrato} alt="" loading="lazy" className="h-full w-full object-cover object-[center_30%]" />
+          <img src={c.retrato} {...propsDeFoto(c.retrato, '56px')} alt="" loading="lazy" className="h-full w-full object-cover object-[center_30%]" />
         ) : (
           <span className="font-serif-title text-base font-black italic text-amber-900/70 dark:text-amber-500/80">
             {iniciales(c.firma) || '“'}
@@ -305,7 +306,7 @@ export const TribunaOpinion: React.FC<Props> = ({ piezas, nombreSeccion, descrip
                           <circle cx="38" cy="38" r="31" className="trib-mini-aro" />
                         </svg>
                         {f.retrato ? (
-                          <img src={f.retrato} alt="" loading="lazy" />
+                          <img src={f.retrato} {...propsDeFoto(f.retrato, '56px')} alt="" loading="lazy" />
                         ) : (
                           <span className="trib-mini-iniciales">{iniciales(nombre)}</span>
                         )}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Play, ArrowRight, Train } from 'lucide-react';
 import { useRadio, toggleRadio } from '../lib/radioStore';
 import { RadioAntigua } from './RadioAntigua';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * La fila de tres, entre la apertura de portada y los bloques de sección.
@@ -60,7 +61,7 @@ const SerieTrenes: React.FC<{ piezas: PiezaSerie[] }> = ({ piezas }) => {
     >
       {conFoto?.imagenUrl && (
         <img
-          src={conFoto.imagenUrl}
+          src={conFoto.imagenUrl} {...propsDeFoto(conFoto.imagenUrl, '(min-width: 1024px) 632px, (min-width: 640px) 96vw, 110vw')}
           alt=""
           loading="lazy"
           className="absolute inset-0 h-full w-full object-cover object-[center_35%] opacity-45 transition-transform duration-700 group-hover:scale-105"

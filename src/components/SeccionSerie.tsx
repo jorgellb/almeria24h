@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { TrainFront, ArrowRight } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
+import { propsDeFoto } from '../lib/fotos';
 
 /**
  * Una investigación por entregas. Hoy, «Accidentes de trenes y
@@ -112,7 +113,7 @@ export const SeccionSerie: React.FC<Props> = ({ piezas, nombreSeccion, descripci
         <header className="relative overflow-hidden rounded-2xl border border-amber-200/15 bg-[#0e1114]">
           {portada && (
             <img
-              src={portada.imageUrl}
+              src={portada.imageUrl} {...propsDeFoto(portada.imageUrl, '(min-width: 1280px) 1248px, 100vw')}
               alt=""
               fetchPriority="high"
               className="absolute inset-0 h-full w-full object-cover object-[center_40%] opacity-25"
@@ -208,7 +209,7 @@ export const SeccionSerie: React.FC<Props> = ({ piezas, nombreSeccion, descripci
                     {hayFoto(p.imageUrl) && (
                       <span className="block overflow-hidden rounded-lg border border-amber-200/10">
                         <img
-                          src={p.imageUrl}
+                          src={p.imageUrl} {...propsDeFoto(p.imageUrl, '(min-width: 640px) 208px, 90vw')}
                           alt=""
                           loading="lazy"
                           className="aspect-3/2 w-full object-cover object-[center_38%] opacity-90 transition-all duration-700 group-hover:scale-[1.03] group-hover:opacity-100"
