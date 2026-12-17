@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
+import { ANCHOS_DE_FOTO, fotoReducida } from '../fotos.ts';
 
 /**
  * Saneado del HTML que produce el editor visual.
@@ -130,8 +131,43 @@ const CONFIG: sanitizeHtml.IOptions = {
   exclusiveFilter: (frame) => frame.tag === 'iframe' && !frame.attribs.src,
 };
 
-export function sanitizeBody(html: string): string {
-  return sanitizeHtml(html, CONFIG);
+interface Ajustes {
+  /**
+   * Las fotos del gestor, por la web: comprimidas en WebP (ver lib/fotos.ts).
+   * Solo al pintar la página, nunca al guardar: la importación también limpia
+   * con esto y lo que sale se queda en los datos.
+   */
+  fotosReducidas?: boolean;
+}
+
+/*
+  Las fotos del texto casi nunca traen su ancho escrito (1 de 261 el 17-dic),
+  y se pintan a su tamaño natural con la columna como tope. Con un srcset el
+  navegador les daría el ancho de `sizes` y estiraría las pequeñas, así que
+  van sin él: una sola copia al mayor ancho, que nunca agranda, o sea, la
+  misma foto al mismo tamaño (como mucho 1.600 px, más que la columna) pero
+  en WebP.
+*/
+const MAYOR_ANCHO = ANCHOS_DE_FOTO[ANCHOS_DE_FOTO.length - 1];
+
+function conFotosReducidas(config: sanitizeHtml.IOptions): sanitizeHtml.IOptions {
+  return {
+    ...config,
+    transformTags: {
+      ...config.transformTags,
+      img: (tagName, attribs) => {
+        // fotoReducida solo acepta fotos de las subidas de cms; lo demás sigue igual y lo filtra el saneado.
+        const src = attribs.src && fotoReducida(attribs.src, MAYOR_ANCHO);
+        return { tagName, attribs: src ? { ...attribs, src } : attribs };
+      },
+    },
+  };
+}
+
+const CONFIG_CON_FOTOS = conFotosReducidas(CONFIG);
+
+export function sanitizeBody(html: string, { fotosReducidas = false }: Ajustes = {}): string {
+  return sanitizeHtml(html, fotosReducidas ? CONFIG_CON_FOTOS : CONFIG);
 }
 
 /**
@@ -170,6 +206,8 @@ const CONFIG_PAGINA: sanitizeHtml.IOptions = {
   },
 };
 
-export function sanitizePagina(html: string): string {
-  return sanitizeHtml(html, CONFIG_PAGINA);
+const CONFIG_PAGINA_CON_FOTOS = conFotosReducidas(CONFIG_PAGINA);
+
+export function sanitizePagina(html: string, { fotosReducidas = false }: Ajustes = {}): string {
+  return sanitizeHtml(html, fotosReducidas ? CONFIG_PAGINA_CON_FOTOS : CONFIG_PAGINA);
 }

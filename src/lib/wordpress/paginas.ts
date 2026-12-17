@@ -90,6 +90,7 @@ export async function paginaWP(slug: string): Promise<PaginaWP | null> {
     sanitizePagina(
       // El vídeo, por el dominio de YouTube sin cookies: es el único que admite el saneado.
       pagina.content.rendered.replace(/https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/'),
+      { fotosReducidas: true },
     ),
     // El libro de la feria pide su PDF por la propia web (ver src/lib/flipbook/libros.ts).
     wordpress,

@@ -110,7 +110,7 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     // Los audios de cms se piden con permiso: sin él, el reproductor no los oye (ver audiosConPermiso).
     cuerpoHtml: cuerpo ? audiosConPermiso(sanitizeBody(cuerpo.replace(
       /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
-    )), wordpress ? [new URL(wordpress).origin] : []) : '',
+    ), { fotosReducidas: true }), wordpress ? [new URL(wordpress).origin] : []) : '',
     imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
     imagenAlt: textoWP(imagen?.alt_text) || null,
     imagenPie: textoWP(imagen?.caption?.rendered) || null,

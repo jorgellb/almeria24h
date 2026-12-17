@@ -296,3 +296,18 @@ test('al comprobar, una foto que cms redirige o da por perdida cuenta como retir
     globalThis.fetch = fetchDeVerdad;
   }
 });
+
+test('las fotos del texto de la noticia salen comprimidas, al mismo tamaño', async () => {
+  const { sanitizeBody, sanitizePagina } = await import('../src/lib/cms/sanitize.ts');
+  const html = `<p>Antes</p><img src="${CMS}/2026/12/mapa.png" alt="Mapa"><img src="https://otro.example/x.jpg" alt="">`;
+  const limpio = sanitizeBody(html, { fotosReducidas: true });
+  // La del gestor pasa por la web (1600 = el mayor ancho; nunca se agranda, así que queda a su tamaño).
+  assert.match(limpio, /<img src="\/foto\/1600\/2026\/12\/mapa\.png" alt="Mapa" \/>/);
+  // La de otro sitio, tal cual.
+  assert.match(limpio, /<img src="https:\/\/otro\.example\/x\.jpg" alt="" \/>/);
+  // Sin pedirlo no se cambia nada: el limpiador también lo usa la importación, que guarda lo que sale.
+  assert.match(sanitizeBody(html), /src="https:\/\/cms\.actualidadalmanzora\.es\/wp-content\/uploads\/2026\/12\/mapa\.png"/);
+  assert.match(sanitizePagina(html, { fotosReducidas: true }), /src="\/foto\/1600\/2026\/12\/mapa\.png"/);
+  // Y lo peligroso sigue fuera.
+  assert.doesNotMatch(sanitizeBody('<img src="javascript:alert(1)" onerror="x()">', { fotosReducidas: true }), /javascript|onerror/);
+});
