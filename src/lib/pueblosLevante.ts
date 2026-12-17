@@ -1,26 +1,20 @@
 /**
- * Los catorce términos municipales del mapa del Levante almeriense, y de cuál
- * de ellos es una noticia.
+ * Los catorce pueblos del Levante almeriense, y de cuál de ellos es una noticia.
  *
  * Son los mismos catorce del mapa del tiempo (src/data/levante.ts). No se dice
  * en ningún sitio que sean «los municipios de la Mancomunidad»: las fuentes
  * públicas no coinciden en la lista de socios (el 16-dic unas daban trece, con
- * Lubrín o con Taberno según cuál), así que el mapa enseña el territorio y no
- * afirma una pertenencia.
+ * Lubrín o con Taberno según cuál), así que se nombra el pueblo de cada noticia
+ * y no se afirma una pertenencia.
  *
  * Sin importaciones: lo usan la isla de la portada en el navegador, el servidor
  * y la prueba con Node (scripts/probar-pueblos.mjs) tal cual.
  */
 
 export interface PuebloLevante {
-  /** El de su categoría en WordPress y su página /seccion/{slug}. */
+  /** El de su categoría en WordPress. */
   slug: string;
   nombre: string;
-  /**
-   * Si tiene categoría en WordPress y por tanto página propia. Sorbas y
-   * Taberno no la tenían el 16-dic-2026: si se crean, basta con cambiarlo aquí.
-   */
-  conSeccion: boolean;
 }
 
 /** Minúsculas, sin tildes y con guiones: «Huércal-Overa» → «huercal-overa». */
@@ -32,28 +26,24 @@ function sinTildes(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-const NOMBRES: Array<[string, boolean]> = [
-  ['Antas', true],
-  ['Bédar', true],
-  ['Carboneras', true],
-  ['Cuevas del Almanzora', true],
-  ['Garrucha', true],
-  ['Huércal-Overa', true],
-  ['Los Gallardos', true],
-  ['Lubrín', true],
-  ['Mojácar', true],
-  ['Pulpí', true],
-  ['Sorbas', false],
-  ['Taberno', false],
-  ['Turre', true],
-  ['Vera', true],
+const NOMBRES = [
+  'Antas',
+  'Bédar',
+  'Carboneras',
+  'Cuevas del Almanzora',
+  'Garrucha',
+  'Huércal-Overa',
+  'Los Gallardos',
+  'Lubrín',
+  'Mojácar',
+  'Pulpí',
+  'Sorbas',
+  'Taberno',
+  'Turre',
+  'Vera',
 ];
 
-export const PUEBLOS_LEVANTE: PuebloLevante[] = NOMBRES.map(([nombre, conSeccion]) => ({
-  slug: slugPueblo(nombre),
-  nombre,
-  conSeccion,
-}));
+export const PUEBLOS_LEVANTE: PuebloLevante[] = NOMBRES.map((nombre) => ({ slug: slugPueblo(nombre), nombre }));
 
 export const PUEBLO_POR_SLUG = new Map(PUEBLOS_LEVANTE.map((p) => [p.slug, p]));
 

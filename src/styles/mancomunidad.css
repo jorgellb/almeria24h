@@ -1,148 +1,223 @@
 /*
   Banda de la Mancomunidad en portada (components/BandaMancomunidad.tsx).
 
-  El azul es el institucional que ya llevaban la banda y el sello; el acento
-  es el ocre del almagre, la tierra roja que da nombre a Sierra Almagrera. Lo
-  que enciende el ocre en el mapa es el pueblo del que se habla o el de la
-  ronda; los pueblos de las noticias no llevan punto (ver el componente).
+  Las noticias bajan en bancales, de la sierra al mar: cada uno empieza un
+  escalón más abajo y en un azul más hondo. El azul de arriba es el
+  institucional del sello; el acento, el ocre del almagre, la tierra que da
+  nombre a Sierra Almagrera, solo en los nombres de los pueblos.
+
+  Las medidas van por el ancho de la banda (container queries).
 */
 .banda-manco {
-  --manco-azul: #003c86;
-  --manco-noche: #001b3d;
-  --manco-cielo: #bae6fd;
-  --manco-ocre: #e8a33d;
-  --manco-ocre-tinta: #241400;
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgb(56 132 220 / 0.28), transparent 60%),
-    linear-gradient(160deg, var(--manco-azul) 0%, #002e69 55%, #00265a 100%);
+  --manco-ladera: #003c86;
+  --manco-1: #003375;
+  --manco-2: #002a63;
+  --manco-3: #002151;
+  --manco-4: #001940;
+  --manco-mar: #00112d;
+  --manco-ocre: #f0b24e;
+  container-type: inline-size;
+  background: var(--manco-mar);
 }
 .dark .banda-manco {
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgb(56 132 220 / 0.16), transparent 60%),
-    linear-gradient(160deg, #00224d 0%, #001a3c 60%, #00122b 100%);
-}
-
-/* El panel del mapa: el mar a la derecha, más claro hacia la costa. */
-.banda-manco .panel-manco {
-  background:
-    radial-gradient(70% 55% at 85% 62%, rgb(125 211 252 / 0.13), transparent 70%),
-    rgb(0 27 61 / 0.55);
+  --manco-ladera: #002a5e;
+  --manco-1: #002452;
+  --manco-2: #001e46;
+  --manco-3: #00183a;
+  --manco-4: #00122e;
+  --manco-mar: #000c20;
 }
 
 /* ---------------------------------------------------------------- */
-/* El mapa                                                           */
+/* Móvil: la foto arriba a sangre y los bancales de dos en dos         */
 /* ---------------------------------------------------------------- */
 
-.mapa-manco { display: block; overflow: visible; }
+.banda-manco .ladera {
+  --escalera: 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: linear-gradient(100deg, #004699, var(--manco-ladera) 45%);
+}
+.dark .banda-manco .ladera { background: var(--manco-ladera); }
 
-/* Halo bajo los catorce: los une en una sola silueta con borde de luz. */
-.mapa-manco .contorno path {
-  fill: none;
-  stroke: rgb(186 230 253 / 0.16);
-  stroke-width: 16;
-  stroke-linejoin: round;
+.banda-manco .cima {
+  grid-column: 1 / -1;
+  display: contents;
+}
+.banda-manco .cima header { grid-column: 1 / -1; order: 1; padding: 1.75rem 1rem 1.25rem; }
+.banda-manco .foto-abre { grid-column: 1 / -1; order: 2; aspect-ratio: 5 / 4; }
+.banda-manco .titular-abre { grid-column: 1 / -1; order: 3; padding: 1.25rem 1rem 1.75rem; }
+.banda-manco .bancal { order: 4; }
+
+.banda-manco .titulo-manco {
+  margin-top: 0.7rem;
+  font-size: clamp(2.15rem, 10.5cqi, 3.1rem);
+  line-height: 0.98;
+  letter-spacing: -0.01em;
+}
+.banda-manco .titular-abre { display: block; }
+.banda-manco .titular-abre h3 { font-size: 1.65rem; line-height: 1.14; text-wrap: balance; }
+.banda-manco .entradilla-manco {
+  margin-top: 0.75rem;
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: rgb(240 249 255 / 0.82);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
-.mapa-manco .termino path {
-  fill: #fff;
-  fill-opacity: 0.06;
-  stroke: var(--manco-cielo);
-  stroke-opacity: 0.5;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  transition: fill 0.35s, fill-opacity 0.35s, stroke-opacity 0.35s;
-}
-.mapa-manco a.termino { cursor: pointer; }
-.mapa-manco a.termino:hover path { fill-opacity: 0.24; stroke-opacity: 0.9; }
-.mapa-manco .termino.activo path { fill: #f5bd5c; fill-opacity: 0.55; stroke-opacity: 0.9; }
-.mapa-manco a.termino:focus { outline: none; }
-.mapa-manco a.termino:focus-visible path { stroke: #fff; stroke-opacity: 1; stroke-width: 5; }
-
-.mapa-manco .rios path {
-  fill: none;
-  stroke: #7dd3fc;
-  stroke-opacity: 0.75;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-}
-
-/* El borde del pueblo encendido, encima de sus vecinos para que no lo tapen. */
-.mapa-manco .realce {
-  fill: none;
-  stroke: #f7c873;
-  stroke-width: 4;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 9px rgb(232 163 61 / 0.75));
-  animation: realce-manco 0.45s ease-out;
-}
-
-/* El nombre grande del pueblo encendido (fuera del SVG, sobre el panel). */
-.banda-manco .nombre-manco { animation: subir-manco 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes subir-manco { from { opacity: 0; transform: translateY(8px); } }
-
-.mapa-manco .rios,
-.mapa-manco .realce { pointer-events: none; }
-
-
-/* El mar, en cursiva y apagado: sitúa sin competir con los pueblos. */
-.mapa-manco .mar-manco {
+.banda-manco .pueblo-manco {
+  display: block;
   font-family: var(--font-serif-title);
   font-style: italic;
-  font-size: 30px;
-  letter-spacing: 0.1em;
-  fill: var(--manco-cielo);
-  fill-opacity: 0.5;
-  pointer-events: none;
+  font-weight: 700;
+  font-size: 1.3rem;
+  line-height: 1.1;
+  color: var(--manco-ocre);
+}
+.banda-manco .titular-abre .pueblo-manco { font-size: 1.6rem; margin-bottom: 0.4rem; }
+.banda-manco .fecha-manco {
+  display: block;
+  margin-top: 0.7rem;
+  font-family: var(--font-util);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: rgb(186 230 253 / 0.8);
 }
 
-/* En el móvil el mapa sale a un tercio del tamaño: los textos crecen. */
-@media (max-width: 1023px) {
-  .mapa-manco .mar-manco { font-size: 46px; }
-  .mapa-manco .termino path { stroke-width: 3; }
+/* Las fotos llenan su hueco y se acercan un poco al señalarlas. */
+.banda-manco :is(.foto-abre, .foto-bancal, .foto-pie) { display: block; overflow: hidden; background: rgb(255 255 255 / 0.07); }
+.banda-manco :is(.foto-abre, .foto-bancal, .foto-pie) img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Un pelo más grandes que su hueco: algunas fotos de la redacción traen un hilo blanco en el borde. */
+  scale: 1.015;
+  transition: scale 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+.banda-manco .foto-abre img { object-position: 50% 22%; }
+.banda-manco .ladera:has(.titular-abre:hover, .foto-abre:hover) .foto-abre img,
+.banda-manco a:hover :is(.foto-bancal, .foto-pie) img { scale: 1.05; }
 
-/* ---------------------------------------------------------------- */
-/* La entrada: las lindes se dibujan de norte a sur, luego los ríos   */
-/* y al final se enciende el primer pueblo. Solo si el navegador deja */
-/* moverse y solo una vez, cuando el mapa entra en pantalla.          */
-/* ---------------------------------------------------------------- */
-
-.mapa-manco[data-anima='listo'] .termino path { stroke-dashoffset: 1; fill-opacity: 0; }
-.mapa-manco[data-anima='listo'] .rios path { stroke-dashoffset: 1; }
-.mapa-manco[data-anima='listo'] .contorno,
-.mapa-manco[data-anima='listo'] .realce { opacity: 0; }
-
-.mapa-manco[data-anima='visto'] .termino path {
-  animation:
-    trazar-manco 1.1s cubic-bezier(0.55, 0, 0.25, 1) backwards,
-    llenar-manco 0.9s ease-out backwards;
-  animation-delay: var(--d, 0ms), calc(var(--d, 0ms) + 0.6s);
-}
-/* El halo, cuando las lindes ya están: si estuviera desde el principio, el trazado no se vería. */
-.mapa-manco[data-anima='visto'] .contorno { animation: aparecer-manco 0.9s ease-out 0.9s backwards; }
-.mapa-manco[data-anima='visto'] .rios path { animation: trazar-manco 1.6s ease-in-out 1.3s backwards; }
 /*
-  El realce usa en la entrada la misma animación que después,
-  solo con retraso: al pasar a «hecho» cambia el retraso y no el nombre, y el
-  navegador no la repite (con otro nombre, el pueblo encendido parpadeaba).
+  Un bancal: el texto arriba, sobre el azul, y la foto hasta el suelo. Empieza
+  --baja más abajo que el primero; el margen negativo de abajo lo alarga lo
+  mismo cuando tiene otra fila debajo, para que no asome la ladera.
 */
-.mapa-manco[data-anima='visto'] .realce { animation: realce-manco 0.5s ease-out 2s backwards; }
+.banda-manco .bancal {
+  --baja: 0rem;
+  position: relative;
+  z-index: 1;
+  margin-top: var(--baja);
+  margin-bottom: calc(-1 * var(--baja));
+  background: var(--manco-1);
+}
+.banda-manco .bancal:nth-child(even) { --baja: var(--escalera); }
+.banda-manco .bancal:nth-child(2) { background: var(--manco-2); }
+.banda-manco .bancal:nth-child(3) { background: var(--manco-3); }
+.banda-manco .bancal:nth-child(4) { background: var(--manco-4); }
+.banda-manco .bancal:nth-last-child(1),
+.banda-manco .bancal:nth-last-child(2):nth-child(odd) { margin-bottom: 0; }
+/* El último, si va solo en su fila, a todo lo ancho. */
+.banda-manco .bancal:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
-/* Fuera de la pantalla, lo que quede animándose se para. */
-.mapa-manco[data-quieto='1'] * { animation-play-state: paused !important; }
+.banda-manco .bancal a { display: flex; flex-direction: column; height: 100%; }
+.banda-manco .texto-bancal { display: block; padding: 1.1rem 1rem 1.15rem; }
+.banda-manco .titular-bancal { display: block; margin-top: 0.45rem; font-size: 0.98rem; line-height: 1.3; text-wrap: pretty; }
+.banda-manco .foto-bancal { flex: 1; min-height: 8.25rem; position: relative; }
+.banda-manco .foto-bancal img { position: absolute; inset: 0; object-position: 50% 20%; }
 
-@keyframes trazar-manco { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes llenar-manco { from { fill-opacity: 0; } }
-@keyframes realce-manco { from { stroke-opacity: 0; } }
-@keyframes aparecer-manco { from { opacity: 0; } }
+/* El pie: el mar. */
+.banda-manco .pie-manco { position: relative; z-index: 2; background: var(--manco-mar); padding: 0.5rem 1rem 0.75rem; }
+.banda-manco .pie-manco a { display: flex; align-items: center; gap: 0.95rem; padding: 0.8rem 0; }
+.banda-manco .foto-pie { flex: none; width: 5.25rem; aspect-ratio: 1; }
+.banda-manco .pie-manco .pueblo-manco { font-size: 1.1rem; }
+.banda-manco .titular-pie {
+  margin-top: 0.2rem;
+  font-size: 0.94rem;
+  line-height: 1.3;
+  display: block;
+  text-wrap: pretty;
+}
 
-/* La pieza cuyo pueblo está encendido en el mapa. */
-.banda-manco [data-encendida='1'] { box-shadow: 0 0 0 2px var(--manco-ocre); }
+.banda-manco a:focus-visible { outline: 3px solid var(--manco-ocre); outline-offset: -3px; }
+
+/* ---------------------------------------------------------------- */
+/* Media banda para el texto y media para la foto                     */
+/* ---------------------------------------------------------------- */
+
+@container (min-width: 40rem) {
+  .banda-manco .cima {
+    grid-column: 1 / 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2.25rem;
+    padding: 2.25rem 1.5rem;
+  }
+  .banda-manco .cima header,
+  .banda-manco .titular-abre { padding: 0; }
+  .banda-manco .foto-abre { grid-column: 2 / 3; grid-row: 1; aspect-ratio: auto; min-height: 25rem; position: relative; }
+  .banda-manco .foto-abre img { position: absolute; inset: 0; }
+  /* La foto baja por detrás de los bancales: ellos la recortan en escalera. */
+  .banda-manco .foto-abre { margin-bottom: calc(-1 * var(--escalera)); }
+  /* La palabra mide unas 7,4 veces su letra y tiene media banda menos los márgenes. */
+  .banda-manco .titulo-manco { font-size: min(calc(6.75cqi - 0.45rem), 3.1rem); }
+  .banda-manco .titular-abre h3 { font-size: 1.85rem; }
+  .banda-manco .texto-bancal { padding: 1.3rem 1.5rem 1.4rem; }
+  .banda-manco .titular-bancal { font-size: 1.1rem; }
+  .banda-manco .foto-bancal { min-height: 15rem; }
+  .banda-manco .pie-manco { padding: 0.75rem 1.5rem; }
+}
+
+/* ---------------------------------------------------------------- */
+/* Ancho de escritorio: los cuatro bancales en una sola bajada         */
+/* ---------------------------------------------------------------- */
+
+@container (min-width: 56rem) {
+  .banda-manco .ladera { --escalera: 2.25rem; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .banda-manco .cima { grid-column: 1 / 7; padding: 2.5rem 1.4rem; }
+  .banda-manco .foto-abre {
+    grid-column: 7 / 13;
+    min-height: 27rem;
+    margin-bottom: calc(-1 * (var(--bancales) - 1) * var(--escalera));
+  }
+  .banda-manco .titular-abre h3 { font-size: 2.15rem; }
+  /* :nth-child(n) son todos: hace falta para pesar lo mismo que las reglas de dos en dos. */
+  .banda-manco .bancal:nth-child(n),
+  .banda-manco .bancal:last-child:nth-child(odd) {
+    --baja: calc(var(--escalon) * var(--escalera));
+    grid-column: span var(--tramo);
+    margin-bottom: 0;
+  }
+  .banda-manco .texto-bancal { padding: 1.3rem 1.4rem 1.4rem; }
+  .banda-manco .titular-bancal { font-size: 1.03rem; }
+  .banda-manco .foto-bancal { min-height: 10.5rem; }
+  .banda-manco .pie-manco { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem; padding: 1.25rem 1.4rem; }
+  .banda-manco .pie-manco a { align-items: flex-start; }
+}
+
+/* ---------------------------------------------------------------- */
+/* Al llegar con el desplazamiento, cada bancal sube a su escalón.     */
+/* Va con la página y no con un reloj; sin soporte, ya está en su sitio. */
+/* ---------------------------------------------------------------- */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @container (min-width: 56rem) {
+      .banda-manco .bancal {
+        animation: bancal-sube linear backwards;
+        animation-timeline: view();
+        animation-range: entry 0% entry 85%;
+      }
+    }
+  }
+}
+@keyframes bancal-sube { from { translate: 0 calc((var(--escalon) + 1) * 2rem); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mapa-manco *,
-  .banda-manco * { animation: none !important; transition: none !important; }
+  .banda-manco * { transition: none !important; }
 }

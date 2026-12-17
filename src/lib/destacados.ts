@@ -123,7 +123,7 @@ export interface PiezaDestacada {
   etiqueta?: string | null;
   /**
    * Pueblo del Levante del que es la pieza (slug de lib/pueblosLevante.ts), o
-   * `null`. La banda de la Mancomunidad lo enciende en su mapa.
+   * `null`. Encabeza cada noticia en la banda de la Mancomunidad.
    */
   pueblo?: string | null;
   /** Abrir en otra pestaña, si el gestor lo pide. */
