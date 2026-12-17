@@ -60,16 +60,16 @@ Por eso se copia cms tal cual y lo nuevo del original se trae encima. `traer-del
 2. Copiar el gestor de galeon al servidor nuevo y apuntar `cms.actualidadalmanzora.es` allí.
 3. Montar la web en el servidor nuevo con `almerianoticias24h.es` (sigue sin indexar).
 4. Ensayar y comprobar (lista más abajo). Desde aquí, todo lo que se toque en el escritorio se toca en el servidor nuevo, no en galeon.
-5. Cloudflare para `actualidadalmanzora.es` (D11): activo desde el 17-dic. Hecho: `cms` sin proxy, «Full (strict)» y la caché de páginas.
+5. Cloudflare para `actualidadalmanzora.es` (D11): activo desde el 17-dic. Hecho: `cms` con proxy, «Full (strict)» y la caché de páginas.
 6. Día D.
 7. Unas semanas después: retirar el Plesk, la copia de galeon y lo que sobre.
 
 ## 1. Preparar el servidor
 
-- Debian 13 con Coolify (galeon va con la 4.7.11). Igual que galeon: cortafuegos con 22, 80 y 443 abiertos y el panel de Coolify sin publicar (se usa por túnel SSH), fail2ban y actualizaciones automáticas de seguridad (`unattended-upgrades`).
+- Debian 13 con Coolify (galeon va con la 4.7.11). Igual que galeon: cortafuegos (ver «Puertos y entradas»), fail2ban y actualizaciones automáticas de seguridad (`unattended-upgrades`).
 - Disco: el periódico ocupa unos 37 GB. Durante la copia hace falta el doble si los ficheros pasan por una carpeta intermedia.
 - Memoria: el periódico gasta unos 550 MB de 8 GB.
-- Si Cloudflare va delante (D11), Traefik tiene que confiar en sus rangos de IP para `X-Forwarded-For`, como en galeon. La web lee la IP real de `CF-Connecting-IP` solo si la petición viene de Cloudflare (`src/lib/cloudflare.ts`), y Solid Security la toma de `X-Forwarded-For`.
+- Si Cloudflare va delante (D11), Traefik tiene que confiar en sus rangos de IP para `X-Forwarded-For`, como en galeon. La web lee la IP real de `CF-Connecting-IP` solo si la petición viene de Cloudflare (`src/lib/cloudflare.ts`). En cms la resuelve Apache (`wordpress/cms/apache/zz-almanzora-audios.conf`) y Solid Security la lee ya buena.
 - Acceso para Claude: una entrada SSH propia (en esta guía, `<nuevo>`) y un token de la API de Coolify guardado fuera del repo, como el de galeon.
 
 ## 2. El gestor
@@ -88,7 +88,7 @@ Por eso se copia cms tal cual y lo nuevo del original se trae encima. `traer-del
 
 4. **Copiar los ficheros**: el contenido del volumen `wordpress-files` de galeon (34 GB, de servidor a servidor con una llave temporal, como el 14-dic) al volumen nuevo, y luego `chown -R 33:33`. `wp-config.php` va dentro: lee la base de las variables de Coolify y conserva las sales, de las que sale el secreto de la vista previa, así que los enlaces firmados siguen valiendo.
 5. **Despertarlo**: quitar el `sleep infinity` y redesplegar.
-6. **DNS de cms**: el registro A de `cms` a la IP nueva. Va **sin el proxy de Cloudflare** (nube gris): el plan gratuito corta las subidas de más de 100 MB y hay MP3 de hasta 166 MB (5 pasan de 100 MB a 17-dic). Let's Encrypt emite el certificado en cuanto el nombre apunta al servidor.
+6. **DNS de cms**: el registro A de `cms` a la IP nueva, con el proxy de Cloudflare. Let's Encrypt emite el certificado también a través de él. Las subidas tienen un tope de 99 MB (ver «Puertos y entradas»).
 7. **Instalar las herramientas** con `wordpress/cms/desplegar.sh` (plugin, tema y `configurar.php`; ver «Lo que está atado a galeon»).
 8. **Comprobar**: `CMS_IP=<ip nueva> CMS_SSH=<nuevo> npm run test:cms`.
 
@@ -123,12 +123,27 @@ Variables de galeon que no hacen falta en modo WordPress: `DATABASE_URL`, `PGSSL
 
 **Activo desde el 17-dic (15:15):** Jorge pasó el DNS de `actualidadalmanzora.es` de IONOS a Cloudflare (plan gratuito). `www` y el dominio raíz van con proxy hacia el Plesk, y el raíz redirige a `www`. No hay buzones de correo (Jorge, 17-dic): los registros de correo que vienen de IONOS (MX, SPF, DMARC) no se usan y se ordenan al montar Resend. Los certificados de origen son válidos (Plesk, comodín, hasta el 18-ene-2027; cms hasta el 14-mar-2027), así que se puede usar «Full (strict)». El certificado comodín del Plesk se renovaba por DNS en IONOS y ya no podrá renovarse: no importa si el día D llega antes del 18-ene.
 
-- `www` y el dominio raíz con proxy (nube naranja); `cms` sin proxy (ver el punto 6 del gestor).
+- `www`, el dominio raíz, `cms` y `panel` con proxy (nube naranja). `cms` empezó sin él y pasó el 17-dic por la tarde (ver «Puertos y entradas»).
 - SSL «Full (strict)».
 - «Add visitor location headers» (Reglas → Transformaciones gestionadas): de ahí salen la región y la ciudad de las estadísticas.
-- Límite de peticiones a `wp-login.php` en `cms` solo si `cms` pasa algún día por Cloudflare. Mientras vaya sin proxy, el bloqueo lo hace Solid Security (5 intentos en 5 minutos).
-- En `configurar.php`, Solid toma la IP de `X-Forwarded-For`. Si `cms` pasa por Cloudflare, cambia a `HTTP_CF_CONNECTING_IP`, y el captcha vuelve con Turnstile o con claves que admitan `cms`.
 - **Caché de páginas: encendida el 17-dic (16:09).** La web dice en `Cache-Control` cuánto se puede guardar cada cosa (`s-maxage`: 60 s portada, noticias y secciones; 5-15 min agenda, tiempo y podcast; 1 h el mapa del sitio). Una regla de caché de Cloudflare («Páginas del periódico…») lo respeta, y lo que no lo dice no se guarda. Fuera de la regla: `/podcast-download/` (cada petición es una escucha), `/radio/`, `/entrada/` (vistas previas) y todo lo que tenga extensión salvo `.xml` y `.json`. No hace falta purgar: lo publicado sale en un minuto más lo que tarde la web (30 s en noticias, 5 min en podcast). «Browser Cache TTL» va en «Respect Existing Headers»: con las 4 h de fábrica, el navegador se quedaría con páginas viejas. Para apagarla de golpe: desactivar la regla y purgar.
+
+## Puertos y entradas (17-dic)
+
+Desde internet solo responde el 22 (SSH con llave, sin contraseñas, con fail2ban). El 80 y el 443 solo contestan a Cloudflare, por IPv4. Todo lo demás está cerrado.
+
+| Dirección | Quién entra |
+| --- | --- |
+| `www` y el dominio raíz | Todo el mundo |
+| `cms` | Cloudflare Access (código por correo). Públicos: `/wp-content/uploads/*`, `/podcast-download/*` y `/robots.txt` |
+| `panel` (Coolify) | Cloudflare Access (código por correo, 24 h) y después la cuenta de Coolify |
+
+- **Cortafuegos**: los puertos que publica Docker se saltan ufw. Los cierra `almanzora-cortafuegos.service` (cadena `ALMANZORA`, colgada de `DOCKER-USER`), que se aplica al arrancar y con cada reinicio de Docker. Los puertos de Coolify (8000, 6001, 6002) y de Traefik (8080) quedan fuera.
+- **Rangos de Cloudflare**: están en tres sitios y, si cambian, se cambian en los tres: el cortafuegos, `forwardedHeaders.trustedIPs` de Traefik y el Apache de cms.
+- **La web habla con cms por dentro**: la app lleva `--add-host=cms.actualidadalmanzora.es:host-gateway`. Sin eso, su petición saldría a Cloudflare y Access la pararía: la web se quedaría sin noticias.
+- **Tope de subida**: Cloudflare (plan gratuito) corta las peticiones de más de 100 MB. El plugin baja el tope de WordPress a 99 MB para que avise al elegir el archivo (`inc/medios.php`). Lo que pese más se sube por SSH con `wp media import`.
+- **Entrada de emergencia**: si Cloudflare o Access fallan, Coolify se abre con un túnel SSH al puerto 8000 del servidor, y cms con otro al 443.
+- **Pruebas del gestor**: van por el túnel (`scripts/probar-cms.mjs` explica cómo).
 
 ## 5. Ensayo: lista de comprobación
 

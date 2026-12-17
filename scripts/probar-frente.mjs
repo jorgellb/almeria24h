@@ -4,13 +4,14 @@
  *
  *   FRENTE   web de Astro (por defecto la pública)
  *   CMS      gestor WordPress (por defecto https://cms.actualidadalmanzora.es)
- *   CMS_IP   fuerza la IP del gestor, para cuando el DNS de este equipo va retrasado
+ *   CMS_IP, CMS_PUERTO  entrada al gestor por un túnel SSH (ver probar-cms.mjs): su API va
+ *            detrás de Cloudflare Access
  *   CMS_SSH  servidor por SSH con el wp-cli del gestor (estadísticas y
  *            mensajes); sin él se saltan esas pruebas
  *   POSTGRES_SSH  servidor con la base Postgres antigua (rutas -aa); galeon
  *            mientras exista
  *
- *   CMS_SSH=almanzora node --test scripts/probar-frente.mjs
+ *   CMS_IP=127.0.0.1 CMS_PUERTO=8443 CMS_SSH=almanzora node --test scripts/probar-frente.mjs
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -20,6 +21,7 @@ import test from 'node:test';
 const FRENTE = (process.env.FRENTE ?? 'https://www.actualidadalmanzora.es').replace(/\/+$/, '');
 const CMS = (process.env.CMS ?? 'https://cms.actualidadalmanzora.es').replace(/\/+$/, '');
 const IP = process.env.CMS_IP;
+const PUERTO = process.env.CMS_PUERTO;
 const PUBLICA = new URL(FRENTE).hostname === 'www.actualidadalmanzora.es';
 const SSH = process.env.CMS_SSH;
 const SSH_POSTGRES = process.env.POSTGRES_SSH;
@@ -30,7 +32,8 @@ function pedir(url, cabeceras = {}, { soloCabeceras = false } = {}) {
   const forzar = IP && destino.hostname === new URL(CMS).hostname;
   return new Promise((resolver, rechazar) => {
     const peticion = request(destino, {
-      headers: { 'user-agent': 'probar-frente', ...cabeceras },
+      ...(forzar && PUERTO ? { port: PUERTO } : {}),
+      headers: { host: destino.host, 'user-agent': 'probar-frente', ...cabeceras },
       timeout: 30_000,
       lookup: forzar ? (_h, o, listo) => (o?.all ? listo(null, [{ address: IP, family: 4 }]) : listo(null, IP, 4)) : undefined,
     }, (respuesta) => {

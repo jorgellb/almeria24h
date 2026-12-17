@@ -4,8 +4,12 @@
  * Solo leen: nunca publican, editan ni borran contenido.
  *
  *   CMS_URL  dirección del gestor (por defecto https://cms.actualidadalmanzora.es)
- *   CMS_IP   fuerza la IP del gestor, para cuando el DNS de este equipo va retrasado
+ *   CMS_IP   fuerza la IP del gestor. Desde el 17-dic el escritorio y la API van detrás
+ *   CMS_PUERTO  de Cloudflare Access, así que desde fuera hay que entrar por un túnel:
+ *            ssh -N -L 8443:<ip del servidor>:443 almanzora
+ *            CMS_IP=127.0.0.1 CMS_PUERTO=8443 CMS_SSH=almanzora npm run test:cms
  *   CMS_SSH  servidor por SSH donde está wp.sh; sin él se saltan las pruebas con wp-cli
+ *   POSTGRES_SSH  servidor con la base Postgres antigua (galeon, mientras exista)
  *   FRENTE   web de Astro a la que redirige la parte pública del gestor
  */
 import assert from 'node:assert/strict';
@@ -16,9 +20,11 @@ import test from 'node:test';
 import { MUNICIPIOS_TIEMPO } from '../src/data/municipiosTiempo.ts';
 
 const CMS = (process.env.CMS_URL ?? 'https://cms.actualidadalmanzora.es').replace(/\/+$/, '');
-const FRENTE = (process.env.FRENTE ?? 'https://almerianoticias24h.es').replace(/\/+$/, '');
+const FRENTE = (process.env.FRENTE ?? 'https://www.actualidadalmanzora.es').replace(/\/+$/, '');
 const IP = process.env.CMS_IP;
+const PUERTO = process.env.CMS_PUERTO;
 const SSH = process.env.CMS_SSH;
+const SSH_POSTGRES = process.env.POSTGRES_SSH;
 
 /** Una petición sin seguir redirecciones. */
 function pedir(ruta, { metodo = 'GET', cabeceras = {} } = {}) {
@@ -26,7 +32,8 @@ function pedir(ruta, { metodo = 'GET', cabeceras = {} } = {}) {
   return new Promise((resolver, rechazar) => {
     const peticion = request(url, {
       method: metodo,
-      headers: { 'user-agent': 'probar-cms', ...cabeceras },
+      ...(PUERTO ? { port: PUERTO } : {}),
+      headers: { host: url.hostname, 'user-agent': 'probar-cms', ...cabeceras },
       timeout: 30_000,
       lookup: IP ? (_host, opciones, listo) => (opciones?.all
         ? listo(null, [{ address: IP, family: 4 }])
@@ -69,6 +76,11 @@ test('el escritorio, la API, los medios y las descargas no se redirigen', async 
   const r = await pedir(new URL(ep.download_link).pathname);
   assert.notEqual(r.status, 301);
   assert.ok(!(r.headers.location ?? '').startsWith(FRENTE));
+});
+
+test('el gestor avisa antes de subir lo que Cloudflare va a cortar', { skip: !SSH }, () => {
+  // Cloudflare (plan gratuito) corta en 100 MB; sin este tope WordPress deja elegir hasta 300 y falla al final.
+  assert.equal(wpcli('eval', 'echo wp_max_upload_size() / MB_IN_BYTES;').trim(), '99');
 });
 
 test('destino_redireccion', { skip: !SSH }, () => {
@@ -669,9 +681,9 @@ test('portal: importar y exportar', { skip: !SSH }, () => {
   assert.deepEqual(JSON.parse(salida), [1, 1, 1, 2, 'Dirección B', 'C', false]);
 });
 
-test('lo de Postgres sale en la forma del portal', { skip: !SSH }, () => {
+test('lo de Postgres sale en la forma del portal', { skip: !SSH_POSTGRES }, () => {
   const sql = readFileSync(new URL('../wordpress/cms/portal-desde-postgres.sql', import.meta.url), 'utf8');
-  const json = execFileSync('ssh', [SSH, `docker exec -i vodcs07vf0l4suoriusvgjis sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'`],
+  const json = execFileSync('ssh', [SSH_POSTGRES, `docker exec -i vodcs07vf0l4suoriusvgjis sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'`],
     { input: sql, encoding: 'utf8' });
   const p = JSON.parse(json);
   assert.equal(Object.keys(p.ajustes).length, 15);
@@ -1078,8 +1090,8 @@ test('la pantalla carga su JS y su CSS en el escritorio y pinta su carcasa', { s
 
 test('seguridad: Solid protege el acceso y bloquea a quien ataca, no al proxy', { skip: !SSH }, () => {
   const salida = wpcli('eval', `require_once ABSPATH . 'wp-admin/includes/plugin.php';
-    // La de la izquierda la puede escribir el cliente; la de la derecha la añade Traefik.
-    $_SERVER['REMOTE_ADDR'] = '10.0.1.5'; $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7, 203.0.113.9';
+    // Apache deja la IP buena en REMOTE_ADDR; las cabeceras las puede escribir el cliente.
+    $_SERVER['REMOTE_ADDR'] = '203.0.113.9'; $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7'; $_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.8';
     $m = fn ($id) => class_exists('ITSEC_Modules') && ITSEC_Modules::is_active($id);
     echo wp_json_encode([is_plugin_active('ithemes-security-pro/ithemes-security-pro.php'), $m('brute-force'), $m('ban-users'),
       $m('recaptcha'), class_exists('ITSEC_Lib') ? ITSEC_Lib::get_ip(false) : null, file_exists(WPMU_PLUGIN_DIR . '/aaa-wp-cerber.php')]);`);
@@ -1453,13 +1465,13 @@ const RETIRADOS = [
   'elementor/elementor.php', 'pro-elements/pro-elements.php', 'anywhere-elementor/anywhere-elementor.php',
   'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
   'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
-  'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php',
+  'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php', 'imagify/imagify.php',
 ];
 const SE_QUEDAN = [
   'advanced-custom-fields/acf.php', 'publishpress-authors/publishpress-authors.php', 'post-types-order/post-types-order.php',
   'seriously-simple-podcasting/seriously-simple-podcasting.php', 'seriously-simple-stats/seriously-simple-stats.php',
   'seo-by-rank-math/rank-math.php', 'seo-by-rank-math-pro/rank-math-pro.php',
-  'wp-mail-smtp-pro/wp_mail_smtp.php', 'imagify/imagify.php', 'duplicate-post/duplicate-post.php',
+  'wp-mail-smtp-pro/wp_mail_smtp.php', 'duplicate-post/duplicate-post.php',
   'aa-ediciones-especiales/aa-ediciones-especiales.php', 'actualidad-almanzora-flipbook/actualidad-almanzora-flipbook.php',
   'ithemes-security-pro/ithemes-security-pro.php', 'almanzora-astro/almanzora-astro.php',
 ];

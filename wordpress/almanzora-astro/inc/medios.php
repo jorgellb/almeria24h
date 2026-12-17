@@ -29,6 +29,15 @@ const LICENCIAS = [
 const LICENCIAS_QUE_CADUCAN = ['agencia', 'cedida'];
 const TIPOS_SIN_METADATOS = ['image/jpeg', 'image/webp'];
 const MAX_CREDITO = 120;
+/**
+ * Lo máximo que se puede subir. PHP admite 300 MB, pero el gestor va detrás de
+ * Cloudflare, que en el plan gratuito corta cada petición a los 100 MB (comprobado el
+ * 17-dic-2026: 99 pasan, 101 no) y solo lo dice al final de la subida. Con este tope
+ * WordPress avisa al elegir el archivo. Un informativo en MP3 ronda los 90 MB.
+ */
+const MAX_SUBIDA = 99 * MB_IN_BYTES;
+
+add_filter('upload_size_limit', fn ($limite) => min((int) $limite, MAX_SUBIDA));
 
 /** Las cabeceras de un JPEG hasta donde empieza la imagen, como [marca, segmento completo]. */
 function segmentos_jpeg(string $jpeg): array

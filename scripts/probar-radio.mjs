@@ -2,7 +2,7 @@
 // Un intermediario local entre Chrome y la web congela o corta la conexión para
 // imitar una red móvil mala; el modo «sin red» de Chrome no sirve, porque no
 // toca las conexiones que ya están abiertas.
-// Uso: FRENTE=https://almerianoticias24h.es node --test scripts/probar-radio.mjs
+// Uso: FRENTE=https://www.actualidadalmanzora.es node --test scripts/probar-radio.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const FRENTE = process.env.FRENTE;
-if (!FRENTE) throw new Error('Falta FRENTE, p. ej. FRENTE=https://almerianoticias24h.es');
+if (!FRENTE) throw new Error('Falta FRENTE, p. ej. FRENTE=https://www.actualidadalmanzora.es');
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 

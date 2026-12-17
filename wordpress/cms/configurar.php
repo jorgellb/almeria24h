@@ -97,9 +97,10 @@ almanzora_paso('tablas del plugin al día');
 
 // Seguridad (Solid Security Pro). Bloqueo por intentos y lista de bloqueados encendidos.
 // El captcha va apagado en cms: las claves de hCaptcha de producción son del dominio www
-// y aquí dejarían fuera a todo el mundo. Vuelve con Cloudflare (fase 4).
-// La IP sale de X-Forwarded-For: Traefik la pone y solo se fía de la que traen las IP
-// de Cloudflare. Con cms detrás de Cloudflare pasa a HTTP_CF_CONNECTING_IP.
+// y aquí dejarían fuera a todo el mundo. No hace falta: delante está Cloudflare Access.
+// La IP del visitante la resuelve Apache (apache/zz-almanzora-audios.conf) y llega ya buena
+// en REMOTE_ADDR, así que Solid no tiene que mirar ninguna cabecera: las puede escribir
+// cualquiera.
 if (!class_exists('ITSEC_Modules')) {
     almanzora_paso('AVISO: Solid Security no está cargado');
 } else {
@@ -125,7 +126,7 @@ if (!class_exists('ITSEC_Modules')) {
     } else {
         almanzora_paso('Solid: XML-RPC ya apagado');
     }
-    $ip = ['proxy' => 'manual', 'proxy_header' => 'HTTP_X_FORWARDED_FOR'];
+    $ip = ['proxy' => 'disabled'];
     foreach ($ip as $ajuste => $valor) {
         if (ITSEC_Modules::get_setting('global', $ajuste) !== $valor) {
             ITSEC_Modules::set_setting('global', $ajuste, $valor);

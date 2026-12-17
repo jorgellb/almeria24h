@@ -8,7 +8,7 @@
 //
 // Es para el ensayo y el día del cambio (docs/servidor-nuevo.md):
 //
-//   DESTINO=https://almerianoticias24h.es node scripts/comprobar-direcciones.mjs
+//   DESTINO=https://www.actualidadalmanzora.es node scripts/comprobar-direcciones.mjs
 //
 // Variables: DESTINO (obligatoria salvo para solo guardar), ORIGINAL (por
 // defecto la web de siempre), MUESTRA (máximo por tipo; sin ella, todas) y
@@ -37,7 +37,7 @@ const GUARDAR = process.env.GUARDAR ?? '';
 const CABECERAS = { 'User-Agent': 'comprobar-direcciones/1.0 (Actualidad Almanzora)' };
 
 if (!DESTINO && !GUARDAR) {
-  console.error('Falta DESTINO, p. ej. DESTINO=https://almerianoticias24h.es (o GUARDAR=fichero para solo guardar la lista)');
+  console.error('Falta DESTINO, p. ej. DESTINO=https://www.actualidadalmanzora.es (o GUARDAR=fichero para solo guardar la lista)');
   process.exit(2);
 }
 

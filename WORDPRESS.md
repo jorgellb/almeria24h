@@ -151,7 +151,7 @@ El script hace esto:
 
 - el bloqueo por intentos fallidos y la lista de bloqueados están encendidos: 5 intentos en 5 minutos bloquean esa IP durante 15 minutos;
 - el captcha está apagado, porque las claves de hCaptcha de producción son del dominio www y en cms no dejarían entrar a nadie;
-- la IP del visitante sale de `X-Forwarded-For`. Traefik la sustituye por la real salvo si la petición llega desde Cloudflare, así que nadie puede inventársela para esquivar el bloqueo ni para bloquear a la redacción.
+- la IP del visitante la resuelve Apache (`wordpress/cms/apache/zz-almanzora-audios.conf`): solo se fía de lo que añaden Traefik y Cloudflare, así que nadie puede inventársela para esquivar el bloqueo ni para bloquear a la redacción.
 
 Después de importar una base nueva hay que volver a ejecutarlo. Justo después, `wp.sh almanzora paginas convertir --guardar` pasa a bloques las páginas especiales de Elementor (ferias y fiestas con su libro, su PDF o su vídeo, y el índice de cuadernillos). Sin `--guardar` solo dice qué haría con cada página. Deja una revisión y no borra los datos de Elementor: para volver atrás basta con poner otra vez `_elementor_edit_mode = builder` en la página. Las secciones y la portada no se convierten: Astro ya las pinta por su cuenta. El compose del servicio está en `wordpress/cms/compose.yaml` y se aplica por la API de Coolify. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
 
@@ -197,7 +197,7 @@ La mudanza al servidor definitivo y el día del cambio, paso a paso, están en `
 - Verifica la radio en directo, la reproducción y descarga de podcasts y los identificadores del feed de suscripción. Conserva el complemento de podcasts y las integraciones de autoría que proporcionan los datos en WordPress.
 - Comprueba en la copia si algún complemento altera el orden de las noticias. Revisa las URL antiguas que no son entradas, como archivos por fecha, autores, paginación y páginas especiales, antes de retirar Elementor.
 - Revisa los anuncios, los textos legales, los datos de contacto y los metadatos de buscadores. La ficha genera sus metadatos desde título, extracto e imagen. El formulario del modo WordPress guarda en «Mensajes» del gestor y avisa por correo; con el gestor de producción, comprueba que el aviso llega. La analítica va a las tablas del plugin.
-- Con el gestor detrás de Cloudflare: en Solid, `proxy_header` pasa a `HTTP_CF_CONNECTING_IP` (en `configurar.php`), y el captcha vuelve con claves que admitan cms o con Turnstile. Cloudflare corta las peticiones a los 100 s.
+- El gestor va detrás de Cloudflare Access (17-dic; `docs/servidor-nuevo.md`, «Puertos y entradas»). Cloudflare corta las peticiones a los 100 s y las subidas de más de 100 MB; WordPress avisa desde 99.
 - Rank Math tiene «Instant Indexing» encendido para entradas y páginas: al guardar, avisa a IndexNow con la dirección de WordPress, que en cms no es la que ven los lectores. Antes del cambio hay que apagarlo o hacer que avise con la dirección del frente. La conversión de páginas ya lo esquiva.
 - Conserva el sitio anterior como destino de reversión. Si una comprobación falla, restaura el enrutamiento previo sin sobrescribir las noticias nuevas.
 
