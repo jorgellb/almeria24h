@@ -126,8 +126,8 @@ El script hace esto:
 
 1. Copia el plugin y el tema al contenedor.
 2. Comprueba la sintaxis de todo el PHP antes de sustituir nada.
-3. Si falta Solid Security, lo copia de la copia del Plesk (la 9.0.8 de producción), lo activa y quita el cargador de WP Cerber, que no carga nada.
-4. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores, crea o pone al día las tablas del plugin (estadísticas y caché del asistente), deja Solid como se cuenta abajo y desactiva los plugins que sobran (ver «Plugins»).
+3. Pone al día la configuración de Apache (`wordpress/cms/apache/`), la comprueba antes de recargar y le da la copia nueva a Coolify, que es la que pone si se redespliega el servicio.
+4. Aplica `wordpress/cms/configurar.php` con wp-cli. Este paso es idempotente: activa el plugin y el tema, asigna el menú «Principal», apaga el snippet de Mancomunidad, apaga el mapa de autores, crea o pone al día las tablas del plugin (estadísticas y caché del asistente) y desactiva los plugins que sobran (ver «Plugins»).
 
 **Plugins.** `configurar.php` desactiva los que sobran con Astro delante, pero no los borra: para volver atrás basta con activarlos. Si alguno no está instalado, lo dice y sigue.
 
@@ -143,15 +143,18 @@ El script hace esto:
 | Rank Math y Rank Math Pro | Se quedan: títulos y descripciones para buscadores. |
 | WP Mail SMTP Pro, Imagify y Duplicate Post | Se quedan: el correo, las imágenes y duplicar entradas. |
 | Cuadernillos (`aa-ediciones-especiales`) y flipbooks | Se quedan: la redacción los edita y la API los lee. |
-| Solid Security Pro y `almanzora-astro` | Se quedan. |
+| Solid Security Pro | Se desactiva (17-dic-2026): ver «Seguridad». |
+| `almanzora-astro` | Se queda: es el nuestro. |
 
 **Aviso de cookies (D9).** La web no pone cookies, así que no lleva aviso. Si algún día se pega en «Publicidad» un código de red que las ponga (AdSense y otras redes), antes de activarlo hay que añadir un aviso propio y ligero en Astro que solo aparezca en ese caso. La pantalla lo recuerda junto al campo del código.
 
-**Seguridad.** Se queda Solid Security Pro, el plugin que ya protege producción. WP Cerber no está instalado en ninguna parte, así que no hay nada que elegir entre los dos. En cms:
+**Seguridad.** Sin plugin de seguridad desde el 17-dic-2026. Lo que hacía Solid Security lo hacen ahora:
 
-- el bloqueo por intentos fallidos y la lista de bloqueados están encendidos: 5 intentos en 5 minutos bloquean esa IP durante 15 minutos;
-- el captcha está apagado, porque las claves de hCaptcha de producción son del dominio www y en cms no dejarían entrar a nadie;
-- la IP del visitante la resuelve Apache (`wordpress/cms/apache/zz-almanzora-audios.conf`): solo se fía de lo que añaden Traefik y Cloudflare, así que nadie puede inventársela para esquivar el bloqueo ni para bloquear a la redacción.
+- la entrada: Cloudflare Access, con código al correo, y la comprobación del pase en WordPress (`inc/acceso.php`). Nadie llega a `wp-login.php` a probar contraseñas;
+- lo que no se sirve nunca: `wordpress/cms/apache/zz-almanzora-audios.conf` impide ejecutar PHP dentro de `wp-content` (sobre todo en `uploads`, que es pública) y cierra `wp-config.php`, `xmlrpc.php`, el instalador y los ficheros internos;
+- XML-RPC sin métodos y el editor de código del escritorio apagado: `inc/seguridad.php`.
+
+Lo que ya no hay es quien avise de un fallo conocido en un plugin: hay que tenerlos al día. El plugin sigue en el disco, desactivado, y sus tablas (`itsec_*`) en la base.
 
 Después de importar una base nueva hay que volver a ejecutarlo. Justo después, `wp.sh almanzora paginas convertir --guardar` pasa a bloques las páginas especiales de Elementor (ferias y fiestas con su libro, su PDF o su vídeo, y el índice de cuadernillos). Sin `--guardar` solo dice qué haría con cada página. Deja una revisión y no borra los datos de Elementor: para volver atrás basta con poner otra vez `_elementor_edit_mode = builder` en la página. Las secciones y la portada no se convierten: Astro ya las pinta por su cuenta. El compose del servicio está en `wordpress/cms/compose.yaml` y se aplica por la API de Coolify. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
 

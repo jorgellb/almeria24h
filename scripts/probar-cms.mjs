@@ -1138,14 +1138,26 @@ test('la pantalla carga su JS y su CSS en el escritorio y pinta su carcasa', { s
   assert.deepEqual(JSON.parse(salida), [true, true, ['wp-element', 'wp-api-fetch'], true, true, true, true]);
 });
 
-test('seguridad: Solid protege el acceso y bloquea a quien ataca, no al proxy', { skip: !SSH }, () => {
+// Antes lo ponía Solid Security en .htaccess; ahora, wordpress/cms/apache.
+test('seguridad: el servidor no ejecuta PHP de wp-content ni enseña ficheros internos', async () => {
+  const cerradas = [
+    '/wp-content/uploads/no-existe.php', '/wp-content/uploads/2026/no-existe.phtml', '/wp-content/uploads/no-existe.php/foto.jpg',
+    '/wp-content/plugins/almanzora-astro/almanzora-astro.php', '/wp-content/themes/almanzora-sin-cabeza/functions.php',
+    '/wp-config.php', '/xmlrpc.php', '/wp-admin/install.php', '/wp-admin/includes/file.php', '/wp-includes/load.php',
+    '/wp-includes/theme-compat/header.php', '/readme.html', '/.git/config', '/wp-content/uploads/',
+  ];
+  for (const ruta of cerradas) assert.equal((await pedir(ruta)).status, 403, ruta);
+  for (const ruta of ['/wp-includes/images/blank.gif', '/wp-content/plugins/almanzora-astro/build/publicidad.js', '/wp-json/']) {
+    assert.equal((await pedir(ruta)).status, 200, ruta);
+  }
+});
+
+test('seguridad: sin Solid, sin sus restos y sin editor de código', { skip: !SSH }, () => {
   const salida = wpcli('eval', `require_once ABSPATH . 'wp-admin/includes/plugin.php';
-    // Apache deja la IP buena en REMOTE_ADDR; las cabeceras las puede escribir el cliente.
-    $_SERVER['REMOTE_ADDR'] = '203.0.113.9'; $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7'; $_SERVER['HTTP_CF_CONNECTING_IP'] = '198.51.100.8';
-    $m = fn ($id) => class_exists('ITSEC_Modules') && ITSEC_Modules::is_active($id);
-    echo wp_json_encode([is_plugin_active('ithemes-security-pro/ithemes-security-pro.php'), $m('brute-force'), $m('ban-users'),
-      $m('recaptcha'), class_exists('ITSEC_Lib') ? ITSEC_Lib::get_ip(false) : null, file_exists(WPMU_PLUGIN_DIR . '/aaa-wp-cerber.php')]);`);
-  assert.deepEqual(JSON.parse(salida), [true, true, true, false, '203.0.113.9', false]);
+    $restos = fn ($f) => (bool) preg_match('/Kadence Security|iThemes Security|ITSEC/', (string) file_get_contents(ABSPATH . $f));
+    echo wp_json_encode([is_plugin_active('ithemes-security-pro/ithemes-security-pro.php'), $restos('.htaccess'), $restos('wp-config.php'),
+      file_exists(WPMU_PLUGIN_DIR . '/aaa-wp-cerber.php'), defined('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT]);`);
+  assert.deepEqual(JSON.parse(salida), [false, false, false, false, true]);
 });
 
 test('seguridad: la página de acceso no pide un captcha que en cms no funciona', async () => {
@@ -1516,6 +1528,7 @@ const RETIRADOS = [
   'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
   'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
   'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php', 'imagify/imagify.php',
+  'ithemes-security-pro/ithemes-security-pro.php',
 ];
 const SE_QUEDAN = [
   'advanced-custom-fields/acf.php', 'publishpress-authors/publishpress-authors.php', 'post-types-order/post-types-order.php',
@@ -1523,7 +1536,7 @@ const SE_QUEDAN = [
   'seo-by-rank-math/rank-math.php', 'seo-by-rank-math-pro/rank-math-pro.php',
   'wp-mail-smtp-pro/wp_mail_smtp.php', 'duplicate-post/duplicate-post.php',
   'aa-ediciones-especiales/aa-ediciones-especiales.php', 'actualidad-almanzora-flipbook/actualidad-almanzora-flipbook.php',
-  'ithemes-security-pro/ithemes-security-pro.php', 'almanzora-astro/almanzora-astro.php',
+  'almanzora-astro/almanzora-astro.php',
 ];
 
 test('plugins: solo quedan los que hacen falta', { skip: !SSH }, () => {

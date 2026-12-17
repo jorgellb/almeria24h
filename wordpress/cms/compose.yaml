@@ -33,15 +33,7 @@ services:
         source: ./apache/zz-almanzora-audios.conf
         target: /etc/apache2/conf-enabled/zz-almanzora-audios.conf
         content: |
-          # Los audios se oyen y se miden desde la web pública, que está en otro dominio:
-          # sin este permiso el navegador da silencio al reproductor de la web
-          # (ver wordpress/almanzora-astro/inc/audios.php). Solo los audios.
-          <IfModule !headers_module>
-            LoadModule headers_module /usr/lib/apache2/modules/mod_headers.so
-          </IfModule>
-          <FilesMatch "\.(?i:mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac)$">
-            Header set Access-Control-Allow-Origin "*"
-          </FilesMatch>
+          # Lo escribe wordpress/cms/desplegar.sh desde wordpress/cms/apache/.
     depends_on:
       mariadb:
         condition: service_healthy

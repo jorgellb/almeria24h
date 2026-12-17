@@ -3,7 +3,8 @@
 # Uso, desde cualquier carpeta del repo: wordpress/cms/desplegar.sh
 # SERVIDOR es la entrada SSH (por defecto `almanzora`, el definitivo).
 # Sustituye las carpetas del plugin y del tema dentro del contenedor, comprueba
-# la sintaxis de todo el PHP antes de cambiar nada y aplica configurar.php con wp-cli.
+# la sintaxis de todo el PHP antes de cambiar nada, pone al día la configuración de Apache
+# y aplica configurar.php con wp-cli.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 SERVIDOR=${SERVIDOR:-almanzora}
@@ -30,17 +31,26 @@ for parte in $PARTES; do
   destino=/var/www/html/wp-content/${parte%%:*}
   docker exec "$C" sh -c "rm -rf '$destino.viejo'; if [ -d '$destino' ]; then mv '$destino' '$destino.viejo'; fi; mv '$destino.nuevo' '$destino'; rm -rf '$destino.viejo'"
 done
-# Seguridad: Solid Security Pro, la misma versión que en producción, desde la copia del Plesk.
 # El cargador de WP Cerber no carga nada (el plugin no existe en ninguna parte) y se quita.
-SOLID=/root/migracion-almanzora/httpdocs/wp-content/plugins/ithemes-security-pro
-if ! docker exec "$C" test -d /var/www/html/wp-content/plugins/ithemes-security-pro; then
-  grep -q 'Version: 9.0.8' "$SOLID/ithemes-security-pro.php" || { echo "Solid Security de la copia no es la 9.0.8"; exit 1; }
-  docker cp "$SOLID" "$C:/var/www/html/wp-content/plugins/ithemes-security-pro"
-  docker exec "$C" chown -R 33:33 /var/www/html/wp-content/plugins/ithemes-security-pro
-  echo "Solid Security copiado"
-fi
 docker exec "$C" rm -f /var/www/html/wp-content/mu-plugins/aaa-wp-cerber.php
-/root/migracion-almanzora/wp.sh plugin activate ithemes-security-pro
+# Apache: IP del visitante, audios y lo que no se sirve nunca. El fichero está montado suelto:
+# se escribe encima (con mv, el contenedor seguiría viendo el viejo) y se recarga sin cortar.
+# Coolify guarda su copia y es la que pone al redesplegar el servicio: se le da la nueva.
+CONF=/etc/apache2/conf-enabled/zz-almanzora-audios.conf
+FUERA=$(docker inspect "$C" --format "{{range .Mounts}}{{if eq .Destination \"$CONF\"}}{{.Source}}{{end}}{{end}}")
+[ -n "$FUERA" ] || { echo "El servicio no monta $CONF (ver compose.yaml)" >&2; exit 1; }
+if cmp -s "$D/cms/apache/zz-almanzora-audios.conf" "$FUERA"; then
+  echo "Apache ya al día"
+else
+  cp "$FUERA" "$D/antes.conf"
+  cat "$D/cms/apache/zz-almanzora-audios.conf" > "$FUERA"
+  if ! docker exec "$C" apache2ctl -t 2> "$D/apache.txt"; then
+    cat "$D/antes.conf" > "$FUERA"; cat "$D/apache.txt" >&2; exit 1
+  fi
+  docker exec "$C" apache2ctl graceful 2> /dev/null
+  docker exec coolify php artisan tinker --execute="App\\Models\\LocalFileVolume::where('mount_path', '$CONF')->get()->each->loadStorageOnServer();" > /dev/null
+  echo "Apache al día y recargado"
+fi
 /root/migracion-almanzora/wp.sh eval-file - < "$D/cms/configurar.php"
 FIN
 )
@@ -48,5 +58,5 @@ FIN
 # falla alguna, no se despliega nada.
 npm run --silent build:publicidad
 npm run --silent build:estadisticas
-tar czf - -C wordpress almanzora-astro almanzora-sin-cabeza cms/configurar.php cms/wp.sh | ssh "$SERVIDOR" "$REMOTO"
+tar czf - -C wordpress almanzora-astro almanzora-sin-cabeza cms/configurar.php cms/wp.sh cms/apache | ssh "$SERVIDOR" "$REMOTO"
 echo "desplegado $VERSION"

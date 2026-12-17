@@ -95,48 +95,6 @@ if (!is_array($modulos)) {
 \Almanzora\Astro\crear_tablas();
 almanzora_paso('tablas del plugin al día');
 
-// Seguridad (Solid Security Pro). Bloqueo por intentos y lista de bloqueados encendidos.
-// El captcha va apagado en cms: las claves de hCaptcha de producción son del dominio www
-// y aquí dejarían fuera a todo el mundo. No hace falta: delante está Cloudflare Access.
-// La IP del visitante la resuelve Apache (apache/zz-almanzora-audios.conf) y llega ya buena
-// en REMOTE_ADDR, así que Solid no tiene que mirar ninguna cabecera: las puede escribir
-// cualquiera.
-if (!class_exists('ITSEC_Modules')) {
-    almanzora_paso('AVISO: Solid Security no está cargado');
-} else {
-    foreach (['brute-force', 'ban-users'] as $modulo) {
-        if (ITSEC_Modules::is_active($modulo)) {
-            almanzora_paso("Solid: $modulo ya encendido");
-        } else {
-            ITSEC_Modules::activate($modulo);
-            almanzora_paso("Solid: $modulo encendido");
-        }
-    }
-    if (ITSEC_Modules::is_active('recaptcha')) {
-        ITSEC_Modules::deactivate('recaptcha');
-        almanzora_paso('Solid: captcha apagado');
-    } else {
-        almanzora_paso('Solid: captcha ya apagado');
-    }
-    // XML-RPC lo cierra del todo el plugin (inc/seguridad.php); aquí se pone igual el
-    // interruptor de Solid para que su pantalla no diga que está abierto.
-    if (ITSEC_Modules::get_setting('wordpress-tweaks', 'disable_xmlrpc') !== 'disable') {
-        ITSEC_Modules::set_setting('wordpress-tweaks', 'disable_xmlrpc', 'disable');
-        almanzora_paso('Solid: XML-RPC apagado');
-    } else {
-        almanzora_paso('Solid: XML-RPC ya apagado');
-    }
-    $ip = ['proxy' => 'disabled'];
-    foreach ($ip as $ajuste => $valor) {
-        if (ITSEC_Modules::get_setting('global', $ajuste) !== $valor) {
-            ITSEC_Modules::set_setting('global', $ajuste, $valor);
-            almanzora_paso("Solid: $ajuste = $valor");
-        } else {
-            almanzora_paso("Solid: $ajuste ya es $valor");
-        }
-    }
-}
-
 // El candado de Access se comprueba también en WordPress (inc/acceso.php). Los datos son
 // de cada instalación: `wp option update almanzora_acceso '{"equipo":"…","aud":"…"}' --format=json`.
 $acceso = (array) get_option('almanzora_acceso', []);
@@ -154,13 +112,15 @@ almanzora_paso(empty($acceso['equipo']) || empty($acceso['aud'])
 // visor de Elementor. Imagify (17-dic, Jorge «si»): las copias ligeras para el
 // visitante las hace la web (/foto/, en WebP), y WordPress ya reduce solo las
 // fotos de más de 2.560 px; sus WebP y copias de seguridad (unos 1,75 GB) se
-// quedan en uploads, sin borrar.
+// quedan en uploads, sin borrar. Solid Security (17-dic, Jorge «sí»): la entrada la
+// guarda Cloudflare Access, y lo que escribía en .htaccess está en apache/ y en
+// inc/seguridad.php.
 $retirados = [
     'elementor/elementor.php', 'pro-elements/pro-elements.php', 'anywhere-elementor/anywhere-elementor.php',
     'actualidad-post-grid-ultra/actualidad-post-grid-ultra.php', 'independent-analytics-pro/iawp.php',
     'code-snippets-pro/code-snippets.php', 'code-snippets/code-snippets.php',
     'cookie-law-info/cookie-law-info.php', 'wp-rocket/wp-rocket.php', 'gp-premium/gp-premium.php',
-    'imagify/imagify.php',
+    'imagify/imagify.php', 'ithemes-security-pro/ithemes-security-pro.php',
 ];
 foreach ($retirados as $retirado) {
     if (!file_exists(WP_PLUGIN_DIR . '/' . $retirado)) {

@@ -69,7 +69,7 @@ Por eso se copia cms tal cual y lo nuevo del original se trae encima. `traer-del
 - Debian 13 con Coolify (galeon va con la 4.7.11). Igual que galeon: cortafuegos (ver «Puertos y entradas»), fail2ban y actualizaciones automáticas de seguridad (`unattended-upgrades`).
 - Disco: el periódico ocupa unos 37 GB. Durante la copia hace falta el doble si los ficheros pasan por una carpeta intermedia.
 - Memoria: el periódico gasta unos 550 MB de 8 GB.
-- Si Cloudflare va delante (D11), Traefik tiene que confiar en sus rangos de IP para `X-Forwarded-For`, como en galeon. La web lee la IP real de `CF-Connecting-IP` solo si la petición viene de Cloudflare (`src/lib/cloudflare.ts`). En cms la resuelve Apache (`wordpress/cms/apache/zz-almanzora-audios.conf`) y Solid Security la lee ya buena.
+- Si Cloudflare va delante (D11), Traefik tiene que confiar en sus rangos de IP para `X-Forwarded-For`, como en galeon. La web lee la IP real de `CF-Connecting-IP` solo si la petición viene de Cloudflare (`src/lib/cloudflare.ts`). En cms la resuelve Apache (`wordpress/cms/apache/zz-almanzora-audios.conf`) y WordPress la lee ya buena.
 - Acceso para Claude: una entrada SSH propia (en esta guía, `<nuevo>`) y un token de la API de Coolify guardado fuera del repo, como el de galeon.
 
 ## 2. El gestor
@@ -215,7 +215,7 @@ Devolver `www` y el dominio raíz a la IP del Plesk (en Cloudflare es inmediato)
 
 - `wordpress/cms/desplegar.sh` va por defecto a la entrada SSH `almanzora` (`SERVIDOR=…` para otra) y, como `wp.sh`, encuentra solo el contenedor del gestor: no llevan escrita la uuid del servicio.
 - `wordpress/cms/traer-del-original.mjs` ya no sirve: el Plesk del que leía no existe.
-- `desplegar.sh` copia Solid Security Pro desde `/root/migracion-almanzora/httpdocs` si falta en el contenedor. En el volumen copiado ya va dentro; para montar desde cero hay que llevar esa carpeta, que está en galeon.
+- `desplegar.sh` pone también la configuración de Apache y le da la copia nueva a Coolify: sin eso, un redespliegue del servicio pondría la vieja.
 
 ## Mantenimiento
 
