@@ -73,6 +73,15 @@ export const MainApp: React.FC<MainAppProps> = ({
         <AdRail side="right" />
 
         <div className="min-w-0 flex-1 max-w-7xl">
+          {/*
+            El título principal de la portada. Las demás páginas lo tienen (el
+            nombre de la sección, el titular de la noticia), y la portada
+            empezaba directamente por los titulares (h2): quien navega con
+            lector de pantalla salta de título en título y no encontraba el
+            primero. Oculto a la vista porque el nombre ya está en la cabecera,
+            como imagen.
+          */}
+          <h1 className="sr-only">Actualidad Almanzora, el periódico digital y radio online de Almería</h1>
           <NewsPortal
             articles={articles}
             secciones={secciones}
