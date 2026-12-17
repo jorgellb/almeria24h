@@ -1,0 +1,170 @@
+/*
+  Banda de Entrevistas en portada (components/BandaEntrevistas.tsx).
+
+  La ciruela de su sección, a oscuras. La foto de quien abre, a sangre por
+  arriba y por un lado; la frase, en la letra fina de los titulares, con la
+  comilla colgada; y el nombre tras la raya del diálogo.
+
+  Las medidas van por el ancho de la banda (container queries).
+*/
+.banda-charla {
+  --fondo: #2f1426;
+  --luz: rgb(158 88 130 / 0.3);
+  --tono: #6d5a66;
+  --tinta: #faf4f6;
+  --tinta-2: #d2b6c6;
+  --hilo: rgb(210 182 198 / 0.2);
+  --rosa: #eba6c6;
+  --margen: 1.25rem;
+  container-type: inline-size;
+  color: var(--tinta);
+  background: radial-gradient(70% 36rem at 92% -4rem, var(--luz), transparent) var(--fondo);
+}
+.dark .banda-charla {
+  --fondo: #240e1c;
+  --luz: rgb(158 88 130 / 0.22);
+}
+
+/* ---------------------------------------------------------------- */
+/* Las piezas                                                         */
+/* ---------------------------------------------------------------- */
+
+.banda-charla .titulo-charla {
+  font-family: var(--font-serif-title);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 13cqi, 3.75rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.banda-charla .foto-charla { display: block; overflow: hidden; background: rgb(255 255 255 / 0.06); }
+.banda-charla img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+.banda-charla .es-vertical img { object-position: 50% 12%; }
+
+/* La comilla cuelga fuera de la caja: las líneas de la frase quedan a ras. */
+.banda-charla .comilla-charla { margin-left: -0.44em; color: var(--rosa); }
+.banda-charla .frase-charla {
+  font-family: var(--font-serif-title);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.014em;
+  text-wrap: balance;
+}
+.banda-charla .frase-charla.es-corta { font-size: clamp(2.5rem, 6.6cqi, 4.4rem); }
+.banda-charla .frase-charla.es-media { font-size: clamp(2.05rem, 4.55cqi, 3.2rem); }
+.banda-charla .frase-charla.es-larga { font-size: clamp(1.75rem, 3.9cqi, 2.7rem); }
+
+.banda-charla .dicho-charla {
+  display: block;
+  font-family: var(--font-serif-title);
+  font-weight: 500;
+  font-size: 1.16rem;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+
+/* «— Nombre», y el cargo debajo, a ras del nombre. */
+.banda-charla .voz-charla { display: grid; grid-template-columns: 1.55em minmax(0, 1fr); font-size: 0.875rem; line-height: 1.4; }
+.banda-charla .voz-charla::before { content: '—' / ''; color: var(--rosa); }
+.banda-charla .nombre-charla { font-weight: 600; }
+.banda-charla .cargo-charla { grid-column: 2; margin-top: 0.15rem; font-size: 0.93em; color: var(--tinta-2); text-wrap: pretty; }
+.banda-charla .turno-charla .voz-charla, .banda-charla .turno-charla .fecha-charla { margin-top: 0.8rem; }
+.banda-charla .fecha-charla { display: block; font-size: 12.5px; color: var(--tinta-2); }
+
+/* Sin retrato, la comilla. */
+.banda-charla .vacio-charla { display: grid; height: 100%; place-items: center; padding-top: 0.5em; background: var(--fondo); border: 1px solid var(--hilo); font: 400 4rem/1 var(--font-serif-title); color: var(--rosa); }
+
+/* Los retratos, en la tinta de la banda; al señalarlos, en su color. */
+.banda-charla .retrato-charla { position: relative; display: block; overflow: hidden; aspect-ratio: 1; background: var(--tono); isolation: isolate; }
+.banda-charla .retrato-charla::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--tono);
+  mix-blend-mode: color;
+  transition: opacity 0.6s;
+}
+.banda-charla a:is(:hover, :focus-visible) .retrato-charla::after { opacity: 0; }
+
+.banda-charla :is(.frase-charla a, .dicho-charla) {
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 0.35s;
+}
+.banda-charla :is(.frase-charla a:hover, a:hover .dicho-charla),
+.banda-charla .apertura-charla:has(.foto-charla:hover) .frase-charla a { text-decoration-color: var(--rosa); }
+
+.banda-charla .todo-charla {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 2.25rem;
+  font-family: var(--font-serif-title);
+  font-style: italic;
+  font-size: 1.1rem;
+  color: var(--tinta-2);
+  transition: color 0.35s, gap 0.35s;
+}
+.banda-charla .todo-charla:hover { color: var(--tinta); gap: 1.1rem; }
+.banda-charla .todo-charla svg { stroke-width: 1.4; }
+
+.banda-charla a:focus-visible { outline: 2px solid var(--rosa); outline-offset: 5px; }
+
+/* ---------------------------------------------------------------- */
+/* Móvil: el título, la foto de borde a borde y la frase              */
+/* ---------------------------------------------------------------- */
+
+.banda-charla .apertura-charla > :not(.foto-charla) { margin-inline: var(--margen); }
+.banda-charla .titulo-charla { padding: 2.25rem 0 1.6rem; }
+.banda-charla .foto-charla { aspect-ratio: 5 / 4; }
+.banda-charla .frase-charla { margin-top: 1.7rem; }
+.banda-charla .quien-charla { margin-top: 1.4rem; font-size: 1rem; }
+.banda-charla .quien-charla .voz-charla { font-size: 0.97rem; }
+.banda-charla .quien-charla .fecha-charla { margin-top: 0.9rem; }
+
+.banda-charla .resto-charla { padding: 0 var(--margen) 2rem; }
+.banda-charla .retratos-charla { display: grid; gap: 1.9rem; margin-top: 3rem; }
+.banda-charla .retratos-charla a { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 1.15rem; align-items: start; }
+.banda-charla .frases-charla { display: grid; gap: 1.75rem; margin-top: 2.25rem; padding-top: 2.1rem; border-top: 1px solid var(--hilo); }
+
+/* ---------------------------------------------------------------- */
+/* Desde media banda: foto a sangre, título y voz a su lado, y la      */
+/* frase cruzando la banda entera                                     */
+/* ---------------------------------------------------------------- */
+
+@container (min-width: 40rem) {
+  .banda-charla .apertura-charla {
+    --lado: 5cqi;
+    display: grid;
+    grid-template-columns: 57cqi minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 4cqi;
+    padding-right: var(--lado);
+  }
+  .banda-charla .apertura-charla > :not(.foto-charla) { margin-inline: 0; }
+  .banda-charla .foto-charla { grid-area: 1 / 1 / 3 / 2; aspect-ratio: 8 / 5; }
+  .banda-charla .foto-charla.es-vertical { aspect-ratio: 5 / 4; }
+  .banda-charla .titulo-charla { grid-area: 1 / 2; padding: 4.6cqi 0 0; font-size: clamp(2.6rem, 6.2cqi, 4.4rem); }
+  .banda-charla .quien-charla { grid-area: 2 / 2; align-self: end; margin: 0; }
+  .banda-charla .frase-charla { grid-area: 3 / 1 / 4 / 3; margin: 4cqi 0 0; padding-left: var(--lado); }
+  /* Sin foto, todo en una columna: título, frase y quien la dice. */
+  .banda-charla .sin-foto { display: block; padding-left: var(--lado); }
+  .banda-charla .sin-foto .frase-charla { padding-left: 0; }
+  .banda-charla .sin-foto .quien-charla { margin-top: 1.6rem; }
+
+  .banda-charla .resto-charla { padding: 0 5cqi 4.4cqi; }
+  .banda-charla .retratos-charla { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3cqi; margin-top: 4.6cqi; }
+  .banda-charla .retratos-charla a { display: block; }
+  .banda-charla .retrato-charla { aspect-ratio: 5 / 4; }
+  .banda-charla .retratos-charla .turno-charla { display: block; margin-top: 1.35rem; }
+  .banda-charla .frases-charla { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3cqi; margin-top: 3.4cqi; padding-top: 3cqi; }
+}
+
+@container (min-width: 56rem) {
+  .banda-charla .retratos-charla .dicho-charla { font-size: 1.28rem; }
+  .banda-charla .frases-charla .dicho-charla { font-size: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banda-charla * { transition: none !important; }
+}

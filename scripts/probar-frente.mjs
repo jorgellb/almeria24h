@@ -232,6 +232,16 @@ test('una noticia de la Mancomunidad solo dice «Mancomunidad», aunque lleve su
   assert.doesNotMatch(portada, /pueblo-manco/);
 });
 
+test('la portada dice quién habla en las entrevistas y quién firma las columnas (17-dic)', async () => {
+  const portada = (await pedir(FRENTE + '/')).cuerpo;
+  const banda = (clase) => portada.split(`class="${clase} `)[1]?.split('</section>')[0] ?? '';
+  const nombres = (html, clase) => [...html.matchAll(new RegExp(`class="${clase}">([^<]+)<`, 'g'))].map((m) => m[1]);
+  assert.ok(nombres(banda('banda-charla'), 'nombre-charla').length > 0, 'alguna entrevista dice quién habla');
+  const firmas = nombres(banda('banda-tribuna'), 'nombre-tribuna');
+  assert.ok(firmas.length > 0, 'las columnas van firmadas');
+  assert.ok(!firmas.every((f) => f === 'Redacción'), 'se lee la firma escrita en la columna');
+});
+
 test('las páginas legales dicen región y ciudad', async () => {
   for (const ruta of ['/legal/politica-privacidad/', '/legal/politica-de-cookies/']) {
     const r = await pedir(FRENTE + ruta);

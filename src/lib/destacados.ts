@@ -114,6 +114,12 @@ export interface PiezaDestacada {
   entradilla?: string | null;
   imagen?: string | null;
   autor?: string | null;
+  /**
+   * Quién habla en una entrevista o quién firma una columna, y qué es. Solo si
+   * se sabe de verdad —el recuadro «Entrevista» del gestor, la firma escrita en
+   * la columna—: el autor de WordPress es quien la subió.
+   */
+  quien?: { nombre: string; cargo: string | null } | null;
   /** ISO 8601. Se formatea en el cliente para que no dependa del build. */
   fecha?: string | null;
   /** Posición en «Entradas → Ordenar» del gestor (lib/ordenEditorial.ts). */

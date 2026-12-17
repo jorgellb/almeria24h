@@ -1,7 +1,9 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Quote } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import { sinFirmaEscrita } from '../lib/firma';
+import { BandaEntrevistas } from './BandaEntrevistas';
 import { BandaMancomunidad } from './BandaMancomunidad';
+import { BandaOpinion } from './BandaOpinion';
 import {
   fechaCorta,
   iniciales,
@@ -24,17 +26,6 @@ import { propsDeFoto } from '../lib/fotos';
 interface BloqueProps {
   bloque: BloqueDestacado;
   piezas: PiezaDestacada[];
-}
-
-/**
- * Entrecomilla el titular de una entrevista, salvo que ya venga entrecomillado.
- *
- * Muchos titulares de entrevista se publican ya con la cita dentro —«"Estamos
- * muy satisfechos…"»— y añadir otro par de comillas encima daba un doble
- * comillado feo.
- */
-function comillasSiHacenFalta(titulo: string): string {
-  return /^["“«'']/.test(titulo.trim()) ? titulo : `«${titulo}»`;
 }
 
 const sinTildes = (texto: string) =>
@@ -86,9 +77,9 @@ export const BloqueDestacadoPortada: React.FC<BloqueProps> = ({ bloque, piezas }
     case 'mancomunidad':
       return <BandaMancomunidad bloque={bloque} piezas={piezas} />;
     case 'entrevistas':
-      return <Entrevistas bloque={bloque} piezas={piezas} />;
+      return <BandaEntrevistas bloque={bloque} piezas={piezas} />;
     case 'opinion':
-      return <Opinion bloque={bloque} piezas={piezas} />;
+      return <BandaOpinion bloque={bloque} piezas={piezas} />;
     case 'fiestas':
       return <Fiestas bloque={bloque} piezas={piezas} />;
     default:
@@ -178,232 +169,6 @@ const CabeceraBanda: React.FC<{
     </div>
   </header>
 );
-
-/* ------------------------------------------------------------------ */
-/* Entrevistas — revista: negro, retrato vertical y titular como cita. */
-/* ------------------------------------------------------------------ */
-
-const Entrevistas: React.FC<BloqueProps> = ({ bloque, piezas }) => {
-  const [principal, ...resto] = piezas;
-
-  return (
-    <Banda className="bg-zinc-900 dark:bg-black text-white relative">
-      {/*
-        Comilla decorativa enorme y recortada por el borde. Es lo que hace que
-        el bloque se lea como una entrevista antes incluso de leer el título.
-      */}
-      <Quote
-        className="pointer-events-none absolute -top-6 right-2 w-40 h-40 text-white/[0.04] rotate-180"
-        aria-hidden="true"
-      />
-
-      <div className="relative">
-        <CabeceraBanda
-          bloque={bloque}
-          colorAntetitulo="text-brand-500"
-          colorTitulo="text-white"
-          colorSubtitulo="text-zinc-400"
-          colorEnlace="text-zinc-400"
-          colorLinea="border-zinc-700"
-        />
-
-        {/*
-          `items-stretch` y el retrato en posición absoluta: así la foto se
-          estira hasta el alto del texto. Con el texto centrado junto a un
-          retrato vertical quedaba un agujero de un palmo bajo el párrafo, que
-          a 1036px de ancho cantaba mucho.
-        */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-9 items-stretch">
-          {principal.imagen && (
-            /* La foto lleva al mismo sitio que el titular de al lado: para el
-               lector de pantalla y el tabulador basta con ése, y éste sería un
-               enlace sin nombre. */
-            <a
-              href={principal.href}
-              aria-hidden="true"
-              tabIndex={-1}
-              className="md:col-span-5 group relative block overflow-hidden rounded-xl bg-zinc-800 aspect-4/5 md:aspect-auto md:min-h-[340px]"
-            >
-              <img
-                src={principal.imagen} {...propsDeFoto(principal.imagen, '(min-width: 1024px) 608px, (min-width: 640px) 173vw, 184vw')}
-                alt=""
-                loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700"
-              />
-            </a>
-          )}
-
-          {/* El texto se centra respecto a la foto, que ahora sí mide igual. */}
-          <div
-            className={`flex flex-col justify-center ${
-              principal.imagen ? 'md:col-span-7' : 'md:col-span-12'
-            }`}
-          >
-            {principal.autor && (
-              <p className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-500">
-                {principal.autor}
-                <span className="h-px flex-1 bg-zinc-700" />
-              </p>
-            )}
-            <a href={principal.href} className="group block mt-3">
-              <h3 className="font-serif-title text-2xl sm:text-[2.15rem] font-black leading-[1.12] group-hover:text-brand-500 transition-colors">
-                {comillasSiHacenFalta(principal.titulo)}
-              </h3>
-            </a>
-            {principal.entradilla && (
-              <p className="mt-4 font-news-body text-[15px] text-zinc-400 leading-relaxed line-clamp-4">
-                {principal.entradilla}
-              </p>
-            )}
-            <p className="mt-4 text-[11px] font-mono uppercase text-zinc-500">
-              {fechaCorta(principal.fecha)}
-            </p>
-          </div>
-        </div>
-
-        {/*
-          La portada y seis más, en dos filas de tres (16-dic, petición de la
-          redacción). En el móvil van una debajo de otra.
-        */}
-        {resto.length > 0 && (
-          <ul className="mt-8 pt-6 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-6">
-            {resto.slice(0, 6).map((pieza) => (
-              <li key={pieza.id}>
-                <a href={pieza.href} className="group flex items-center gap-3">
-                  <span className="shrink-0 w-12 h-12 rounded-full overflow-hidden bg-zinc-800 grid place-items-center">
-                    {pieza.imagen ? (
-                      <img
-                        src={pieza.imagen} {...propsDeFoto(pieza.imagen, '88px')}
-                        alt=""
-                        loading="lazy"
-                        className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
-                      />
-                    ) : (
-                      <span className="text-[11px] font-bold text-zinc-500">
-                        {iniciales(pieza.autor)}
-                      </span>
-                    )}
-                  </span>
-                  <span className="min-w-0">
-                    {pieza.autor && (
-                      <span className="block text-[10px] font-bold uppercase tracking-widest text-brand-500 truncate">
-                        {pieza.autor}
-                      </span>
-                    )}
-                    {/*
-                      Sin `block`: `line-clamp` necesita fijar el display él
-                      mismo, y con `block` al lado gana el segundo que salga en
-                      la hoja de estilos, así que el recorte no se aplicaba y
-                      los titulares largos ocupaban cinco líneas.
-                    */}
-                    <span className="font-serif-title text-sm font-bold leading-snug line-clamp-2 group-hover:text-brand-500 transition-colors">
-                      {pieza.titulo}
-                    </span>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Banda>
-  );
-};
-
-/* ------------------------------------------------------------------ */
-/* Opinión — papel: crema, columnas con filete y titulares en cursiva. */
-/* ------------------------------------------------------------------ */
-
-/** Columnas en portada: dos filas de tres (16-dic, petición de la redacción). */
-const COLUMNAS_POR_FILA = 3;
-const FILAS_DE_OPINION = 2;
-
-const Opinion: React.FC<BloqueProps> = ({ bloque, piezas }) => {
-  const filas = Array.from({ length: FILAS_DE_OPINION }, (_, n) =>
-    piezas.slice(n * COLUMNAS_POR_FILA, (n + 1) * COLUMNAS_POR_FILA)
-  ).filter((fila) => fila.length > 0);
-
-  return (
-    <Banda className="bg-[#f4ecdd] dark:bg-[#1b1813] text-zinc-900 dark:text-zinc-100 ring-1 ring-inset ring-amber-900/10 dark:ring-amber-100/10">
-      <CabeceraBanda
-        bloque={bloque}
-        colorAntetitulo="text-amber-800 dark:text-amber-500"
-        colorTitulo="text-zinc-900 dark:text-zinc-50"
-        colorSubtitulo="text-zinc-600 dark:text-zinc-400"
-        colorEnlace="text-amber-800 dark:text-amber-500"
-        colorLinea="border-amber-900/25 dark:border-amber-100/20"
-      />
-
-      {/*
-        Columnas separadas por filete vertical, como la página de opinión de un
-        diario en papel, y las dos filas por un filete horizontal. En el móvil
-        todos los filetes son horizontales. Cada fila es su propia lista de tres
-        para que los filetes no se crucen de una fila a otra: con una sola
-        rejilla de seis, `first:` y `last:` solo tocaban a la primera y a la
-        última columna de todas.
-      */}
-      {filas.map((fila, numero) => (
-        <ul
-          key={fila[0].id}
-          className={`grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-amber-900/15 dark:divide-amber-100/10 ${
-            numero > 0 ? 'mt-6 pt-6 border-t border-amber-900/25 dark:border-amber-100/20' : ''
-          }`}
-        >
-          {fila.map((pieza) => (
-            <li key={pieza.id} className="py-5 first:pt-0 md:py-0 md:px-7 md:first:pl-0 md:last:pr-0">
-              <ColumnaOpinion pieza={pieza} />
-            </li>
-          ))}
-        </ul>
-      ))}
-    </Banda>
-  );
-};
-
-const ColumnaOpinion: React.FC<{ pieza: PiezaDestacada }> = ({ pieza }) => {
-  const entradilla = sinFirmaDuplicada(pieza.entradilla, pieza.autor);
-
-  return (
-    <a href={pieza.href} className="group block">
-      <div className="flex items-center gap-3.5">
-        <span className="shrink-0 w-14 h-14 rounded-full overflow-hidden bg-amber-900/10 dark:bg-amber-100/10 grid place-items-center ring-1 ring-amber-900/20 dark:ring-amber-100/15">
-          {pieza.imagen ? (
-            <img src={pieza.imagen} {...propsDeFoto(pieza.imagen, '(min-width: 1024px) 96px, (min-width: 640px) 15vw, 24vw')} alt="" loading="lazy" className="w-full h-full object-cover" />
-          ) : (
-            <span className="font-serif-title text-base font-black text-amber-900/70 dark:text-amber-500/80">
-              {iniciales(pieza.autor)}
-            </span>
-          )}
-        </span>
-        <span className="min-w-0">
-          {/*
-            Sin recorte: una firma cortada a mitad («J. A. Sáez C…») se
-            lee como un fallo. Cabe en dos líneas y se acabó.
-          */}
-          <span className="text-[11px] font-bold uppercase tracking-[0.15em] leading-tight text-amber-900 dark:text-amber-500 line-clamp-2">
-            {pieza.autor ?? 'Redacción'}
-          </span>
-          <span className="block mt-0.5 text-[10px] font-mono uppercase text-zinc-500">
-            {fechaCorta(pieza.fecha)}
-          </span>
-        </span>
-      </div>
-
-      {/* Filete bajo la firma: separa el autor de su texto, como en papel. */}
-      <span className="block mt-4 mb-3 h-px bg-amber-900/20 dark:bg-amber-100/15" />
-
-      {/* Cursiva: la convención tipográfica del artículo de opinión. */}
-      <h3 className="font-serif-title text-xl font-bold italic leading-snug group-hover:text-amber-800 dark:group-hover:text-amber-500 transition-colors">
-        {pieza.titulo}
-      </h3>
-      {entradilla && (
-        <p className="mt-2.5 font-news-body text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-4">
-          {entradilla}
-        </p>
-      )}
-    </a>
-  );
-};
 
 /* ------------------------------------------------------------------ */
 /* Fiestas — los cuadernillos: degradado cálido y portadas en fila.    */

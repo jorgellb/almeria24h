@@ -5,6 +5,10 @@ import { ensureCmsSchema } from './schema';
 import { BLOQUES_DESTACADOS, type ContenidoDestacados, type PiezaDestacada } from '../destacados';
 import { cuadernillosWP, enlacePropio } from '../wordpress/cuadernillos';
 import { esLaCasa } from '../opinion';
+import { vozDe } from '../entrevistas';
+import type { DatosColumna } from '../tribuna';
+import { datosDeColumnasDePortada } from './columnasDeOpinion';
+import type { Entrada } from './types';
 
 /**
  * Contenido de los bloques destacados de la portada.
@@ -39,6 +43,47 @@ async function piezasDeCuadernillos(): Promise<PiezaDestacada[]> {
   }
 }
 
+/** Una entrada del gestor con la forma que pintan los bloques. */
+function aPieza(e: Entrada): PiezaDestacada {
+  return {
+    id: `entrada-${e.id}`,
+    href: rutaDeEntrada(e.slug),
+    titulo: e.titulo,
+    entradilla: e.entradilla,
+    imagen: e.imagenUrl,
+    /*
+      «Editor Actualidad Almanzora» es la cuenta del periódico, no una
+      firma: sobre cada entrevista salía en mayúsculas sin decir nada.
+    */
+    autor: esLaCasa(e.autor) ? null : e.autor,
+    fecha: e.publicadaEn,
+    orden: e.orden,
+    proporcion: e.imagenAncho && e.imagenAlto ? e.imagenAncho / e.imagenAlto : null,
+  };
+}
+
+/** Quien habla sale del recuadro «Entrevista» del gestor; sin él, no se atribuye la frase a nadie. */
+function piezaDeEntrevista(e: Entrada): PiezaDestacada {
+  return { ...aPieza(e), quien: vozDe(e.entrevistado, e.entrevistadoCargo) };
+}
+
+/**
+ * Quien firma una columna va escrito dentro de ella (lib/tribuna.ts), no en
+ * WordPress: la de Domingo Ramos salía firmada «Redacción» en la portada. La
+ * foto, su retrato o ninguna: la del tema no es una cara.
+ */
+function piezaDeOpinion(e: Entrada, columna?: DatosColumna): PiezaDestacada {
+  const pieza = aPieza(e);
+  if (!columna) return pieza;
+  return {
+    ...pieza,
+    titulo: columna.titulo,
+    entradilla: columna.entradilla,
+    imagen: columna.retrato,
+    quien: columna.firma ? { nombre: columna.firma, cargo: columna.quienEs } : null,
+  };
+}
+
 export async function contenidoDestacados(): Promise<ContenidoDestacados> {
   const vacio: ContenidoDestacados = Object.fromEntries(
     BLOQUES_DESTACADOS.map((b) => [b.slug, []])
@@ -65,23 +110,12 @@ export async function contenidoDestacados(): Promise<ContenidoDestacados> {
           limite: POR_BLOQUE,
         });
 
-        const piezas: PiezaDestacada[] = entradas.map((e) => ({
-          id: `entrada-${e.id}`,
-          href: rutaDeEntrada(e.slug),
-          titulo: e.titulo,
-          entradilla: e.entradilla,
-          imagen: e.imagenUrl,
-          /*
-            «Editor Actualidad Almanzora» es la cuenta del periódico, no una
-            firma: sobre cada entrevista salía en mayúsculas sin decir nada.
-          */
-          autor: esLaCasa(e.autor) ? null : e.autor,
-          fecha: e.publicadaEn,
-          orden: e.orden,
-          proporcion: e.imagenAncho && e.imagenAlto ? e.imagenAncho / e.imagenAlto : null,
-        }));
-
-        return [bloque.slug, piezas] as const;
+        if (bloque.variante === 'entrevistas') return [bloque.slug, entradas.map(piezaDeEntrevista)] as const;
+        if (bloque.variante === 'opinion') {
+          const columnas = await datosDeColumnasDePortada(categoriaId, entradas.map((e) => e.slug));
+          return [bloque.slug, entradas.map((e) => piezaDeOpinion(e, columnas[e.slug]))] as const;
+        }
+        return [bloque.slug, entradas.map(aPieza)] as const;
       })
     );
 
