@@ -179,6 +179,7 @@
   .banda-manco .lista-manco { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .banda-manco .lista-manco .cartela-manco { display: block; }
   .banda-manco .lista-manco .titular-manco { margin-bottom: 0.7rem; }
+  .banda-manco .lista-manco .fecha-manco { justify-self: start; }
   .banda-manco .lista-manco .titular-manco { font-size: 1.04rem; }
 }
 
