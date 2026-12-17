@@ -30,11 +30,10 @@ const SLUG_SUCESOS = 'sucesos';
 const SLUG_SERIE = 'accidentes-trenes';
 const SLUG_NOTICIAS = 'noticias';
 const SLUG_ACTIVIDADES = 'actividades';
-const SLUG_ENTREVISTAS = 'entrevistas';
 import { paraLaPortada, type Article } from '../../data/newsData';
 import { armarPiezas, POR_TANDA } from '../../lib/cms/piezasDeSeccion';
 import { datosDeColumnas } from '../../lib/cms/columnasDeOpinion';
-import { vozDe } from '../../lib/entrevistas';
+import { SLUG_ENTREVISTAS, vozDe } from '../../lib/entrevistas';
 
 /*
   Archivo de una categoría. Va en servidor por lo mismo que la ficha: una

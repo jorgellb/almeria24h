@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  entradillaDeEntrevista, indiceDeVoces, primerIntercambio, sinRepetidas, vozDe,
+  entradillaDeEntrevista, indiceDeVoces, primerIntercambio, publicidadDeEntrevista, sinRepetidas, vozDe,
 } from '../src/lib/entrevistas.ts';
 
 test('el nombre y el cargo del gestor salen tal cual', () => {
@@ -131,4 +131,83 @@ test('la entrevista de WordPress trae quién habla y su cargo', async () => {
   // Un gestor anterior, sin el cargo: no se inventa.
   const { entrevistadoCargo: _quitado, ...sinCargo } = post.almanzora;
   assert.equal(aEntrada({ ...post, almanzora: sinCargo }, new Map(), true).entrevistadoCargo, null);
+});
+
+// Dentro de una entrevista, la publicidad central va cada dos preguntas con sus
+// respuestas (17-dic, Jorge). La pregunta es el párrafo en negrita: así la
+// marcan las 28 de la web de siempre, con raya o sin ella.
+const P = (t) => `<p class="wp-block-paragraph">${t}</p>`;
+const Q = (t) => P(`&#8211; <strong>${t}</strong>`);
+const R = (t) => P(`&#8211; ${t}`);
+
+test('el anuncio va delante de la tercera pregunta, de la quinta…', () => {
+  const bloques = [
+    P('<strong>Ana Pérez</strong> presenta su libro en Antas.'),
+    Q('¿Primera?'), R('Una.'),
+    Q('¿Segunda?'), R('Dos.'),
+    Q('¿Tercera?'), R('Tres.'),
+    Q('¿Cuarta?'), R('Cuatro.'),
+    Q('¿Quinta?'), R('Cinco.'),
+  ];
+  const r = publicidadDeEntrevista(bloques);
+  // La posición N va detrás del bloque N-1: 5 es delante de «¿Tercera?».
+  assert.deepEqual(r.posiciones, [5, 9]);
+  assert.deepEqual(r.bloques, bloques);
+});
+
+test('una pregunta sin interrogación también es pregunta si va en negrita', () => {
+  const bloques = [
+    P('<strong>– Usted conoce el museo desde el principio.</strong>'), R('Así es.'),
+    Q('¿Y?'), R('Nada.'),
+    P('<b>Pero sigue siendo muy apoyado en las elecciones.</b>'), R('Quizás.'),
+  ];
+  assert.deepEqual(publicidadDeEntrevista(bloques).posiciones, [4]);
+});
+
+test('una respuesta de varios párrafos y una pregunta partida en dos cuentan una vez', () => {
+  const bloques = [
+    Q('¿Primera?'), R('Uno.'), P('Y sigo.'), P('Y acabo.'),
+    Q('Segunda, en dos párrafos.'), Q('¿Lo ve?'), R('Dos.'),
+    Q('¿Tercera?'), R('Tres.'),
+  ];
+  assert.deepEqual(publicidadDeEntrevista(bloques).posiciones, [7]);
+});
+
+test('el destacado que encabeza una pregunta se queda con ella: el anuncio va antes', () => {
+  const bloques = [
+    Q('¿Primera?'), R('Una.'),
+    Q('¿Segunda?'), R('Dos.'),
+    '<h3 class="wp-block-heading">“Hacen falta más refugios”</h3>',
+    Q('¿Tercera?'), R('Tres.'),
+  ];
+  assert.deepEqual(publicidadDeEntrevista(bloques).posiciones, [4]);
+});
+
+test('la entrevista escrita como lista se parte en una lista por pregunta', () => {
+  const lista = '<ul class="wp-block-list">\n<li><strong>¿Primera?</strong></li>\n\n<li>Una.</li>\n\n'
+    + '<li><strong>¿Segunda?</strong></li>\n\n<li>Dos.</li>\n\n<li>Y sigo.</li>\n\n'
+    + '<li><strong>¿Tercera?</strong></li>\n\n<li>Tres.</li>\n</ul>';
+  const r = publicidadDeEntrevista([P('Antas acoge la presentación.'), lista]);
+  assert.deepEqual(r.bloques, [
+    P('Antas acoge la presentación.'),
+    '<ul class="wp-block-list"><li><strong>¿Primera?</strong></li><li>Una.</li></ul>',
+    '<ul class="wp-block-list"><li><strong>¿Segunda?</strong></li><li>Dos.</li><li>Y sigo.</li></ul>',
+    '<ul class="wp-block-list"><li><strong>¿Tercera?</strong></li><li>Tres.</li></ul>',
+  ]);
+  assert.deepEqual(r.posiciones, [3]);
+});
+
+test('un nombre en negrita dentro de un párrafo no lo convierte en pregunta', () => {
+  const bloques = [
+    P('<strong>Juan Manuel Gil</strong> presenta su última novela, ‘<strong>Majareta</strong>’, este jueves.'),
+    P('Un párrafo corriente.'),
+    P('Otro con <strong>Antas</strong> en negrita.'),
+  ];
+  // Sin preguntas reconocibles no es una entrevista de preguntas: la ficha usa la regla de siempre.
+  assert.equal(publicidadDeEntrevista(bloques), null);
+});
+
+test('con dos preguntas no hay sitio para el anuncio entre parejas', () => {
+  const r = publicidadDeEntrevista([Q('¿Primera?'), R('Una.'), Q('¿Segunda?'), R('Dos.')]);
+  assert.deepEqual(r.posiciones, []);
 });

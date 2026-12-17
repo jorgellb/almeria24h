@@ -13,6 +13,9 @@ import { decodeHTML } from 'entities';
  * Todo es puro, sin red, para poder probarlo (scripts/probar-entrevistas.mjs).
  */
 
+/** La categoría de las entrevistas en la web (en el gestor, «entrevista-cat»). */
+export const SLUG_ENTREVISTAS = 'entrevistas';
+
 export interface Voz {
   nombre: string;
   cargo: string | null;
@@ -144,4 +147,95 @@ export function sinRepetidas<T extends { title: string }>(piezas: T[]): T[] {
 export function indiceDeVoces<T extends { nombre: string }>(voces: T[]): T[] {
   const orden = new Intl.Collator('es', { sensitivity: 'base' });
   return [...voces].sort((a, b) => orden.compare(a.nombre, b.nombre));
+}
+
+/*
+  LA PUBLICIDAD DENTRO DE UNA ENTREVISTA (17-dic, Jorge: «la publicidad central
+  irá cada dos preguntas con sus respuestas», solo en las entrevistas).
+
+  Una noticia lleva un anuncio cada dos bloques (REGLAS_ARTICULO). En una
+  entrevista eso cae donde cae: entre una pregunta y su respuesta, o en mitad de
+  una respuesta de varios párrafos. Aquí la unidad es la pareja de pregunta y
+  respuesta, y el anuncio va delante de la tercera pregunta, de la quinta…
+
+  CÓMO SE RECONOCE UNA PREGUNTA. Por la negrita, que es como la marcan las
+  veintiocho de la web de siempre: un párrafo con todo el texto en negrita —la
+  raya del principio aparte—. No vale el signo de interrogación: muchas
+  preguntas son afirmaciones («Usted conoce el museo desde el principio.») y
+  muchas respuestas llevan una pregunta dentro. Un nombre en negrita en mitad
+  de un párrafo no lo convierte en pregunta: cuenta la proporción.
+*/
+
+const PROPORCION_EN_NEGRITA = 0.8;
+const LISTA = /^<(ul|ol)\b[^>]*>/i;
+const LADILLO = /^<h[2-4][\s>]/i;
+
+const sinEspacios = (s: string) => s.replace(/\s+/g, '');
+
+/** El bloque va casi entero en negrita: es una pregunta. */
+function esPregunta(html: string): boolean {
+  const todo = sinEspacios(texto(html).replace(RAYA, ''));
+  if (todo.length === 0) return false;
+  const enNegrita = [...html.matchAll(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
+    .map((m) => sinEspacios(texto(m[2])))
+    .join('');
+  return enNegrita.length / todo.length >= PROPORCION_EN_NEGRITA;
+}
+
+/**
+ * Una entrevista escrita como lista —cada pregunta y cada respuesta, un punto—
+ * es un solo bloque, y ahí no cabe nada en medio. Se parte en una lista por
+ * pregunta, con sus respuestas; lo que hubiera antes de la primera, aparte.
+ */
+function partirLista(bloque: string): string[] {
+  const apertura = bloque.match(LISTA);
+  if (!apertura) return [bloque];
+  const puntos = bloque.match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) ?? [];
+  if (!puntos.some(esPregunta)) return [bloque];
+
+  const cierre = `</${apertura[1].toLowerCase()}>`;
+  const trozos: string[][] = [];
+  for (const punto of puntos) {
+    if (esPregunta(punto) || trozos.length === 0) trozos.push([]);
+    trozos[trozos.length - 1].push(punto);
+  }
+  return trozos.map((t) => apertura[0] + t.join('') + cierre);
+}
+
+/** El bloque empieza por una pregunta; en una lista ya partida, su primer punto. */
+function empiezaPorPregunta(bloque: string): boolean {
+  if (!LISTA.test(bloque)) return esPregunta(bloque);
+  const primero = bloque.match(/<li\b[^>]*>[\s\S]*?<\/li>/i);
+  return primero !== null && esPregunta(primero[0]);
+}
+
+/**
+ * Los bloques de una entrevista y dónde va la publicidad: delante de la
+ * tercera pregunta, de la quinta… La posición N va detrás del bloque N-1,
+ * como en `calcularPosiciones`.
+ *
+ * Devuelve null si el texto no tiene al menos dos preguntas reconocibles: no
+ * es una entrevista de pregunta y respuesta y la ficha usa la regla de siempre.
+ */
+export function publicidadDeEntrevista(
+  bloques: string[]
+): { bloques: string[]; posiciones: number[] } | null {
+  const partidos = bloques.flatMap(partirLista);
+
+  // Dos párrafos en negrita seguidos son una misma pregunta.
+  const preguntas = partidos.flatMap((bloque, i) =>
+    empiezaPorPregunta(bloque) && !(i > 0 && esPregunta(partidos[i - 1])) ? [i] : []
+  );
+  if (preguntas.length < 2) return null;
+
+  const posiciones = preguntas
+    .filter((_, n) => n > 0 && n % 2 === 0)
+    .map((inicio) => {
+      // El destacado que encabeza una pregunta se queda con ella.
+      let posicion = inicio;
+      while (posicion > 1 && LADILLO.test(partidos[posicion - 1])) posicion--;
+      return posicion;
+    });
+
+  return { bloques: partidos, posiciones };
 }
