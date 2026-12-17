@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { defineConfig } from 'astro/config';
+import { defineConfig, fontProviders } from 'astro/config';
 
 import tailwindcss from '@tailwindcss/vite';
 
@@ -135,8 +135,52 @@ const site = process.env.SITE_URL ?? 'http://localhost:4321';
 const dominio = new URL(site).hostname;
 
 // https://astro.build/config
+/*
+  LAS CUATRO LETRAS DEL DIARIO, SERVIDAS DESDE LA PROPIA WEB.
+
+  Antes venían de Google Fonts: cada visita abría conexión con Google (y le
+  daba su IP) y la página se pintaba primero con la letra del sistema. Al
+  llegar la buena, el texto cambiaba de ancho y se recolocaba: en una noticia
+  en el móvil, un salto de 0,098 (Google da por regular desde 0,1).
+
+  Ahora Astro las descarga al compilar, las sirve desde /_astro/fonts/ y
+  genera una letra de reserva con las medidas ajustadas a cada una, así que
+  el cambio apenas mueve el texto.
+
+  Son las mismas quince caras que pedía la web a Google, ni una más: medidas
+  en 21 páginas el 17-dic, todas se usan en alguna. Cada combinación de
+  grosor y estilo va en su propia entrada porque Google no las sirve en
+  cuadrícula: de Merriweather y Playfair solo hay una cursiva.
+  Cambiar una cara aquí obliga a cambiarla en scripts/probar-fuentes.mjs.
+*/
+/**
+ * @param {string} name
+ * @param {`--${string}`} cssVariable
+ * @param {[string, ...string[]]} fallbacks
+ * @param {[number, ...number[]]} weights
+ * @param {['normal' | 'italic', ...('normal' | 'italic')[]]} [styles]
+ */
+const letra = (name, cssVariable, fallbacks, weights, styles = ['normal']) => ({
+  name,
+  cssVariable,
+  provider: fontProviders.google(),
+  weights,
+  styles,
+  subsets: /** @type {['latin']} */ (['latin']),
+  fallbacks,
+});
+
 export default defineConfig({
   site,
+
+  fonts: [
+    letra('Playfair Display', '--fuente-titulares', ['serif'], [700, 800, 900]),
+    letra('Playfair Display', '--fuente-titulares', ['serif'], [700], ['italic']),
+    letra('Merriweather', '--fuente-cuerpo', ['serif'], [300, 400, 700]),
+    letra('Merriweather', '--fuente-cuerpo', ['serif'], [300], ['italic']),
+    letra('Inter', '--fuente-interfaz', ['sans-serif'], [400, 500, 600, 700, 800]),
+    letra('IBM Plex Mono', '--fuente-rotulos', ['monospace'], [400, 500]),
+  ],
 
   // El contenido y los índices se actualizan desde WordPress en ejecución.
   output: 'server',
@@ -221,8 +265,8 @@ export default defineConfig({
         */
         'media-src * blob:',
 
-        // Tipografías: las de Google y las que sirva el propio diario.
-        "font-src 'self' https://fonts.gstatic.com data:",
+        // Tipografías: solo las que sirve el propio diario (ver `fonts`).
+        "font-src 'self' data:",
 
         /*
           Las peticiones del navegador van todas a la propia API: analítica,
@@ -287,19 +331,12 @@ export default defineConfig({
           "'self'",
 
           /*
-            La hoja de las tipografías de Google.
-
-            Va aquí porque sin ella el diario pierde SUS CUATRO LETRAS —Playfair
-            en los titulares, Merriweather en el cuerpo, Inter en la interfaz y
-            IBM Plex Mono en los rótulos de la emisora— y cae a las del sistema.
-            No es un detalle: es la maqueta entera del periódico.
-
-            Se descubrió probando con un navegador de verdad, no leyendo: el
-            `default-src 'self'` la bloqueaba en las ocho páginas y no había
-            forma de enterarse desde el servidor. Es exactamente el fallo que el
-            `report-uri` de arriba existe para cazar.
+            Ya no hace falta abrir la hoja de las tipografías de Google: desde
+            el 17-dic las cuatro letras las sirve la propia web (ver `fonts`).
+            Si algún día vuelven a venir de fuera, hay que abrirla aquí: sin
+            ella el diario pierde SUS CUATRO LETRAS y cae a las del sistema, y
+            desde el servidor no se nota (lo caza el `report-uri` de arriba).
           */
-          'https://fonts.googleapis.com',
 
           /*
             `'unsafe-inline'` SÓLO para el atributo `style`, no para bloques

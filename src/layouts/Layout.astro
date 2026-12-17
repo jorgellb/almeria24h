@@ -1,4 +1,5 @@
 ---
+import { Font } from 'astro:assets';
 import { ClientRouter } from 'astro:transitions';
 import { aJsonLd } from '../lib/jsonLd';
 import { RadioDock } from '../components/RadioDock';
@@ -115,12 +116,20 @@ const datosDelMedio = {
     <slot name="head" />
 
     <!--
-      Tipografías. Se cayó Cinzel: pesaba dos ficheros y sólo se usaba en una
-      clase (.font-headline) que ya no aplica ningún componente.
+      Tipografías, servidas desde la propia web (ver `fonts` en astro.config).
+      Se precargan solo las letras rectas de titulares, cuerpo e interfaz, que
+      salen arriba en casi todas las páginas: tres ficheros, porque cada uno
+      lleva todos los grosores de su familia. Cursivas y rótulos se piden
+      cuando hacen falta; precargarlo todo le quitaría turno a la foto.
+
+      Se filtra por estilo y no por grosor: Astro apunta cada fichero con el
+      primer grosor que cubre (Merriweather, 300), y pedir el 400 no lo
+      encontraba.
     -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700&display=swap" rel="stylesheet">
+    <Font cssVariable="--fuente-titulares" preload={[{ style: 'normal' }]} />
+    <Font cssVariable="--fuente-cuerpo" preload={[{ style: 'normal' }]} />
+    <Font cssVariable="--fuente-interfaz" preload={[{ style: 'normal' }]} />
+    <Font cssVariable="--fuente-rotulos" />
 
     <!--
       Resuelve el tema antes de pintar, para que quien tiene elegido el oscuro

@@ -24,16 +24,20 @@
   --color-brand-600: #005ac0;
   --color-brand-700: #004496;
 
-  --font-serif-title: "Playfair Display", Georgia, serif;
-  --font-news-body: "Merriweather", Georgia, serif;
-  --font-sans: "Inter", system-ui, sans-serif;
+  /*
+    Las variables --fuente-* las define <Font> en Layout.astro: la familia
+    servida por la web y, detrás, su letra de reserva con las medidas ajustadas.
+  */
+  --font-serif-title: var(--fuente-titulares);
+  --font-news-body: var(--fuente-cuerpo);
+  --font-sans: var(--fuente-interfaz);
   /*
     Mono de utilidad: frecuencia, municipio, cabecera, fecha y numeración de
     fuentes en el asistente. Es el detalle que cose la parte de imprenta con la
     parte de emisora; con la sans corriente esos rótulos se leen como interfaz
     de aplicación y no como los de un receptor de radio.
   */
-  --font-util: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-util: var(--fuente-rotulos);
 }
 
 @layer base {
