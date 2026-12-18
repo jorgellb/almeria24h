@@ -103,8 +103,8 @@ test('mientras llega la lista de anuncios, el carril ya ocupa su sitio', () => {
   for (const side of ['left', 'right']) {
     const html = renderToStaticMarkup(React.createElement(AdRail, { side }));
     assert.match(html, new RegExp(`<aside[^>]*data-ad-rail="${side}"`), side);
-    // El ancho lo da la clase (global.css), no un atributo `style`: así se
-    // estrecha en los portátiles y la CSP no tiene que admitir estilos sueltos.
+    // El ancho lo da la clase (global.css), no un atributo `style`: un atributo
+    // no admite consultas de pantalla, y la banda se estrecha en los portátiles.
     assert.match(html, /<aside class="[^"]*\bbanda-anuncios\b/, side);
     assert.doesNotMatch(html, /style=/, side);
   }
@@ -144,6 +144,12 @@ test('los dos carriles aparecen a 1.280 px y nada sale dos veces', async () => {
   assert.doesNotMatch(derechoDev, /data-ad-slot="izq-/);
   assert.match(izquierdoDev, /data-ad-slot="izq-1"/);
   assert.doesNotMatch(izquierdoDev, /data-ad-slot="der-/);
+
+  // El gestor le dice a quien vende la publicidad desde qué ancho sale cada banda.
+  const panel = await readFile(new URL('../src/components/admin/PanelPublicidad.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /titulo="Raíl izquierdo" nota="Visible a partir de 1280px/);
+  assert.match(panel, /titulo="Raíl derecho" nota="Visible a partir de 1280px/);
+  assert.doesNotMatch(panel, /1600px/);
 
   for (const p of PLANTILLAS_CON_CARRILES) {
     const pagina = await readFile(new URL(`../src/${p}`, import.meta.url), 'utf8');

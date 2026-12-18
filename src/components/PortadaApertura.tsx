@@ -864,8 +864,8 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
               ser el fondo sobre el que descansa la foto, que es de lo que va
               este estilo. */}
           {/* EL TITULAR SE MIDE POR EL PANEL, NO POR LA PANTALLA. Con las
-              columnas de publicidad al lado (desde 1.280 y 1.600 px), el panel
-              mide unos 900 px en pantallas grandes; con 48 px fijos y el margen
+              columnas de publicidad al lado (las dos desde 1.280 px), el panel
+              mide unos 880-900 px en pantallas grandes; con 48 px fijos y el margen
               ancho, al titular le quedaban 300 y entraba una palabra por línea
               (18-dic). Ahora crece con el panel, de 36 a 48 px, y el margen
               ancho sólo va con panel de 1.024 o más. En móvil, igual que antes. */}

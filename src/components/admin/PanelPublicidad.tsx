@@ -70,8 +70,8 @@ export const PanelPublicidad: React.FC<Props> = ({ onNoAutorizado }) => {
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-        <Columna titulo="Raíl izquierdo" nota="Visible a partir de 1600px" slots={izquierda} onSaved={cargar} />
-        <Columna titulo="Raíl derecho" nota="Visible a partir de 1280px" slots={derecha} onSaved={cargar} />
+        <Columna titulo="Raíl izquierdo" nota="Visible a partir de 1280px. En portátiles se estrecha: de 160 a 300 px de ancho y el doble de alto. En pantallas grandes, 300×600." slots={izquierda} onSaved={cargar} />
+        <Columna titulo="Raíl derecho" nota="Visible a partir de 1280px. En portátiles se estrecha: de 160 a 300 px de ancho y el doble de alto. En pantallas grandes, 300×600." slots={derecha} onSaved={cargar} />
       </div>
     </div>
   );
