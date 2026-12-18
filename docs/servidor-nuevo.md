@@ -75,7 +75,7 @@ Por eso se copia cms tal cual y lo nuevo del original se trae encima. `traer-del
 
 ## 2. El gestor
 
-1. **Crear el servicio** en Coolify a partir de `wordpress/cms/compose.yaml`, con el dominio `https://cms.actualidadalmanzora.es`. Coolify genera las contraseñas (`SERVICE_PASSWORD_*`, `SERVICE_USER_*`). `ALMANZORA_TRANSCRIPCION_CLAVE` se pone a mano si se va a usar el botón de transcripción.
+1. **Crear el servicio** en Coolify a partir de `wordpress/cms/compose.yaml`, con el dominio `https://cms.actualidadalmanzora.es`. Coolify genera las contraseñas (`SERVICE_PASSWORD_*`, `SERVICE_USER_*`), también `ALMANZORA_CLAVE_GESTOR`, que hay que copiar a la web con el mismo nombre. `ALMANZORA_ACCESO_EQUIPO` y `ALMANZORA_ACCESO_AUD` (el equipo y el AUD de la aplicación de Access del gestor) y `RESEND_API_KEY` se ponen a mano.
 2. **Arrancarlo dormido**, como el 14-dic: `command: sleep infinity` en `wordpress` mientras se cargan los datos, para que nadie vea el instalador de WordPress.
 3. **Copiar la base** desde galeon. El volcado se hace dentro del contenedor, sin mostrar la contraseña:
 
@@ -111,6 +111,7 @@ Una app de Coolify desde GitHub (`jorgellb/almeria24h`), con Dockerfile, rama `m
 | `WORDPRESS_PORTAL` | `1` | |
 | `SITE_URL` | `https://almerianoticias24h.es` en el ensayo; `https://www.actualidadalmanzora.es` el día D | Dirección canónica, mapas del sitio y feeds. Es de construcción: al cambiarla hay que redesplegar |
 | `ALMANZORA_CLAVE` | La misma que `SERVICE_PASSWORD_64_ALMANZORA` del servicio nuevo de cms | Sin ella no se cuentan las visitas ni se guardan los mensajes |
+| `ALMANZORA_CLAVE_GESTOR` | La misma que `SERVICE_PASSWORD_64_GESTOR` del servicio nuevo de cms | Sin ella el gestor entra con `ALMANZORA_CLAVE` (texto alternativo y transcripción); puesta, solo con la suya |
 | `OPENROUTER_API_KEY` | La de galeon | Asistente de lectores y texto alternativo de las fotos |
 | `TURNSTILE_SECRET` | La del widget «Actualidad Almanzora — formularios» de Cloudflare (17-dic), solo de ejecución | Comprobación anti-robots de los formularios. Sin ella, los formularios no comprueban nada |
 | `TURNSTILE_HOSTNAMES` | `www.actualidadalmanzora.es` | Webs donde vale una ficha de Turnstile |

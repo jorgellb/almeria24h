@@ -15,8 +15,12 @@ services:
       - ALMANZORA_FRENTE=https://www.actualidadalmanzora.es
       # Clave compartida con Astro (firmas de vista previa y, más adelante, escritura).
       - ALMANZORA_CLAVE=$SERVICE_PASSWORD_64_ALMANZORA
-      # Transcripción de audios en la biblioteca de medios. El valor se pone a mano en Coolify.
-      - ALMANZORA_TRANSCRIPCION_CLAVE=${ALMANZORA_TRANSCRIPCION_CLAVE}
+      # Clave del gestor hacia la web (texto alternativo y transcripción), distinta de la de la
+      # web hacia aquí. Coolify la genera; la web lleva la misma en ALMANZORA_CLAVE_GESTOR.
+      - ALMANZORA_CLAVE_GESTOR=$SERVICE_PASSWORD_64_GESTOR
+      # Cloudflare Access que protege el gestor (inc/acceso.php). Se ponen a mano en Coolify.
+      - ALMANZORA_ACCESO_EQUIPO=${ALMANZORA_ACCESO_EQUIPO}
+      - ALMANZORA_ACCESO_AUD=${ALMANZORA_ACCESO_AUD}
       # Correo saliente por Resend (avisos del formulario y correos de WordPress). El valor se pone a mano en Coolify.
       - RESEND_API_KEY=${RESEND_API_KEY}
     volumes:
@@ -36,6 +40,10 @@ services:
         target: /etc/apache2/conf-enabled/zz-almanzora-audios.conf
         content: |
           # Lo escribe wordpress/cms/desplegar.sh desde wordpress/cms/apache/.
+    # Topes: que un pico de PHP no se coma la memoria de la web ni la de Coolify.
+    mem_limit: 2g
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       mariadb:
         condition: service_healthy
@@ -47,6 +55,9 @@ services:
       retries: 5
   mariadb:
     image: mariadb:12.3
+    mem_limit: 2g
+    security_opt:
+      - no-new-privileges:true
     environment:
       - MARIADB_ROOT_PASSWORD=$SERVICE_PASSWORD_ROOT
       - MARIADB_DATABASE=aa_zora

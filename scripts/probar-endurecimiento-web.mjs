@@ -210,3 +210,26 @@ test('los sucesos de publicidad llevan la huella del lector y topes por suceso',
   const otro = prepararSuceso({ ...datos, huella: 'f'.repeat(64) }, cabeceras, 'www.actualidadalmanzora.es');
   assert.equal(otro.huella, suceso.huella, 'la huella la pone el servidor, no el navegador');
 });
+
+test('la clave del gestor: la propia si está, la de siempre si no, y nunca una corta', async () => {
+  const { claveDeAstroValida } = await cargar('claveDeAstroValida', './src/lib/wordpress/gestor', 'gestor1');
+  const antes = { c: process.env.ALMANZORA_CLAVE, g: process.env.ALMANZORA_CLAVE_GESTOR };
+  const vieja = 'v'.repeat(64);
+  const nueva = 'n'.repeat(64);
+  try {
+    process.env.ALMANZORA_CLAVE = vieja;
+    delete process.env.ALMANZORA_CLAVE_GESTOR;
+    assert.equal(claveDeAstroValida(vieja), true, 'sin la nueva, vale la de siempre');
+    process.env.ALMANZORA_CLAVE_GESTOR = nueva;
+    assert.equal(claveDeAstroValida(nueva), true);
+    assert.equal(claveDeAstroValida(vieja), false, 'con la nueva puesta, la de la web hacia el gestor ya no abre');
+    assert.equal(claveDeAstroValida(null), false);
+    process.env.ALMANZORA_CLAVE_GESTOR = 'corta';
+    assert.equal(claveDeAstroValida('corta'), false, 'una clave corta no se acepta');
+  } finally {
+    for (const [nombre, valor] of [['ALMANZORA_CLAVE', antes.c], ['ALMANZORA_CLAVE_GESTOR', antes.g]]) {
+      if (valor === undefined) delete process.env[nombre];
+      else process.env[nombre] = valor;
+    }
+  }
+});

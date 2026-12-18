@@ -565,12 +565,27 @@ function clave_compartida(): string
     return (string) getenv('ALMANZORA_CLAVE');
 }
 
+/** Una clave de menos de esto no se acepta: mejor nada que una adivinable. */
+const LARGO_MINIMO_CLAVE = 32;
+
+/**
+ * La clave con la que el gestor llama a la web (texto alternativo y transcripción).
+ * Cada sentido tiene la suya (auditoría del 18-dic, hallazgo 16): ALMANZORA_CLAVE es la
+ * de la web hacia aquí y ALMANZORA_CLAVE_GESTOR la de aquí hacia la web. Mientras la
+ * nueva no esté puesta se usa la de siempre.
+ */
+function clave_hacia_la_web(): string
+{
+    $propia = (string) getenv('ALMANZORA_CLAVE_GESTOR');
+    return $propia !== '' ? $propia : clave_compartida();
+}
+
 /** Solo Astro, con la clave compartida. Sin clave en el gestor, nadie. */
 function clave_de_astro(\WP_REST_Request $peticion)
 {
     $clave = clave_compartida();
     $dada = (string) $peticion->get_header('x-almanzora-clave');
-    if ($clave === '' || $dada === '' || !hash_equals($clave, $dada)) {
+    if (strlen($clave) < LARGO_MINIMO_CLAVE || $dada === '' || !hash_equals($clave, $dada)) {
         return new \WP_Error('almanzora_clave', 'Falta la clave de Astro.', ['status' => 401]);
     }
     return true;

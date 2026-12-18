@@ -89,7 +89,7 @@ function limite_ia(int $usuario): bool
  */
 function describir_foto(int $id, string $contexto)
 {
-    $clave = (string) getenv('ALMANZORA_CLAVE');
+    $clave = clave_hacia_la_web();
     if (frente() === '' || $clave === '') {
         return new \WP_Error('almanzora_ia', 'Falta la dirección de la web o la clave compartida.', ['status' => 503]);
     }
@@ -143,7 +143,7 @@ function transcribir_audio(int $id)
     if (!str_starts_with($tipo, 'audio/')) {
         return new \WP_Error('almanzora_ia', 'Solo se pueden transcribir audios.', ['status' => 400]);
     }
-    $clave = (string) getenv('ALMANZORA_CLAVE');
+    $clave = clave_hacia_la_web();
     if (frente() === '' || $clave === '') {
         return new \WP_Error('almanzora_ia', 'Falta la dirección de la web o la clave compartida.', ['status' => 503]);
     }
