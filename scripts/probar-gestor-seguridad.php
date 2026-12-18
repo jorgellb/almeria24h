@@ -40,6 +40,8 @@ foreach ([
     ['otro contenedor con una clave falsa', ['REMOTE_ADDR' => '10.0.1.1', 'HTTP_X_ALMANZORA_CLAVE' => str_repeat('x', 64)], $con, 'sin_clave'],
     ['el cron, desde el propio contenedor', ['REMOTE_ADDR' => '127.0.0.1'], $con, 'dentro'],
     ['por IPv6 local', ['REMOTE_ADDR' => '::1'], $con, 'dentro'],
+    ['un 127.0.0.1 sacado de X-Forwarded-For', ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_ALMANZORA_PROXIES' => '10.0.3.2'], $con, 'sin_clave'],
+    ['un 127.0.0.1 sacado de X-Forwarded-For, con la clave', ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_ALMANZORA_PROXIES' => '10.0.3.2'] + $conClave, $con, 'dentro'],
     ['IPv6 privada con la clave', ['REMOTE_ADDR' => 'fd00::5'] + $conClave, $con, 'dentro'],
     ['IPv6 privada sin clave', ['REMOTE_ADDR' => 'fd00::5'], $con, 'sin_clave'],
     ['una copia de trabajo sin datos de Access, con la clave', ['REMOTE_ADDR' => '172.18.0.4'] + $conClave, $sin, 'dentro'],

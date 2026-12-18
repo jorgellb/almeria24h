@@ -136,7 +136,9 @@ function como_entra(array $servidor, array $acceso, string $clave_interna = ''):
 {
     if (!isset($servidor['HTTP_CF_RAY'])) {
         $ip = (string) ($servidor['REMOTE_ADDR'] ?? '');
-        if (ip_de_bucle($ip)) {
+        // Del propio contenedor de verdad: sin la marca de Apache de que la dirección
+        // salió de X-Forwarded-For (RemoteIPProxiesHeader en zz-almanzora-audios.conf).
+        if (ip_de_bucle($ip) && !isset($servidor['HTTP_X_ALMANZORA_PROXIES'])) {
             return 'dentro';
         }
         if (!ip_de_dentro($ip)) {
