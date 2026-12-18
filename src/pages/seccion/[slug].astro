@@ -304,7 +304,7 @@ Astro.response.headers.set(
   */}
   <div class:list={['grow flex flex-col', paleta?.fondo]}>
   <div class="grow">
-  <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
+  <div class="flex justify-center gap-6 px-0 min-[1280px]:px-6">
     <AdRail side="left" client:load />
     <AdRail side="right" client:load />
 
@@ -546,7 +546,7 @@ Astro.response.headers.set(
 
         `NewsPortal` la lleva dentro, así que la rama de abajo ya va servida y
         aquí se la duplicaría. Estas nueve la perdieron al dejar de usarlo, y
-        con ella se perdían las impresiones del raíl izquierdo entre 1.400 y
+        con ella se perdían las impresiones del raíl izquierdo entre 1.280 y
         1.799 píxeles, que es donde ese raíl no cabe pero tampoco había nada
         que lo sustituyera.
 

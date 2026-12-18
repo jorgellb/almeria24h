@@ -68,7 +68,7 @@ export const MainApp: React.FC<MainAppProps> = ({
         Los dos van antes de la columna en el HTML; el derecho se coloca a la
         derecha con CSS (ver AdRail), para que la columna no salte al llegar.
       */}
-      <div className="flex-1 flex justify-center gap-6 px-0 min-[1400px]:px-6">
+      <div className="flex-1 flex justify-center gap-6 px-0 min-[1280px]:px-6">
         <AdRail side="left" />
         <AdRail side="right" />
 

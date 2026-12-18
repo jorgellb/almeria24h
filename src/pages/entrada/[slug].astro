@@ -233,7 +233,7 @@ if (!esVistaPrevia) {
   <SiteHeader />
   <ReproductorAudio />
 
-  <div class="flex justify-center gap-6 px-0 min-[1400px]:px-6">
+  <div class="flex justify-center gap-6 px-0 min-[1280px]:px-6">
     <AdRail side="left" client:load />
     <AdRail side="right" client:load />
 
@@ -448,13 +448,13 @@ if (!esVistaPrevia) {
   {/*
     Repliegue para pantallas estrechas.
 
-    Por debajo de 1.400 px no cabe ningún raíl, así que los huecos laterales se
+    Por debajo de 1.280 px no cabe ningún raíl, así que los huecos laterales se
     quedaban sin sitio donde salir. Medido en esta página: dieciséis anuncios visibles a 1.366 frente a treinta en pantalla ancha:
     sobrevivían los del carril central del cuerpo y se perdían los catorce de
     los raíles. Y ésta es la página donde más gente entra. El
     anunciante pagaba por unas impresiones que ese lector no llegaba a ver.
 
-    `AdInlineTodos` los intercala y se esconde solo a partir de 1.400. Es CSS y
+    `AdInlineTodos` los intercala y se esconde solo a partir de 1.280. Es CSS y
     no una medida tomada en JavaScript, así que ningún anuncio sale dos veces ni
     parpadea al hidratar. Es el mismo repliegue que ya usaban las secciones con
     maqueta propia; sólo faltaba ponerlo aquí.

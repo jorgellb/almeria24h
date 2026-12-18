@@ -95,6 +95,27 @@ test('el carril derecho se coloca al final aunque vaya antes en el HTML', () => 
   assert.doesNotMatch(izquierdo, /order-last/);
 });
 
+test('el carril derecho aparece a 1.280 px y el intercalado se retira en el mismo punto', async () => {
+  // A 1.280 px de ancho llegan los portátiles de 1.366×768 y los Full HD con el
+  // escalado de Windows al 150 %: sin carril, no veían ningún anuncio sin bajar
+  // (Jorge, 18-dic). El corte es el mismo para el carril y para el intercalado:
+  // si no coincidieran, entre los dos habría anchos sin anuncio o con el anuncio
+  // dos veces.
+  const { readFile } = await import('node:fs/promises');
+  const derecho = renderToStaticMarkup(React.createElement(AdRail, { side: 'right' }));
+  const izquierdo = renderToStaticMarkup(React.createElement(AdRail, { side: 'left' }));
+  assert.match(derecho, /<aside class="hidden min-\[1280px\]:block\b/);
+  assert.match(izquierdo, /<aside class="hidden min-\[1800px\]:block\b/);
+  const fuente = await readFile(new URL('../src/components/AdRail.tsx', import.meta.url), 'utf8');
+  assert.match(fuente, /const INLINE_VISIBILITY = 'min-\[1280px\]:hidden';/);
+  const paginas = ['components/MainApp.tsx', 'pages/seccion/[slug].astro', 'pages/entrada/[slug].astro', 'pages/pagina/[slug].astro', 'pages/podcast/[slug].astro', 'pages/podcast/index.astro', 'pages/tiempo.astro', 'pages/agenda.astro'];
+  for (const p of paginas) {
+    const pagina = await readFile(new URL(`../src/${p}`, import.meta.url), 'utf8');
+    assert.match(pagina, /justify-center gap-6 px-0 min-\[1280px\]:px-6/, `${p}: el margen de los carriles no cambia a 1.280`);
+    assert.doesNotMatch(pagina, /min-\[1400px\]/, `${p}: queda un corte a 1.400`);
+  }
+});
+
 test('en todas las páginas, los dos carriles van antes de la columna', async () => {
   const { readFile } = await import('node:fs/promises');
   const paginas = ['components/MainApp.tsx', 'pages/seccion/[slug].astro', 'pages/entrada/[slug].astro', 'pages/pagina/[slug].astro', 'pages/podcast/[slug].astro', 'pages/podcast/index.astro', 'pages/tiempo.astro', 'pages/agenda.astro'];

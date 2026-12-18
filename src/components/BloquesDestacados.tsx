@@ -4,12 +4,7 @@ import { sinFirmaEscrita } from '../lib/firma';
 import { BandaEntrevistas } from './BandaEntrevistas';
 import { BandaMancomunidad } from './BandaMancomunidad';
 import { BandaOpinion } from './BandaOpinion';
-import {
-  fechaCorta,
-  iniciales,
-  type BloqueDestacado,
-  type PiezaDestacada,
-} from '../lib/destacados';
+import type { BloqueDestacado, PiezaDestacada } from '../lib/destacados';
 import { propsDeFoto } from '../lib/fotos';
 
 /**

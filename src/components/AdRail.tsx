@@ -20,9 +20,16 @@ interface AdRailProps {
  *
  * Con el contenido centrado, cualquier raíl necesita el mismo espacio total
  * que dos, así que la columna central encoge cuando aparecen:
- *   < 1400px  sin raíles (no hay sitio: sería robarle ancho a la noticia)
- *   1400px    sólo el derecho
+ *   < 1280px  sin raíles (no hay sitio: sería robarle ancho a la noticia)
+ *   1280px    sólo el derecho
  *   1800px    los dos
+ *
+ * El derecho aparecía a 1.400. Se bajó a 1.280 (Jorge, 18-dic) porque ahí caen
+ * los portátiles de 1.366×768 y los Full HD con el escalado de Windows al
+ * 150 %, que el navegador ve como 1.280×720: sin raíl no veían ningún anuncio
+ * sin bajar, porque el primer intercalado queda a unos 1.600 px. A 1.280 la
+ * columna mide unos 900 px y las maquetas aguantan. Por debajo no: a 1.100 la
+ * columna se queda en 700 y el titular de apertura se parte palabra a palabra.
  */
 const VISIBILITY: Record<AdRailProps['side'], string> = {
   left: 'hidden min-[1800px]:block',
@@ -34,7 +41,7 @@ const VISIBILITY: Record<AdRailProps['side'], string> = {
     portada a 1.400 px). Va oculto a lectores de pantalla, así que el orden
     del HTML no le cambia nada a nadie.
   */
-  right: 'hidden min-[1400px]:block order-last',
+  right: 'hidden min-[1280px]:block order-last',
 };
 
 export const AdRail: React.FC<AdRailProps> = ({ side }) => {
@@ -42,7 +49,7 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
   const slots = railSlots(all, side);
 
   /*
-    ENTRE 1.400 Y 1.799 EL RAÍL DERECHO ACOGE A LOS DE LA IZQUIERDA.
+    ENTRE 1.280 Y 1.799 EL RAÍL DERECHO ACOGE A LOS DE LA IZQUIERDA.
 
     En esa franja —la de un portátil corriente— el raíl izquierdo no cabe, y
     sus huecos se quedaban sin sitio donde aparecer: en la portada los recogía
@@ -98,13 +105,13 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
 /**
  * El mismo anuncio, intercalado entre noticias cuando no cabe ningún raíl.
  *
- * El corte es uno solo, a 1.400, y vale para los dos lados. Antes los huecos
+ * El corte es uno solo, a 1.280, y vale para los dos lados. Antes los huecos
  * «izq-*» se intercalaban hasta los 1.800 porque su raíl no aparecía hasta
  * entonces; ahora, en esa franja, los acoge el raíl derecho —que sí cabe— y
  * salen en una posición de verdad. Mantener además el intercalado los pintaría
  * DOS VECES en la misma página.
  */
-const INLINE_VISIBILITY = 'min-[1400px]:hidden';
+const INLINE_VISIBILITY = 'min-[1280px]:hidden';
 
 export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
   if (!slot || !isFilled(slot)) return null;
@@ -130,11 +137,11 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
  * Mancomunidad, Agricultura, Turismo, Cultura, Sucesos, Noticias, Actividades
  * y Entrevistas— esos componentes sustituyeron a `NewsPortal`, y con él se fue
  * el intercalado sin que nadie lo notara: el raíl izquierdo no aparece hasta
- * los 1.800 píxeles, así que entre 1.400 y 1.799 —un portátil normal— los
+ * los 1.800 píxeles, así que entre 1.280 y 1.799 —un portátil normal— los
  * huecos «izq-*» no se pintaban EN NINGÚN SITIO. Ese anunciante estaba pagando
  * por unas impresiones que en las secciones no ocurrían.
  *
- * Sólo se ven POR DEBAJO DE 1.400, que es donde no cabe ningún raíl. De ahí
+ * Sólo se ven POR DEBAJO DE 1.280, que es donde no cabe ningún raíl. De ahí
  * hacia arriba los sirve el raíl derecho, que además acoge a los de la
  * izquierda hasta que el suyo aparece a los 1.800. Así cada anuncio sale
  * exactamente una vez a cualquier ancho. Al decidirlo con CSS y no midiendo la

@@ -358,7 +358,7 @@
 /* El listado de los catorce */
 /*
   Tantas columnas como quepan en el hueco, no en la ventana: con los raíles de
-  publicidad a los lados, a 1.400 px el contenido mide mil, y siete columnas
+  publicidad a los lados, a 1.280 px el contenido mide unos 900, y siete columnas
   contadas por la ventana partían «Carboneras» encima de sus grados.
 */
 .catorce-t { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.5rem; }

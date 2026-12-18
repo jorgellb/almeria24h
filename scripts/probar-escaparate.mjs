@@ -41,8 +41,8 @@ test('el documental: su título, su duración y su cartel', () => {
 });
 
 test('se reparte según su propio ancho, no el de la pantalla', () => {
-  // Las columnas de anuncios aparecen a 1400 y 1800 px y le quitan sitio: con 1440 px de
-  // pantalla el bloque tiene unos 1000 px, y con reglas de pantalla la ficha se quedaba en 300.
+  // Las columnas de anuncios aparecen a 1280 y 1800 px y le quitan sitio: con 1280 px de
+  // pantalla el bloque tiene unos 900 px, y con reglas de pantalla la ficha se quedaba en 300.
   assert.match(html, /<section[^>]+class="[^"]*@container/);
   assert.doesNotMatch(html, /\b(lg|xl):(grid-cols|col-span)-/);
 });
