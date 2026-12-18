@@ -31,10 +31,9 @@ export const prerender = false;
  *      caracteres es un cliente que se ha explayado, no un ataque, y perderlo
  *      por pasarse de largo sería perder justo al que más interés tiene.
  *
- * No hay captcha a propósito: son un servicio externo, chocan con la política
- * de contenido del diario y cobran su peaje en conversión —cada obstáculo entre
- * el cliente y el envío cuesta contactos—. Para el volumen de un medio comarcal,
- * límite y señuelo bastan.
+ * Desde el 18-dic lleva además Turnstile de Cloudflare (src/lib/turnstile.ts),
+ * puesto en todos los formularios para frenar a los robots. Casi nunca le pide
+ * nada al lector, que era lo que se temía de un captcha: su peaje en conversión.
  */
 
 /** Tres al minuto por origen. */

@@ -2,17 +2,11 @@
  * Servidor del portal. Es la única forma admitida de arrancarlo: tanto el
  * contenedor como `npm start` pasan por aquí.
  *
- * Existe por las cabeceras de seguridad. El servidor que genera Astro atiende
- * por un lado las páginas estáticas —la portada y las 300 noticias, o sea casi
- * todo el diario— y por otro las rutas que necesitan servidor. El middleware de
- * Astro sólo alcanza a las segundas, así que las cabeceras se estaban poniendo
- * en /seccion, /admin y la API, y faltaban justo donde entra el lector. Medido:
- *
- *   /                      — ninguna —
- *   /noticia/…             — ninguna —
- *   /seccion/sucesos       las seis
- *
- * Poniéndolas aquí, delante de todo, no hay respuesta que se escape.
+ * Existe por las cabeceras de seguridad. Cuando la portada y las noticias eran
+ * páginas estáticas, el middleware de Astro no las alcanzaba y se quedaban sin
+ * cabeceras justo donde entra el lector. Hoy todo se pinta en el servidor, pero
+ * siguen poniéndose aquí, delante de todo, para que tampoco se escapen lo que
+ * se sirve fuera de Astro (el volumen de medios) ni las respuestas de error.
  */
 
 import http from 'node:http';
@@ -33,23 +27,18 @@ const CABECERAS = {
   // Al salir a otro sitio sólo se manda el dominio, no la ruta leída.
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   /*
-    La política de contenido COMPLETA la construye Astro y la escribe como
-    <meta> en cada página (ver `security.csp` en astro.config.mjs): allí van
-    `script-src` con las firmas, `img-src`, `frame-src` y las demás.
+    La política de contenido COMPLETA la construye Astro (ver `security.csp` en
+    astro.config.mjs) y la manda como cabecera con cada página: `script-src` con
+    las firmas, `img-src`, `frame-src` y las demás, también estas tres. Al
+    pintar una página, la suya sustituye a esta.
 
-    Aquí quedan las tres que un <meta> no puede dar:
+    Esta queda para lo que Astro no pinta —el volumen de medios, de aquí abajo,
+    y cualquier respuesta de error que no llegue a ser una página—:
 
-      · `frame-ancestors`, que el navegador IGNORA en <meta> por norma. Es la
-        que impide meter el diario en un marco ajeno para el secuestro de
-        clics: una capa invisible encima que convierte un clic normal en otra
-        cosa.
-      · `base-uri` y `form-action`, repetidas a propósito. Van también en el
-        <meta>, pero éste alcanza además a lo que se sirve FUERA de Astro —el
-        volumen de medios, de aquí abajo— y a cualquier respuesta de error que
-        no llegue a pintar una página.
-
-    Las dos políticas conviven sin estorbarse: el navegador exige cumplir las
-    dos, y lo que una no nombra lo decide la otra.
+      · `frame-ancestors`: impide meter el diario en un marco ajeno para el
+        secuestro de clics (una capa invisible encima que convierte un clic
+        normal en otra cosa);
+      · `base-uri` y `form-action`.
   */
   'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
   'X-Frame-Options': 'SAMEORIGIN',

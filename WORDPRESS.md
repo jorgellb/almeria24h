@@ -14,7 +14,7 @@ El equipo publica en el WordPress habitual. El lector recibe las plantillas de A
 | Incluir declaraciones, fotos, vídeos o documentos | Añade bloques de audio, imagen, vídeo o enlace a un PDF en el cuerpo. Los archivos siguen en la biblioteca de medios. |
 | Publicar un informativo | Utiliza el tipo **Podcast** actual con un archivo de audio y una fecha de publicación. Los títulos con «Agenda» o «Informativo» se agrupan por programa. |
 | Firmar una foto | En **Medios**, abre la foto y rellena **Crédito** (sale en la noticia como «Foto: …», detrás del pie) y **Licencia**. Con «Agencia» o «Cedida», pon hasta cuándo vale: la columna «Licencia» de la biblioteca avisa cuando caduca. |
-| Describir una foto o transcribir un audio | En la ficha del medio, **Sugerir texto alternativo** escribe una propuesta en «Texto alternativo» y **Transcribir** escribe lo que se oye en «Descripción» (hasta 25 MB; si ya hay descripción, pregunta antes de sustituirla). Las dos lo guardan al momento: revísalo. Cada persona puede pedir 60 por minuto. |
+| Describir una foto o transcribir un audio | En la ficha del medio, **Sugerir texto alternativo** escribe una propuesta en «Texto alternativo» y **Transcribir** escribe lo que se oye en «Descripción» (hasta 18 MB; si ya hay descripción, pregunta antes de sustituirla). Las dos lo guardan al momento: revísalo. Cada persona puede pedir 60 por minuto. |
 | Subir fotos del móvil | Se suben tal cual. Al subirlas, el gestor las pone derechas y les quita la ubicación GPS y los datos de la cámara. Si una foto lleva GPS y no se puede limpiar (por ejemplo, porque está dañada), no se sube y el gestor lo dice. |
 | Corregir o programar | Actualiza o programa la entrada en WordPress. Astro utiliza la fecha de publicación y excluye entradas privadas, protegidas, futuras y en borrador. |
 
@@ -24,22 +24,22 @@ Cada noticia lleva arriba el podcast de su mismo día en Madrid: el Informativo 
 
 Las listas de noticias se guardan en memoria durante 30 segundos, las categorías durante un minuto, los podcasts durante cinco minutos y el índice de entradas durante diez. El primer lector tras el vencimiento puede ver la versión anterior mientras se renueva un listado. Las fichas de noticias consultan de nuevo el gestor al vencer su caché. Los cambios se ven al volver a cargar la página. No hace falta recompilar. El proxy y los plugins de caché del alojamiento pueden añadir demora.
 
-El botón de vista previa de borradores sigue dependiendo de WordPress. Este proyecto sirve únicamente contenido publicado.
+La web solo enseña lo publicado. Los borradores se ven con el botón «Vista previa» del editor, que abre una página aparte de la web, sin indexar y con un enlace que caduca (ver «Frente de pruebas y despliegue de cms»). Cuando algo publicado deja de estarlo, el gestor pide a Cloudflare que olvide lo guardado de la web (`inc/purga.php`), si tiene el token para ello.
 
 ## Controles adicionales del escritorio
 
-Las noticias funcionan con la API REST de WordPress. Para gestionar las piezas específicas del rediseño, incluye el complemento opcional [Actualidad Almanzora para Astro](wordpress/almanzora-astro.zip). Está pensado para el escritorio y no carga JavaScript ni estilos en las páginas públicas.
+Las noticias funcionan con la API REST de WordPress. Las piezas propias del rediseño las da el plugin `almanzora-astro` (`wordpress/almanzora-astro/`). Se instala y se pone al día solo con `wordpress/cms/desplegar.sh` (ver más abajo): no hay ZIP, y no se sube desde el escritorio, que no deja instalar nada (`DISALLOW_FILE_MODS`). Una copia vieja del plugin quitaría el candado de Access.
 
-1. Prueba en una copia de WordPress. En **Plugins → Añadir plugin → Subir plugin** selecciona el ZIP y actívalo.
-2. En **Portada Astro**, los editores pueden elegir entre las siete maquetas de apertura y ordenar vídeos de YouTube. La noticia principal se elige en la misma pantalla (se guarda como entrada fijada de WordPress).
+1. El plugin se despliega con `wordpress/cms/desplegar.sh`.
+2. En **Almanzora → Portada**, los editores pueden elegir entre las siete maquetas de apertura y ordenar vídeos de YouTube. La noticia principal se elige en la misma pantalla (se guarda como entrada fijada de WordPress).
 3. Los administradores pueden cambiar los datos de contacto y gestionar la publicidad. En **Publicidad** sale un mapa con los 22 huecos (14 laterales y 8 centrales) coloreados según su estado. Al pinchar un hueco se abre su editor: cada imagen o vídeo tiene su ficha con la empresa, el enlace, dónde se abre, las fechas y sus vistas y clics del mes y desde que se puso. Las imágenes se añaden arrastrándolas desde el ordenador, eligiendo varias de la biblioteca o pegando un enlace de YouTube. Cada hueco se guarda por separado y la vista previa enseña el fundido o el carrusel antes de guardar. La web no enseña la imagen con su nombre de fichero, sino una copia idéntica en `uploads/piezas/` con un nombre neutro (por ejemplo `8014076de5a2a68c.jpg`), que cms hace sola la primera vez. Así los bloqueadores de anuncios no la quitan por llevar la medida en el nombre (`…_300x600_…`, `…-300x250-…`), que es lo que pasaba con Galasa. No hay que hacer nada al subir: el nombre puede ser cualquiera.
 4. Activa `WORDPRESS_PORTAL=1` en la aplicación de Astro y reinicia el proceso. Se consultará `/wp-json/almanzora/v1/portal`. Todos los campos de este apartado son públicos.
 
-Los anuncios montados con Elementor se deben cargar en los espacios del nuevo diseño: el complemento no los importa. El código de una red de anuncios solo lo pueden pegar o cambiar quienes pueden publicar HTML sin filtrar. El visor PDF de la web anterior no forma parte del rediseño. Los PDF se pueden enlazar desde una noticia.
+Los anuncios montados con Elementor se deben cargar en los espacios del nuevo diseño: el complemento no los importa. El código de una red de anuncios solo lo pueden pegar o cambiar quienes pueden publicar HTML sin filtrar, y la web lo sanea antes de pintarlo. El visor PDF de la web anterior no forma parte del rediseño. Los PDF se pueden enlazar desde una noticia.
 
 ## Desarrollo y comprobaciones
 
-Usa Node.js 24 y ejecuta estos comandos desde la raíz del proyecto.
+Usa Node.js 26 (la imagen fija la 26.15.0) y ejecuta estos comandos desde la raíz del proyecto.
 
 ```sh
 npm ci
@@ -59,21 +59,11 @@ npm start
 
 En PowerShell puedes usar `$env:SITE_URL="https://www.actualidadalmanzora.es"` antes de compilar. Con el servidor de producción, usa variables de proceso o `node --env-file=.env servidor.mjs` en lugar de `npm start` si la configuración está en un archivo. Las instrucciones de PostgreSQL del README original corresponden al gestor anterior.
 
-## Despliegue de prueba en Plesk
+## Despliegue
 
-1. Crea una copia de seguridad de WordPress, incluidos la base de datos y los medios. Mantén el dominio público en su alojamiento actual durante las pruebas.
-2. Crea un subdominio de pruebas con HTTPS, por ejemplo `beta.actualidadalmanzora.es`. Protégelo frente al acceso público y la indexación. Comprueba que el servidor admita [Node.js en Plesk](https://docs.plesk.com/en/administrator-documentation/website-management/web-applications/hosting-nodejs-applications/) con Node 24.
-3. Configura la raíz de la aplicación en la carpeta del proyecto. Ejecuta `npm ci` con las dependencias de desarrollo y después `npm run build` con `SITE_URL` definido. La raíz de documentos es `dist/client`. Usa `servidor.mjs` como archivo de inicio en la raíz de la aplicación. Si la instalación de Plesk no admite este arranque ESM, usa un proceso Node gestionado con `npm start` y un proxy inverso. Respeta el puerto que le asigne el alojamiento.
-4. Establece estas variables. Los dominios de prueba y de CMS son ejemplos, aún sin provisionar.
+Ya no hay Plesk: desde el 17-dic-2026 la web y el gestor son una app y un servicio de Coolify en el servidor definitivo (`docs/servidor-nuevo.md`). La web se despliega desde `main` (Coolify construye el `Dockerfile`); el gestor, con `wordpress/cms/desplegar.sh`.
 
-| Variable | En la prueba | Al cambiar el dominio |
-| --- | --- | --- |
-| `SITE_URL` durante la compilación | `https://www.actualidadalmanzora.es` como destino canónico | `https://www.actualidadalmanzora.es` |
-| `WORDPRESS_URL` al arrancar | `https://www.actualidadalmanzora.es` o la copia de pruebas | Origen de WordPress, por ejemplo `https://cms.actualidadalmanzora.es` |
-| `WORDPRESS_PORTAL` | Omitir hasta instalar el complemento | `1` si está activo |
-| `TZ` | `Europe/Madrid` | `Europe/Madrid` |
-
-La variable `WORDPRESS_URL` apunta al sitio WordPress, sin añadir `/wp-json`. Cuando `www` sirva Astro, debe existir un origen de WordPress independiente. Una configuración que devuelva la petición REST al mismo Astro dejaría el sitio sin contenido. Conserva el acceso a la biblioteca histórica en `/wp-content/uploads/` mediante el alojamiento o el proxy y verifica los enlaces internos, las imágenes y las descargas tras cualquier cambio de dominio.
+La variable `WORDPRESS_URL` apunta al gestor, `https://cms.actualidadalmanzora.es`, sin añadir `/wp-json`. Si apuntara a la propia web, la petición REST volvería a Astro y el sitio se quedaría sin contenido. `SITE_URL` (`https://www.actualidadalmanzora.es`) hace falta al construir, y `TZ` es `Europe/Madrid`.
 
 ## Frente de pruebas y despliegue de cms
 
@@ -103,7 +93,7 @@ El gestor es `https://cms.actualidadalmanzora.es` y la web, `https://www.actuali
 | Estadísticas | editores | Visitas, lo más leído, procedencia y publicidad por anunciante y hueco, con descarga en CSV |
 | Mensajes | editores | Lo que llega por el formulario de contacto, con su estado (nuevo, en curso, cerrado o descartado) y una nota interna. No se pueden crear a mano |
 
-**Mensajes del formulario.** Astro guarda cada mensaje en «Mensajes» y el gestor avisa por correo según de qué se trate: «Quiero anunciarme» a `publicidad@grupoactualidadalmanzora.com`; «Tengo una noticia» y «Nota de prensa o convocatoria» a `redaccion@grupoactualidadalmanzora.com`; y todos, con copia a `actualidadalmanzora@gmail.com`. Las tres direcciones se cambian en Ajustes → «Mensajes del formulario» y no salen en la web. Responder a ese correo contesta al lector. Lo que se escribe directamente a `redaccion@actualidadalmanzora.es` llega a los mismos tres buzones: lo reenvía Cloudflare (ver `cloudflare/reenvio-redaccion.js`). Si el gestor no contesta en 10 s, el lector ve que escriba al correo de la redacción y el mensaje entero queda en el registro de Astro (`[contacto] NO SE PUDO GUARDAR`). En cms los correos no salen (`WPMS_DO_NOT_SEND`), así que allí los mensajes solo se ven en el escritorio.
+**Mensajes del formulario.** Astro guarda cada mensaje en «Mensajes» y el gestor avisa por correo según de qué se trate: «Quiero anunciarme» a `publicidad@grupoactualidadalmanzora.com`; «Tengo una noticia» y «Nota de prensa o convocatoria» a `redaccion@grupoactualidadalmanzora.com`; y todos, con copia a `actualidadalmanzora@gmail.com`. Las tres direcciones se cambian en Ajustes → «Mensajes del formulario» y no salen en la web. Responder a ese correo contesta al lector. Lo que se escribe directamente a `redaccion@actualidadalmanzora.es` llega a los mismos tres buzones: lo reenvía Cloudflare (ver `cloudflare/reenvio-redaccion.js`). Si el gestor no contesta en 10 s, el lector ve que escriba al correo de la redacción y el mensaje entero queda en `contactos-sin-guardar.jsonl`, en el volumen de fotos de la web (solo legible por el servidor); el registro de Astro dice `[contacto] NO SE PUDO GUARDAR` sin el contenido. Los mensajes atendidos (cerrados o descartados) se borran al año.
 
 El correo sale por Resend: los avisos del formulario de contacto (a la dirección de Ajustes o, si no hay, a la de redacción; responder contesta al lector) y los de WordPress, como las contraseñas de la redacción. Lo envía WP Mail SMTP con los valores de `inc/correo.php`: el SMTP de Resend y el remitente `web@actualidadalmanzora.es`, que no tiene buzón. La clave está en Coolify, en la variable `RESEND_API_KEY` del servicio de cms; sin ella no sale nada nuevo y vale lo que diga la pantalla de WP Mail SMTP. El dominio está verificado en Resend (región de Irlanda) con sus registros en Cloudflare (`resend._domainkey`, `send`, `rsend`). Desde el 17 de diciembre el dominio no tiene MX (no recibe correo), su SPF es `v=spf1 -all` (Resend envía desde `send.`) y `_dmarc` es `v=DMARC1; p=none`.
 
@@ -111,14 +101,14 @@ Las estadísticas no usan cookies. Astro junta las visitas y las manda en lotes,
 
 Las visitas del 18 de octubre al 17 de diciembre de 2026 vienen de la estadística de la web antigua (Independent Analytics), importadas el 17 de diciembre a las mismas tablas. Son visitas y sesiones como las demás, con tres diferencias: no traen hasta dónde se leyó (la pantalla enseña «—» si nadie lo midió en el periodo) ni el idioma, y su tiempo de lectura solo existe cuando el lector abrió otra página después. Antes del 18 de octubre no hay datos: en 90 y 365 días esos días salen a cero.
 
-**Portada, ajustes y publicidad entre gestores.** `wp almanzora portal exportar > portal.json` saca las tres cosas en JSON. `wp almanzora portal importar portal.json` (o `-` para leerlo de la entrada) las escribe. Los ajustes se mezclan con los que haya; los vídeos y las campañas se sustituyen. Para traerlos de la base Postgres antigua:
+**Portada, ajustes y publicidad entre gestores.** `wp almanzora portal exportar > portal.json` saca las tres cosas en JSON. `wp almanzora portal importar portal.json` (o `-` para leerlo de la entrada) las escribe. Los ajustes se mezclan con los que haya; los vídeos y las campañas se sustituyen. Así se trajeron de la base Postgres antigua durante la migración (galeon ya es solo de lectura):
 
 ```sh
 ssh galeon 'docker exec -i vodcs07vf0l4suoriusvgjis sh -c '\''psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'\''' < wordpress/cms/portal-desde-postgres.sql \
   | ssh galeon '/root/migracion-almanzora/wp.sh almanzora portal importar -'
 ```
 
-El botón «Vista previa» del editor lleva a `{frente}/vista-previa/` con un enlace firmado que vale una hora. Funciona con los borradores y con los cambios de una noticia ya publicada. El gestor firma el enlace con un secreto propio, sacado de las sales de wp-config, y lo comprueba cuando Astro le pide el borrador. Astro no conoce ese secreto: su `ALMANZORA_CLAVE` solo le sirve para escribir estadísticas.
+El botón «Vista previa» del editor lleva a `{frente}/vista-previa/` con un enlace firmado que vale 15 minutos. Funciona con los borradores y con los cambios de una noticia ya publicada. El gestor firma el enlace con un secreto propio, sacado de las sales de wp-config, y lo comprueba cuando Astro le pide el borrador. Astro no conoce ese secreto. Su `ALMANZORA_CLAVE` le sirve para leer del gestor por dentro (el candado no deja pasar una petición de la red de Docker sin ella) y para escribir estadísticas, mensajes de contacto y la caché del asistente.
 
 **Desplegar el plugin, el tema y la configuración.** Desde la raíz del repo:
 
@@ -146,7 +136,8 @@ El script hace esto:
 | Seriously Simple Podcasting y Seriously Simple Stats | Se quedan: los podcasts y sus descargas. |
 | Rank Math | Se queda: títulos y descripciones para buscadores. |
 | Rank Math Pro | Se desactiva (17-dic-2026): el mapa de Google News lo hace la web y lo demás no se usaba. |
-| WP Mail SMTP Pro, Imagify y Duplicate Post | Se quedan: el correo, las imágenes y duplicar entradas. |
+| WP Mail SMTP Pro y Duplicate Post | Se quedan: el correo y duplicar entradas. |
+| Imagify | Se desactiva (17-dic-2026): la web reduce las fotos por su cuenta (`/foto/`). Sus copias de los originales (1,3 GB, antes públicas en `uploads/backup/`) están desde el 18-dic en `/root/restos-cms-2026-12-18/` del servidor. |
 | Cuadernillos (`aa-ediciones-especiales`) y flipbooks | Se quedan: la redacción los edita y la API los lee. |
 | Solid Security Pro | Se desactiva (17-dic-2026): ver «Seguridad». |
 | `almanzora-astro` | Se queda: es el nuestro. |
@@ -159,9 +150,12 @@ El script hace esto:
 - lo que no se sirve nunca: `wordpress/cms/apache/zz-almanzora-audios.conf` impide ejecutar PHP dentro de `wp-content` (sobre todo en `uploads`, que es pública) y cierra `wp-config.php`, `xmlrpc.php`, el instalador y los ficheros internos;
 - XML-RPC sin métodos y el editor de código del escritorio apagado: `inc/seguridad.php`.
 
-Lo que ya no hay es quien avise de un fallo conocido en un plugin: hay que tenerlos al día. El plugin sigue en el disco, desactivado, y sus tablas (`itsec_*`) en la base.
+- el escritorio no instala ni actualiza nada (`DISALLOW_FILE_MODS`); los plugins se ponen al día cada lunes con `wordpress/cms/mantenimiento.sh`, que avisa por correo si cambia o falla algo;
+- por dentro (la red de Docker) solo entra la web con su clave; el propio contenedor (cron, despliegue) entra sin ella (`inc/acceso.php`).
 
-Después de importar una base nueva hay que volver a ejecutarlo. Justo después, `wp.sh almanzora paginas convertir --guardar` pasa a bloques las páginas especiales de Elementor (ferias y fiestas con su libro, su PDF o su vídeo, y el índice de cuadernillos). Sin `--guardar` solo dice qué haría con cada página. Deja una revisión y no borra los datos de Elementor: para volver atrás basta con poner otra vez `_elementor_edit_mode = builder` en la página. Las secciones y la portada no se convierten: Astro ya las pinta por su cuenta. El compose del servicio está en `wordpress/cms/compose.yaml` y se aplica por la API de Coolify. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
+Solid Security ya no está en el disco; sus tablas (`itsec_*`) pueden seguir en la base. Los restos de plugins retirados que había en `uploads` (Cerber, Solid, Elementor, Independent Analytics, rttpg) y el tema `generatepress - child` se sacaron el 18-dic a `/root/restos-cms-2026-12-18/` del servidor, fuera de lo público, y sus tareas de cron se quitaron.
+
+Después de importar una base nueva hay que volver a ejecutarlo. Justo después, `wp.sh almanzora paginas convertir --guardar` pasa a bloques las páginas especiales de Elementor (ferias y fiestas con su libro, su PDF o su vídeo, y el índice de cuadernillos). Sin `--guardar` solo dice qué haría con cada página. Deja una revisión y no borra los datos de Elementor: para volver atrás basta con poner otra vez `_elementor_edit_mode = builder` en la página. Las secciones y la portada no se convierten: Astro ya las pinta por su cuenta. El compose del servicio está en `wordpress/cms/compose.yaml`. Ojo: el que tiene Coolify no lleva los bloques `content:` (la conf de Apache y el ini de PHP los escribe `desplegar.sh`), así que un cambio se hace en el compose vivo (API de Coolify, `docker_compose_raw`) y se copia aquí; aplicar este tal cual pisaría la conf de Apache. `wordpress/cms/wp.sh` es el wp-cli del servidor y se instala en `/root/migracion-almanzora/wp.sh`.
 
 **Pruebas.** Si el DNS de tu equipo aún no ve cms, `CMS_IP` fuerza su IP. `CMS_SSH` activa las pruebas que necesitan wp-cli y `POSTGRES_SSH`, la de la base antigua. La prueba del formulario del frente deja un mensaje en «Mensajes» y lo borra al terminar. Si el gestor ya no es cms, se salta, para no escribir a la redacción.
 
@@ -171,18 +165,19 @@ npm run build && npm run test:wordpress                     # Astro contra un Wo
 CMS_SSH=almanzora node --test scripts/probar-frente.mjs      # la web pública, en vivo
 ```
 
-**Variables del frente de pruebas** (en construcción y en ejecución):
+**Variables de la web** (en construcción y en ejecución; la lista completa, en `.env.example` y `docs/servidor-nuevo.md`):
 
 | Variable | Valor |
 | --- | --- |
 | `WORDPRESS_URL` | `https://cms.actualidadalmanzora.es` |
 | `WORDPRESS_PORTAL` | `1` |
-| `SIN_INDEXAR` | `1`: toda respuesta lleva `X-Robots-Tag: noindex, nofollow`. Se quita el día del cambio |
-| `ALMANZORA_CLAVE` | La misma que la del gestor (`SERVICE_PASSWORD_64_ALMANZORA` del servicio). Sin ella, el frente no cuenta visitas |
+| `SIN_INDEXAR` | Sin poner en producción. Con `1`, toda respuesta lleva `X-Robots-Tag: noindex, nofollow` |
+| `ALMANZORA_CLAVE` | La misma que la del gestor (`SERVICE_PASSWORD_64_ALMANZORA` del servicio). Sin ella, la web no puede leer del gestor ni contar visitas |
+| `ALMANZORA_CLAVE_GESTOR` | La misma que la del gestor (`SERVICE_PASSWORD_64_GESTOR`): con ella llama el gestor a la web para el texto alternativo y la transcripción |
 
-## Traer lo nuevo de la web de siempre
+## Traer lo nuevo de la web de siempre (ya no se usa)
 
-Mientras la redacción siga publicando en actualidadalmanzora.es, cms se pone al día con:
+**Desde el 17-dic-2026 no hay web de siempre**: el Plesk se formateó y `ssh almanzora` es ahora el servidor de producción. `traer-del-original.mjs` se niega a arrancar. Se deja la explicación de lo que hizo durante la migración:
 
 ```sh
 node wordpress/cms/traer-del-original.mjs --lote /tmp/lote.json --simular                     # probar sin guardar
@@ -206,7 +201,7 @@ La mudanza al servidor definitivo y el día del cambio, paso a paso, están en `
 - Comprueba en la copia si algún complemento altera el orden de las noticias. Revisa las URL antiguas que no son entradas, como archivos por fecha, autores, paginación y páginas especiales, antes de retirar Elementor.
 - Revisa los anuncios, los textos legales, los datos de contacto y los metadatos de buscadores. La ficha genera sus metadatos desde título, extracto e imagen. El formulario del modo WordPress guarda en «Mensajes» del gestor y avisa por correo; con el gestor de producción, comprueba que el aviso llega. La analítica va a las tablas del plugin.
 - El gestor va detrás de Cloudflare Access (17-dic; `docs/servidor-nuevo.md`, «Puertos y entradas»). Cloudflare corta las peticiones a los 100 s y las subidas de más de 100 MB; WordPress avisa desde 99.
-- Rank Math tiene «Instant Indexing» encendido para entradas y páginas: al guardar, avisa a IndexNow con la dirección de WordPress, que en cms no es la que ven los lectores. Antes del cambio hay que apagarlo o hacer que avise con la dirección del frente. La conversión de páginas ya lo esquiva.
+- El «Instant Indexing» (IndexNow) de Rank Math lo apaga `configurar.php`: avisaba con la dirección de cms, que no es la que ven los lectores.
 - Conserva el sitio anterior como destino de reversión. Si una comprobación falla, restaura el enrutamiento previo sin sobrescribir las noticias nuevas.
 
-El proyecto incluye el código y una configuración de ejemplo. La instalación del complemento, el cambio de dominios y la retirada de plugins en producción se realizan por separado.
+Esta lista fue la de antes del cambio del 17-dic-2026, que ya está hecho.

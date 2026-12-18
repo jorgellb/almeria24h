@@ -1,12 +1,14 @@
 # Actualidad Almanzora · Astro y WordPress
 
 La redacción publica desde WordPress. El servidor de Astro convierte las
-entradas y los podcasts públicos en las páginas del rediseño. Para probarlo
-con Node.js 24 basta ejecutar `npm ci` y `npm run dev -- --background`.
-Sin variables locales se usa la API pública de Actualidad Almanzora.
+entradas y los podcasts públicos en las páginas del rediseño; todo se pinta en
+el servidor, con la caché de Cloudflare delante. Para probarlo con Node.js 26
+basta ejecutar `npm ci` y `npm run dev -- --background` con `WORDPRESS_URL`
+apuntando a un WordPress (el de producción está tras Cloudflare Access).
 
-**[Guía de redacción, pruebas y despliegue en Plesk](WORDPRESS.md)** ·
-[Complemento opcional para el escritorio](wordpress/almanzora-astro/)
+**[Guía de redacción, pruebas y despliegue](WORDPRESS.md)** ·
+[Servidor y Coolify](docs/servidor-nuevo.md) ·
+[Plugin del gestor](wordpress/almanzora-astro/)
 
 ## Referencia histórica del gestor PostgreSQL
 

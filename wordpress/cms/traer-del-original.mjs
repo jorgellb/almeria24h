@@ -109,6 +109,13 @@ export async function encadenar([orden1, args1], [orden2, args2], entrada) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) await principal();
 
 async function principal() {
+  /*
+    YA NO SE USA (17-dic-2026). La web de siempre (el Plesk) se formateó y `ssh almanzora`
+    es ahora el servidor de PRODUCCIÓN: este guion trataría a producción como «el original».
+    Se queda como historia de la migración (y sus piezas, con sus pruebas), pero no arranca.
+  */
+  console.error('traer-del-original: la web de siempre ya no existe y «ssh almanzora» es producción; este guion no se usa desde el 17-dic-2026.');
+  process.exit(1);
   const { values: op } = parseArgs({
     options: {
       lote: { type: 'string' },

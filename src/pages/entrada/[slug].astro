@@ -412,8 +412,9 @@ if (!esVistaPrevia) {
         )}
 
         {/*
-          El cuerpo se sanea al guardarlo en la base, con lista blanca. Aquí
-          llega ya limpio, así que set:html es seguro.
+          El cuerpo se sanea al leerlo del gestor, con lista blanca
+          (sanitizeBody en lib/wordpress/noticias.ts). Aquí llega ya limpio,
+          así que set:html es seguro.
         */}
         {/*
           TODO A LO ANCHO DEL CARRIL: texto, publicidad intercalada y pies.

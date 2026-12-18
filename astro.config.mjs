@@ -243,11 +243,10 @@ export default defineConfig({
       línea de defensa era ese saneado. Con esto, aunque un día se cuele un
       `<script>` por cualquiera de los dos, el navegador se niega a ejecutarlo.
 
-      Astro la construye al empaquetar y la escribe como <meta> en cada página,
-      así que cubre también la portada y las fichas, que son estáticas y no
-      pasan por el middleware. Lo que NO puede ir en un <meta> es
-      `frame-ancestors`: ése sigue viajando como cabecera desde servidor.mjs,
-      que además alcanza a lo que se sirve del volumen de medios.
+      Como todo se pinta en el servidor, Astro la manda como cabecera con cada
+      página (comprobado en producción el 18-dic), `frame-ancestors` incluido.
+      servidor.mjs pone una mínima para lo que Astro no pinta: el volumen de
+      medios y las respuestas de error.
 
       No hay 'unsafe-inline' en `script-src`: los scripts propios van firmados
       (ver arriba) y los de Astro los firma él. Es la diferencia entre una
@@ -316,7 +315,7 @@ export default defineConfig({
         // Ningún formulario del diario envía fuera; el del panel, menos.
         "form-action 'self'",
 
-        // También va por cabecera (ver servidor.mjs): un <meta> lo ignora.
+        // Solo vale en cabecera (un <meta> lo ignora), que es como sale.
         "frame-ancestors 'self'",
 
         "worker-src 'self' blob:",

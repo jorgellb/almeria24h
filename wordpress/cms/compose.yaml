@@ -13,7 +13,9 @@ services:
       - WORDPRESS_TABLE_PREFIX=TCJR0_
       # Web pública (Astro): destino de las redirecciones del tema y de la vista previa.
       - ALMANZORA_FRENTE=https://www.actualidadalmanzora.es
-      # Clave compartida con Astro (firmas de vista previa y, más adelante, escritura).
+      # Clave de la web hacia aquí: con ella lee por dentro (el candado no deja pasar una
+      # petición de la red de Docker sin ella) y escribe estadísticas, contacto y la caché del
+      # asistente. Las vistas previas no la usan: van firmadas con las sales de wp-config.
       - ALMANZORA_CLAVE=$SERVICE_PASSWORD_64_ALMANZORA
       # Clave del gestor hacia la web (texto alternativo y transcripción), distinta de la de la
       # web hacia aquí. Coolify la genera; la web lleva la misma en ALMANZORA_CLAVE_GESTOR.
@@ -21,6 +23,10 @@ services:
       # Cloudflare Access que protege el gestor (inc/acceso.php). Se ponen a mano en Coolify.
       - ALMANZORA_ACCESO_EQUIPO=${ALMANZORA_ACCESO_EQUIPO}
       - ALMANZORA_ACCESO_AUD=${ALMANZORA_ACCESO_AUD}
+      # Purga de Cloudflare al retirar una noticia (inc/purga.php). El token, con solo «Zona ·
+      # Purgar caché» de esta zona, se pone a mano en Coolify; sin él, no se purga.
+      - ALMANZORA_PURGA_TOKEN=${ALMANZORA_PURGA_TOKEN}
+      - ALMANZORA_PURGA_ZONA=${ALMANZORA_PURGA_ZONA}
       # Correo saliente por Resend (avisos del formulario y correos de WordPress). El valor se pone a mano en Coolify.
       - RESEND_API_KEY=${RESEND_API_KEY}
     volumes:
