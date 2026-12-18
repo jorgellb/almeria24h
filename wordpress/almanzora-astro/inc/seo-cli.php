@@ -5,6 +5,8 @@
  *   wp almanzora seo importar < propuestas.json          (prueba: no guarda nada)
  *   wp almanzora seo importar --guardar < propuestas.json
  *   wp almanzora seo estado
+ *   wp almanzora seo alt-proponer --ids=1,2          (propuestas de ALT, sin guardar)
+ *   wp almanzora seo alt-guardar --lote=L < revisadas.json
  *
  * Las propuestas entran como «propuesta»: no sale ningún enlace en la web hasta que la
  * redacción las aprueba en el panel (Almanzora → Enlaces SEO).
@@ -211,6 +213,102 @@ defined('ABSPATH') || exit;
             }
         }
         \WP_CLI::line(sprintf('%d de %d anotaciones en el grupo %s.', $hechas, count($ids), $grupo));
+    }
+
+    /**
+     * Propone el ALT de la foto principal de cada noticia (fase 7). NO GUARDA NADA:
+     * escribe una línea JSON por noticia para revisarla antes de guardarla.
+     *
+     * ## OPTIONS
+     *
+     * --ids=<ids>
+     * : Números de noticia separados por comas.
+     *
+     * [--pausa=<segundos>]
+     * : Espera entre fotos, para no agotar el cupo de los modelos gratuitos.
+     * ---
+     * default: 3
+     * ---
+     */
+    public function alt_proponer(array $args, array $opciones): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $opciones['ids'])))));
+        $pausa = max(0, (int) $opciones['pausa']);
+        foreach ($ids as $n => $noticia) {
+            $adjunto = (int) get_post_thumbnail_id($noticia);
+            $fila = ['noticia' => $noticia, 'adjunto' => $adjunto];
+            if (!$adjunto || get_post_status($noticia) !== 'publish') {
+                \WP_CLI::line(wp_json_encode($fila + ['error' => 'sin foto principal o sin publicar'], JSON_UNESCAPED_UNICODE));
+                continue;
+            }
+            $titular = wp_strip_all_tags((string) get_post_field('post_title', $noticia));
+            $hecho = describir_foto($adjunto, $titular);
+            $fila += [
+                'titular' => $titular,
+                'alt_adjunto' => (string) get_post_meta($adjunto, '_wp_attachment_image_alt', true),
+                'pie' => wp_strip_all_tags((string) get_post_field('post_excerpt', $adjunto)),
+                'alt_noticia' => (string) get_post_meta($noticia, '_almanzora_alt_destacada', true),
+                'fichero' => (string) get_post_meta($adjunto, '_wp_attached_file', true),
+            ];
+            $fila += is_wp_error($hecho) ? ['error' => $hecho->get_error_message()] : ['alt' => $hecho['alt']];
+            \WP_CLI::line(wp_json_encode($fila, JSON_UNESCAPED_UNICODE));
+            if ($pausa && $n < count($ids) - 1) {
+                sleep($pausa);
+            }
+        }
+    }
+
+    /**
+     * Guarda los ALT revisados de la foto principal (fase 7): un JSON por la entrada
+     * estándar, lista de {"noticia": N, "alt": "..."}. Va en la meta de la noticia
+     * `_almanzora_alt_destacada`, que la web usa antes que el ALT del adjunto; el
+     * adjunto no se toca. Un ALT vacío borra el de la noticia.
+     *
+     * ## OPTIONS
+     *
+     * --lote=<lote>
+     * : Nombre del lote, para poder deshacerlo.
+     *
+     * [--guardar]
+     * : Sin esto solo cuenta.
+     */
+    public function alt_guardar(array $args, array $opciones): void
+    {
+        $lote = (string) $opciones['lote'];
+        if (!preg_match('~^[a-z0-9-]{1,60}$~', $lote)) {
+            \WP_CLI::error('El lote solo lleva minúsculas, cifras y guiones.');
+        }
+        $filas = json_decode((string) file_get_contents('php://stdin'), true);
+        if (!is_array($filas)) {
+            \WP_CLI::error('Se esperaba una lista JSON por la entrada estándar.');
+        }
+        $guardar = !empty($opciones['guardar']);
+        $cuenta = ['guardadas' => 0, 'borradas' => 0, 'iguales' => 0, 'no valen' => 0];
+        foreach ($filas as $fila) {
+            $noticia = (int) ($fila['noticia'] ?? 0);
+            $alt = trim(sanitize_text_field((string) ($fila['alt'] ?? '')));
+            if (!$noticia || get_post_type($noticia) !== 'post' || mb_strlen($alt) > 200) {
+                $cuenta['no valen']++;
+                continue;
+            }
+            $antes = (string) get_post_meta($noticia, '_almanzora_alt_destacada', true);
+            if ($antes === $alt) {
+                $cuenta['iguales']++;
+                continue;
+            }
+            if ($guardar) {
+                if ($alt === '') {
+                    delete_post_meta($noticia, '_almanzora_alt_destacada');
+                    delete_post_meta($noticia, '_almanzora_alt_destacada_lote');
+                } else {
+                    update_post_meta($noticia, '_almanzora_alt_destacada', $alt);
+                    update_post_meta($noticia, '_almanzora_alt_destacada_lote', $lote);
+                }
+                clean_post_cache($noticia);
+            }
+            $cuenta[$alt === '' ? 'borradas' : 'guardadas']++;
+        }
+        \WP_CLI::line(($guardar ? '' : '(prueba) ') . wp_json_encode($cuenta, JSON_UNESCAPED_UNICODE));
     }
 
     /**

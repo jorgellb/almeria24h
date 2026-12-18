@@ -1,6 +1,7 @@
 import { decodeHTML } from 'entities';
 import { CATEGORIAS, PRIORIDAD_CATEGORIAS, WORDPRESS_A_SLUG, normalizarNombre } from '../../data/categorias';
 import { sanitizeBody, toPlainText } from '../cms/sanitize';
+import { conAltDesdeElPie } from '../seo/alt';
 import { audiosConPermiso } from '../audiosConPermiso';
 import type { Categoria, Entrada, Relacionada } from '../cms/types';
 import type { Candidata } from '../seo/relacionadas';
@@ -34,6 +35,8 @@ interface DatosAlmanzora {
   fotoCredito?: string | null;
   /** Posición en «Entradas → Ordenar» (menu_order). Falta en un plugin anterior al 16-dic. */
   orden?: number;
+  /** El ALT revisado de la foto principal en esta noticia (fase 7 del plan SEO). */
+  altDestacada?: string | null;
 }
 export interface Post {
   id: number;
@@ -118,11 +121,13 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
       || textoWP(p.excerpt.rendered).replace(/\s*(?:\[…\]|…\s*Leer más)\s*$/i, '') || null,
     // Se admiten los bloques de Gutenberg, audios y vídeos con el filtro del diario.
     // Los audios de cms se piden con permiso: sin él, el reproductor no los oye (ver audiosConPermiso).
-    cuerpoHtml: cuerpo ? audiosConPermiso(sanitizeBody(cuerpo.replace(
+    // Las fotos del texto sin ALT que tienen pie reciben el pie sin el crédito (lib/seo/alt.ts).
+    cuerpoHtml: cuerpo ? audiosConPermiso(conAltDesdeElPie(sanitizeBody(cuerpo.replace(
       /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
-    ), { fotosReducidas: true }), wordpress ? [new URL(wordpress).origin] : []) : '',
+    ), { fotosReducidas: true })), wordpress ? [new URL(wordpress).origin] : []) : '',
     imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
     imagenAlt: textoWP(imagen?.alt_text) || null,
+    altDestacada: datos?.altDestacada || null,
     imagenPie: textoWP(imagen?.caption?.rendered) || null,
     imagenAncho: imagen?.media_details?.width ?? null,
     imagenAlto: imagen?.media_details?.height ?? null,

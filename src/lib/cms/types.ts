@@ -93,6 +93,8 @@ export interface Entrada extends SeoMeta {
   /** Solo WordPress, en Entrevistas: quién habla y qué es (recuadro «Entrevista» del gestor). */
   entrevistado?: string | null;
   entrevistadoCargo?: string | null;
+  /** El ALT revisado de la foto principal en esta noticia (fase 7 del plan SEO). */
+  altDestacada?: string | null;
   estado: EstadoEntrada;
   publicadaEn?: string | null;
   canonical?: string | null;

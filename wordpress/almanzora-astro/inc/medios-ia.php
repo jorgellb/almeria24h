@@ -81,8 +81,13 @@ function limite_ia(int $usuario): bool
     return true;
 }
 
-/** Pide a Astro el texto alternativo de una foto y lo guarda. */
-function sugerir_alt(int $id)
+/**
+ * Pide a Astro el texto alternativo de una foto, SIN GUARDARLO. El contexto (el
+ * titular de la noticia) ayuda a nombrar lo que se ve: un sitio, un acto.
+ *
+ * @return array{alt: string}|\WP_Error
+ */
+function describir_foto(int $id, string $contexto)
 {
     $clave = (string) getenv('ALMANZORA_CLAVE');
     if (frente() === '' || $clave === '') {
@@ -92,9 +97,7 @@ function sugerir_alt(int $id)
     if ($imagen === null) {
         return new \WP_Error('almanzora_ia', 'No se ha podido preparar la foto para describirla.', ['status' => 502]);
     }
-    // El titular de la noticia a la que pertenece ayuda a nombrar lo que se ve (un sitio, un acto).
-    $padre = (int) wp_get_post_parent_id($id);
-    $contexto = $padre ? mb_substr(wp_strip_all_tags((string) get_post_field('post_title', $padre)), 0, 200) : '';
+    $contexto = mb_substr($contexto, 0, 200);
 
     $respuesta = wp_remote_post(frente() . '/api/gestor/alt', [
         'timeout' => 30,
@@ -113,8 +116,20 @@ function sugerir_alt(int $id)
             : 'No se ha podido describir la foto. Inténtalo otra vez.';
         return new \WP_Error('almanzora_ia', $motivo, ['status' => 502]);
     }
-    update_post_meta($id, '_wp_attachment_image_alt', $alt);
     return ['alt' => $alt];
+}
+
+/** Pide a Astro el texto alternativo de una foto y lo guarda en el adjunto (botón de Medios). */
+function sugerir_alt(int $id)
+{
+    $padre = (int) wp_get_post_parent_id($id);
+    $contexto = $padre ? wp_strip_all_tags((string) get_post_field('post_title', $padre)) : '';
+    $hecho = describir_foto($id, $contexto);
+    if (is_wp_error($hecho)) {
+        return $hecho;
+    }
+    update_post_meta($id, '_wp_attachment_image_alt', $hecho['alt']);
+    return $hecho;
 }
 
 /**

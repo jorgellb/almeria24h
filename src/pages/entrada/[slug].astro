@@ -18,6 +18,7 @@ import { listarCategorias } from '../../lib/cms/categorias';
 import { rutaDeEntrada } from '../../lib/cms/aArticulo';
 import { wordpress } from '../../lib/wordpress/cliente';
 import { descripcionDeNoticia, tituloDeNoticia } from '../../lib/seo/metadatos';
+import { altDeFotoPrincipal } from '../../lib/seo/alt';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
@@ -370,14 +371,20 @@ if (!esVistaPrevia) {
         {entrada.imagenUrl && !retrato && (
           <figure class="my-6 space-y-2">
             {/*
-              El `alt` de la foto de apertura: manda la descripción escrita por
-              la redacción; si no hay, el pie de foto; y si tampoco, el titular.
-              Lo último es un respaldo y no lo deseable, porque repite al lector
-              de pantalla lo que acaba de oír.
+              El `alt` de la foto de apertura (lib/seo/alt.ts): el revisado para
+              esta noticia; si no, el que la redacción escribió en Medios; si no,
+              el pie sin el crédito; y si tampoco, el titular. Lo último es un
+              respaldo y no lo deseable: repite al lector de pantalla lo que
+              acaba de oír.
             */}
             <img
               src={entrada.imagenUrl} {...atributosDeFoto(entrada.imagenUrl, '(min-width: 1024px) 1248px, (min-width: 640px) 96vw, 93vw', 1600)}
-              alt={entrada.imagenAlt || entrada.imagenPie || entrada.titulo}
+              alt={altDeFotoPrincipal({
+                porNoticia: entrada.altDestacada,
+                guardado: entrada.imagenAlt,
+                pie: entrada.imagenPie,
+                titular: entrada.titulo,
+              })}
               width={entrada.imagenAncho ?? undefined}
               height={entrada.imagenAlto ?? undefined}
               loading="eager"
