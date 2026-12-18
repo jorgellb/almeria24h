@@ -114,10 +114,11 @@ function ip_de_bucle(string $ip): bool
   dirección, la de la pasarela de Traefik: por la red no se distingue a la web de
   cualquier otro contenedor del servidor. Por eso la web se identifica con su clave
   (ALMANZORA_CLAVE, la de la web hacia aquí) y, sin ella, una petición de dentro no
-  pasa (auditoría del 18-dic, hallazgo 6). Mientras MODO_CLAVE_INTERNA sea «avisar»
-  pasa igual y queda apuntada en el registro, para ver que no falta en ningún sitio.
+  pasa (auditoría del 18-dic, hallazgo 6): 403 y una línea en el registro. Con
+  MODO_CLAVE_INTERNA en «avisar» pasaría igual y solo quedaría apuntada (así estuvo
+  unos minutos el 18-dic, para ver que no faltaba en ningún sitio).
 */
-const MODO_CLAVE_INTERNA = 'avisar';
+const MODO_CLAVE_INTERNA = 'exigir';
 const LARGO_MINIMO_CLAVE_INTERNA = 32;
 
 function clave_interna_valida(array $servidor, string $clave): bool
