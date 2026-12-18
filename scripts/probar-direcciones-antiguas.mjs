@@ -81,11 +81,17 @@ test('la paginación vieja lleva a lo paginado: portada, sección o la propia no
   assert.deepEqual(await a('/una-noticia/page/2/'), { destino: '/una-noticia/', estado: 301 });
   assert.deepEqual(await a('/pueblos-cat/pulpi/page/2/'), { destino: '/pueblos-cat/pulpi/', estado: 301 });
   assert.deepEqual(await a('/e/vera/page/2/'), { destino: '/', estado: 301 });
-  assert.deepEqual(await a('/author/jorge/page/4/'), { destino: '/', estado: 301 });
+  assert.deepEqual(await a('/author/jorge/page/4/'), { destino: '/autor/jorge', estado: 301 });
 });
 
-test('autores, etiquetas, búsquedas y archivos por fecha van a la portada', async () => {
-  for (const ruta of ['/author/jorge/', '/author/editoractualidad', '/e/clemente-flores-montoya/', '/search/vera/', '/search/vera%20playa/page/2/', '/2026/', '/2026/12/', '/2026/12/16/']) {
+test('un autor va a su página de firma (fase 8; allí da 404 si no la tiene)', async () => {
+  assert.deepEqual(await a('/author/clemente-flores/'), { destino: '/autor/clemente-flores', estado: 301 });
+  assert.deepEqual(await a('/author/editoractualidad'), { destino: '/autor/editoractualidad', estado: 301 });
+  assert.deepEqual(await a('/author/Juan-Torrijos/page/2/'), { destino: '/autor/juan-torrijos', estado: 301 });
+});
+
+test('etiquetas, búsquedas y archivos por fecha van a la portada', async () => {
+  for (const ruta of ['/e/clemente-flores-montoya/', '/search/vera/', '/search/vera%20playa/page/2/', '/2026/', '/2026/12/', '/2026/12/16/']) {
     assert.deepEqual(await a(ruta), { destino: '/', estado: 301 }, ruta);
   }
 });

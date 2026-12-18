@@ -1,0 +1,145 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import Footer from '../../components/Footer.astro';
+import { AdInlineTodos, AdRail } from '../../components/AdRail';
+import { autoresDelPeriodico } from '../../lib/cms/autores';
+import { resolverAutor } from '../../lib/seo/autores';
+import { imagenEnLaWeb, migaDePan } from '../../lib/seo/datosEstructurados';
+import { aJsonLd } from '../../lib/jsonLd';
+import { atributosDeFoto } from '../../lib/fotos';
+import { rutaDeEntrada } from '../../lib/cms/aArticulo';
+import { fechaLarga } from '../../lib/format';
+
+/*
+  La página de quien firma (fase 8 del plan SEO, 18-dic): su nombre, lo que
+  dice de sí en sus columnas («Alcalde de Vera») y todo lo que ha firmado en
+  el periódico. Sin biografía inventada: si la redacción quiere una, se
+  escribe en el gestor. Las otras formas del nombre redirigen a esta; la
+  redacción y las cuentas del gestor no tienen página (404).
+*/
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const destino = resolverAutor(await autoresDelPeriodico(), slug);
+if (!destino) return new Response(null, { status: 404, statusText: 'Autor no encontrado' });
+if ('redirigir' in destino) return Astro.redirect(destino.redirigir, 301);
+const { autor } = destino;
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=600, stale-while-revalidate=3600');
+
+const base = new URL('/', Astro.url).href;
+const url = new URL(`/autor/${autor.slug}`, Astro.url).href;
+const columnas = autor.piezas.filter((p) => p.esColumna).length;
+const noticias = autor.piezas.length - columnas;
+const cuenta = [
+  columnas ? `${columnas} ${columnas === 1 ? 'columna' : 'columnas'} de opinión` : '',
+  noticias ? `${noticias} ${noticias === 1 ? 'noticia' : 'noticias'}` : '',
+]
+  .filter(Boolean)
+  .join(' y ');
+// El retrato, servido desde la web (el gestor no es público).
+const retratoPublico = autor.retrato ? imagenEnLaWeb(autor.retrato, base) : null;
+const iniciales = autor.nombre
+  .split(/\s+/)
+  .filter((p) => p && !/^(de|del|la|las|los|y)$/i.test(p))
+  .slice(0, 2)
+  .map((p) => p[0]!.toUpperCase())
+  .join('');
+
+const perfil = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  url,
+  mainEntity: {
+    '@type': 'Person',
+    name: autor.nombre,
+    url,
+    ...(autor.quienEs ? { description: autor.quienEs } : {}),
+    ...(retratoPublico ? { image: retratoPublico } : {}),
+  },
+};
+const miga = migaDePan([
+  { nombre: 'Portada', url: base },
+  { nombre: 'Firmas', url: new URL('/autor', Astro.url).href },
+  { nombre: autor.nombre, url },
+]);
+---
+
+<Layout
+  anuncios
+  title={`${autor.nombre} | Actualidad Almanzora`}
+  description={`${autor.nombre}${autor.quienEs ? `, ${autor.quienEs.replace(/\.$/, '')}` : ''}: lo que ha firmado en Actualidad Almanzora (${cuenta}).`}
+  image={retratoPublico ?? undefined}
+>
+  <script type="application/ld+json" set:html={aJsonLd(perfil)} />
+  <script type="application/ld+json" set:html={aJsonLd(miga)} />
+  <SiteHeader />
+
+  <div class="flex justify-center gap-6 px-0 min-[1280px]:px-6">
+    <AdRail side="left" client:load />
+    <AdRail side="right" client:load />
+
+    <div class="min-w-0 flex-1 max-w-7xl">
+      <div class="max-w-3xl mx-auto px-4 py-6 sm:py-8">
+        <nav class="mb-5 flex items-center gap-2 font-sans text-xs text-zinc-500" aria-label="Miga de pan">
+          <a href="/" class="font-semibold hover:text-brand-600">PORTADA</a>
+          <span aria-hidden="true">›</span>
+          <a href="/autor" class="font-semibold hover:text-brand-600">FIRMAS</a>
+        </nav>
+
+        <header class="flex items-center gap-5 border-b-2 border-zinc-950 pb-6 dark:border-zinc-100">
+          {
+            autor.retrato ? (
+              <img
+                class="h-24 w-24 shrink-0 rounded-full object-cover ring-1 ring-zinc-300 dark:ring-zinc-700"
+                src={autor.retrato}
+                {...atributosDeFoto(autor.retrato, '96px')}
+                alt={`Retrato de ${autor.nombre}`}
+                width="96"
+                height="96"
+              />
+            ) : (
+              <span
+                class="grid h-24 w-24 shrink-0 place-items-center rounded-full bg-zinc-100 font-serif-title text-3xl font-black text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                aria-hidden="true"
+              >
+                {iniciales}
+              </span>
+            )
+          }
+          <div class="min-w-0">
+            <h1 class="font-serif-title text-[2rem] font-black leading-[1.1] md:text-[2.6rem]">{autor.nombre}</h1>
+            {autor.quienEs && <p class="mt-2 font-news-body text-lg text-zinc-600 dark:text-zinc-300">{autor.quienEs}</p>}
+            <p class="mt-2 font-sans text-sm text-zinc-500">{cuenta} en Actualidad Almanzora</p>
+          </div>
+        </header>
+
+        <ol class="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {
+            autor.piezas.map((pieza) => (
+              <li class="py-4">
+                <p class="flex flex-wrap items-center gap-x-3 font-sans text-xs uppercase tracking-wide text-zinc-500">
+                  {pieza.publicada && <time datetime={pieza.publicada}>{fechaLarga(pieza.publicada)}</time>}
+                  {pieza.esColumna && <span class="font-bold text-brand-600 dark:text-brand-500">Opinión</span>}
+                </p>
+                <a
+                  href={rutaDeEntrada(pieza.slug)}
+                  class="mt-1 block font-serif-title text-xl font-bold leading-snug hover:text-brand-600 md:text-2xl"
+                >
+                  {pieza.titulo}
+                </a>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4">
+    <AdInlineTodos client:idle />
+  </div>
+
+  <Footer />
+</Layout>

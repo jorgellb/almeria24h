@@ -19,6 +19,7 @@ import { rutaDeEntrada } from '../../lib/cms/aArticulo';
 import { wordpress } from '../../lib/wordpress/cliente';
 import { descripcionDeNoticia, tituloDeNoticia } from '../../lib/seo/metadatos';
 import { altDeFotoPrincipal } from '../../lib/seo/alt';
+import { direccionDeAutor } from '../../lib/seo/autores';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
@@ -350,7 +351,11 @@ if (!esVistaPrevia) {
             */}
 
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
-              {entrada.autor && <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>}
+              {entrada.autor && (
+                direccionDeAutor(entrada.autor)
+                  ? <a href={direccionDeAutor(entrada.autor)!} rel="author" class="font-bold text-zinc-900 hover:text-brand-600 dark:text-zinc-100">{entrada.autor}</a>
+                  : <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>
+              )}
               {fecha && <time datetime={entrada.publicadaEn}>{fechaLegible}</time>}
 
               {/*

@@ -37,6 +37,8 @@ const FEED_DE_SERIE = new RegExp(`^/podcasts/(${SLUG})/feed/?$`, 'i');
 const FEED = /^(?:\/.*)?\/feed(?:\/(?:atom|rss2?|rdf))?\/?$/;
 const PAGINADA = /^(.*?)\/page\/\d+\/?$/;
 const SIN_EQUIVALENTE = /^\/(?:author|e|search)(?:\/.*)?$/;
+/** /author/<slug>/ de WordPress → la página de esa firma (si no la tiene, da 404 allí: plan SEO T11). */
+const AUTOR = new RegExp(`^/author/(${SLUG})/?$`, 'i');
 const POR_FECHA = /^\/\d{4}(?:\/\d{2}(?:\/\d{2})?)?\/?$/;
 const AMP = new RegExp(`^/(${SLUG})/amp/?$`, 'i');
 const CATEGORIA = new RegExp(`^/category/(?:${SLUG}/)*(${SLUG})/?$`, 'i');
@@ -67,6 +69,8 @@ export async function redireccionAntigua(url: URL, gestor: string, consultas: Co
   const paginada = PAGINADA.exec(ruta);
   if (paginada) return destinoDeLoPaginado(paginada[1], consultas);
 
+  const autor = AUTOR.exec(ruta);
+  if (autor) return { destino: `/autor/${autor[1].toLowerCase()}`, estado: 301 };
   if (SIN_EQUIVALENTE.test(ruta) || POR_FECHA.test(ruta)) return portada;
 
   const amp = AMP.exec(ruta);
@@ -90,6 +94,8 @@ export async function redireccionAntigua(url: URL, gestor: string, consultas: Co
 
 /** Sin paginación aquí: se va a lo que estaba paginado. */
 async function destinoDeLoPaginado(base: string, consultas: ConsultasAntiguas): Promise<Redireccion | null> {
+  const autor = AUTOR.exec(base + '/');
+  if (autor) return { destino: `/autor/${autor[1].toLowerCase()}`, estado: 301 };
   if (base === '' || SIN_EQUIVALENTE.test(base)) return portada;
   const categoria = CATEGORIA.exec(base);
   if (categoria) return deSeccion(await consultas.seccionDe(categoria[1])) ?? portada;

@@ -1,5 +1,6 @@
 ---
 import { atributosDeFoto } from '../../lib/fotos';
+import { direccionDeAutor } from '../../lib/seo/autores';
 /**
  * La cabecera de una columna de Opinión.
  *
@@ -74,7 +75,13 @@ const iniciales = (firma ?? '')
       firma && (
         <p class="tribuna-firma">
           <span class="tribuna-raya" aria-hidden="true" />
-          <span class="tribuna-nombre">{firma}</span>
+          {
+            direccionDeAutor(firma) ? (
+              <a class="tribuna-nombre" href={direccionDeAutor(firma)!} rel="author">{firma}</a>
+            ) : (
+              <span class="tribuna-nombre">{firma}</span>
+            )
+          }
           {quienEs && <span class="tribuna-quien">{quienEs}</span>}
         </p>
       )
@@ -233,6 +240,12 @@ const iniciales = (firma ?? '')
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--acento);
+    text-decoration: none;
+  }
+  a.tribuna-nombre:hover,
+  a.tribuna-nombre:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .tribuna-quien {
     grid-column: 2;

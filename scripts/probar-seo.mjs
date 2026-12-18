@@ -135,7 +135,11 @@ test('el autor genérico de la redacción es la organización, no una persona', 
     '@type': 'Organization', name: 'Redacción de Actualidad Almanzora', url: BASE,
   });
   assert.equal(autorDeNoticia('Redacción', BASE)['@type'], 'Organization');
-  assert.deepEqual(autorDeNoticia('Pedro Perales Larios', BASE), { '@type': 'Person', name: 'Pedro Perales Larios' });
+  // Una firma con nombre lleva a su página de autor (fase 8); una cuenta de una palabra, no.
+  assert.deepEqual(autorDeNoticia('Pedro Perales Larios', BASE), {
+    '@type': 'Person', name: 'Pedro Perales Larios', url: new URL('/autor/pedro-perales-larios', BASE).href,
+  });
+  assert.deepEqual(autorDeNoticia('ramon', BASE), { '@type': 'Person', name: 'ramon' });
 });
 
 test('los datos de una noticia: imagen en la propia web, editor con logo y miga de pan', () => {

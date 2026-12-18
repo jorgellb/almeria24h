@@ -1,5 +1,6 @@
 ---
 import { atributosDeFoto } from '../../lib/fotos';
+import { direccionDeAutor } from '../../lib/seo/autores';
 /**
  * Quién firma, al pie de la columna: el retrato, el nombre y la nota del
  * asterisco entera («Alfonso García es alcalde de Vera.»), que en cms va como
@@ -30,7 +31,17 @@ const iniciales = firma
   }
   <div>
     <p class="autor-ante">Firma esta tribuna</p>
-    <p class="autor-nombre">{firma}</p>
+    <p class="autor-nombre">
+      {
+        direccionDeAutor(firma) ? (
+          <a href={direccionDeAutor(firma)!} rel="author">
+            {firma}
+          </a>
+        ) : (
+          firma
+        )
+      }
+    </p>
     {nota && <p class="autor-nota">{nota}</p>}
     <a class="autor-mas" href="/seccion/opinion">Más tribunas en Opinión <span aria-hidden="true">→</span></a>
   </div>
@@ -79,6 +90,16 @@ const iniciales = firma
   .autor-nombre {
     margin: 6px 0 0;
     font: italic 700 1.65rem/1.15 var(--font-serif-title);
+  }
+  .autor-nombre a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .autor-nombre a:hover,
+  .autor-nombre a:focus-visible {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
   .autor-nota {
     margin: 8px 0 0;
