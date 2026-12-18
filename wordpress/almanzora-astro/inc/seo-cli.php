@@ -1,0 +1,155 @@
+<?php
+/**
+ * wp almanzora seo: carga las propuestas del motor de enlaces y cuenta cómo están.
+ *
+ *   wp almanzora seo importar < propuestas.json          (prueba: no guarda nada)
+ *   wp almanzora seo importar --guardar < propuestas.json
+ *   wp almanzora seo estado
+ *
+ * Las propuestas entran como «propuesta»: no sale ningún enlace en la web hasta que la
+ * redacción las aprueba en el panel (Almanzora → Enlaces SEO).
+ */
+
+namespace Almanzora\Astro;
+
+defined('ABSPATH') || exit;
+
+\WP_CLI::add_command('almanzora seo', new class {
+    /**
+     * Carga las propuestas del motor (un JSON por la entrada estándar).
+     *
+     * Cada una se busca en la noticia tal y como la sirve hoy la API: el párrafo por su
+     * texto y la mención por su posición. Las que no se pueden poner tal cual, o llevan
+     * a algo que no está publicado, no entran y se cuentan con su motivo.
+     *
+     * ## OPTIONS
+     *
+     * [--guardar]
+     * : Guarda las que valen. Sin esto no se toca nada.
+     *
+     * [--origen=<origen>]
+     * : Nombre de la tanda. Por defecto, motor-AAAAMMDD.
+     *
+     * [--version-motor=<version>]
+     * : Versión del motor que hizo las propuestas.
+     * ---
+     * default: 1
+     * ---
+     */
+    public function importar(array $args, array $opciones): void
+    {
+        $guardar = !empty($opciones['guardar']);
+        $origen = (string) ($opciones['origen'] ?? 'motor-' . gmdate('Ymd'));
+        $propuestas = json_decode((string) stream_get_contents(STDIN), true);
+        if (!is_array($propuestas)) {
+            \WP_CLI::error('La entrada no es una lista JSON de propuestas.');
+        }
+        $servidos = [];
+        $cuenta = [];
+        $ejemplos = [];
+        foreach ($propuestas as $p) {
+            $motivo = $this->cargar($p, $origen, (string) $opciones['version-motor'], $guardar, $servidos);
+            $cuenta[$motivo] = ($cuenta[$motivo] ?? 0) + 1;
+            if ($motivo !== 'entra' && count($ejemplos[$motivo] ?? []) < 3) {
+                $ejemplos[$motivo][] = sprintf('%d «%s» → %s', $p['origen'] ?? 0, $p['ancla'] ?? '', $p['destino_url'] ?? '');
+            }
+        }
+        arsort($cuenta);
+        foreach ($cuenta as $motivo => $n) {
+            \WP_CLI::line(sprintf('%5d  %s', $n, $motivo));
+            foreach ($ejemplos[$motivo] ?? [] as $ejemplo) {
+                \WP_CLI::line('         p. ej. ' . $ejemplo);
+            }
+        }
+        \WP_CLI::line(($guardar ? 'Guardadas como «propuesta»' : 'Prueba: nada guardado') . " (tanda $origen).");
+    }
+
+    /** Una propuesta: «entra» o el motivo por el que no. */
+    private function cargar(array $p, string $origen, string $version, bool $guardar, array &$servidos): string
+    {
+        global $wpdb;
+        $noticia = (int) ($p['origen'] ?? 0);
+        if (seo_ruta_de_noticia($noticia) === null) {
+            return 'la noticia de origen no está publicada';
+        }
+        $tipo = (string) ($p['tipo_destino'] ?? '');
+        if ($tipo === 'hub_municipio') {
+            $destino = (string) preg_replace('~^https?://[^/]+~', '', (string) ($p['destino_url'] ?? ''));
+            if (!preg_match('~^/seccion/([a-z0-9-]+)$~', $destino, $m) || !get_term_by('slug', $m[1], 'category')) {
+                return 'la sección de destino no existe';
+            }
+            $destino_id = null;
+        } else {
+            $destino_id = (int) ($p['destino_id'] ?? 0);
+            $destino = seo_ruta_de_noticia($destino_id);
+            if ($destino === null) {
+                return 'la noticia de destino no está publicada';
+            }
+            if ($destino_id === $noticia) {
+                return 'se enlaza a sí misma';
+            }
+        }
+        $servidos[$noticia] ??= seo_html_servido($noticia);
+        $html = $servidos[$noticia];
+        if ($html === null) {
+            return 'no se pudo leer la noticia servida';
+        }
+        if (seo_ya_enlaza($html, $destino)) {
+            return 'la noticia ya enlaza ese destino';
+        }
+        $lugar = seo_localizar($html, (string) ($p['texto_parrafo'] ?? ''), (string) ($p['ancla'] ?? ''), (int) ($p['posicion'] ?? -1));
+        if (isset($lugar['error'])) {
+            return $lugar['error'];
+        }
+        $ya = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . seo_tabla() . ' WHERE noticia = %d AND destino = %s', $noticia, $destino));
+        if ($ya) {
+            return 'ya estaba cargada';
+        }
+        if (!$guardar) {
+            return 'entra';
+        }
+        $ahora = seo_ahora();
+        $fila = [
+            'noticia' => $noticia,
+            'tipo' => 'enlace',
+            'parrafo' => (int) $lugar['parrafo'],
+            'huella' => $lugar['huella'],
+            'texto_parrafo' => seo_normalizar($lugar['texto']),
+            'ancla' => (string) $p['ancla'],
+            'ocurrencia' => (int) $lugar['ocurrencia'],
+            'destino' => $destino,
+            'destino_id' => $destino_id,
+            'destino_tipo' => $tipo,
+            'destino_titulo' => $destino_id ? get_the_title($destino_id) : (string) ($p['destino_titulo'] ?? ''),
+            'entidad' => (string) ($p['entidad'] ?? ''),
+            'tipo_entidad' => (string) ($p['tipo_entidad'] ?? ''),
+            'puntuacion' => (float) ($p['puntuacion'] ?? 0),
+            'desglose' => wp_json_encode($p['desglose'] ?? new \stdClass()),
+            'confianza' => (string) ($p['confianza'] ?? ''),
+            'motivo' => (string) ($p['motivo'] ?? ''),
+            'estado' => 'propuesta',
+            'origen' => $origen,
+            'version_motor' => $version,
+            'creado' => $ahora,
+            'actualizado' => $ahora,
+        ];
+        if (!$wpdb->insert(seo_tabla(), $fila)) {
+            return 'error al guardar: ' . $wpdb->last_error;
+        }
+        seo_apuntar((object) ['id' => $wpdb->insert_id, 'noticia' => $noticia], 'importar', '', 'propuesta', $origen, '', 0);
+        return 'entra';
+    }
+
+    /**
+     * Cuántas anotaciones hay en cada estado, y si la capa está encendida.
+     */
+    public function estado(): void
+    {
+        global $wpdb;
+        $filas = $wpdb->get_results('SELECT estado, confianza, COUNT(*) n FROM ' . seo_tabla() . ' GROUP BY estado, confianza ORDER BY estado, confianza');
+        foreach ($filas as $fila) {
+            \WP_CLI::line(sprintf('%-11s %-6s %5d', $fila->estado, $fila->confianza, $fila->n));
+        }
+        \WP_CLI::line('Capa ' . (seo_capa_encendida() ? 'encendida' : 'APAGADA') . '; noticias con enlaces activos: ' . count(seo_noticias_activas()));
+    }
+});

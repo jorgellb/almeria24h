@@ -1,0 +1,218 @@
+/* Panel «Enlaces SEO» (inc/seo-panel.php). Sobre el aspecto del escritorio de WordPress. */
+
+.aa-seo-intro {
+  max-width: 62rem;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.aa-seo-capa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 62rem;
+  margin: 12px 0 4px;
+  padding: 8px 12px;
+  border-left: 4px solid #00a32a;
+  background: #fff;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 4%);
+}
+
+.aa-seo-capa.is-off {
+  border-left-color: #d63638;
+}
+
+.aa-seo-capa span {
+  flex: 1;
+}
+
+.aa-seo-capa form {
+  margin: 0;
+}
+
+.aa-seo-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 10px 0 4px;
+}
+
+.aa-seo-tabla .aa-seo-col-noticia {
+  width: 19%;
+}
+
+.aa-seo-tabla .aa-seo-col-destino {
+  width: 19%;
+}
+
+.aa-seo-tabla .aa-seo-col-puntos {
+  width: 11rem;
+}
+
+.aa-seo-tabla .aa-seo-col-estado {
+  width: 15rem;
+}
+
+.aa-seo-fragmento {
+  margin: 0 0 4px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #1d2327;
+}
+
+.aa-seo-fragmento mark {
+  padding: 0 2px;
+  border-bottom: 2px solid #b26200;
+  background: #fcf0dc;
+  color: inherit;
+}
+
+.aa-seo-fragmento .aa-seo-enlace {
+  color: #135e96;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.aa-seo-meta {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #646970;
+}
+
+.aa-seo-meta code {
+  font-size: 11px;
+}
+
+.aa-seo-tipo {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #f0f0f1;
+  color: #3c434a;
+}
+
+.aa-seo-puntos {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.aa-seo-confianza {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: 2px;
+}
+
+.aa-seo-confianza.is-alta {
+  background: #e6f4ea;
+  color: #00661b;
+}
+
+.aa-seo-confianza.is-media {
+  background: #fcf0dc;
+  color: #8a4b00;
+}
+
+.aa-seo-tabla details {
+  margin-top: 6px;
+}
+
+.aa-seo-tabla summary {
+  cursor: pointer;
+  color: #2271b1;
+}
+
+.aa-seo-tabla dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.aa-seo-tabla dt small {
+  color: #8c8f94;
+}
+
+.aa-seo-tabla dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.aa-seo-tabla details p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #50575e;
+}
+
+.aa-seo-estado {
+  font-weight: 600;
+}
+
+.aa-seo-estado.is-activa {
+  color: #00661b;
+}
+
+.aa-seo-estado.is-suspendida {
+  color: #b32d2e;
+}
+
+.aa-seo-simulacion {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.aa-seo-bien {
+  color: #00661b;
+}
+
+.aa-seo-bien::before {
+  content: '✓ ';
+}
+
+.aa-seo-mal {
+  color: #b32d2e;
+}
+
+.aa-seo-mal::before {
+  content: '✕ ';
+}
+
+.aa-seo-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.aa-seo-vacio {
+  margin: 24px 0;
+  font-size: 14px;
+  color: #646970;
+}
+
+.aa-seo-lotes {
+  max-width: 62rem;
+  margin-bottom: 20px;
+}
+
+.aa-seo-lotes form {
+  margin: 0;
+}
+
+@media (max-width: 782px) {
+  .aa-seo-tabla .aa-seo-col-noticia,
+  .aa-seo-tabla .aa-seo-col-destino,
+  .aa-seo-tabla .aa-seo-col-puntos,
+  .aa-seo-tabla .aa-seo-col-estado {
+    width: auto;
+  }
+}

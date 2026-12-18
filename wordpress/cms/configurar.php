@@ -95,6 +95,13 @@ if (!is_array($modulos)) {
 \Almanzora\Astro\crear_tablas();
 almanzora_paso('tablas del plugin al día');
 
+// Módulo «SEO Inteligente»: sus dos tablas y quién puede revisar (editores y
+// administradores) o configurar (administradores). La capa se enciende sola; para
+// apagarla: `wp option update almanzora_seo_capa 0`.
+\Almanzora\Astro\seo_crear_tablas();
+\Almanzora\Astro\seo_dar_permisos();
+almanzora_paso('SEO: tablas y permisos al día');
+
 // El candado de Access se comprueba también en WordPress (inc/acceso.php). Los datos son
 // de cada instalación: `wp option update almanzora_acceso '{"equipo":"…","aud":"…"}' --format=json`.
 // Sin ella el despliegue acaba en error (al final de este fichero) y Solid Security no se apaga.
