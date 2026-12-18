@@ -16,19 +16,28 @@
  * guardada en ese hueco, y un hueco sin campaña no cuenta.
  *
  * Retención: 400 días visitas y sesiones; 800 la publicidad, que se factura.
+ *
+ * La publicidad se factura, así que un lector no puede inflarla: con la huella que
+ * manda Astro, cada lector cuenta como mucho un clic y 50 vistas por imagen y día
+ * (tabla `anuncios_lectores`, que solo guarda dos días). Sin huella (una web sin
+ * actualizar) cuenta como antes.
  */
 
 namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const VERSION_BD = '6';
+const VERSION_BD = '7';
 const DIAS_VISITAS = 400;
 const DIAS_ANUNCIOS = 800;
 const DIAS_SALES = 7;
 const DIAS_ASISTENTE = 365;
 const MAX_SUCESOS = 500;
 const MAX_LOTE_BYTES = 262144;
+/** Por lector, imagen (o hueco sin imagen) y día. Una página vista cuenta una vista de cada imagen. */
+const TOPE_VISTAS_POR_LECTOR = 50;
+const TOPE_CLICS_POR_LECTOR = 1;
+const DIAS_LECTORES_ANUNCIOS = 2;
 
 function tabla(string $nombre): string
 {
@@ -138,6 +147,17 @@ function crear_tablas(): void
   clics int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (fecha,hueco,pieza),
   KEY hueco_pieza (hueco,pieza)
+) $juego;",
+        // Lo que ya ha contado hoy cada lector en cada imagen, para los topes. `objetivo` es
+        // el id de la imagen ('' sin imagen); `tipo`: i (vistas), c (clics), e (vistas de empresa).
+        'CREATE TABLE ' . tabla('anuncios_lectores') . " (
+  fecha date NOT NULL,
+  visitante char(32) NOT NULL,
+  hueco varchar(40) NOT NULL,
+  objetivo varchar(20) NOT NULL DEFAULT '',
+  tipo char(1) NOT NULL,
+  cuenta smallint unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (fecha,visitante,hueco,objetivo,tipo)
 ) $juego;",
         // La caché del asistente de los lectores (inc/asistente.php).
         'CREATE TABLE ' . tabla('asistente') . " (
@@ -372,6 +392,10 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
     if (!is_array($s['a'] ?? null) || !array_is_list($s['a'])) {
         return false;
     }
+    $huella = $s['huella'] ?? null;
+    $lector = is_string($huella) && preg_match('/^[a-f0-9]{64}$/', $huella)
+        ? new TopesDelLector($contexto['fecha'], substr(hash('sha256', $contexto['sal'] . '|' . $huella), 0, 32))
+        : null;
     foreach (array_slice($s['a'], 0, 40) as $elemento) {
         $hueco = is_array($elemento) && is_string($elemento['slot'] ?? null) ? $elemento['slot'] : '';
         $campana = $contexto['campanas'][$hueco] ?? null;
@@ -386,9 +410,19 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
                 continue;
             }
             $empresa = texto_suceso($pieza['empresa'] ?? '', 120) ?? '';
+            $vistasEmpresa = entero_suceso($elemento['vistasEmpresa'] ?? 0, 0, 20);
+            if ($lector) {
+                $impresiones = $lector->cuentan($hueco, $pieza['id'], 'i', $impresiones, TOPE_VISTAS_POR_LECTOR);
+                $clics = $lector->cuentan($hueco, $pieza['id'], 'c', $clics, TOPE_CLICS_POR_LECTOR);
+                $vistasEmpresa = $lector->cuentan($hueco, $pieza['id'], 'e', $vistasEmpresa, TOPE_VISTAS_POR_LECTOR);
+            }
             sumar_pieza($contexto['fecha'], $hueco, $pieza, $empresa, $impresiones, $clics);
-            sumar_empresa($contexto['fecha'], $hueco, $empresa, entero_suceso($elemento['vistasEmpresa'] ?? 0, 0, 20), $clics);
+            sumar_empresa($contexto['fecha'], $hueco, $empresa, $vistasEmpresa, $clics);
             continue;
+        }
+        if ($lector) {
+            $impresiones = $lector->cuentan($hueco, '', 'i', $impresiones, TOPE_VISTAS_POR_LECTOR);
+            $clics = $lector->cuentan($hueco, '', 'c', $clics, TOPE_CLICS_POR_LECTOR);
         }
         // Sin imagen: con código de red la web solo enseña el código, así que la vista es de la red
         // (su «Nombre para las estadísticas»); sin código, de la primera imagen que se ve.
@@ -397,6 +431,49 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
         sumar_empresa($contexto['fecha'], $hueco, texto_suceso($empresa, 120) ?? '', $impresiones, $clics);
     }
     return true;
+}
+
+/**
+ * Lo que un lector lleva contado hoy en la publicidad. Se lee una vez por suceso
+ * (una consulta) y se apunta solo lo que cuenta.
+ */
+final class TopesDelLector
+{
+    private ?array $llevaba = null;
+
+    public function __construct(private string $fecha, private string $visitante)
+    {
+    }
+
+    /** Cuántas de las `$n` cuentan sin pasar de `$tope` hoy, y las apunta. */
+    public function cuentan(string $hueco, string $objetivo, string $tipo, int $n, int $tope): int
+    {
+        global $wpdb;
+        if ($n <= 0) {
+            return 0;
+        }
+        $tabla = tabla('anuncios_lectores');
+        if ($this->llevaba === null) {
+            $this->llevaba = [];
+            $filas = $wpdb->get_results($wpdb->prepare(
+                "SELECT hueco, objetivo, tipo, cuenta FROM $tabla WHERE fecha = %s AND visitante = %s", $this->fecha, $this->visitante
+            ), ARRAY_A);
+            foreach ((array) $filas as $fila) {
+                $this->llevaba["{$fila['hueco']}|{$fila['objetivo']}|{$fila['tipo']}"] = (int) $fila['cuenta'];
+            }
+        }
+        $clave = "$hueco|$objetivo|$tipo";
+        $cuentan = max(0, min($n, $tope - ($this->llevaba[$clave] ?? 0)));
+        if ($cuentan > 0) {
+            $this->llevaba[$clave] = ($this->llevaba[$clave] ?? 0) + $cuentan;
+            $wpdb->query($wpdb->prepare(
+                "INSERT INTO $tabla (fecha, visitante, hueco, objetivo, tipo, cuenta) VALUES (%s, %s, %s, %s, %s, %d)
+                 ON DUPLICATE KEY UPDATE cuenta = cuenta + VALUES(cuenta)",
+                $this->fecha, $this->visitante, $hueco, $objetivo, $tipo, $cuentan
+            ));
+        }
+        return $cuentan;
+    }
 }
 
 /** La ficha con ese id en el hueco, o null. */
@@ -477,6 +554,7 @@ function limpiar_estadisticas(string $hoy): void
     }
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('anuncios') . ' WHERE fecha < %s', $antes(DIAS_ANUNCIOS)));
     $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('anuncios_piezas') . ' WHERE fecha < %s', $antes(DIAS_ANUNCIOS)));
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . tabla('anuncios_lectores') . ' WHERE fecha < %s', $antes(DIAS_LECTORES_ANUNCIOS)));
     $wpdb->query($wpdb->prepare(
         "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
         $wpdb->esc_like('almanzora_sal_') . '%', 'almanzora_sal_' . $antes(DIAS_SALES)
