@@ -1,0 +1,192 @@
+// Fase 6 del plan SEO (18-dic): título y descripción para los buscadores.
+// Uso: node --test scripts/probar-seo-metadatos.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+
+const salida = new URL('../node_modules/.cache/probar-seo/metadatos.mjs', import.meta.url);
+await build({
+  entryPoints: [new URL('../src/lib/seo/metadatos.ts', import.meta.url).pathname],
+  outfile: salida.pathname,
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  logLevel: 'silent',
+});
+const { anchoDeTitulo, descripcionDeNoticia, recortarDescripcion, primerosParrafos, tituloDeNoticia, tituloDePodcast, MARCA } =
+  await import(`${salida.href}?${Date.now()}`);
+
+const AHORA = new Date('2026-12-18T12:00:00Z');
+const ARCHIVO = '2026-01-10T09:00:00Z';
+
+test('la anchura del título se mide como el motor del plan', () => {
+  // Medido con Liberation Sans a 20 px (scripts/comun.py): 955 px.
+  assert.equal(
+    anchoDeTitulo('El avance del incendio de Los Gallardos obliga a evacuar cuatro barriadas de Bédar | Actualidad Almanzora'),
+    956
+  );
+  assert.equal(anchoDeTitulo(''), 0);
+});
+
+test('lo que escribe la redacción en Rank Math manda siempre', () => {
+  assert.equal(descripcionDeNoticia({ manual: 'Escrita a mano.', entradilla: 'Otra cosa', cuerpoHtml: '<p>x</p>' }), 'Escrita a mano.');
+  assert.equal(
+    tituloDeNoticia({ titular: 'ÚLTIMA HORA: algo', manual: 'Título a mano', publicada: ARCHIVO, ahora: AHORA }),
+    'Título a mano'
+  );
+});
+
+test('la descripción se corta por frases enteras, nunca a media palabra', () => {
+  const texto =
+    'El puerto de Garrucha se convirtió este domingo en el escenario de un fenómeno tan sorprendente como desconcertante. Decenas de peces comenzaron a saltar de manera inesperada sobre el asfalto del muelle.';
+  assert.equal(
+    recortarDescripcion(texto),
+    'El puerto de Garrucha se convirtió este domingo en el escenario de un fenómeno tan sorprendente como desconcertante.'
+  );
+  // Una primera frase demasiado larga se corta en una palabra, con «…».
+  const larga = `${'palabra '.repeat(40)}fin.`;
+  const corta = recortarDescripcion(larga);
+  assert.ok(corta.length <= 160 && corta.endsWith('palabra…'), corta);
+  assert.ok(!/\s…$/.test(corta));
+  // Un texto que ya cabe se queda entero, sin puntos suspensivos.
+  assert.equal(recortarDescripcion('Anuncian movilizaciones y piden al Gobierno “que no se autorice”'), 'Anuncian movilizaciones y piden al Gobierno “que no se autorice”');
+  // La comilla que cierra se queda; la que abre y no se cierra, fuera.
+  const relleno = (final) => `${'Vecinos y regantes de la comarca '.repeat(5)}${final}`.slice(-159);
+  const cierra = recortarDescripcion(`${relleno('la llaman la "desaladora de la vergüenza"')} y nadie lo discute ya en el pueblo`);
+  assert.ok(cierra.endsWith('"desaladora de la vergüenza"…') && cierra.length === 160, cierra);
+  const partida = recortarDescripcion(`${relleno('la llaman la «desalad')}ora de la vergüenza» y nadie lo discute ya en el pueblo`);
+  assert.ok(partida.endsWith('regantes de la comarca la llaman…'), partida); // ni media palabra ni «la» colgando
+  const coma = recortarDescripcion(`${relleno('la llaman,')} desde siempre, la desaladora de la vergüenza y nadie lo discute ya`);
+  assert.ok(coma.endsWith('la llaman…'), coma);
+});
+
+test('sin firma delante, sin pies de foto ni llamadas', () => {
+  assert.equal(
+    descripcionDeNoticia({
+      cuerpoHtml:
+        '<p>PEDRO PERALES LARIOS* Gracias a títulos como ‘La faca’ podemos saber cómo vivían nuestros antepasados que se dedicaban a las faenas agrícolas.</p>',
+    }),
+    'Gracias a títulos como ‘La faca’ podemos saber cómo vivían nuestros antepasados que se dedicaban a las faenas agrícolas.'
+  );
+  assert.equal(
+    primerosParrafos(
+      '<p>Foto de familia de la firma de los convenios de regadío en la Diputación.</p><p>VEA NUESTRA PORTADA DE HOY</p><p>Nuestros regantes saludan los 40 millones de euros anunciados por el Gobierno.</p>'
+    ),
+    'Nuestros regantes saludan los 40 millones de euros anunciados por el Gobierno.'
+  );
+  // «Por Navidad» no es una firma: no se quita.
+  assert.equal(
+    recortarDescripcion('Por Navidad el Ayuntamiento organiza un mercado en la plaza. Habrá puestos de artesanía.'),
+    'Por Navidad el Ayuntamiento organiza un mercado en la plaza. Habrá puestos de artesanía.'
+  );
+  assert.equal(recortarDescripcion('Por Juan Pérez Gómez. El pleno aprobó ayer el presupuesto.'), 'El pleno aprobó ayer el presupuesto.');
+});
+
+test('entradilla con sustancia primero; si no, el cuerpo', () => {
+  const entradilla = 'Jerónimo Parra pedirá al próximo Gobierno de España celeridad con las obras pendientes en la comarca.';
+  assert.equal(descripcionDeNoticia({ entradilla, cuerpoHtml: '<p>Otro texto más largo que la entradilla de la noticia.</p>' }), entradilla);
+  assert.equal(
+    descripcionDeNoticia({ entradilla: 'Corta', cuerpoHtml: '<p>El texto de la noticia, que sí dice lo que pasó en el pleno.</p>' }),
+    'El texto de la noticia, que sí dice lo que pasó en el pleno.'
+  );
+  // Texto suelto, sin párrafos ni shortcodes.
+  assert.equal(
+    descripcionDeNoticia({ cuerpoHtml: '[aal_flipbook id="3"] El cuerpo sin párrafos también tiene algo que contar.' }),
+    'El cuerpo sin párrafos también tiene algo que contar.'
+  );
+  assert.equal(descripcionDeNoticia({ cuerpoHtml: '' }), '');
+  // Entidades del HTML decodificadas.
+  assert.equal(
+    descripcionDeNoticia({ cuerpoHtml: '<p>Garrucha &amp; Vera firman el convenio &laquo;del agua&raquo; esta mañana en el puerto.</p>' }),
+    'Garrucha & Vera firman el convenio «del agua» esta mañana en el puerto.'
+  );
+});
+
+test('una noticia de esta semana lleva su titular tal cual', () => {
+  const titular = 'ÚLTIMA HORA: el avance del incendio de Los Gallardos obliga a evacuar cuatro barriadas de Bédar';
+  assert.equal(tituloDeNoticia({ titular, publicada: '2026-12-15T08:00:00Z', ahora: AHORA }), `${titular} | ${MARCA}`);
+  assert.equal(tituloDeNoticia({ titular, publicada: null, ahora: AHORA }), `${titular} | ${MARCA}`);
+});
+
+test('en el archivo: sin «Última hora» y con la etiqueta en tipo frase', () => {
+  assert.equal(
+    tituloDeNoticia({
+      titular: 'ÚLTIMA HORA: el avance del incendio de Los Gallardos obliga a evacuar cuatro barriadas de Bédar',
+      publicada: ARCHIVO,
+      ahora: AHORA,
+    }),
+    `El avance del incendio de Los Gallardos obliga a evacuar cuatro barriadas de Bédar | ${MARCA}`
+  );
+  assert.equal(
+    tituloDeNoticia({ titular: 'PROGRAMA ESPECIAL: Violenta muerte de un niño en Garrucha', publicada: ARCHIVO, ahora: AHORA }),
+    `Programa especial: Violenta muerte de un niño en Garrucha | ${MARCA}`
+  );
+  // Una sigla no es una etiqueta.
+  assert.equal(
+    tituloDeNoticia({ titular: 'TSJA: los concejales de IU Turre son tránsfugas', publicada: ARCHIVO, ahora: AHORA }),
+    `TSJA: los concejales de IU Turre son tránsfugas | ${MARCA}`
+  );
+});
+
+test('en el archivo: quién habla y dónde, si el titular no lo dice', () => {
+  assert.equal(
+    tituloDeNoticia({
+      titular: '“El alma existe y está en el cerebro”',
+      publicada: ARCHIVO,
+      ahora: AHORA,
+      esEntrevista: true,
+      entrevistado: 'Antonio Huete',
+      secciones: ['entrevistas', 'vera'],
+    }),
+    '“El alma existe y está en el cerebro” | Entrevista a Antonio Huete'
+  );
+  assert.equal(
+    tituloDeNoticia({ titular: 'El Carnaval de los abrazos de Overa', publicada: ARCHIVO, ahora: AHORA, secciones: ['huercal-overa', 'cultura'] }),
+    'El Carnaval de los abrazos de Overa | Huércal-Overa'
+  );
+  // Si ya dice dónde, o es de varios municipios, se queda la marca.
+  assert.equal(
+    tituloDeNoticia({ titular: 'Hallan sin vida al hombre arrastrado por la riada en Cuevas del Almanzora', publicada: ARCHIVO, ahora: AHORA, secciones: ['cuevas-del-almanzora'] }),
+    `Hallan sin vida al hombre arrastrado por la riada en Cuevas del Almanzora | ${MARCA}`
+  );
+  assert.equal(
+    tituloDeNoticia({ titular: 'El covid bajo mínimos', publicada: ARCHIVO, ahora: AHORA, secciones: ['vera', 'garrucha'] }),
+    `El covid bajo mínimos | ${MARCA}`
+  );
+  // Las columnas de opinión no se tocan.
+  assert.equal(
+    tituloDeNoticia({ titular: '"Gobernar con menos de lo que te corresponde"', publicada: ARCHIVO, ahora: AHORA, esOpinion: true, secciones: ['lubrin'] }),
+    `"Gobernar con menos de lo que te corresponde" | ${MARCA}`
+  );
+  // Si no cabe en el resultado, se queda la marca.
+  const largo = 'Una noticia con un titular larguísimo que ya ocupa todo el ancho del resultado de búsqueda de escritorio';
+  assert.equal(tituloDeNoticia({ titular: largo, publicada: ARCHIVO, ahora: AHORA, secciones: ['zurgena'] }), `${largo} | ${MARCA}`);
+});
+
+test('el título del podcast lleva la fecha escrita y la emisora entera', () => {
+  assert.equal(
+    tituloDePodcast({ titulo: 'Informativo 17/12/2026', tipo: 'informativo', publicada: '2026-12-17T11:00:00Z' }),
+    'Informativo del 17 de diciembre de 2026 | Radio Actualidad Almanzora'
+  );
+  assert.equal(
+    tituloDePodcast({ titulo: 'Agenda Cultural 13/10/026', tipo: 'agenda', publicada: '2026-10-13T09:00:00Z' }),
+    'Agenda Cultural del 13 de octubre de 2026 | Radio Actualidad Almanzora'
+  );
+  // Publicado al día siguiente pasada la medianoche: vale la fecha del título.
+  assert.equal(
+    tituloDePodcast({ titulo: 'Informativo 16/12/2026', tipo: 'informativo', publicada: '2026-12-16T23:30:00Z' }),
+    'Informativo del 16 de diciembre de 2026 | Radio Actualidad Almanzora'
+  );
+  // Errata en el título (junio en vez de febrero): manda el día de publicación.
+  assert.equal(
+    tituloDePodcast({ titulo: 'Informativo 16/06/2026', tipo: 'informativo', publicada: '2026-02-16T10:00:00Z' }),
+    'Informativo del 16 de febrero de 2026 | Radio Actualidad Almanzora'
+  );
+  // Sin fecha en el título.
+  assert.equal(
+    tituloDePodcast({ titulo: 'Agenda Cultural', tipo: 'agenda', publicada: '2026-07-03T09:00:00Z' }),
+    'Agenda Cultural del 3 de julio de 2026 | Radio Actualidad Almanzora'
+  );
+  // Otra emisión: su título y la emisora.
+  assert.equal(tituloDePodcast({ titulo: 'Especial Feria de Vera', tipo: 'otro', publicada: null }), 'Especial Feria de Vera | Radio Actualidad Almanzora');
+});

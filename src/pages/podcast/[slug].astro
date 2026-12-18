@@ -7,6 +7,7 @@ import EstudioEmision from '../../components/podcast/EstudioEmision.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { episodioPorSlug, episodiosPublicos } from '../../lib/cms/episodios';
 import { descripcionDe } from '../../lib/podcastFeed';
+import { tituloDePodcast } from '../../lib/seo/metadatos';
 
 /*
   La ficha de un episodio. En servidor, como la de una noticia: un informativo
@@ -94,7 +95,7 @@ Astro.response.headers.set(
 );
 ---
 
-<Layout anuncios title={`${episodio.titulo} | Radio Actualidad`} description={descripcion}>
+<Layout anuncios title={tituloDePodcast({ titulo: episodio.titulo, tipo: episodio.tipo, publicada: episodio.publicadoEn })} description={descripcion}>
   <Fragment slot="head">
     <script is:inline type="application/ld+json" set:html={aJsonLd(jsonLd)} />
   </Fragment>

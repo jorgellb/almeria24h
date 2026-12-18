@@ -17,7 +17,7 @@ import { obtenerEntradaPorSlug, obtenerVistaPrevia, listarEntradas } from '../..
 import { listarCategorias } from '../../lib/cms/categorias';
 import { rutaDeEntrada } from '../../lib/cms/aArticulo';
 import { wordpress } from '../../lib/wordpress/cliente';
-import { toPlainText } from '../../lib/cms/sanitize';
+import { descripcionDeNoticia, tituloDeNoticia } from '../../lib/seo/metadatos';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
@@ -175,10 +175,28 @@ const relacionadas =
           })),
       ].slice(0, 4);
 
-const resumen =
-  entrada.metaDescripcion ?? entrada.entradilla ?? toPlainText(entrada.cuerpoHtml).slice(0, 160);
+/*
+  Título y descripción para los buscadores (fase 6 del plan SEO,
+  lib/seo/metadatos.ts): lo escrito en Rank Math manda; si no, un extracto
+  literal cortado por frases y, en el archivo, el titular con el municipio o
+  «Entrevista a …» cuando no dice dónde ni quién habla.
+*/
+const resumen = descripcionDeNoticia({
+  manual: entrada.metaDescripcion,
+  entradilla: entrada.entradilla,
+  cuerpoHtml: entrada.cuerpoHtml,
+});
 /* En una columna, sin la firma escrita delante («ALFONSO GARCÍA* Siempre…»). */
 const descripcion = columna ? sinFirmaEscrita(resumen) : resumen;
+const tituloSeo = tituloDeNoticia({
+  titular: tituloVisible,
+  manual: entrada.metaTitulo,
+  publicada: entrada.publicadaEn,
+  esOpinion: Boolean(columna),
+  esEntrevista: suyas.some((c) => c.slug === SLUG_ENTREVISTAS),
+  entrevistado: entrada.entrevistado,
+  secciones: suyas.map((c) => c.slug),
+});
 
 /*
   El cuerpo se trocea en bloques de primer nivel para poder intercalar
@@ -247,7 +265,7 @@ if (!esVistaPrevia) {
 <Layout
   anuncios
   tipoOg="article"
-  title={entrada.metaTitulo ?? `${tituloVisible} | Actualidad Almanzora`}
+  title={tituloSeo}
   description={descripcion}
   image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
   canonicalOverride={canonica}
