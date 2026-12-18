@@ -17,6 +17,24 @@ const ALINEACIONES = [/^left$/, /^center$/, /^right$/, /^justify$/];
 /** Los dominios del propio periódico: un enlace a ellos se abre en la misma pestaña. */
 const DOMINIOS_PROPIOS = new Set(['www.actualidadalmanzora.es', 'actualidadalmanzora.es']);
 
+/**
+ * Un enlace copiado del escritorio de WordPress (`/wp-admin/post.php?post=N&action=edit`):
+ * al lector le pide la contraseña del gestor. Se cambia por el enlace corto
+ * `/?p=N`, que esta web lleva con un 301 a la noticia (lib/direccionesAntiguas.ts).
+ * Había 25 en el archivo (plan SEO, fase 2).
+ */
+const EDITOR_DE_WORDPRESS =
+  /^(?:https?:)?\/\/(?:www\.|cms\.)?actualidadalmanzora\.es\/wp-admin\/post\.php\?(?:[^#]*&)?post=(\d+)(?:[&#]|$)/i;
+
+/**
+ * Enlaces sin nada dentro: no se ven, pero Google los lee como enlaces
+ * ocultos. Había 60 a una web de publicidad, restos de un banner, en 34
+ * noticias (plan SEO, fase 2). Solo los vacíos de verdad y con `href`: un
+ * enlace con una foto dentro, aunque vaya envuelta en otra etiqueta, no lo es,
+ * y un ancla de destino (`<a id="…"></a>`) tampoco.
+ */
+const ENLACE_VACIO = /<a\b(?=[^>]*\shref\s*=)[^>]*>(?:\s|&nbsp;|&#160;)*<\/a>/gi;
+
 function esDelPeriodico(href: string): boolean {
   try {
     return DOMINIOS_PROPIOS.has(new URL(href, 'https://enlace.invalid').hostname);
@@ -112,7 +130,8 @@ const CONFIG: sanitizeHtml.IOptions = {
     // Un enlace a otro sitio siempre con rel de seguridad: sin noopener, la
     // página de destino puede manipular la nuestra a través de window.opener.
     a: (tagName, attribs) => {
-      const href = attribs.href ?? '';
+      const editor = EDITOR_DE_WORDPRESS.exec(attribs.href ?? '');
+      const href = editor ? `/?p=${editor[1]}` : (attribs.href ?? '');
       /* `//sitio.com` cuenta como externo aunque no lleve protocolo: el
          navegador le pone el de la página y sale del diario igual. Con
          `allowProtocolRelative: false` ya no debería llegar ninguno, pero la
@@ -124,6 +143,7 @@ const CONFIG: sanitizeHtml.IOptions = {
         tagName,
         attribs: {
           ...attribs,
+          ...(editor ? { href } : {}),
           ...(externo ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
         },
       };
@@ -177,7 +197,7 @@ function conFotosReducidas(config: sanitizeHtml.IOptions): sanitizeHtml.IOptions
 const CONFIG_CON_FOTOS = conFotosReducidas(CONFIG);
 
 export function sanitizeBody(html: string, { fotosReducidas = false }: Ajustes = {}): string {
-  return sanitizeHtml(html, fotosReducidas ? CONFIG_CON_FOTOS : CONFIG);
+  return sanitizeHtml(html.replace(ENLACE_VACIO, ''), fotosReducidas ? CONFIG_CON_FOTOS : CONFIG);
 }
 
 /**
@@ -219,5 +239,5 @@ const CONFIG_PAGINA: sanitizeHtml.IOptions = {
 const CONFIG_PAGINA_CON_FOTOS = conFotosReducidas(CONFIG_PAGINA);
 
 export function sanitizePagina(html: string, { fotosReducidas = false }: Ajustes = {}): string {
-  return sanitizeHtml(html, fotosReducidas ? CONFIG_PAGINA_CON_FOTOS : CONFIG_PAGINA);
+  return sanitizeHtml(html.replace(ENLACE_VACIO, ''), fotosReducidas ? CONFIG_PAGINA_CON_FOTOS : CONFIG_PAGINA);
 }

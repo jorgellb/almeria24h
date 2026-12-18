@@ -26,6 +26,7 @@ const { elegirRelacionadas, categoriasParaRelacionadas } = await compilar('lib/s
 const { autorDeNoticia, datosDeNoticia, migaDePan, datosDelSitio } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
 const { sinBarraFinal } = await compilar('lib/seo/barraFinal.ts', 'barra');
 const { esFichaDeMunicipio } = await compilar('lib/seo/mapa.ts', 'mapa');
+const { redireccionSeo, COPIAS } = await compilar('lib/seo/redirecciones.ts', 'redirecciones');
 // sanitize-html no se deja empaquetar en ESM; Node lee el .ts tal cual, como en probar-fotos.mjs.
 const { sanitizeBody } = await import('../src/lib/cms/sanitize.ts');
 
@@ -216,4 +217,50 @@ test('un enlace del texto al propio periódico se abre en la misma pestaña', ()
   const ajeno = sanitizeBody('<a href="https://www.juntadeandalucia.es/">Junta</a>');
   assert.match(ajeno, /target="_blank"/);
   assert.match(ajeno, /rel="noopener noreferrer"/);
+});
+
+// Fase 2 del plan SEO (18-dic): copias, fichas de municipio y enlaces del cuerpo.
+test('cada noticia publicada dos veces lleva a la copia que se queda', () => {
+  const zamora = 'pedro-zamora-no-es-el-alcalde-idoneo-para-garrucha';
+  assert.equal(redireccionSeo(`/${zamora}/`), `/${zamora}-2/`, 'se queda la corregida');
+  assert.equal(redireccionSeo(`/${zamora}`), `/${zamora}-2/`, 'también sin la barra');
+  assert.equal(redireccionSeo(`/${zamora}-2/`), null, 'la que se queda no redirige');
+  const sotomayor = 'la-tradicion-que-forzo-a-alvarez-de-sotomayor-a-exiliarse-desde-cuevas-a-vera';
+  assert.equal(redireccionSeo(`/${sotomayor}-2/`), `/${sotomayor}/`, 'idénticas: se queda la primera');
+  assert.equal(COPIAS.size, 4);
+  for (const [retirada, queda] of COPIAS) {
+    assert.notEqual(retirada, queda);
+    assert.equal(COPIAS.has(queda), false, `sin cadenas: ${queda}`);
+  }
+});
+
+test('las fichas de municipio llevan a la sección del municipio', () => {
+  assert.equal(redireccionSeo('/mojacar/'), '/seccion/mojacar');
+  assert.equal(redireccionSeo('/vera'), '/seccion/vera');
+  assert.equal(redireccionSeo('/cuevas-del-almanzora/'), '/seccion/cuevas-del-almanzora');
+  for (const ruta of ['/', '/mojacar-2/', '/vera-2/', '/seccion/mojacar', '/agenda', '/podcast/vera', '/mojacar/amp/']) {
+    assert.equal(redireccionSeo(ruta), null, ruta);
+  }
+});
+
+test('un enlace vacío del cuerpo desaparece sin tocar el texto', () => {
+  const limpio = sanitizeBody('<p>Antes<a href="http://www.gruposedesa.com/" target="_blank" rel="noreferrer noopener"></a> después</p>');
+  assert.doesNotMatch(limpio, /gruposedesa|<a\b/);
+  assert.match(limpio, /Antes después/);
+  assert.doesNotMatch(sanitizeBody('<p>x<a href="https://otro.example/"> &nbsp; </a>y</p>'), /<a\b/);
+  // Con algo dentro, el enlace se queda, aunque la foto vaya envuelta en otra etiqueta.
+  const conFoto = sanitizeBody('<p><a href="https://otro.example/"><span><img src="https://cms.actualidadalmanzora.es/wp-content/uploads/a.jpg" alt=""></span></a></p>');
+  assert.match(conFoto, /href="https:\/\/otro\.example\/"/);
+  assert.match(conFoto, /<img/);
+  assert.match(sanitizeBody('<p><a href="https://otro.example/">texto</a></p>'), /href="https:\/\/otro\.example\/"/);
+  assert.match(sanitizeBody('<p>Ver<a href="#nota">1</a></p>'), /<a href="#nota">1<\/a>/, 'un enlace con texto se queda, aunque sea corto');
+});
+
+test('un enlace copiado del escritorio de WordPress lleva a la noticia', () => {
+  const desdeWww = sanitizeBody('<a href="https://www.actualidadalmanzora.es/wp-admin/post.php?post=5055&amp;action=edit">Mojácar</a>');
+  assert.match(desdeWww, /href="\/\?p=5055"/);
+  assert.doesNotMatch(desdeWww, /wp-admin|target=/);
+  assert.match(sanitizeBody('<a href="https://cms.actualidadalmanzora.es/wp-admin/post.php?action=edit&amp;post=12">x</a>'), /href="\/\?p=12"/);
+  // Lo demás del escritorio no se toca.
+  assert.match(sanitizeBody('<a href="https://www.actualidadalmanzora.es/wp-admin/">x</a>'), /href="https:\/\/www\.actualidadalmanzora\.es\/wp-admin\/"/);
 });

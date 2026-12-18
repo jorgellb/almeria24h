@@ -1,6 +1,7 @@
 import type { Article, CategoryId } from '../../data/newsData';
 import type { Entrada } from './types';
 import { wordpress } from '../wordpress/cliente';
+import { esFichaDeMunicipio } from '../seo/mapa';
 import { formatDate, fechaDeEntrada, estimateReadTime } from '../format';
 import { toPlainText } from './sanitize';
 
@@ -33,7 +34,10 @@ const IMAGEN_DE_RESPALDO = '/img/placeholder-almeria.svg';
 
 /** En WordPress conservamos los enlaces publicados a lo largo de los años. */
 export function rutaDeEntrada(slug: string): string {
-  if (wordpress) return '/' + slug + '/';
+  /* Las fichas de municipio (/mojacar/…) llevan a la sección del municipio:
+     su propia dirección redirige ahí (lib/seo/redirecciones.ts), y así sus
+     tarjetas de Actividades no pasan por la redirección. */
+  if (wordpress) return esFichaDeMunicipio(slug) ? `/seccion/${slug}` : '/' + slug + '/';
   return `/entrada/${slug}`;
 }
 

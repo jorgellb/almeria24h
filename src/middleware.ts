@@ -6,6 +6,7 @@ import { episodiosPublicos } from './lib/cms/episodios';
 import { entradasWP, seccionPorDireccion } from './lib/wordpress/noticias';
 import { gestorActivo } from './lib/wordpress/gestor';
 import { sinBarraFinal } from './lib/seo/barraFinal';
+import { redireccionSeo } from './lib/seo/redirecciones';
 
 /**
  * Política de contenido ampliada SÓLO para el panel.
@@ -134,6 +135,9 @@ async function responder(
     // Una sola dirección por sección, episodio y página suelta: sin la barra final (lib/seo/barraFinal.ts).
     const sinBarra = sinBarraFinal(ruta);
     if (sinBarra) return context.redirect(sinBarra + context.url.search, 301);
+    // Noticias publicadas dos veces y fichas de municipio (lib/seo/redirecciones.ts).
+    const seo = redireccionSeo(ruta);
+    if (seo) return context.redirect(seo + context.url.search, 301);
     // Lo que servía el WordPress de siempre y aquí no existe (fotos, escritorio, mapas, paginación…).
     const antigua = await redireccionAntigua(context.url, wordpress, CONSULTAS_ANTIGUAS);
     if (antigua) return context.redirect(antigua.destino, antigua.estado);

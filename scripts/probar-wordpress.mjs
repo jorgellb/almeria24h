@@ -282,7 +282,12 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal((await pedir('/entrada/ensayo')).headers.get('location'), '/ensayo/');
   assert.equal((await pedir('/turismo-cat/')).headers.get('location'), '/seccion/turismo');
   assert.equal((await pedir('/pueblos-cat/vera/')).headers.get('location'), '/seccion/vera');
-  assert.match(await html('/vera/'), /Contenido de la redacción/);
+  // Las fichas de municipio llevan a la sección del municipio (plan SEO, fase 2).
+  assert.equal((await pedir('/vera/')).headers.get('location'), '/seccion/vera');
+  assert.equal((await pedir('/mojacar')).headers.get('location'), '/seccion/mojacar');
+  // Y una noticia publicada dos veces, a la copia que se queda.
+  assert.equal((await pedir('/pedro-zamora-no-es-el-alcalde-idoneo-para-garrucha/')).headers.get('location'),
+    '/pedro-zamora-no-es-el-alcalde-idoneo-para-garrucha-2/');
 
   // Plan SEO (18-dic): una sola dirección por sección y páginas del archivo que se pueden seguir.
   assert.equal((await pedir('/seccion/noticias/')).headers.get('location'), '/seccion/noticias');
