@@ -81,13 +81,18 @@ const datosDelMedio = {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     {/*
-      El icono de la marca. Va antes que el .ico y que el .svg a propósito: el
-      navegador se queda con el primero que entienda, y así el genérico de Astro
-      sólo aparece donde el PNG no sirva.
+      El icono de la casa: el mapa de la comarca, el mismo que el gestor tiene
+      como icono del sitio. Antes seguían aquí el SVG y el .ico de fábrica de
+      Astro, y Chrome prefiere el SVG a cualquier PNG, vaya donde vaya: la
+      pestaña enseñaba la «A» de Astro (Jorge, 18-dic).
+
+      El .ico lleva 16, 32 y 48 px (Google quiere un múltiplo de 48); el de 192
+      es para Android y la pantalla de inicio; el de Apple va sobre blanco
+      porque iOS pinta de negro lo transparente.
     */}
-    <link rel="icon" type="image/png" sizes="64x64" href="/img/logo-actualidad-peque.png" />
-    <link rel="apple-touch-icon" href="/img/logo-actualidad-peque.png" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icono-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="generator" content={Astro.generator} />
     
     <!-- SEO Meta Tags -->
