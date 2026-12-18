@@ -220,6 +220,14 @@ test('un enlace del texto al propio periódico se abre en la misma pestaña', ()
 });
 
 // Fase 2 del plan SEO (18-dic): copias, fichas de municipio y enlaces del cuerpo.
+test('los enlaces del módulo SEO del gestor llegan a la página tal cual', () => {
+  // El gestor los añade relativos (inc/seo-capa.php): misma pestaña y sin rel.
+  for (const destino of ['/seccion/vera', '/la-licencia-de-obras-para-el-puerto-seco-de-pulpi-podra-solicitarse-en-octubre/']) {
+    const html = `<p>El pleno de <a href="${destino}">Vera</a> aprobó ayer el presupuesto.</p>`;
+    assert.equal(sanitizeBody(html), html);
+  }
+});
+
 test('cada noticia publicada dos veces lleva a la copia que se queda', () => {
   const zamora = 'pedro-zamora-no-es-el-alcalde-idoneo-para-garrucha';
   assert.equal(redireccionSeo(`/${zamora}/`), `/${zamora}-2/`, 'se queda la corregida');
