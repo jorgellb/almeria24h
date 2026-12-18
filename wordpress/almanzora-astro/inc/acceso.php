@@ -136,9 +136,11 @@ function como_entra(array $servidor, array $acceso, string $clave_interna = ''):
 {
     if (!isset($servidor['HTTP_CF_RAY'])) {
         $ip = (string) ($servidor['REMOTE_ADDR'] ?? '');
-        // Del propio contenedor de verdad: sin la marca de Apache de que la dirección
-        // salió de X-Forwarded-For (RemoteIPProxiesHeader en zz-almanzora-audios.conf).
-        if (ip_de_bucle($ip) && !isset($servidor['HTTP_X_ALMANZORA_PROXIES'])) {
+        // Del propio contenedor de verdad: Apache lo marca mirando la conexión, no
+        // X-Forwarded-For (SetEnvIfExpr en zz-almanzora-audios.conf). Tras la reescritura
+        // de WordPress a index.php la variable llega con el prefijo REDIRECT_.
+        $bucle = ($servidor['ALMANZORA_BUCLE'] ?? $servidor['REDIRECT_ALMANZORA_BUCLE'] ?? '') === '1';
+        if ($bucle && ip_de_bucle($ip)) {
             return 'dentro';
         }
         if (!ip_de_dentro($ip)) {
