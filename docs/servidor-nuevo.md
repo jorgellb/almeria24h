@@ -220,6 +220,13 @@ Devolver `www` y el dominio raíz a la IP del Plesk (en Cloudflare es inmediato)
 - `wordpress/cms/traer-del-original.mjs` ya no sirve: el Plesk del que leía no existe.
 - `desplegar.sh` pone también la configuración de Apache y le da la copia nueva a Coolify: sin eso, un redespliegue del servicio pondría la vieja.
 
+## El motor SEO (fase 10 del plan SEO, 18-dic)
+
+- Corre en el propio servidor, fuera de los contenedores: `/opt/seo-motor` (los guiones, de root), `/var/lib/seo-motor` (sus datos, del usuario de sistema `seomotor`, sin entrada) y dos temporizadores de systemd: `seo-motor.timer` (a los 5 y 35 de cada hora; solo hace algo si `wp almanzora seo cola` trae noticias publicadas o cambiadas) y `seo-motor-noche.timer` (04:20, pasada completa y la web leída de nuevo).
+- Necesita `python3-numpy`, `python3-lxml`, `python3-pil`, `python3-rapidfuzz` y `fonts-liberation`, de Debian.
+- Solo lee el gestor y deja propuestas de enlaces sin decidir en Almanzora → Enlaces SEO; nada llega a la web sin aprobarlo en el panel. El panel enseña la última pasada.
+- Los guiones del motor no están en este repositorio (son los del plan SEO, en la carpeta de trabajo de Jorge). En otro servidor: copiarlos, crear el usuario y activar los temporizadores. Registro: `journalctl -u seo-motor -u seo-motor-noche`.
+
 ## Mantenimiento
 
 - **Node** va con la versión exacta en el `Dockerfile` (`node:26.15.0-alpine`, en las dos etapas) para que un arreglo de seguridad no llegue sin verlo. Se sube a mano con cada versión de seguridad que tenga más de 7 días. `scripts/probar-imagen.mjs` comprueba que es exacta, igual en las dos etapas y no anterior a la primera con el arreglo conocido.

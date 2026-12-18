@@ -193,6 +193,7 @@ function pantalla_seo(): void
         . 'el gestor comprueba que su destino responde bien y que se puede poner en la noticia tal y como se publica; '
         . 'después aparece en la web en unos minutos. <strong>El texto guardado de la noticia no cambia nunca</strong>: '
         . 'el enlace se añade al servirla y se quita al retirarlo.</p>';
+    seo_pintar_salud();
 
     $aviso = get_transient('almanzora_seo_aviso_' . $usuario);
     if ($aviso) {

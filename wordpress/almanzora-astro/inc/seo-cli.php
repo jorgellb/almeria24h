@@ -7,6 +7,8 @@
  *   wp almanzora seo estado
  *   wp almanzora seo alt-proponer --ids=1,2          (propuestas de ALT, sin guardar)
  *   wp almanzora seo alt-guardar --lote=L < revisadas.json
+ *   wp almanzora seo cola [--sacar < cola.json]      (el motor permanente, fase 10)
+ *   wp almanzora seo salud < resumen.json
  *
  * Las propuestas entran como «propuesta»: no sale ningún enlace en la web hasta que la
  * redacción las aprueba en el panel (Almanzora → Enlaces SEO).
@@ -309,6 +311,42 @@ defined('ABSPATH') || exit;
             $cuenta[$alt === '' ? 'borradas' : 'guardadas']++;
         }
         \WP_CLI::line(($guardar ? '' : '(prueba) ') . wp_json_encode($cuenta, JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * La cola del motor permanente: las noticias publicadas o cambiadas desde la última
+     * pasada, como {"id": "apuntada (UTC)"}.
+     *
+     * ## OPTIONS
+     *
+     * [--sacar]
+     * : Saca de la cola lo que llega por la entrada estándar: lo que devolvió esta misma
+     * orden al empezar la pasada. Lo que se apuntó después se queda para la próxima.
+     */
+    public function cola(array $args, array $opciones): void
+    {
+        if (empty($opciones['sacar'])) {
+            \WP_CLI::line((string) wp_json_encode((object) seo_cola()));
+            return;
+        }
+        $hasta = json_decode((string) stream_get_contents(STDIN), true);
+        if (!is_array($hasta)) {
+            \WP_CLI::error('La entrada no es la cola en JSON.');
+        }
+        \WP_CLI::line(sprintf('%d sacadas de la cola.', seo_desencolar($hasta)));
+    }
+
+    /**
+     * Guarda el resumen de una pasada del motor (un JSON por la entrada estándar), que el
+     * panel enseña arriba. Solo se quedan los números que se reconocen.
+     */
+    public function salud(): void
+    {
+        $datos = json_decode((string) stream_get_contents(STDIN), true);
+        if (!is_array($datos)) {
+            \WP_CLI::error('La entrada no es un JSON.');
+        }
+        \WP_CLI::line((string) wp_json_encode(seo_guardar_salud($datos), JSON_UNESCAPED_UNICODE));
     }
 
     /**
