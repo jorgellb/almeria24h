@@ -104,9 +104,11 @@ almanzora_paso('tablas del plugin al día');
 almanzora_paso('SEO: tablas, permisos y revisión diaria al día');
 
 // El candado de Access se comprueba también en WordPress (inc/acceso.php). Los datos son
-// de cada instalación: `wp option update almanzora_acceso '{"equipo":"…","aud":"…"}' --format=json`.
-// Sin ella el despliegue acaba en error (al final de este fichero) y Solid Security no se apaga.
-$acceso = (array) get_option('almanzora_acceso', []);
+// de cada instalación: ALMANZORA_ACCESO_EQUIPO y ALMANZORA_ACCESO_AUD en el entorno del
+// gestor o, si no están, `wp option update almanzora_acceso '{"equipo":"…","aud":"…"}' --format=json`.
+// Sin ninguno el despliegue acaba en error (al final de este fichero), Solid Security no se
+// apaga y lo que llega de internet se queda fuera.
+$acceso = \Almanzora\Astro\datos_de_acceso();
 $con_candado = !empty($acceso['equipo']) && !empty($acceso['aud']);
 if ($con_candado) {
     almanzora_paso('Cloudflare Access: pase comprobado');
@@ -149,5 +151,5 @@ foreach ($retirados as $retirado) {
 }
 
 if (!$con_candado) {
-    WP_CLI::error('Falta la opción almanzora_acceso (¿se ha importado una base?): WordPress no comprueba el pase de Cloudflare Access.');
+    WP_CLI::error('Faltan los datos de Cloudflare Access (ni ALMANZORA_ACCESO_* ni la opción almanzora_acceso; ¿se ha importado una base?): el gestor no deja entrar a nadie desde internet.');
 }

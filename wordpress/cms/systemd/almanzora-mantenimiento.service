@@ -1,0 +1,12 @@
+[Unit]
+Description=Rutina semanal del gestor de Actualidad Almanzora (actualizaciones y verificación)
+Documentation=file:///root/migracion-almanzora/mantenimiento.sh
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /root/migracion-almanzora/mantenimiento.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=45min

@@ -25,6 +25,7 @@ require_once __DIR__ . '/inc/estadisticas-panel.php';
 require_once __DIR__ . '/inc/correo.php';
 require_once __DIR__ . '/inc/contacto.php';
 require_once __DIR__ . '/inc/asistente.php';
+require_once __DIR__ . '/inc/medios-video.php';
 require_once __DIR__ . '/inc/medios.php';
 require_once __DIR__ . '/inc/medios-ia.php';
 require_once __DIR__ . '/inc/paginas.php';

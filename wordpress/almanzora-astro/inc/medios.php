@@ -12,7 +12,8 @@
  * también para los formatos que no se limpian (HEIC del iPhone, AVIF, PNG,
  * TIFF…): sin GPS entran tal cual, con GPS no. El título, el pie, el crédito y
  * el copyright del IPTC de agencia se leen antes de limpiar y se le dan a
- * WordPress, que los pone en el título y el pie del medio.
+ * WordPress, que los pone en el título y el pie del medio. En los vídeos y audios
+ * del móvil, la ubicación se pone a cero sin volver a codificar (inc/medios-video.php).
  */
 
 namespace Almanzora\Astro;
@@ -292,6 +293,23 @@ add_filter('wp_handle_upload', function (array $subida) {
     return ['error' => $limpiable
         ? 'No se ha podido quitar la ubicación GPS de la foto. Pásala a JPEG (más pequeña, si es muy grande) y vuelve a subirla.'
         : 'Esta foto lleva la ubicación GPS y en este formato no se puede quitar. Pásala a JPEG y vuelve a subirla.'];
+}, 5);
+
+/*
+ * Vídeos y audios del móvil: la ubicación donde se grabaron se pone a cero en el propio
+ * fichero (inc/medios-video.php). Si no se puede, el fichero no entra, como las fotos.
+ */
+add_filter('wp_handle_upload', function (array $subida) {
+    $tipo = (string) ($subida['type'] ?? '');
+    if (isset($subida['error']) || empty($subida['file'])
+        || !(str_starts_with($tipo, 'video/') || in_array($tipo, ['audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/3gpp'], true))) {
+        return $subida;
+    }
+    if (quitar_ubicacion_de_video($subida['file']) !== 'error') {
+        return $subida;
+    }
+    @unlink($subida['file']);
+    return ['error' => 'No se ha podido quitar de este archivo la ubicación donde se grabó. Desactiva la ubicación al compartirlo desde el móvil, o pásalo a otro formato, y vuelve a subirlo.'];
 }, 5);
 
 // WordPress lee el título y el pie del fichero ya limpio: se le dan los de agencia guardados antes.

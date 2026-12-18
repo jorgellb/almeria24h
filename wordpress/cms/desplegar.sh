@@ -19,6 +19,13 @@ C=$(docker ps --format '{{.Names}}' | grep -E '^wordpress-[a-z0-9]{24}$' || true
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 tar xzf - -C "$D"
 install -D -m 700 "$D/cms/wp.sh" /root/migracion-almanzora/wp.sh
+install -D -m 700 "$D/cms/mantenimiento.sh" /root/migracion-almanzora/mantenimiento.sh
+# La rutina semanal (actualizaciones y verificación): sus unidades, solo si cambian.
+RECARGAR=no
+for u in almanzora-mantenimiento.service almanzora-mantenimiento.timer; do
+  cmp -s "$D/cms/systemd/$u" "/etc/systemd/system/$u" || { install -m 644 "$D/cms/systemd/$u" "/etc/systemd/system/$u"; RECARGAR=si; }
+done
+[ "$RECARGAR" = no ] || { systemctl daemon-reload; systemctl enable --now almanzora-mantenimiento.timer > /dev/null 2>&1; }
 PARTES="plugins/almanzora-astro:almanzora-astro themes/almanzora-sin-cabeza:almanzora-sin-cabeza"
 # Primero se copian y se comprueban las dos partes; solo si todo compila se sustituyen.
 for parte in $PARTES; do
@@ -33,6 +40,10 @@ for parte in $PARTES; do
 done
 # El cargador de WP Cerber no carga nada (el plugin no existe en ninguna parte) y se quita.
 docker exec "$C" rm -f /var/www/html/wp-content/mu-plugins/aaa-wp-cerber.php
+# El candado de Access, antes que ningún plugin: el cargador obligatorio, comprobado y en su sitio.
+docker exec "$C" mkdir -p /var/www/html/wp-content/mu-plugins
+docker cp "$D/cms/mu-plugins/000-almanzora-acceso.php" "$C:/var/www/html/wp-content/mu-plugins/000-almanzora-acceso.php.nuevo"
+docker exec "$C" sh -c "cd /var/www/html/wp-content/mu-plugins && php -l 000-almanzora-acceso.php.nuevo > /dev/null && chown 33:33 000-almanzora-acceso.php.nuevo && mv 000-almanzora-acceso.php.nuevo 000-almanzora-acceso.php"
 # Apache: IP del visitante, audios y lo que no se sirve nunca. El fichero está montado suelto:
 # se escribe encima (con mv, el contenedor seguiría viendo el viejo) y se recarga sin cortar.
 # Coolify guarda su copia y es la que pone al redesplegar el servicio: se le da la nueva.
@@ -66,5 +77,6 @@ FIN
 # falla alguna, no se despliega nada.
 npm run --silent build:publicidad
 npm run --silent build:estadisticas
-tar czf - -C wordpress almanzora-astro almanzora-sin-cabeza cms/configurar.php cms/wp.sh cms/apache | ssh "$SERVIDOR" "$REMOTO"
+tar czf - -C wordpress almanzora-astro almanzora-sin-cabeza cms/configurar.php cms/wp.sh cms/apache \
+  cms/mantenimiento.sh cms/mu-plugins cms/systemd | ssh "$SERVIDOR" "$REMOTO"
 echo "desplegado $VERSION"

@@ -12,10 +12,20 @@
  *
  * Qué es «de internet»: lo que trae la cabecera CF-Ray. El cortafuegos solo deja
  * entrar a Cloudflare, y Cloudflare la pone siempre. La web (que lee la API por
- * dentro del servidor), el cron y el túnel SSH no la llevan.
+ * dentro del servidor), el cron y el túnel SSH no la llevan, y llegan desde una
+ * dirección privada (la que deja mod_remoteip). Sin CF-Ray y desde una dirección
+ * pública no se entra: no debería ocurrir nunca, y si ocurre (un puerto abierto
+ * por error) mejor cerrado. wp-cli no pasa por aquí.
  *
- * Los datos de Access están en la opción `almanzora_acceso` (`equipo` y `aud`).
- * Sin ella no se comprueba nada, para que una copia de trabajo no se quede fuera.
+ * Los datos de Access salen de ALMANZORA_ACCESO_EQUIPO y ALMANZORA_ACCESO_AUD
+ * (compose del gestor) o, si no están, de la opción `almanzora_acceso` (`equipo`
+ * y `aud`). Sin ninguno de los dos, lo que llega de internet se queda fuera (503)
+ * en vez de entrar sin candado: así una base importada sin la opción no lo apaga.
+ * Lo de dentro sigue entrando, para que una copia de trabajo funcione.
+ *
+ * Va lo primero de todo: un plugin «obligatorio» (mu-plugins/000-almanzora-acceso.php,
+ * lo escribe wordpress/cms/desplegar.sh) carga este fichero antes que ningún plugin.
+ * Si ese cargador falta, el plugin lo carga y el candado corre al empezar los plugins.
  */
 
 namespace Almanzora\Astro;
@@ -55,13 +65,16 @@ function pase_valido(string $jwt, string $equipo, string $aud, callable $llave, 
 /**
  * La clave pública de Cloudflare con ese `kid`. Cloudflare las cambia cada seis
  * semanas, así que una desconocida se va a buscar; como mucho una vez por minuto,
- * para que nadie nos tenga pidiéndolas con pases inventados.
+ * para que nadie nos tenga pidiéndolas con pases inventados. Las conocidas se
+ * vuelven a pedir una vez al día.
  */
 function llave_de_acceso(string $equipo, string $kid): ?string
 {
     $guardadas = (array) get_option(OPCION_LLAVES_ACCESO, []);
     $llaves = (array) ($guardadas['llaves'] ?? []);
-    if (isset($llaves[$kid]) || time() - (int) ($guardadas['pedidas'] ?? 0) < 60) {
+    $edad = time() - (int) ($guardadas['pedidas'] ?? 0);
+    // Una conocida vale un día: si Cloudflare retira una llave, deja de valer como mucho al día siguiente.
+    if ((isset($llaves[$kid]) && $edad < DAY_IN_SECONDS) || $edad < 60) {
         return $llaves[$kid] ?? null;
     }
     $respuesta = wp_remote_get("https://$equipo/cdn-cgi/access/certs", ['timeout' => 5]);
@@ -73,31 +86,77 @@ function llave_de_acceso(string $equipo, string $kid): ?string
     return $llaves[$kid] ?? null;
 }
 
-add_action('plugins_loaded', function (): void {
-    $acceso = (array) get_option(OPCION_ACCESO, []);
-    if (!isset($_SERVER['HTTP_CF_RAY']) || empty($acceso['equipo']) || empty($acceso['aud'])) {
+/** Equipo y aud de Access: primero el entorno, luego la opción. Vacíos si no hay. */
+function datos_de_acceso(): array
+{
+    $opcion = (array) get_option(OPCION_ACCESO, []);
+    return [
+        'equipo' => (string) (getenv('ALMANZORA_ACCESO_EQUIPO') ?: ($opcion['equipo'] ?? '')),
+        'aud' => (string) (getenv('ALMANZORA_ACCESO_AUD') ?: ($opcion['aud'] ?? '')),
+    ];
+}
+
+/** Una dirección privada, de bucle local o reservada: la red de Docker, el propio contenedor. */
+function ip_de_dentro(string $ip): bool
+{
+    return filter_var($ip, FILTER_VALIDATE_IP) !== false
+        && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) === false;
+}
+
+/**
+ * Qué hacer con una petición, sin mirar el pase: `dentro` (pasa sin más), `pase`
+ * (tiene que traer el pase de Access), `sin_configurar` (de internet y sin datos de
+ * Access: 503) o `fuera` (sin CF-Ray desde una dirección pública: 403).
+ */
+function como_entra(array $servidor, array $acceso): string
+{
+    if (!isset($servidor['HTTP_CF_RAY'])) {
+        return ip_de_dentro((string) ($servidor['REMOTE_ADDR'] ?? '')) ? 'dentro' : 'fuera';
+    }
+    return $acceso['equipo'] === '' || $acceso['aud'] === '' ? 'sin_configurar' : 'pase';
+}
+
+function candado(): void
+{
+    static $hecho = false;
+    if ($hecho || PHP_SAPI === 'cli') {
         return;
     }
-    $pase = (string) ($_SERVER['HTTP_CF_ACCESS_JWT_ASSERTION'] ?? '');
-    $llave = fn (string $kid): ?string => llave_de_acceso($acceso['equipo'], $kid);
-    if ($pase !== '' && pase_valido($pase, $acceso['equipo'], $acceso['aud'], $llave, time())) {
+    $hecho = true;
+    $acceso = datos_de_acceso();
+    $como = como_entra($_SERVER, $acceso);
+    if ($como === 'dentro') {
         return;
     }
-    $ruta = explode('?', (string) ($_SERVER['REQUEST_URI'] ?? ''), 2)[0];
-    $lectura = in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true);
-    $portada = ($_SERVER['SCRIPT_NAME'] ?? '') === '/index.php';
-    if ($lectura && $portada && ($ruta === '/robots.txt' || preg_match('#^/podcast-download/\d+/[^/]+/?$#', $ruta))) {
-        // Públicas, pero solo para lo suyo: sin parámetros no hay `rest_route` que valga.
-        // `ref` dice de dónde viene la escucha (feed, reproductor o descarga).
-        $_GET = array_intersect_key($_GET, ['ref' => true]);
-        $_POST = [];
-        $_REQUEST = $_GET;
-        return;
+    if ($como === 'pase') {
+        $pase = (string) ($_SERVER['HTTP_CF_ACCESS_JWT_ASSERTION'] ?? '');
+        $llave = fn (string $kid): ?string => llave_de_acceso($acceso['equipo'], $kid);
+        if ($pase !== '' && pase_valido($pase, $acceso['equipo'], $acceso['aud'], $llave, time())) {
+            return;
+        }
+        $ruta = explode('?', (string) ($_SERVER['REQUEST_URI'] ?? ''), 2)[0];
+        $lectura = in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true);
+        $portada = ($_SERVER['SCRIPT_NAME'] ?? '') === '/index.php';
+        if ($lectura && $portada && ($ruta === '/robots.txt' || preg_match('#^/podcast-download/\d+/[^/]+/?$#', $ruta))) {
+            // Públicas, pero solo para lo suyo: sin parámetros no hay `rest_route` que valga.
+            // `ref` dice de dónde viene la escucha (feed, reproductor o descarga).
+            $_GET = array_intersect_key($_GET, ['ref' => true]);
+            $_POST = [];
+            $_REQUEST = $_GET;
+            return;
+        }
+        // Un archivo que no existe acaba en WordPress: se dice que no está, y ya.
+        $archivo = str_starts_with($ruta, '/wp-content/uploads/');
+        status_header($archivo ? 404 : 403);
+        nocache_headers();
+        header('Content-Type: text/plain; charset=utf-8');
+        exit($archivo ? 'No encontrado' : 'Entra por https://' . ($_SERVER['HTTP_HOST'] ?? '') . '/wp-admin/ con el código que llega a tu correo.');
     }
-    // Un archivo que no existe acaba en WordPress: se dice que no está, y ya.
-    $archivo = str_starts_with($ruta, '/wp-content/uploads/');
-    status_header($archivo ? 404 : 403);
+    status_header($como === 'fuera' ? 403 : 503);
     nocache_headers();
     header('Content-Type: text/plain; charset=utf-8');
-    exit($archivo ? 'No encontrado' : 'Entra por https://' . ($_SERVER['HTTP_HOST'] ?? '') . '/wp-admin/ con el código que llega a tu correo.');
-}, -10000);
+    exit($como === 'fuera' ? 'Prohibido' : 'El gestor no está disponible ahora mismo.');
+}
+
+// Desde el cargador obligatorio, antes de los plugins; si no, al empezar los plugins.
+add_action(did_action('muplugins_loaded') ? 'plugins_loaded' : 'muplugins_loaded', __NAMESPACE__ . '\candado', -10000);

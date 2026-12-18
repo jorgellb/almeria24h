@@ -1,0 +1,108 @@
+<?php
+/**
+ * Pruebas de lo que protege el gestor sin necesitar WordPress: por dónde entra cada
+ * petición (inc/acceso.php) y la ubicación de los vídeos (inc/medios-video.php).
+ * Lo lanza scripts/probar-gestor-seguridad.mjs.
+ */
+
+declare(strict_types=1);
+
+namespace Almanzora\Astro;
+
+\define('ABSPATH', '/');
+// Lo mínimo de WordPress que esos ficheros llaman al cargarse.
+function add_action(...$argumentos): void {}
+function did_action(string $gancho): int { return 0; }
+
+require __DIR__ . '/../wordpress/almanzora-astro/inc/acceso.php';
+require __DIR__ . '/../wordpress/almanzora-astro/inc/medios-video.php';
+
+$fallos = 0;
+$pruebas = 0;
+function igual($visto, $esperado, string $que): void
+{
+    global $fallos, $pruebas;
+    $pruebas++;
+    if ($visto !== $esperado) {
+        $fallos++;
+        fwrite(STDERR, "FALLA: $que\n  visto:    " . var_export($visto, true) . "\n  esperado: " . var_export($esperado, true) . "\n");
+    }
+}
+
+// Por dónde entra cada petición.
+$con = ['equipo' => 'equipo.cloudflareaccess.com', 'aud' => 'abc'];
+$sin = ['equipo' => '', 'aud' => ''];
+foreach ([
+    ['la web, por la red de Docker', ['REMOTE_ADDR' => '10.0.1.1'], $con, 'dentro'],
+    ['el cron, desde el propio contenedor', ['REMOTE_ADDR' => '127.0.0.1'], $con, 'dentro'],
+    ['por IPv6 local', ['REMOTE_ADDR' => '::1'], $con, 'dentro'],
+    ['IPv6 privada', ['REMOTE_ADDR' => 'fd00::5'], $con, 'dentro'],
+    ['una copia de trabajo sin datos de Access', ['REMOTE_ADDR' => '172.18.0.4'], $sin, 'dentro'],
+    ['sin CF-Ray desde internet', ['REMOTE_ADDR' => '8.8.8.8'], $con, 'fuera'],
+    ['sin CF-Ray desde una IPv6 pública', ['REMOTE_ADDR' => '2001:ba0:273:2500::1'], $con, 'fuera'],
+    ['sin CF-Ray y sin dirección', [], $con, 'fuera'],
+    ['sin CF-Ray y dirección rota', ['REMOTE_ADDR' => 'no-es-ip'], $con, 'fuera'],
+    ['de internet, con datos de Access', ['HTTP_CF_RAY' => 'x', 'REMOTE_ADDR' => '203.0.113.9'], $con, 'pase'],
+    ['de internet aunque diga venir de dentro', ['HTTP_CF_RAY' => 'x', 'REMOTE_ADDR' => '10.0.1.1'], $con, 'pase'],
+    ['de internet sin datos de Access', ['HTTP_CF_RAY' => 'x', 'REMOTE_ADDR' => '203.0.113.9'], $sin, 'sin_configurar'],
+    ['de internet con medio dato', ['HTTP_CF_RAY' => 'x'], ['equipo' => 'e', 'aud' => ''], 'sin_configurar'],
+] as [$que, $servidor, $acceso, $esperado]) {
+    igual(como_entra($servidor, $acceso), $esperado, $que);
+}
+
+// La ubicación en texto.
+igual(sin_ubicacion('loc +37.2228-001.8170+005.123/ fin', $n), 'loc +00.0000-000.0000+000.000/ fin', 'ISO 6709 con altura');
+igual($n, 1, 'una ubicación');
+igual(sin_ubicacion('+37.2228-001.8170/'), '+00.0000-000.0000/', 'ISO 6709 sin altura');
+igual(sin_ubicacion('1.920x1.080 a 30/60 fps +12 -3'), '1.920x1.080 a 30/60 fps +12 -3', 'otros números no se tocan');
+
+/** Una caja MP4: tamaño, tipo y contenido. */
+function caja(string $tipo, string $contenido): string
+{
+    return pack('N', 8 + strlen($contenido)) . $tipo . $contenido;
+}
+
+$dir = sys_get_temp_dir() . '/probar-video-' . getmypid();
+mkdir($dir);
+$ubicacion = '+37.2228-001.8170+005.123/';
+// En la imagen puede haber cualquier cosa, también algo que parezca una ubicación: no se toca.
+$imagen = random_bytes(5000) . $ubicacion . random_bytes(3000);
+$clave = caja('keys', "\0\0\0\0\0\0\0\1" . caja('mdta', 'com.apple.quicktime.location.ISO6709'));
+$valor = caja('ilst', caja("\0\0\0\1", caja('data', "\0\0\0\1\0\0\0\0" . $ubicacion)));
+$moov = caja('moov', caja('mvhd', str_repeat("\0", 100)) . caja('udta', caja("\xA9xyz", "\0\x1a\x15\xc7" . $ubicacion)) . caja('meta', "\0\0\0\0" . $clave . $valor));
+$ftyp = caja('ftyp', 'isom' . "\0\0\2\0" . 'isomiso2mp41');
+
+// MOV del iPhone: moov al final, mdat con tamaño de 64 bits.
+$mdat = pack('N', 1) . 'mdat' . pack('J', 16 + strlen($imagen)) . $imagen;
+$ruta = "$dir/iphone.mov";
+file_put_contents($ruta, $ftyp . $mdat . $moov);
+$antes = filesize($ruta);
+igual(quitar_ubicacion_de_video($ruta), 'limpio', 'MOV con ubicación: limpio');
+$despues = file_get_contents($ruta);
+igual(strlen($despues), $antes, 'mide lo mismo');
+igual(substr($despues, 0, strlen($ftyp . $mdat)), $ftyp . $mdat, 'la imagen no se toca');
+igual(substr_count($despues, '+00.0000-000.0000+000.000/'), 2, 'las dos ubicaciones, a cero');
+igual(substr_count(substr($despues, strlen($ftyp . $mdat)), '37.2228'), 0, 'ninguna ubicación en moov');
+igual(quitar_ubicacion_de_video($ruta), 'limpio', 'una segunda pasada');
+igual(file_get_contents($ruta), $despues, 'no cambia nada');
+igual(hay_ubicacion(substr($despues, strlen($ftyp . $mdat))), false, 'la 0,0 no cuenta como ubicación');
+igual(hay_ubicacion('x' . $ubicacion), true, 'la de verdad, sí');
+
+// MP4 de Android, moov delante, sin ubicación.
+$ruta = "$dir/android.mp4";
+$limpio = $ftyp . caja('moov', caja('mvhd', str_repeat("\0", 100))) . caja('mdat', $imagen);
+file_put_contents($ruta, $limpio);
+igual(quitar_ubicacion_de_video($ruta), 'limpio', 'MP4 sin ubicación: limpio');
+igual(file_get_contents($ruta), $limpio, 'y sin cambios');
+
+// Lo que no es MP4/MOV.
+file_put_contents("$dir/otro.webm", "\x1A\x45\xDF\xA3" . random_bytes(500));
+igual(quitar_ubicacion_de_video("$dir/otro.webm"), 'sin_caja', 'WebM: no hay caja que mirar');
+file_put_contents("$dir/sin-moov.mp4", $ftyp . caja('mdat', $imagen));
+igual(quitar_ubicacion_de_video("$dir/sin-moov.mp4"), 'sin_caja', 'MP4 a medias: sin moov');
+igual(quitar_ubicacion_de_video("$dir/no-existe.mp4"), 'error', 'un fichero que no está');
+
+array_map('unlink', glob("$dir/*"));
+rmdir($dir);
+echo "$pruebas pruebas, $fallos fallos\n";
+exit($fallos === 0 ? 0 : 1);

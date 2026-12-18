@@ -1,0 +1,10 @@
+[Unit]
+Description=Rutina semanal del gestor: los lunes a las 05:40 (hora de Madrid)
+
+[Timer]
+OnCalendar=Mon *-*-* 05:40:00 Europe/Madrid
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

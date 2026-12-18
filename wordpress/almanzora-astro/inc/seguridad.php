@@ -60,6 +60,48 @@ add_filter('oembed_response_data', function (array $datos): array {
 add_filter('xmlrpc_enabled', '__return_false');
 add_filter('xmlrpc_methods', '__return_empty_array');
 
-// Sin editor de código en el escritorio: quien robe una sesión de administrador no
-// puede escribir PHP desde «Apariencia» o «Plugins».
+// Sin editor de código ni instalación de plugins y temas desde el escritorio: quien
+// robe una sesión de administrador no puede meter PHP desde «Apariencia» o «Plugins».
+// Las actualizaciones (núcleo, plugins y temas) las hace cada semana la rutina del
+// servidor (wordpress/cms/mantenimiento.sh), con wp-cli, que no está sujeto a esto.
 defined('DISALLOW_FILE_EDIT') || define('DISALLOW_FILE_EDIT', true);
+defined('DISALLOW_FILE_MODS') || define('DISALLOW_FILE_MODS', true);
+
+/*
+ * Ni páginas, ni programas, ni SVG en la biblioteca de medios: se servirían desde
+ * cms y un enlace a uno bastaría para actuar con la sesión de quien lo abra. Apache
+ * los sirve además encerrados (cms/apache), por los que ya hay.
+ */
+add_filter('upload_mimes', function (array $tipos): array {
+    return array_filter($tipos, fn ($tipo, $extensiones) => !preg_match('/(^|\|)(html?|xhtml|shtml|xml|xsl|svgz?|js|mjs)(\||$)/i', $extensiones)
+        && !preg_match('#(html|javascript|svg|xml)#i', (string) $tipo), ARRAY_FILTER_USE_BOTH);
+}, 99);
+
+/*
+ * Tope de intentos de entrada. Desde internet solo llega a la página de acceso quien
+ * ha pasado Cloudflare Access; esto es para lo que llega por dentro del servidor.
+ * Cinco fallos con el mismo usuario desde la misma dirección cierran la puerta un cuarto de hora.
+ */
+const FALLOS_DE_ENTRADA = 5;
+const ESPERA_TRAS_FALLOS = 15 * MINUTE_IN_SECONDS;
+
+function clave_de_intentos(string $usuario): string
+{
+    return 'almanzora_intentos_' . md5(strtolower(trim($usuario)) . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+
+add_action('wp_login_failed', function ($usuario): void {
+    $clave = clave_de_intentos((string) $usuario);
+    set_transient($clave, (int) get_transient($clave) + 1, ESPERA_TRAS_FALLOS);
+});
+
+add_filter('authenticate', function ($usuario, $nombre) {
+    if (!is_string($nombre) || $nombre === '' || (int) get_transient(clave_de_intentos($nombre)) < FALLOS_DE_ENTRADA) {
+        return $usuario;
+    }
+    return new \WP_Error('almanzora_demasiados_intentos', 'Demasiados intentos fallidos. Espera un cuarto de hora y vuelve a probar.');
+}, 99, 2);
+
+add_action('wp_login', function (string $nombre): void {
+    delete_transient(clave_de_intentos($nombre));
+});

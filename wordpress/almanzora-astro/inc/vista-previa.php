@@ -3,8 +3,9 @@
  * Vista previa de borradores con el diseño de Astro.
  *
  * El botón «Vista previa» del editor lleva a {frente}/vista-previa/ con un
- * enlace firmado que vale una hora. Astro pide el borrador a
- * GET almanzora/v1/vista-previa/<id> con esa firma; WordPress la comprueba,
+ * enlace firmado que vale un cuarto de hora: un enlace reenviado, o abierto por
+ * el robot que pinta la tarjeta en WhatsApp, no enseña el borrador mucho tiempo.
+ * Astro pide el borrador a GET almanzora/v1/vista-previa/<id> con esa firma; WordPress la comprueba,
  * comprueba que quien la generó puede editar la noticia y devuelve la noticia
  * como la daría la API, con el último autoguardado si es más reciente.
  *
@@ -19,7 +20,7 @@ namespace Almanzora\Astro;
 
 defined('ABSPATH') || exit;
 
-const VIDA_VISTA_PREVIA = 3600;
+const VIDA_VISTA_PREVIA = 900;
 
 /** El secreto de la vista previa: solo del gestor, nunca vacío. */
 function clave_vista_previa(): string
