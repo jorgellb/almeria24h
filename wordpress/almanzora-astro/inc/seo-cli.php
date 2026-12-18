@@ -30,6 +30,11 @@ defined('ABSPATH') || exit;
      * [--origen=<origen>]
      * : Nombre de la tanda. Por defecto, motor-AAAAMMDD.
      *
+     * [--sustituir]
+     * : Pone al día lo que está sin decidir: las propuestas del motor en estado «propuesta»
+     * y fuera de un grupo que esta tanda ya no trae se descartan, y las que trae en otra
+     * mención se cargan de nuevo. Lo aprobado, rechazado, retirado o agrupado no se toca.
+     *
      * [--version-motor=<version>]
      * : Versión del motor que hizo las propuestas.
      * ---
@@ -47,8 +52,15 @@ defined('ABSPATH') || exit;
         $servidos = [];
         $cuenta = [];
         $ejemplos = [];
+        $claves = []; // «noticia|destino» => «huella|ocurrencia» de lo que trae esta tanda
+        if (!empty($opciones['sustituir'])) {
+            foreach ($propuestas as $p) {
+                $this->cargar($p, $origen, (string) $opciones['version-motor'], false, $servidos, $claves);
+            }
+            $this->descartar_sobrantes($claves, $origen, $guardar);
+        }
         foreach ($propuestas as $p) {
-            $motivo = $this->cargar($p, $origen, (string) $opciones['version-motor'], $guardar, $servidos);
+            $motivo = $this->cargar($p, $origen, (string) $opciones['version-motor'], $guardar, $servidos, $claves);
             $cuenta[$motivo] = ($cuenta[$motivo] ?? 0) + 1;
             if ($motivo !== 'entra' && count($ejemplos[$motivo] ?? []) < 3) {
                 $ejemplos[$motivo][] = sprintf('%d «%s» → %s', $p['origen'] ?? 0, $p['ancla'] ?? '', $p['destino_url'] ?? '');
@@ -64,8 +76,34 @@ defined('ABSPATH') || exit;
         \WP_CLI::line(($guardar ? 'Guardadas como «propuesta»' : 'Prueba: nada guardado') . " (tanda $origen).");
     }
 
+    /**
+     * Con --sustituir: quita lo que sigue sin decidir y esta tanda ya no trae igual. Se borra
+     * la fila (era solo una propuesta) y queda apuntado en el historial con su motivo.
+     */
+    private function descartar_sobrantes(array $claves, string $origen, bool $guardar): void
+    {
+        global $wpdb;
+        $filas = $wpdb->get_results('SELECT * FROM ' . seo_tabla() . " WHERE estado = 'propuesta' AND grupo = '' AND origen LIKE 'motor-%'");
+        $cuenta = ['ya no la trae' => 0, 'la trae en otra mención' => 0];
+        foreach ($filas as $fila) {
+            $nueva = $claves[$fila->noticia . '|' . $fila->destino] ?? null;
+            if ($nueva === $fila->huella . '|' . $fila->ocurrencia) {
+                continue;
+            }
+            $motivo = $nueva === null ? 'ya no la trae' : 'la trae en otra mención';
+            $cuenta[$motivo]++;
+            if ($guardar && $wpdb->delete(seo_tabla(), ['id' => (int) $fila->id, 'estado' => 'propuesta']) === 1) {
+                seo_apuntar($fila, 'descartar', 'propuesta', '', $origen, "El motor $motivo", 0);
+            }
+        }
+        seo_olvidar_activas();
+        foreach ($cuenta as $motivo => $n) {
+            \WP_CLI::line(sprintf('%5d  sin decidir que esta tanda %s: %s', $n, $motivo, $guardar ? 'descartadas' : 'se descartarían'));
+        }
+    }
+
     /** Una propuesta: «entra» o el motivo por el que no. */
-    private function cargar(array $p, string $origen, string $version, bool $guardar, array &$servidos): string
+    private function cargar(array $p, string $origen, string $version, bool $guardar, array &$servidos, array &$claves): string
     {
         global $wpdb;
         $noticia = (int) ($p['origen'] ?? 0);
@@ -101,6 +139,7 @@ defined('ABSPATH') || exit;
         if (isset($lugar['error'])) {
             return $lugar['error'];
         }
+        $claves[$noticia . '|' . $destino] = $lugar['huella'] . '|' . $lugar['ocurrencia'];
         $ya = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . seo_tabla() . ' WHERE noticia = %d AND destino = %s', $noticia, $destino));
         if ($ya) {
             return 'ya estaba cargada';

@@ -226,7 +226,7 @@ function pantalla_seo(): void
     if ($f['grupo'] === '' && $f['vista'] !== 'historial') {
         foreach ($wpdb->get_results('SELECT a.grupo, COUNT(*) total, SUM(a.estado = \'propuesta\') pendientes FROM ' . seo_tabla()
             . " a LEFT JOIN {$wpdb->posts} p ON p.ID = a.noticia WHERE a.grupo <> '' AND " . seo_donde($f, false)
-            . ' GROUP BY a.grupo ORDER BY a.grupo') as $grupo) {
+            . ' GROUP BY a.grupo HAVING pendientes > 0 ORDER BY a.grupo') as $grupo) {
             echo '<div class="aa-seo-grupo"><span><strong>' . esc_html(seo_nombre_grupo($grupo->grupo)) . '</strong>: '
                 . esc_html(sprintf('%d propuestas elegidas para revisar primero; quedan %d.', (int) $grupo->total, (int) $grupo->pendientes))
                 . '</span> <a class="button button-primary" href="' . esc_url(seo_url(['vista' => 'propuesta', 'grupo' => $grupo->grupo])) . '">Revisar</a></div>';
@@ -384,7 +384,10 @@ function pantalla_seo(): void
 /** El nombre que ve la redacción de un grupo de revisión. */
 function seo_nombre_grupo(string $grupo): string
 {
-    return $grupo === 'piloto-fase4' ? 'Piloto de enlaces' : 'Grupo ' . $grupo;
+    if ($grupo === 'piloto-fase4') {
+        return 'Piloto de enlaces';
+    }
+    return preg_match('~^lote-(\d+)$~', $grupo, $m) ? "Lote {$m[1]} de enlaces" : 'Grupo ' . $grupo;
 }
 
 /**
