@@ -1,0 +1,126 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import Footer from '../../components/Footer.astro';
+import { AdInlineTodos, AdRail } from '../../components/AdRail';
+import { noticiasDeTema, temasConPagina } from '../../lib/wordpress/temas';
+import { cronologiaPorAnios, presentacionDeTema, resumenDeTema } from '../../lib/seo/temas';
+import { migaDePan } from '../../lib/seo/datosEstructurados';
+import { aJsonLd } from '../../lib/jsonLd';
+import { rutaDeEntrada } from '../../lib/cms/aArticulo';
+import { fechaLarga } from '../../lib/format';
+
+/*
+  Un tema (fase 9 del plan SEO, 18-dic): la presentación que escribe la
+  redacción en el gestor (Entradas → Temas → descripción) y, debajo, todas
+  las noticias marcadas con él, por años. Sin presentación no hay página.
+*/
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const tema = (await temasConPagina()).find((t) => t.slug === slug);
+if (!tema) return new Response(null, { status: 404, statusText: 'Tema no encontrado' });
+
+const piezas = await noticiasDeTema(tema.id);
+const anios = cronologiaPorAnios(piezas);
+const parrafos = presentacionDeTema(tema.descripcion);
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600');
+
+const base = new URL('/', Astro.url).href;
+const url = new URL(`/tema/${tema.slug}`, Astro.url).href;
+const coleccion = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: tema.nombre,
+  url,
+  description: resumenDeTema(tema.descripcion, tema.nombre),
+  inLanguage: 'es-ES',
+  isPartOf: { '@type': 'WebSite', name: 'Actualidad Almanzora', url: base },
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: piezas.length,
+    itemListElement: piezas.slice(0, 100).map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: new URL(rutaDeEntrada(p.slug), base).href,
+      name: p.titulo,
+    })),
+  },
+};
+const miga = migaDePan([
+  { nombre: 'Portada', url: base },
+  { nombre: tema.nombre, url },
+]);
+---
+
+<Layout anuncios title={`${tema.nombre}: todas las noticias | Actualidad Almanzora`} description={resumenDeTema(tema.descripcion, tema.nombre)}>
+  <script type="application/ld+json" set:html={aJsonLd(coleccion)} />
+  <script type="application/ld+json" set:html={aJsonLd(miga)} />
+  <SiteHeader />
+
+  <div class="flex justify-center gap-6 px-0 min-[1280px]:px-6">
+    <AdRail side="left" client:load />
+    <AdRail side="right" client:load />
+
+    <div class="min-w-0 flex-1 max-w-7xl">
+      <div class="max-w-3xl mx-auto px-4 py-6 sm:py-8">
+        <nav class="mb-5 flex items-center gap-2 font-sans text-xs text-zinc-500" aria-label="Miga de pan">
+          <a href="/" class="font-semibold hover:text-brand-600">PORTADA</a>
+          <span aria-hidden="true">›</span>
+          <span class="font-bold uppercase text-brand-600 dark:text-brand-500">Tema</span>
+        </nav>
+
+        <header class="border-b-2 border-zinc-950 pb-6 dark:border-zinc-100">
+          <h1 class="font-serif-title text-[2.2rem] font-black leading-[1.05] md:text-[3.2rem]">{tema.nombre}</h1>
+          <div class="mt-4 space-y-4 font-news-body text-lg leading-relaxed text-zinc-700 dark:text-zinc-300">
+            {parrafos.map((parrafo) => <p set:html={parrafo} />)}
+          </div>
+          <p class="mt-4 font-sans text-sm text-zinc-500">
+            {piezas.length} {piezas.length === 1 ? 'noticia' : 'noticias'} en Actualidad Almanzora
+          </p>
+        </header>
+
+        {
+          anios.map((grupo) => (
+            <section class="mt-8" aria-labelledby={`anio-${grupo.anio}`}>
+              <h2
+                id={`anio-${grupo.anio}`}
+                class="font-serif-title text-2xl font-black text-brand-600 dark:text-brand-500"
+              >
+                {grupo.anio}
+              </h2>
+              <ol class="mt-2 border-l-2 border-zinc-200 pl-5 dark:border-zinc-800">
+                {grupo.piezas.map((pieza) => (
+                  <li class="relative py-3">
+                    <span
+                      class="absolute -left-[27px] top-[22px] h-2.5 w-2.5 rounded-full bg-zinc-400 dark:bg-zinc-600"
+                      aria-hidden="true"
+                    />
+                    {pieza.publicada && (
+                      <time datetime={pieza.publicada} class="font-sans text-xs uppercase tracking-wide text-zinc-500">
+                        {fechaLarga(pieza.publicada)}
+                      </time>
+                    )}
+                    <a
+                      href={rutaDeEntrada(pieza.slug)}
+                      class="mt-0.5 block font-serif-title text-lg font-bold leading-snug hover:text-brand-600 md:text-xl"
+                    >
+                      {pieza.titulo}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4">
+    <AdInlineTodos client:idle />
+  </div>
+
+  <Footer />
+</Layout>

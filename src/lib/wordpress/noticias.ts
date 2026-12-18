@@ -48,6 +48,8 @@ export interface Post {
   date_gmt: string;
   modified_gmt: string;
   categories: number[];
+  /** Los temas del gestor (fase 9 del plan SEO); falta en un plugin anterior. */
+  temas?: number[];
   authors?: { display_name: string }[];
   almanzora?: DatosAlmanzora;
   _embedded?: { 'wp:featuredmedia'?: Imagen[] };
@@ -145,6 +147,7 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     relacionadas: [],
     relacionadasIds: datos?.relacionadas ?? [],
     orden: typeof datos?.orden === 'number' ? datos.orden : undefined,
+    temas: p.temas ?? [],
     categorias: [...p.categories].sort((a,b) => (prioridad.get(a) ?? 999) - (prioridad.get(b) ?? 999)),
   };
 }
@@ -214,7 +217,7 @@ async function prioridadDeCategorias(): Promise<Map<number, number>> {
 
 export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
   const prioridad = await prioridadDeCategorias();
-  const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,authors,almanzora,_links,_embedded';
+  const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,temas,authors,almanzora,_links,_embedded';
   const params: Record<string, string | number> = {
     status: 'publish',
     // Los usuarios no se leen: la API del gestor no los da a quien no tiene sesión.

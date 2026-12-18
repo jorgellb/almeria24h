@@ -30,6 +30,8 @@ test('los nombres en mayúsculas se leen bien; los demás no se tocan', () => {
   assert.equal(nombreLegible('JOSE Mª MARTÍNEZ DE HARO'), 'Jose Mª Martínez de Haro');
   assert.equal(nombreLegible('JUAN LUIS PÉREZ TORNELL'), 'Juan Luis Pérez Tornell');
   assert.equal(nombreLegible('Lenox Napier'), 'Lenox Napier');
+  assert.equal(nombreLegible('JESUS CAICEDO BERNABÉ*'), 'Jesus Caicedo Bernabé');
+  assert.equal(direccionDeAutor('JESUS CAICEDO BERNABÉ*'), '/autor/jesus-caicedo-bernabe');
   assert.equal(slugDeAutor('Andrés Sánchez Bonillo'), 'andres-sanchez-bonillo');
 });
 

@@ -11,6 +11,7 @@ import { indiceWP } from '../lib/wordpress/noticias';
 import { rutaDeEntrada } from '../lib/cms/aArticulo';
 import { esFichaDeMunicipio } from '../lib/seo/mapa';
 import { autoresDelPeriodico } from '../lib/cms/autores';
+import { temasConPagina } from '../lib/wordpress/temas';
 
 export const prerender = false;
 
@@ -49,6 +50,8 @@ export const GET: APIRoute = async ({ site }) => {
   let paginas: PaginaListada[] = [];
   // Las firmas con página (fase 8), a la vez que lo demás. Si fallan, el mapa sale sin ellas.
   const indiceDeAutores = autoresDelPeriodico();
+  // Los temas con presentación escrita (fase 9); si fallan, sin ellos.
+  const listaDeTemas = temasConPagina();
   try {
     await ensureCmsSchema();
     [secciones, entradas, episodios, paginas] = await Promise.all([
@@ -76,6 +79,7 @@ export const GET: APIRoute = async ({ site }) => {
     .at(-1);
 
   const autores = [...(await indiceDeAutores).autores.values()];
+  const temas = await listaDeTemas;
 
   const urls: Entrada[] = [
     { loc: base, lastmod: ultimaNoticia, changefreq: 'hourly', priority: '1.0' },
@@ -131,6 +135,8 @@ export const GET: APIRoute = async ({ site }) => {
     { loc: new URL('/agenda', base).href, changefreq: 'daily', priority: '0.6' },
     { loc: new URL('/tiempo', base).href, changefreq: 'daily', priority: '0.4' },
     { loc: new URL('/marau-9-aniversario', base).href, changefreq: 'monthly', priority: '0.4' },
+
+    ...temas.map((tema) => ({ loc: new URL(`/tema/${tema.slug}`, base).href, changefreq: 'weekly', priority: '0.7' })),
 
     ...(autores.length ? [{ loc: new URL('/autor', base).href, changefreq: 'monthly', priority: '0.3' }] : []),
     ...autores.map((autor) => ({

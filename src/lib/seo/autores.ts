@@ -56,9 +56,12 @@ export function esPersona(firma: string | null | undefined): firma is string {
   return texto.length > 0 && texto.length <= 60 && !DE_LA_REDACCION.test(texto) && texto.split(/\s+/).length >= 2;
 }
 
-/** «JOSE Mª MARTÍNEZ DE HARO» → «Jose Mª Martínez de Haro». Lo que no va todo en mayúsculas se deja. */
+/**
+ * «JOSE Mª MARTÍNEZ DE HARO» → «Jose Mª Martínez de Haro». Lo que no va todo en
+ * mayúsculas se deja. Fuera el asterisco que remite a la nota del pie («… BERNABÉ*»).
+ */
 export function nombreLegible(nombre: string): string {
-  const limpio = nombre.trim().replace(/\s+/g, ' ');
+  const limpio = nombre.trim().replace(/[\s*]+$/, '').replace(/\s+/g, ' ');
   if (limpio !== limpio.toUpperCase()) return limpio;
   return limpio
     .toLowerCase()

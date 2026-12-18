@@ -20,6 +20,7 @@ import { wordpress } from '../../lib/wordpress/cliente';
 import { descripcionDeNoticia, tituloDeNoticia } from '../../lib/seo/metadatos';
 import { altDeFotoPrincipal } from '../../lib/seo/alt';
 import { direccionDeAutor } from '../../lib/seo/autores';
+import { temasConPagina } from '../../lib/wordpress/temas';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
@@ -72,14 +73,17 @@ if (!entrada || (!esVistaPrevia && (entrada.estado !== 'publicada' || !yaTocaba)
   return new Response(null, { status: 404, statusText: 'Entrada no encontrada' });
 }
 
-const [categorias, recientes, podcast] = await Promise.all([
+const [categorias, recientes, podcast, temasDeLaWeb] = await Promise.all([
   listarCategorias(),
   listarEntradas({ soloPublicadas: true, limite: 6, sinCuerpo: true }),
   // El episodio de su mismo día, como hacía el snippet «Podcast automático» de WordPress.
   !esVistaPrevia && entrada.publicadaEn ? podcastDelDia(entrada.publicadaEn) : Promise.resolve(null),
+  // Los temas con página de esta noticia (fase 9): solo se piden si tiene alguno.
+  entrada.temas?.length ? temasConPagina() : Promise.resolve([]),
 ]);
 
 const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));
+const susTemas = temasDeLaWeb.filter((t) => entrada.temas?.includes(t.id));
 
 /* Una entrada propia es de la Mancomunidad si tiene esa categoria asignada. */
 const esDeMancomunidad = suyas.some((c) => c.slug === SLUG_MANCOMUNIDAD);
@@ -452,6 +456,19 @@ if (!esVistaPrevia) {
 
         {columna && firmaDeColumna && (
           <AutorTribuna firma={firmaDeColumna} nota={columna.nota} retrato={retratoDelSello} />
+        )}
+
+        {susTemas.length > 0 && (
+          <nav class="mt-10 rounded-xl border border-zinc-300 px-5 py-4 dark:border-zinc-700" aria-label="Temas de esta noticia">
+            {susTemas.map((t) => (
+              <p class="font-sans text-sm text-zinc-600 dark:text-zinc-400">
+                Todas las noticias de este tema, en orden:{' '}
+                <a href={`/tema/${t.slug}`} class="font-serif-title text-lg font-bold text-zinc-900 hover:text-brand-600 dark:text-zinc-100">
+                  {t.nombre}
+                </a>
+              </p>
+            ))}
+          </nav>
         )}
 
         {suyas.length > 0 && (

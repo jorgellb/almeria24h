@@ -100,6 +100,8 @@ export interface Entrada extends SeoMeta {
   canonical?: string | null;
   /** Categorías asignadas. Una entrada puede estar en varias. */
   categorias: number[];
+  /** Los temas del gestor (fase 9 del plan SEO): solo en WordPress. */
+  temas?: number[];
   /** Noticias elegidas a mano para el pie. Vacío = se eligen solas. */
   relacionadas: Relacionada[];
   /** Solo WordPress: los ID de las relacionadas elegidas en el gestor, antes de leerlas. */

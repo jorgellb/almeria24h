@@ -15,7 +15,7 @@
  * Sin dependencias de servidor: se prueba suelto (scripts/probar-seo.mjs).
  */
 import { fotoReducida } from '../fotos';
-import { direccionDeAutor } from './autores';
+import { direccionDeAutor, nombreLegible } from './autores';
 
 const NOMBRE = 'Actualidad Almanzora';
 const REDACCION = 'Redacción de Actualidad Almanzora';
@@ -30,7 +30,8 @@ export function autorDeNoticia(firma: string | null | undefined, base: string): 
   if (!nombre || FIRMA_GENERICA.test(nombre)) return { '@type': 'Organization', name: REDACCION, url: base };
   // Con su página de autor (fase 8), si la tiene.
   const pagina = direccionDeAutor(nombre);
-  return pagina ? { '@type': 'Person', name: nombre, url: new URL(pagina, base).href } : { '@type': 'Person', name: nombre };
+  const persona = { '@type': 'Person', name: nombreLegible(nombre) };
+  return pagina ? { ...persona, url: new URL(pagina, base).href } : persona;
 }
 
 /** El periódico como editor, con su logotipo. */
