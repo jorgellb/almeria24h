@@ -89,9 +89,10 @@ const jsonLd = {
   partOfSeries: { '@type': 'PodcastSeries', name: 'Actualidad Almanzora' },
 };
 
+/* Un minuto, como el archivo: un título corregido se ve enseguida. */
 Astro.response.headers.set(
   'Cache-Control',
-  'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
+  'public, max-age=0, s-maxage=60, stale-while-revalidate=600'
 );
 ---
 

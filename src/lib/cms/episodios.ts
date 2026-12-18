@@ -1,5 +1,6 @@
 import { getPool } from '../db';
-import { wordpress, coleccion, fechaUTC, esPublico, urlHttp } from '../wordpress/cliente';
+import { wordpress, leerColeccion, leerWP, fechaUTC, esPublico, urlHttp } from '../wordpress/cliente';
+import { conSello } from '../wordpress/conSello';
 import { textoWP } from '../wordpress/noticias';
 import semilla from '../../data/podcast.json';
 
@@ -297,8 +298,13 @@ interface EmisionWP {
   download_link?: string;
 }
 
-function episodiosWP() {
-  return coleccion<EmisionWP, EpisodioCompleto>('podcast', {
+/*
+  Toda la web (archivo, ficha, descarga del audio, portada, feed) pregunta por la
+  misma lista. Se relee solo cuando cambia: ver conSello.ts. Antes se guardaba
+  5 minutos y un título corregido o un episodio recién subido tardaban en salir.
+*/
+const episodiosWP = conSello(selloEpisodiosWP, () =>
+  leerColeccion<EmisionWP, EpisodioCompleto>('podcast', {
     status: 'publish',
     _fields: 'id,slug,title,excerpt,status,date_gmt,modified_gmt,meta,ssp_episode_guid,download_link',
   }, Infinity, (ep) => {
@@ -314,7 +320,18 @@ function episodiosWP() {
       guid: textoWP(ep.ssp_episode_guid) || null,
       descarga: urlHttp(ep.download_link) ?? null,
     };
-  }, 300);
+  }));
+
+/**
+ * El sello del archivo: cuántos hay publicados y cuál se tocó el último.
+ * Con una página de uno, el total de páginas es el total de episodios.
+ */
+async function selloEpisodiosWP(): Promise<string> {
+  const { datos, paginas } = await leerWP<Array<{ id: number; modified_gmt: string }>>('wp/v2/podcast', {
+    status: 'publish', per_page: 1, orderby: 'modified', order: 'desc', _fields: 'id,modified_gmt',
+  });
+  const ultimo = Array.isArray(datos) ? datos[0] : undefined;
+  return `${paginas}|${ultimo?.id ?? ''}|${ultimo?.modified_gmt ?? ''}`;
 }
 
 /** Un hueco por si el slug ya existe: nunca dos episodios con la misma URL. */

@@ -37,8 +37,8 @@ export const GET: APIRoute = async ({ url }) => {
     return new Response(JSON.stringify({ episodios, total: todos.length, horas }), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        /* Cinco minutos: un informativo nuevo sale al día, no al minuto. */
-        'Cache-Control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600',
+        /* Un minuto: el informativo recién subido tiene que salir en la portada enseguida. */
+        'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=600',
       },
     });
   } catch (error) {

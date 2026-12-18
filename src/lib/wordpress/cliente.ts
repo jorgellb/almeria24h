@@ -111,29 +111,39 @@ export function coleccion<T, R>(
 ): Promise<R[]> {
   const cantidad = Math.max(1, Math.min(100, limite));
   const clave = JSON.stringify([recurso, params, cantidad, limite]);
-  return recordar(clave, segundos, async () => {
-    async function pagina(page: number): Promise<Pagina<R>> {
-      const { datos, paginas } = await leerWP<T[]>('wp/v2/' + recurso, {
-        ...params, per_page: cantidad, page,
-      });
-      if (!Array.isArray(datos)) throw new Error('Respuesta inesperada de WordPress en ' + recurso);
-      const filas: R[] = [];
-      for (const fila of datos) {
-        const valor = transformar(fila);
-        if (valor !== null) filas.push(valor);
-      }
-      return { filas, paginas };
-    }
+  return recordar(clave, segundos, () => leerColeccion(recurso, params, limite, transformar),
+    params.slug || params.search || params.offset ? 0 : 90);
+}
 
-    const { filas, paginas } = await pagina(1);
-    const tope = Math.min(paginas, Math.ceil(limite / cantidad));
-    // Dos lecturas en paralelo como máximo para el histórico.
-    for (let i = 2; i <= tope; i += 2) {
-      const siguientes = await Promise.all(i < tope ? [pagina(i), pagina(i + 1)] : [pagina(i)]);
-      for (const tanda of siguientes) filas.push(...tanda.filas);
+/** La colección entera, página a página y SIN caché: para quien lleva la suya (conSello.ts). */
+export async function leerColeccion<T, R>(
+  recurso: string,
+  params: Parametros,
+  limite: number,
+  transformar: (fila: T) => R | null,
+): Promise<R[]> {
+  const cantidad = Math.max(1, Math.min(100, limite));
+  async function pagina(page: number): Promise<Pagina<R>> {
+    const { datos, paginas } = await leerWP<T[]>('wp/v2/' + recurso, {
+      ...params, per_page: cantidad, page,
+    });
+    if (!Array.isArray(datos)) throw new Error('Respuesta inesperada de WordPress en ' + recurso);
+    const filas: R[] = [];
+    for (const fila of datos) {
+      const valor = transformar(fila);
+      if (valor !== null) filas.push(valor);
     }
-    return filas.slice(0, limite);
-  }, params.slug || params.search || params.offset ? 0 : 90);
+    return { filas, paginas };
+  }
+
+  const { filas, paginas } = await pagina(1);
+  const tope = Math.min(paginas, Math.ceil(limite / cantidad));
+  // Dos lecturas en paralelo como máximo para el histórico.
+  for (let i = 2; i <= tope; i += 2) {
+    const siguientes = await Promise.all(i < tope ? [pagina(i), pagina(i + 1)] : [pagina(i)]);
+    for (const tanda of siguientes) filas.push(...tanda.filas);
+  }
+  return filas.slice(0, limite);
 }
 
 export function fechaUTC(fecha?: string | null): string | undefined {
