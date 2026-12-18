@@ -300,7 +300,8 @@ function pantalla_seo(): void
         }
         echo '</select> <button class="button action" type="submit">Hacer</button></div>';
     }
-    if ($configura && $f['vista'] === 'propuesta' && $total) {
+    // En un grupo de revisión (el piloto) se decide una a una: sin aprobar en bloque por filtro.
+    if ($configura && $f['vista'] === 'propuesta' && $f['grupo'] === '' && $total) {
         $n = min($total, SEO_MAX_BLOQUE);
         echo '<div class="alignleft actions"><button class="button" type="submit" name="una" value="aprobar_filtradas:0" onclick="return confirm(this.dataset.pregunta)" data-pregunta="'
             . esc_attr(sprintf('¿Aprobar las %d primeras propuestas de este filtro, por puntuación? Cada una se activa solo si su destino y su párrafo se comprueban bien.', $n))
@@ -502,7 +503,7 @@ add_action('admin_post_almanzora_seo', function () {
         $aviso = sprintf('Retirados %d enlaces del lote %s.', $n, $del_lote);
         $volver = seo_url(['vista' => 'historial', 'lote' => $del_lote]);
     } else {
-        if ($accion === 'aprobar_filtradas' && $configura) {
+        if ($accion === 'aprobar_filtradas' && $configura && $f['grupo'] === '') {
             $ids = seo_ids_filtrados($f);
             $accion = 'aprobar';
         }
