@@ -74,13 +74,39 @@ await build({
 });
 const { AdRail } = await import(`${salidaCarril.href}?${Date.now()}`);
 
+// El mismo carril en modo desarrollo: ahí los huecos vacíos se pintan con su
+// identificador, y se ve qué hueco sale en qué carril sin campañas de verdad.
+const salidaCarrilDev = new URL('../node_modules/.cache/probar-anuncios/AdRail-dev.mjs', import.meta.url);
+await build({
+  entryPoints: [new URL('../src/components/AdRail.tsx', import.meta.url).pathname],
+  outfile: salidaCarrilDev.pathname,
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  jsx: 'automatic',
+  external: ['react', 'react-dom', 'react/jsx-runtime'],
+  define: { 'import.meta.env.DEV': 'true' },
+  logLevel: 'silent',
+});
+const { AdRail: AdRailDev } = await import(`${salidaCarrilDev.href}?${Date.now()}`);
+
+/* Las once plantillas con los dos carriles: la portada (isla de React) y las páginas. */
+const PLANTILLAS_CON_CARRILES = [
+  'components/MainApp.tsx', 'pages/agenda.astro', 'pages/autor/index.astro', 'pages/autor/[slug].astro',
+  'pages/entrada/[slug].astro', 'pages/pagina/[slug].astro', 'pages/podcast/index.astro',
+  'pages/podcast/[slug].astro', 'pages/seccion/[slug].astro', 'pages/tema/[slug].astro', 'pages/tiempo.astro',
+];
+
 test('mientras llega la lista de anuncios, el carril ya ocupa su sitio', () => {
   // Si no lo ocupa, la columna de la noticia se estrecha y se corre de lado al
   // llegar los anuncios: era el salto de 0,59 en Opinión a 1.400 px (17-dic).
   for (const side of ['left', 'right']) {
     const html = renderToStaticMarkup(React.createElement(AdRail, { side }));
     assert.match(html, new RegExp(`<aside[^>]*data-ad-rail="${side}"`), side);
-    assert.match(html, /width:300px/, side);
+    // El ancho lo da la clase (global.css), no un atributo `style`: así se
+    // estrecha en los portátiles y la CSP no tiene que admitir estilos sueltos.
+    assert.match(html, /<aside class="[^"]*\bbanda-anuncios\b/, side);
+    assert.doesNotMatch(html, /style=/, side);
   }
 });
 
@@ -95,36 +121,57 @@ test('el carril derecho se coloca al final aunque vaya antes en el HTML', () => 
   assert.doesNotMatch(izquierdo, /order-last/);
 });
 
-test('el carril derecho aparece a 1.280 px, el izquierdo a 1.600, y nada sale dos veces', async () => {
-  // A 1.280 px de ancho llegan los portátiles de 1.366×768 y los Full HD con el
-  // escalado de Windows al 150 %: sin carril, no veían ningún anuncio sin bajar
-  // (Jorge, 18-dic). El corte es el mismo para el carril y para el intercalado:
-  // si no coincidieran, entre los dos habría anchos sin anuncio o con el anuncio
-  // dos veces.
+test('los dos carriles aparecen a 1.280 px y nada sale dos veces', async () => {
+  // Jorge, 18-dic: «los portátiles de 13 y 14 pulgadas se tienen que ver las dos
+  // bandas laterales». Ven la web entre 1.280 y 1.536 px: antes el izquierdo no
+  // aparecía hasta 1.600 y sus anuncios los acogía el derecho. Ahora salen los
+  // dos desde 1.280, más estrechos (ver la prueba de global.css). El corte es el
+  // mismo que el del intercalado: si no coincidieran, habría anchos sin anuncio
+  // o con el anuncio dos veces.
   const { readFile } = await import('node:fs/promises');
   const fuente = await readFile(new URL('../src/components/AdRail.tsx', import.meta.url), 'utf8');
   const derecho = renderToStaticMarkup(React.createElement(AdRail, { side: 'right' }));
   const izquierdo = renderToStaticMarkup(React.createElement(AdRail, { side: 'left' }));
   assert.match(derecho, /<aside class="hidden min-\[1280px\]:block\b/);
-  // El izquierdo, desde 1.600: con los dos, a la noticia le queda el mismo ancho
-  // que a 1.280 con uno (Jorge, 18-dic). Hasta entonces sus anuncios van en el
-  // derecho y se retiran de ahí justo cuando aparece el suyo.
-  assert.match(izquierdo, /<aside class="hidden min-\[1600px\]:block\b/);
-  assert.match(fuente, /<div key=\{slot\.id\} className="min-\[1600px\]:hidden">/);
-  assert.doesNotMatch(fuente, /min-\[1800px\]/);
+  assert.match(izquierdo, /<aside class="hidden min-\[1280px\]:block\b/);
+  assert.doesNotMatch(fuente, /min-\[1600px\]|min-\[1800px\]|acogidos/);
   assert.match(fuente, /const INLINE_VISIBILITY = 'min-\[1280px\]:hidden';/);
-  const paginas = ['components/MainApp.tsx', 'pages/seccion/[slug].astro', 'pages/entrada/[slug].astro', 'pages/pagina/[slug].astro', 'pages/podcast/[slug].astro', 'pages/podcast/index.astro', 'pages/tiempo.astro', 'pages/agenda.astro'];
-  for (const p of paginas) {
+
+  // Cada hueco, en su carril y solo en el suyo.
+  const derechoDev = renderToStaticMarkup(React.createElement(AdRailDev, { side: 'right' }));
+  const izquierdoDev = renderToStaticMarkup(React.createElement(AdRailDev, { side: 'left' }));
+  assert.match(derechoDev, /data-ad-slot="der-1"/);
+  assert.doesNotMatch(derechoDev, /data-ad-slot="izq-/);
+  assert.match(izquierdoDev, /data-ad-slot="izq-1"/);
+  assert.doesNotMatch(izquierdoDev, /data-ad-slot="der-/);
+
+  for (const p of PLANTILLAS_CON_CARRILES) {
     const pagina = await readFile(new URL(`../src/${p}`, import.meta.url), 'utf8');
-    assert.match(pagina, /justify-center gap-6 px-0 min-\[1280px\]:px-6/, `${p}: el margen de los carriles no cambia a 1.280`);
+    assert.match(pagina, /\bcon-bandas\b/, `${p}: el contenedor no usa la clase común`);
+    assert.doesNotMatch(pagina, /justify-center gap-6 px-0 min-\[1280px\]:px-6/, `${p}: queda el contenedor viejo`);
     assert.doesNotMatch(pagina, /min-\[1400px\]/, `${p}: queda un corte a 1.400`);
   }
 });
 
+test('la banda se estrecha entre 1.280 y 1.599 y vuelve a 300 desde 1.600', async () => {
+  // A 1.280 (un 14" Full HD con Windows al 150 %) cada banda mide unos 160 px y
+  // la columna de la noticia unos 880-895, lo mismo que ya aguantaba con una
+  // sola banda. A 1.600 vuelven los 300 px de siempre.
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+  assert.match(css, /--banda: clamp\(160px, calc\(\(100vw - 15px - 2rem - 2rem - 880px\) \/ 2\), 300px\);/);
+  assert.match(css, /@media \(min-width: 1600px\) \{\s*\.con-bandas \{[^}]*--banda: 300px;/);
+  assert.match(css, /\.banda-anuncios \{\s*width: var\(--banda\);/);
+  assert.match(css, /\.banda-anuncios \.hueco-anuncio \{\s*width: var\(--banda\);\s*height: calc\(var\(--banda\) \* 2\);/);
+  // Fuera de una banda (el intercalado, por debajo de 1.280), el hueco sigue a 300×600.
+  assert.match(css, /\.hueco-anuncio \{\s*width: 300px;\s*height: 600px;/);
+  const unidad = renderToStaticMarkup(React.createElement(AdRailDev, { side: 'right' }));
+  assert.match(unidad, /<div class="shrink-0 hueco-anuncio" data-ad-slot="der-1"/);
+});
+
 test('en todas las páginas, los dos carriles van antes de la columna', async () => {
   const { readFile } = await import('node:fs/promises');
-  const paginas = ['components/MainApp.tsx', 'pages/seccion/[slug].astro', 'pages/entrada/[slug].astro', 'pages/pagina/[slug].astro', 'pages/podcast/[slug].astro', 'pages/podcast/index.astro', 'pages/tiempo.astro', 'pages/agenda.astro'];
-  for (const p of paginas) {
+  for (const p of PLANTILLAS_CON_CARRILES) {
     const fuente = await readFile(new URL(`../src/${p}`, import.meta.url), 'utf8');
     const izq = fuente.indexOf('<AdRail side="left"');
     const der = fuente.indexOf('<AdRail side="right"');

@@ -377,6 +377,54 @@
 */
 @layer components {
   /*
+    LAS DOS BANDAS DE PUBLICIDAD (AdRail.tsx) y la columna entre ellas.
+
+    Jorge, 18-dic: «los portátiles de 13 y 14 pulgadas se tienen que ver las dos
+    bandas laterales». Esos portátiles ven la web entre 1.280 px (Full HD con
+    Windows al 150 %) y 1.536 (Full HD al 125 %; un MacBook Air, 1.440-1.470).
+    Con las dos bandas a 300 px, a 1.280 la noticia se quedaba en unos 580 px y
+    la portada se rompe por debajo de 700. Por eso entre 1.280 y 1.599 cada
+    banda mide lo que sobra de dejar a la columna 880 px —161 px a 1.280, 204 a
+    1.366, 241 a 1.440, 289 a 1.536— y el anuncio, que ya se ajusta a su caja,
+    se ve entero y en su proporción. Los 15 px son la barra de desplazamiento de
+    Windows, que `100vw` cuenta y el contenido no. Desde 1.600, los 300 px de
+    siempre. Por debajo de 1.280 no hay bandas: se intercalan (`AdInlineTodos`),
+    y ahí el hueco sigue a 300×600.
+  */
+  .con-bandas {
+    --banda: 300px;
+    display: flex;
+    justify-content: center;
+    gap: 1.5rem;
+    padding-inline: 0;
+  }
+  @media (min-width: 1280px) {
+    .con-bandas {
+      --banda: clamp(160px, calc((100vw - 15px - 2rem - 2rem - 880px) / 2), 300px);
+      gap: 1rem;
+      padding-inline: 1rem;
+    }
+  }
+  @media (min-width: 1600px) {
+    .con-bandas {
+      --banda: 300px;
+      gap: 1.5rem;
+      padding-inline: 1.5rem;
+    }
+  }
+  .banda-anuncios {
+    width: var(--banda);
+  }
+  .hueco-anuncio {
+    width: 300px;
+    height: 600px;
+  }
+  .banda-anuncios .hueco-anuncio {
+    width: var(--banda);
+    height: calc(var(--banda) * 2);
+  }
+
+  /*
     EL PÁRRAFO QUE SUENA, mientras se escucha la noticia.
 
     `voz.ts` lleva desde siempre poniendo la clase `leyendo-ahora` al elemento

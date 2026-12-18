@@ -18,24 +18,23 @@ interface AdRailProps {
 /**
  * Visibilidad por ancho de pantalla.
  *
- * Con el contenido centrado, cualquier raíl necesita el mismo espacio total
- * que dos, así que la columna central encoge cuando aparecen:
- *   < 1280px  sin raíles (no hay sitio: sería robarle ancho a la noticia)
- *   1280px    sólo el derecho
- *   1600px    los dos
+ *   < 1280px  sin raíles: se intercalan entre las noticias (`AdInlineTodos`)
+ *   1280px    los dos, de 160 a 300 px según el ancho (`.con-bandas` en global.css)
+ *   1600px    los dos, a 300 px
  *
- * El derecho aparecía a 1.400. Se bajó a 1.280 (Jorge, 18-dic) porque ahí caen
- * los portátiles de 1.366×768 y los Full HD con el escalado de Windows al
- * 150 %, que el navegador ve como 1.280×720: sin raíl no veían ningún anuncio
- * sin bajar, porque el primer intercalado queda a unos 1.600 px. A 1.280 la
- * columna mide unos 900 px y las maquetas aguantan. Por debajo no: a 1.100 la
- * columna se queda en 700 y el titular de apertura se parte palabra a palabra.
+ * El derecho aparecía a 1.400 y se bajó a 1.280 (Jorge, 18-dic): ahí caen los
+ * portátiles de 1.366×768 y los Full HD con el escalado de Windows al 150 %,
+ * que el navegador ve como 1.280×720. Por debajo no caben: a 1.100 la columna
+ * se queda en 700 y el titular de apertura se parte palabra a palabra.
  *
- * El izquierdo aparecía a 1.800 y se bajó a 1.600 el mismo día (Jorge): con
- * los dos, a 1.600 la columna mide lo mismo que a 1.280 con uno, unos 900 px.
+ * El izquierdo aparecía a 1.600 y, hasta entonces, sus anuncios los acogía el
+ * derecho. Jorge, 18-dic 21:06: «los portátiles de 13 y 14 pulgadas se tienen
+ * que ver las dos bandas laterales». Ahora salen los dos desde 1.280 y lo que
+ * se ajusta es su ancho, no su presencia: la columna se queda en unos 880-895
+ * px, lo mismo que aguantaba con una sola banda.
  */
 const VISIBILITY: Record<AdRailProps['side'], string> = {
-  left: 'hidden min-[1600px]:block',
+  left: 'hidden min-[1280px]:block',
   /*
     `order-last`: en el HTML el derecho va ANTES de la columna, junto al
     izquierdo, y se coloca a la derecha por CSS. La página llega a trozos: si
@@ -51,22 +50,7 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
   const { slots: all, ready } = useAdSlots();
   const slots = railSlots(all, side);
 
-  /*
-    ENTRE 1.280 Y 1.599 EL RAÍL DERECHO ACOGE A LOS DE LA IZQUIERDA.
-
-    En esa franja —la de un portátil corriente— el raíl izquierdo no cabe, y
-    sus huecos se quedaban sin sitio donde aparecer: en la portada los recogía
-    el intercalado, pero las secciones con maqueta propia no lo llevan y ese
-    anunciante perdía todas sus impresiones ahí.
-
-    Acogerlos en el raíl que sí cabe los deja en una posición de verdad, no al
-    final de la página. Se esconden solos en cuanto su raíl aparece a los
-    1.600, así que ningún anuncio sale dos veces. Y como es CSS y no una medida
-    tomada en JavaScript, no hay parpadeo al hidratar.
-  */
-  const acogidos = side === 'right' ? railSlots(all, 'left') : [];
-
-  const visible = [...slots, ...acogidos].filter(isFilled);
+  const visible = slots.filter(isFilled);
 
   /*
     MIENTRAS LLEGA LA LISTA, EL CARRIL YA OCUPA SU SITIO (vacío).
@@ -82,8 +66,7 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
 
   return (
     <aside
-      className={`${VISIBILITY[side]} shrink-0 self-start pt-6`}
-      style={{ width: AD_WIDTH }}
+      className={`${VISIBILITY[side]} banda-anuncios shrink-0 self-start pt-6`}
       /* Duplica inventario publicitario: no aporta nada por lector de pantalla. */
       aria-hidden="true"
       data-ad-rail={side}
@@ -95,11 +78,6 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
         {slots.map((slot) => (
           <AdUnit key={slot.id} slot={slot} />
         ))}
-        {acogidos.map((slot) => (
-          <div key={slot.id} className="min-[1600px]:hidden">
-            <AdUnit slot={slot} />
-          </div>
-        ))}
       </div>
     </aside>
   );
@@ -108,10 +86,8 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
 /**
  * El mismo anuncio, intercalado entre noticias cuando no cabe ningún raíl.
  *
- * El corte es uno solo, a 1.280, y vale para los dos lados. Antes los huecos
- * «izq-*» se intercalaban hasta que aparecía su raíl, porque antes no tenían
- * otro sitio; ahora, en esa franja, los acoge el raíl derecho —que sí cabe— y
- * salen en una posición de verdad. Mantener además el intercalado los pintaría
+ * El corte es uno solo, a 1.280, y vale para los dos lados: ahí aparecen los
+ * dos raíles. Mantener además el intercalado por encima pintaría cada anuncio
  * DOS VECES en la misma página.
  */
 const INLINE_VISIBILITY = 'min-[1280px]:hidden';
@@ -139,15 +115,14 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
  * secciones lo usaban. Al darle maqueta propia a las nueve —Opinión,
  * Mancomunidad, Agricultura, Turismo, Cultura, Sucesos, Noticias, Actividades
  * y Entrevistas— esos componentes sustituyeron a `NewsPortal`, y con él se fue
- * el intercalado sin que nadie lo notara: el raíl izquierdo no aparece hasta
- * los 1.600 píxeles (antes, 1.800), así que entre medias —un portátil normal— los
- * huecos «izq-*» no se pintaban EN NINGÚN SITIO. Ese anunciante estaba pagando
+ * el intercalado sin que nadie lo notara: el raíl izquierdo no aparecía hasta
+ * los 1.800 píxeles, así que entre medias —un portátil normal— los huecos
+ * «izq-*» no se pintaban EN NINGÚN SITIO. Ese anunciante estaba pagando
  * por unas impresiones que en las secciones no ocurrían.
  *
  * Sólo se ven POR DEBAJO DE 1.280, que es donde no cabe ningún raíl. De ahí
- * hacia arriba los sirve el raíl derecho, que además acoge a los de la
- * izquierda hasta que el suyo aparece a los 1.600. Así cada anuncio sale
- * exactamente una vez a cualquier ancho. Al decidirlo con CSS y no midiendo la
+ * hacia arriba cada uno sale en su raíl, que desde el 18-dic aparecen los dos
+ * a la vez. Así cada anuncio sale exactamente una vez a cualquier ancho. Al decidirlo con CSS y no midiendo la
  * pantalla en JavaScript, no hay parpadeo ni discrepancia entre lo que pinta
  * el servidor y lo que pinta el navegador.
  *
@@ -169,7 +144,8 @@ export const AdInlineTodos: React.FC = () => {
 };
 
 /**
- * Un hueco de 300×600. Si no tiene creatividad no se pinta en producción:
+ * Un hueco de 300×600, o del ancho de su banda y el doble de alto entre 1.280
+ * y 1.599 px (`.hueco-anuncio` en global.css). Si no tiene creatividad no se pinta en producción:
  * un diario con cajas grises vacías queda peor que uno sin publicidad, y
  * además evita estirar la página con un raíl más alto que el contenido.
  * En desarrollo sí se marca, para ver la estructura y el identificador.
@@ -180,8 +156,7 @@ const AdUnit: React.FC<{ slot: AdSlot }> = ({ slot }) => {
 
   return (
     <div
-      className="shrink-0"
-      style={{ width: AD_WIDTH, height: AD_HEIGHT }}
+      className="shrink-0 hueco-anuncio"
       data-ad-slot={slot.id}
       data-anunciante={slot.advertiser}
     >
