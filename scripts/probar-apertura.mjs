@@ -1,0 +1,73 @@
+// La apertura de la portada, estilo «Contraste», con la columna de publicidad
+// al lado. Uso: node --test scripts/probar-apertura.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const salida = new URL(
+  '../node_modules/.cache/probar-apertura/PortadaApertura.mjs',
+  import.meta.url,
+);
+await build({
+  entryPoints: [new URL('../src/components/PortadaApertura.tsx', import.meta.url).pathname],
+  outfile: salida.pathname,
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  jsx: 'automatic',
+  external: ['react', 'react-dom', 'react/jsx-runtime'],
+  define: {
+    'import.meta.env.DEV': 'false',
+    'import.meta.env.PROD': 'true',
+    'import.meta.env.SSR': 'true',
+  },
+  loader: { '.css': 'empty', '.svg': 'text', '.png': 'empty', '.jpg': 'empty' },
+  logLevel: 'silent',
+});
+const { PortadaApertura } = await import(`${salida.href}?${Date.now()}`);
+
+const pieza = (n) => ({
+  id: String(n),
+  slug: `pieza-${n}`,
+  title: 'El presidente de la Cámara pedirá al nuevo gobierno que «acelere» las obras pendientes',
+  subtitle: 'Entradilla',
+  category: 'comarca',
+  categoryLabel: 'Comarca',
+  author: 'Redacción',
+  publishedAt: '2026-12-17T18:00:00Z',
+  timeAgo: 'Hace 7 h',
+  imageUrl: '/foto.jpg',
+  tags: [],
+});
+
+const html = renderToStaticMarkup(
+  React.createElement(PortadaApertura, {
+    lead: pieza(0),
+    support: [1, 2, 3, 4, 5, 6].map(pieza),
+    estilo: 'contraste',
+    contrasteColor: '#0a0a0a',
+  }),
+);
+
+test('«Contraste»: el titular se mide por el ancho del panel, no por el de la pantalla', () => {
+  // Con las columnas de publicidad (desde 1.280 y 1.600 px, 18-dic) el panel
+  // mide unos 900 px en pantallas grandes. Con 48 px fijos desde los 768 de
+  // pantalla, al titular le quedaban 300 px y entraba una palabra por línea:
+  // «El / presidente / de la / Cámara…».
+  const panel = html.match(/<a [^>]*class="[^"]*rounded-2xl[^"]*"/)?.[0] ?? '';
+  assert.match(panel, /@container/, 'el panel no es contenedor');
+  const h2 = html.match(/<h2 class="([^"]*)"/)?.[1] ?? '';
+  assert.match(h2, /cqi/, 'el titular no usa el ancho del panel');
+  assert.doesNotMatch(h2, /\bmd:text-5xl\b/, 'sigue con 48 px fijos por ancho de pantalla');
+  // En móvil no cambia nada: una sola columna, 30 px y 36 px desde 640.
+  assert.match(h2, /(^|\s)text-3xl(\s|$)/);
+  assert.match(h2, /\bsm:text-4xl\b/);
+});
+
+test('«Contraste»: el margen grande del texto, sólo con panel ancho', () => {
+  const texto = html.match(/<div class="([^"]*md:col-span-5[^"]*)"/)?.[1] ?? '';
+  assert.doesNotMatch(texto, /\bmd:p-10\b/);
+  assert.match(texto, /@5xl:p-10/);
+});

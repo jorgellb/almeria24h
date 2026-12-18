@@ -857,7 +857,7 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
     <div className={CIERRE}>
       <a
         href={rutaDe(lead)}
-        className={`group block overflow-hidden rounded-2xl ${tinta}`}
+        className={`@container group block overflow-hidden rounded-2xl ${tinta}`}
         style={{ backgroundColor: fondo }}
       >
         <div className="grid grid-cols-1 md:grid-cols-12 md:items-stretch">
@@ -866,9 +866,15 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
               dos bloques pegados; dándole el ancho a la imagen, el color pasa a
               ser el fondo sobre el que descansa la foto, que es de lo que va
               este estilo. */}
-          <div className="md:col-span-5 order-2 md:order-1 p-6 sm:p-8 md:p-10 flex flex-col justify-center">
+          {/* EL TITULAR SE MIDE POR EL PANEL, NO POR LA PANTALLA. Con las
+              columnas de publicidad al lado (desde 1.280 y 1.600 px), el panel
+              mide unos 900 px en pantallas grandes; con 48 px fijos y el margen
+              ancho, al titular le quedaban 300 y entraba una palabra por línea
+              (18-dic). Ahora crece con el panel, de 36 a 48 px, y el margen
+              ancho sólo va con panel de 1.024 o más. En móvil, igual que antes. */}
+          <div className="md:col-span-5 order-2 md:order-1 p-6 sm:p-8 @5xl:p-10 flex flex-col justify-center">
             <Antetitulo article={lead} claro={!oscuro} />
-            <h2 className="mt-3 font-serif-title text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.05]">
+            <h2 className="mt-3 font-serif-title text-3xl sm:text-4xl md:text-[length:clamp(2.25rem,4.1cqi,3rem)] font-bold leading-[1.05]">
               {lead.title}
             </h2>
             {/* Dos líneas, y sin firma ni reclamo: el panel entero es el
