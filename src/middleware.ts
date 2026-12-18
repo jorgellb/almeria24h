@@ -5,6 +5,7 @@ import { redireccionAntigua, type ConsultasAntiguas } from './lib/direccionesAnt
 import { episodiosPublicos } from './lib/cms/episodios';
 import { entradasWP, seccionPorDireccion } from './lib/wordpress/noticias';
 import { gestorActivo } from './lib/wordpress/gestor';
+import { sinBarraFinal } from './lib/seo/barraFinal';
 
 /**
  * Política de contenido ampliada SÓLO para el panel.
@@ -102,7 +103,7 @@ const CONSULTAS_ANTIGUAS: ConsultasAntiguas = {
     if (noticia) return `/${noticia.slug}/`;
     // Los episodios ya están en memoria: la lista es la del archivo del podcast.
     const episodio = (await episodiosPublicos()).find((e) => e.id === id);
-    return episodio ? `/podcast/${episodio.slug}/` : null;
+    return episodio ? `/podcast/${episodio.slug}` : null;
   },
 };
 
@@ -130,6 +131,9 @@ async function responder(
     // Sin el plugin o sin la clave no hay dónde guardar: el formulario manda al correo.
     if (ruta === '/api/contacto' && !gestorActivo()) return new Response(null, { status: 404 });
     if (/^\/podcasts\/actualidad-almanzora\/?$/.test(ruta)) return context.redirect('/podcast', 301);
+    // Una sola dirección por sección, episodio y página suelta: sin la barra final (lib/seo/barraFinal.ts).
+    const sinBarra = sinBarraFinal(ruta);
+    if (sinBarra) return context.redirect(sinBarra + context.url.search, 301);
     // Lo que servía el WordPress de siempre y aquí no existe (fotos, escritorio, mapas, paginación…).
     const antigua = await redireccionAntigua(context.url, wordpress, CONSULTAS_ANTIGUAS);
     if (antigua) return context.redirect(antigua.destino, antigua.estado);

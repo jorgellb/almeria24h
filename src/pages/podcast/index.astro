@@ -5,6 +5,7 @@ import Footer from '../../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { episodiosPublicos } from '../../lib/cms/episodios';
 import { duracionItunes } from '../../lib/podcastFeed';
+import { anioMesDe } from '../../lib/format';
 
 /*
   El archivo del podcast.
@@ -32,9 +33,8 @@ interface Mes {
 }
 const porMes = new Map<string, Mes>();
 for (const e of episodios) {
-  const f = e.publicadoEn ? new Date(e.publicadoEn) : null;
-  const anio = f ? f.getFullYear() : 0;
-  const mes = f ? f.getMonth() + 1 : 0;
+  /* En la hora de Almería: el informativo de la última noche del mes es del siguiente. */
+  const [anio, mes] = e.publicadoEn ? anioMesDe(e.publicadoEn).split('-').map(Number) : [0, 0];
   const clave = `${anio}-${String(mes).padStart(2, '0')}`;
   if (!porMes.has(clave)) porMes.set(clave, { clave, anio, mes, lista: [] });
   porMes.get(clave)!.lista.push(e);
@@ -51,17 +51,17 @@ const agendas = episodios.filter((e) => e.tipo === 'agenda').length;
 
 const primera = episodios[episodios.length - 1]?.publicadoEn;
 const desde = primera
-  ? new Date(primera).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
+  ? new Date(primera).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' })
   : '';
 
 const abre = episodios[0];
 
 const dia = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit' }) : '--';
+  iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' }) : '--';
 
 const fechaLarga = (iso: string | null) =>
   iso
-    ? new Date(iso).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+    ? new Date(iso).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' })
     : '';
 
 const NOMBRE: Record<string, string> = {

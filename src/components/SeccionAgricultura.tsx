@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { anioMesDe } from '../lib/format';
 import { Sprout } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
 import { sinFirmaDuplicada } from './BloquesDestacados';
@@ -61,9 +62,10 @@ const RESPALDO = '/img/placeholder-almeria.svg';
 const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
 
 const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', timeZone: 'Europe/Madrid' });
 
-const anioDe = (iso: string) => new Date(iso).getFullYear();
+/* El año en la hora de Almería, no en la del servidor (UTC). */
+const anioDe = (iso: string) => Number(anioMesDe(iso).slice(0, 4));
 
 /** El rótulo verde de la sección. El mismo gesto que el sello azul de la Mancomunidad. */
 const Rotulo: React.FC<{ children: React.ReactNode; claro?: boolean }> = ({ children, claro }) => (
@@ -371,6 +373,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
                   day: '2-digit',
                   month: 'long',
                   year: 'numeric',
+                  timeZone: 'Europe/Madrid',
                 })}
               </span>
             </span>

@@ -3,7 +3,8 @@ import { CATEGORIAS, PRIORIDAD_CATEGORIAS, WORDPRESS_A_SLUG, normalizarNombre } 
 import { sanitizeBody, toPlainText } from '../cms/sanitize';
 import { audiosConPermiso } from '../audiosConPermiso';
 import type { Categoria, Entrada, Relacionada } from '../cms/types';
-import { coleccion, esPublico, fechaUTC, leerWP, urlHttp, wordpress } from './cliente';
+import type { Candidata } from '../seo/relacionadas';
+import { coleccion, esPublico, fechaUTC, leerWP, recordar, urlHttp, wordpress } from './cliente';
 
 interface Termino {
   id: number;
@@ -141,6 +142,60 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     orden: typeof datos?.orden === 'number' ? datos.orden : undefined,
     categorias: [...p.categories].sort((a,b) => (prioridad.get(a) ?? 999) - (prioridad.get(b) ?? 999)),
   };
+}
+
+/**
+ * Las piezas de una categoría entre las que se eligen las relacionadas de
+ * respaldo (lib/seo/relacionadas.ts): titular, fecha, categorías y foto, sin
+ * cuerpo, extracto ni el campo del plugin.
+ *
+ * Una lista POR CATEGORÍA y no una consulta por noticia, guardada un cuarto de
+ * hora: con una consulta por noticia, el rastreo de Google llenaría la caché de
+ * claves de un solo uso y echaría de ella la portada y las secciones. Las
+ * relacionadas de una noticia vieja no necesitan estar al minuto.
+ */
+export async function candidatasDeCategoriaWP(categoriaId: number): Promise<Candidata[]> {
+  return coleccion<Post, Candidata>(
+    'posts',
+    {
+      status: 'publish',
+      categories: categoriaId,
+      _embed: 'wp:featuredmedia',
+      _fields: 'id,slug,title,status,date_gmt,categories,_links,_embedded',
+    },
+    /* Las 200 últimas de la sección: dos lecturas a WordPress cuando caduca, no cuatro. */
+    200,
+    (p) => {
+      if (!esPublico(p) || !p.slug) return null;
+      const imagen = p._embedded?.['wp:featuredmedia']?.[0];
+      return {
+        id: p.id,
+        slug: p.slug,
+        titulo: textoWP(p.title.rendered),
+        fecha: fechaUTC(p.date_gmt) ?? null,
+        categorias: p.categories ?? [],
+        imagen: urlHttp(imagen?.media_details?.sizes?.large?.source_url) ?? urlHttp(imagen?.source_url) ?? null,
+      };
+    },
+    900,
+  );
+}
+
+/**
+ * Cuántas noticias publicadas tiene una sección, con sus subsecciones, para
+ * numerar las páginas de su archivo. Es la cabecera X-WP-Total de WordPress:
+ * pidiendo una sola fila por página, el total de páginas ES el de noticias.
+ */
+export async function totalDeCategoriaWP(categoriaId: number): Promise<number> {
+  const rama = await ramaWP(categoriaId);
+  if (!rama.length) return 0;
+  const categories = rama.map((c) => c.id).join(',');
+  return recordar(
+    JSON.stringify(['total', categories]),
+    300,
+    async () => (await leerWP<unknown[]>('wp/v2/posts', { status: 'publish', categories, per_page: 1, _fields: 'id' })).paginas,
+    600,
+  );
 }
 
 /** Orden en que se listan las categorías de una noticia: la más importante primero. */

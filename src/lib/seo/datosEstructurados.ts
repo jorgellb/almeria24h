@@ -1,0 +1,108 @@
+/**
+ * Datos estructurados (schema.org) de las noticias, las secciones y el sitio.
+ *
+ * Plan SEO, 18-dic. Lo que cambia respecto a lo que había, y por qué:
+ *
+ *  - AUTOR. Casi todo el archivo (1.530 de 1.756 noticias) está firmado por la
+ *    cuenta genérica «Editor Actualidad Almanzora», y se declaraba como una
+ *    persona con ese nombre. Ahora la firma genérica es lo que es, la redacción
+ *    del periódico (Organization); una firma con nombre sigue siendo Person.
+ *  - IMAGEN en la propia web (`/foto/1600/…`), la misma que ya pinta la página,
+ *    en vez de la dirección del gestor.
+ *  - EDITOR con su logotipo, y `url`/`mainEntityOfPage` con la canónica.
+ *  - MIGA DE PAN (BreadcrumbList): la que ya se ve encima del titular.
+ *
+ * Sin dependencias de servidor: se prueba suelto (scripts/probar-seo.mjs).
+ */
+import { fotoReducida } from '../fotos';
+
+const NOMBRE = 'Actualidad Almanzora';
+const REDACCION = 'Redacción de Actualidad Almanzora';
+const LOGO = '/img/Actualidad-Almanzora_Logo2.jpg';
+/** Firmas que no son de una persona: la cuenta de la redacción y sus variantes. */
+const FIRMA_GENERICA = /actualidad\s+almanzora|^redacci[oó]n\b|^editor\b/i;
+
+type Objeto = Record<string, unknown>;
+
+export function autorDeNoticia(firma: string | null | undefined, base: string): Objeto {
+  const nombre = firma?.trim();
+  if (!nombre || FIRMA_GENERICA.test(nombre)) return { '@type': 'Organization', name: REDACCION, url: base };
+  return { '@type': 'Person', name: nombre };
+}
+
+/** El periódico como editor, con su logotipo. */
+export function editorDelMedio(base: string): Objeto {
+  return {
+    '@type': 'NewsMediaOrganization',
+    name: NOMBRE,
+    url: base,
+    logo: { '@type': 'ImageObject', url: new URL(LOGO, base).href },
+  };
+}
+
+/** Una foto del gestor, servida desde la web; cualquier otra, tal cual. */
+export function imagenEnLaWeb(url: string, base: string): string {
+  const reducida = fotoReducida(url, 1600);
+  return reducida ? new URL(reducida, base).href : url;
+}
+
+export function migaDePan(pasos: Array<{ nombre: string; url: string }>): Objeto {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: pasos.map((paso, i) => ({ '@type': 'ListItem', position: i + 1, name: paso.nombre, item: paso.url })),
+  };
+}
+
+/** El sitio, para la portada. */
+export function datosDelSitio(base: string): Objeto {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: NOMBRE,
+    url: base,
+    inLanguage: 'es-ES',
+    publisher: { '@type': 'NewsMediaOrganization', name: NOMBRE, url: base },
+  };
+}
+
+export interface DatosDeNoticia {
+  /** La raíz del sitio, con barra final. */
+  base: string;
+  /** La canónica de la noticia. */
+  url: string;
+  titular: string;
+  descripcion?: string | null;
+  imagen?: string | null;
+  publicada?: string | null;
+  editada?: string | null;
+  firma?: string | null;
+  /** Las secciones que se ven en la miga de pan, la principal primero. */
+  secciones: Array<{ nombre: string; slug: string }>;
+}
+
+/** NewsArticle y su miga de pan. */
+export function datosDeNoticia(d: DatosDeNoticia): [Objeto, Objeto] {
+  const seccion = d.secciones[0];
+  const noticia: Objeto = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: d.titular,
+    description: d.descripcion || undefined,
+    image: d.imagen ? [imagenEnLaWeb(d.imagen, d.base)] : undefined,
+    datePublished: d.publicada || undefined,
+    dateModified: d.editada || d.publicada || undefined,
+    inLanguage: 'es-ES',
+    url: d.url,
+    mainEntityOfPage: d.url,
+    articleSection: seccion?.nombre,
+    author: autorDeNoticia(d.firma, d.base),
+    publisher: editorDelMedio(d.base),
+  };
+  const miga = migaDePan([
+    { nombre: 'Portada', url: d.base },
+    ...(seccion ? [{ nombre: seccion.nombre, url: new URL(`/seccion/${seccion.slug}`, d.base).href }] : []),
+    { nombre: d.titular, url: d.url },
+  ]);
+  return [noticia, miga];
+}

@@ -44,7 +44,7 @@ interface Props {
 const RESPIRO_MS = 250;
 
 const fechaCorta = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+  iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Europe/Madrid' }) : '';
 
 export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
   const [consulta, setConsulta] = useState('');

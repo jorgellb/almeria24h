@@ -42,10 +42,10 @@ const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
 const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
 const fecha = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 const mesCorto = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', timeZone: 'Europe/Madrid' });
 
 /** I, II, III… No pasa de doce porque una serie de trece entregas no existe. */
 const ROMANOS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -144,7 +144,7 @@ export const SeccionSerie: React.FC<Props> = ({ piezas, nombreSeccion, descripci
                 <span className="text-amber-200">{firmas.join(' · ')}</span>
               )}
               <span>
-                {mesCorto(desde)} — {mesCorto(hasta)} {new Date(hasta).getFullYear()}
+                {mesCorto(desde)} — {mesCorto(hasta)} {new Date(hasta).toLocaleDateString('es-ES', { year: 'numeric', timeZone: 'Europe/Madrid' })}
               </span>
             </div>
 

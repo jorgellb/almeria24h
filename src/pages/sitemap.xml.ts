@@ -9,6 +9,7 @@ import { fechaUTC, wordpress } from '../lib/wordpress/cliente';
 import { DIRECCIONES_LEGALES, listaPaginasWP, type PaginaListada } from '../lib/wordpress/paginas';
 import { indiceWP } from '../lib/wordpress/noticias';
 import { rutaDeEntrada } from '../lib/cms/aArticulo';
+import { esFichaDeMunicipio } from '../lib/seo/mapa';
 
 export const prerender = false;
 
@@ -59,8 +60,20 @@ export const GET: APIRoute = async ({ site }) => {
     if (wordpress) return new Response('Datos no disponibles', { status: 503, headers: { 'Retry-After': '60' } });
   }
 
+  /*
+    LASTMOD DE VERDAD (plan SEO, 18-dic). La portada y las secciones decían
+    «cambiada ahora mismo» en cada lectura del mapa, y un lastmod que siempre
+    es ahora no le dice nada a Google. La portada lleva la fecha de la última
+    noticia; las secciones, ninguna, porque cambian con cada una.
+  */
+  const ultimaNoticia = entradas
+    .map((e) => e.editadaEn ?? e.publicadaEn)
+    .filter((f): f is string => Boolean(f))
+    .sort()
+    .at(-1);
+
   const urls: Entrada[] = [
-    { loc: base, lastmod: ahora, changefreq: 'hourly', priority: '1.0' },
+    { loc: base, lastmod: ultimaNoticia, changefreq: 'hourly', priority: '1.0' },
 
     ...articles.map((articulo) => ({
       // Un sitemap no debe listar redirecciones: se da la direccion final.
@@ -70,7 +83,8 @@ export const GET: APIRoute = async ({ site }) => {
       priority: '0.8',
     })),
 
-    ...entradas.map((entrada) => ({
+    // Las fichas de municipio vacías (/mojacar/, /garrucha/…) no son noticias: ver lib/seo/mapa.ts.
+    ...entradas.filter((entrada) => !esFichaDeMunicipio(entrada.slug)).map((entrada) => ({
       loc: new URL(rutaDeEntrada(entrada.slug), base).href,
       lastmod: entrada.editadaEn ?? entrada.publicadaEn ?? ahora,
       changefreq: 'weekly',
@@ -79,7 +93,6 @@ export const GET: APIRoute = async ({ site }) => {
 
     ...secciones.map((seccion) => ({
       loc: new URL(`/seccion/${seccion.slug}`, base).href,
-      lastmod: ahora,
       changefreq: 'daily',
       priority: '0.6',
     })),
@@ -108,6 +121,11 @@ export const GET: APIRoute = async ({ site }) => {
     })),
 
     { loc: new URL('/contacto', base).href, changefreq: 'yearly', priority: '0.4' },
+
+    /* Las páginas propias de la web que faltaban: la agenda, el tiempo y el aniversario de Maraú. */
+    { loc: new URL('/agenda', base).href, changefreq: 'daily', priority: '0.6' },
+    { loc: new URL('/tiempo', base).href, changefreq: 'daily', priority: '0.4' },
+    { loc: new URL('/marau-9-aniversario', base).href, changefreq: 'monthly', priority: '0.4' },
 
     ...PAGINAS_LEGALES.map((pagina) => ({
       loc: new URL(pagina.ruta, base).href,

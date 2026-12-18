@@ -39,7 +39,7 @@ interface Props {
 }
 
 const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 /** La etiqueta de todas las piezas. */
 const Antetitulo: React.FC = () => (

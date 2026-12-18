@@ -258,7 +258,10 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(portada, /href="\/seccion\/noticias"/); // con el menú roto: respaldo desde las categorías
   menuRoto = false;
   const conMenu = await html('/ensayo/');
-  assert.ok(conMenu.indexOf('/seccion/turismo') < conMenu.indexOf('/seccion/noticias'), 'orden del menú del gestor');
+  // En el cuerpo: en <head>, la miga de pan de los datos estructurados ya nombra la sección de la noticia.
+  const cuerpoConMenu = conMenu.slice(conMenu.indexOf('<body'));
+  assert.ok(cuerpoConMenu.indexOf('/seccion/turismo') < cuerpoConMenu.indexOf('/seccion/noticias'), 'orden del menú del gestor');
+  assert.match(conMenu.slice(0, conMenu.indexOf('</head>')), /"@type":"BreadcrumbList"/, 'la miga de pan, en la cabecera');
   assert.doesNotMatch(conMenu, /otro\.example/);
   // Pasado el minuto, si el gestor falla se sigue usando el último menú bueno.
   menuRoto = true;
@@ -266,7 +269,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   Date.now = () => reloj() + 61_000;
   try {
     const menuViejo = await html('/ensayo/');
-    const [turismo, seccionNoticias] = ['/seccion/turismo', '/seccion/noticias'].map((r) => menuViejo.indexOf(r));
+    const cuerpoViejo = menuViejo.slice(menuViejo.indexOf('<body'));
+    const [turismo, seccionNoticias] = ['/seccion/turismo', '/seccion/noticias'].map((r) => cuerpoViejo.indexOf(r));
     assert.ok(turismo > -1 && turismo < seccionNoticias, 'el último menú bueno del gestor tras un fallo');
   } finally {
     Date.now = reloj;
@@ -279,7 +283,28 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal((await pedir('/turismo-cat/')).headers.get('location'), '/seccion/turismo');
   assert.equal((await pedir('/pueblos-cat/vera/')).headers.get('location'), '/seccion/vera');
   assert.match(await html('/vera/'), /Contenido de la redacción/);
+
+  // Plan SEO (18-dic): una sola dirección por sección y páginas del archivo que se pueden seguir.
+  assert.equal((await pedir('/seccion/noticias/')).headers.get('location'), '/seccion/noticias');
+  assert.equal((await pedir('/seccion/noticias/?pagina=2')).headers.get('location'), '/seccion/noticias?pagina=2');
+  assert.equal((await pedir('/agenda/')).headers.get('location'), '/agenda');
+  for (const mala of ['1', '0', 'dos']) {
+    const respuesta = await pedir('/seccion/noticias?pagina=' + mala);
+    assert.equal(respuesta.status, 301, 'pagina=' + mala);
+    assert.equal(respuesta.headers.get('location'), '/seccion/noticias', 'pagina=' + mala);
+  }
+  const archivo2 = await html('/seccion/noticias?pagina=2');
+  assert.match(archivo2, /<link rel="canonical" href="[^"]*\/seccion\/noticias\?pagina=2"/, 'cada página, canónica de sí misma');
+  assert.match(archivo2, /<title>[^<]*página 2/);
+  assert.match(archivo2, /href="\/seccion\/noticias" rel="prev"/);
+  assert.match(archivo2, /href="\/ensayo\/"/, 'la lista del archivo enlaza a sus noticias');
+  assert.match(archivo2, /"@type":"BreadcrumbList"/);
+  assert.match(await html('/seccion/noticias'), /<link rel="canonical" href="[^"]*\/seccion\/noticias"/);
+
   const articulo = await html('/ensayo/');
+  assert.match(articulo, /<meta name="robots" content="max-image-preview:large"/);
+  assert.match(articulo, /"@type":"NewsArticle"[^<]*"mainEntityOfPage"/);
+  assert.match(articulo, /"@type":"NewsMediaOrganization"[^<]*"logo"/);
   assert.match(articulo, /<h1[^>]*>[\s\S]*?Mar y sol — Mojácar/);
   assert.match(articulo, /Firma de prueba/);
   assert.match(articulo, /https:\/\/example.org\/foto.jpg/);
@@ -355,6 +380,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(await html('/rss.xml'), /\/ensayo\//);
   const mapa = await html('/sitemap.xml');
   assert.match(mapa, /\/ensayo\//);
+  assert.match(mapa, /<loc>[^<]*\/agenda<\/loc>/);
+  assert.doesNotMatch(mapa, /<loc>[^<]*\/seccion\/[^<]*<\/loc>\s*<lastmod>/, 'las secciones, sin una fecha inventada');
   assert.doesNotMatch(mapa, /\/(oculta|protegida|programada)\//);
 
   // Estadísticas: van al gestor en lotes, con la clave y sin IP ni navegador.

@@ -47,7 +47,7 @@ const ordenadas = [...piezas].sort(
 );
 
 const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 /*
   Cuántos eventos vienen. Es el dato que convierte el enlace a la Agenda en una

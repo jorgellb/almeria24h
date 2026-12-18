@@ -1,6 +1,10 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { aJsonLd } from '../../lib/jsonLd';
+import { datosDeNoticia } from '../../lib/seo/datosEstructurados';
+import { categoriasParaRelacionadas, elegirRelacionadas } from '../../lib/seo/relacionadas';
+import { candidatasDeCategoriaWP } from '../../lib/wordpress/noticias';
+import { fechaLarga } from '../../lib/format';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../../components/AdRail';
@@ -110,9 +114,15 @@ const tituloVisible = columna?.titulo || entrada.titulo;
 /*
   Relacionadas del pie.
 
-  Manda lo elegido a mano en el panel. Si no se eligió nada, se caen las
-  últimas entradas publicadas: la redacción no está obligada a ocuparse de esto
+  Manda lo elegido a mano en el panel. Si no se eligió nada, salen las
+  anteriores de su sección más concreta que más se le parecen
+  (lib/seo/relacionadas.ts): la redacción no está obligada a ocuparse de esto
   en cada noticia, pero puede hacerlo cuando le interesa dirigir la lectura.
+
+  Antes el respaldo eran «las cuatro últimas del sitio»: 937 noticias enlazaban
+  a las mismas cuatro, que ya están en la portada, y el archivo se quedaba sin
+  ningún enlace que llevara a él (plan SEO, 18-dic). Si su sección no da para
+  cuatro, se completa con las últimas, como antes.
 
   De las elegidas se guardó una copia del titular y la foto, así que el bloque
   se pinta con eso. Para las ingeridas se comprueba además que su ficha siga
@@ -124,6 +134,21 @@ const slugsVivos = new Set(
     .then(({ articles }) => articles.map((a) => a.slug))
     .catch(() => [] as string[]) : []
 );
+
+/* Las de respaldo, solo si no hay elegidas y la noticia es de WordPress. */
+const deSuSeccion =
+  entrada.relacionadas.length > 0 || !wordpress || esVistaPrevia
+    ? []
+    : await Promise.all(
+        categoriasParaRelacionadas(suyas).map((id) => candidatasDeCategoriaWP(id).catch(() => []))
+      ).then((listas) =>
+        elegirRelacionadas(
+          { id: entrada.id, titulo: entrada.titulo, fecha: entrada.publicadaEn ?? null, categorias: entrada.categorias },
+          listas.flat(),
+          4
+        )
+      );
+const yaElegidas = new Set([entrada.id, ...deSuSeccion.map((c) => c.id)]);
 
 const relacionadas =
   entrada.relacionadas.length > 0
@@ -138,15 +163,17 @@ const relacionadas =
               : (r.urlOrigen ?? `/noticia/${r.slug}`),
         externa: r.tipo === 'noticia' && !slugsVivos.has(r.slug) && Boolean(r.urlOrigen),
       }))
-    : recientes
-        .filter((e) => e.id !== entrada.id)
-        .slice(0, 4)
-        .map((e) => ({
-          titulo: e.titulo,
-          imagen: e.imagenUrl ?? null,
-          href: rutaDeEntrada(e.slug),
-          externa: false,
-        }));
+    : [
+        ...deSuSeccion.map((c) => ({ titulo: c.titulo, imagen: c.imagen, href: rutaDeEntrada(c.slug), externa: false })),
+        ...recientes
+          .filter((e) => !yaElegidas.has(e.id))
+          .map((e) => ({
+            titulo: e.titulo,
+            imagen: e.imagenUrl ?? null,
+            href: rutaDeEntrada(e.slug),
+            externa: false,
+          })),
+      ].slice(0, 4);
 
 const resumen =
   entrada.metaDescripcion ?? entrada.entradilla ?? toPlainText(entrada.cuerpoHtml).slice(0, 160);
@@ -180,26 +207,32 @@ const bloques = deEntrevista?.bloques ?? bloquesDelTexto;
 const posicionesAnuncio = deEntrevista?.posiciones ?? posicionesDeNoticia(bloques);
 
 const fecha = entrada.publicadaEn ? new Date(entrada.publicadaEn) : null;
-const fechaLegible = fecha
-  ? fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
-  : '';
+/* En la hora de Almería: en la del servidor (UTC), lo publicado tras la medianoche salía con el día anterior. */
+const fechaLegible = fechaLarga(fecha);
 /* La de la Tribuna, en monoespaciada: «06 jun 2026», como en la sección. */
 const fechaCorta = fecha
   ? fecha.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Europe/Madrid' })
   : '';
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'NewsArticle',
-  headline: tituloVisible,
-  description: descripcion,
-  image: entrada.imagenUrl ? [entrada.imagenUrl] : undefined,
-  datePublished: entrada.publicadaEn,
-  dateModified: entrada.editadaEn,
-  inLanguage: 'es-ES',
-  author: { '@type': 'Person', name: firmaVisible ?? 'Redacción de Actualidad Almanzora' },
-  publisher: { '@type': 'Organization', name: 'Actualidad Almanzora' },
-};
+const base = new URL('/', Astro.site ?? Astro.url).href;
+const canonica = esVistaPrevia
+  ? undefined /* un borrador puede no tener slug todavía, y no se indexa */
+  : wordpress
+    ? new URL(rutaDeEntrada(entrada.slug), base).href
+    : entrada.canonical ?? undefined;
+
+/* NewsArticle y miga de pan (lib/seo/datosEstructurados.ts). */
+const [jsonLd, migaJsonLd] = datosDeNoticia({
+  base,
+  url: canonica ?? new URL(Astro.url.pathname, base).href,
+  titular: tituloVisible,
+  descripcion,
+  imagen: entrada.imagenUrl,
+  publicada: entrada.publicadaEn,
+  editada: entrada.editadaEn,
+  firma: firmaVisible,
+  secciones: aLaVista,
+});
 
 // Las páginas de servidor no las cachea el CDN por defecto: 60 segundos evitan
 // que cada visita golpee la base, y un cambio se ve casi al momento.
@@ -217,17 +250,14 @@ if (!esVistaPrevia) {
   title={entrada.metaTitulo ?? `${tituloVisible} | Actualidad Almanzora`}
   description={descripcion}
   image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
-  canonicalOverride={esVistaPrevia
-    ? undefined /* un borrador puede no tener slug todavía, y no se indexa */
-    : wordpress
-      ? new URL(rutaDeEntrada(entrada.slug), Astro.site ?? Astro.url).href
-      : entrada.canonical ?? undefined}
+  canonicalOverride={canonica}
+  noindex={entrada.noindex}
 >
   <Fragment slot="head">
-    {entrada.noindex && <meta name="robots" content="noindex, follow" />}
     <meta property="article:published_time" content={entrada.publicadaEn ?? ''} />
     {aLaVista[0] && <meta property="article:section" content={aLaVista[0].nombre} />}
     <script is:inline type="application/ld+json" set:html={aJsonLd(jsonLd)} />
+    <script is:inline type="application/ld+json" set:html={aJsonLd(migaJsonLd)} />
   </Fragment>
 
   <SiteHeader />
@@ -330,6 +360,8 @@ if (!esVistaPrevia) {
             <img
               src={entrada.imagenUrl} {...atributosDeFoto(entrada.imagenUrl, '(min-width: 1024px) 1248px, (min-width: 640px) 96vw, 93vw', 1600)}
               alt={entrada.imagenAlt || entrada.imagenPie || entrada.titulo}
+              width={entrada.imagenAncho ?? undefined}
+              height={entrada.imagenAlto ?? undefined}
               loading="eager"
               fetchpriority="high"
               class="w-full max-h-[70vh] object-cover object-[center_35%] rounded-xl border border-zinc-200 dark:border-zinc-800"

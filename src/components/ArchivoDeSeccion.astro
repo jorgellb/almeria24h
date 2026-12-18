@@ -1,0 +1,57 @@
+---
+/*
+  El archivo de una sección a partir de la página 2: `/seccion/vera?pagina=3`.
+
+  Una lista de hemeroteca, sin maqueta de portada: la fecha a la izquierda, el
+  titular y su entradilla, y la foto pequeña a la derecha. Va en Astro y sin
+  JavaScript, porque su trabajo es que cada noticia del archivo tenga un enlace
+  que se pueda seguir (plan SEO, 18-dic). Las secciones con maqueta propia
+  siguen con ella en la página 1.
+*/
+import type { ArticuloEnPortada } from '../data/newsData';
+import { rutaDe } from '../data/newsData';
+import { atributosDeFoto } from '../lib/fotos';
+import { fechaDeEntrada } from '../lib/format';
+
+interface Props {
+  piezas: ArticuloEnPortada[];
+}
+
+const { piezas } = Astro.props;
+---
+
+<ol class="divide-y divide-zinc-300 dark:divide-zinc-800 border-y border-zinc-300 dark:border-zinc-800">
+  {piezas.map((pieza) => (
+    <li>
+      <a href={rutaDe(pieza)} class="group grid grid-cols-[1fr_auto] sm:grid-cols-[7.5rem_1fr_auto] gap-x-5 gap-y-1 py-5">
+        {pieza.publishedAt && (
+          <time
+            datetime={pieza.publishedAt}
+            class="sm:row-span-2 font-sans text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 sm:pt-1"
+          >
+            {fechaDeEntrada(pieza.publishedAt)}
+          </time>
+        )}
+        <h2 class="col-start-1 sm:col-start-2 font-serif-title text-lg md:text-xl font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+          {pieza.title}
+        </h2>
+        {pieza.subtitle && (
+          <p class="col-start-1 sm:col-start-2 font-news-body text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
+            {pieza.subtitle}
+          </p>
+        )}
+        {pieza.imageUrl && (
+          <img
+            src={pieza.imageUrl}
+            {...atributosDeFoto(pieza.imageUrl, '128px')}
+            alt=""
+            loading="lazy"
+            width="128"
+            height="96"
+            class="col-start-2 sm:col-start-3 row-start-1 row-span-3 w-24 h-18 sm:w-32 sm:h-24 object-cover rounded bg-zinc-100 dark:bg-zinc-900"
+          />
+        )}
+      </a>
+    </li>
+  ))}
+</ol>

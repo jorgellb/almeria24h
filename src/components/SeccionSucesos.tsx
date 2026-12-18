@@ -7,6 +7,7 @@ import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
 import { propsDeFoto } from '../lib/fotos';
+import { anioMesDe } from '../lib/format';
 
 /**
  * Sucesos: el parte. Un registro fechado, no un escaparate.
@@ -55,22 +56,20 @@ const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 /** «09 AGO», para la columna de fechas. */
 const sello = (iso: string) =>
   new Date(iso)
-    .toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })
+    .toLocaleDateString('es-ES', { day: '2-digit', month: 'short', timeZone: 'Europe/Madrid' })
     .replace('.', '')
     .toUpperCase();
 
-const mesDe = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
+/* «2026-12», en la hora de Almería: lo de la última noche del mes es del siguiente. */
+const mesDe = (iso: string) => anioMesDe(iso);
 
 const mesEnLetra = (iso: string) => {
-  const t = new Date(iso).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  const t = new Date(iso).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
 const fechaLarga = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 export const SeccionSucesos: React.FC<Props> = ({
   piezas,

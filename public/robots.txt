@@ -4,6 +4,8 @@ Allow: /
 # El panel y la API no aportan nada a un buscador y gastan rastreo.
 Disallow: /admin
 Disallow: /api/
+# Salvo la hoja de estilos de la cabecera, que hace falta para pintar la página.
+Allow: /api/estilos.css
 
 # La directiva Sitemap exige URL absoluta: con una ruta relativa —como estaba—
 # los buscadores la descartan en silencio y el sitemap no llega a leerse.

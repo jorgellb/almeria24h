@@ -73,10 +73,10 @@ const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
 const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
 const fechaLarga = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 const diaSemana = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { weekday: 'long' });
+  new Date(iso).toLocaleDateString('es-ES', { weekday: 'long', timeZone: 'Europe/Madrid' });
 
 /**
  * EL SISTEMA GRÁFICO DE LA HEMEROTECA: cada día es una plana.

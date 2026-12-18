@@ -111,6 +111,8 @@ export const Header: React.FC<HeaderProps> = ({
       day: 'numeric',
       month: 'long',
       year: 'numeric',
+      // La fecha de hoy en Almería, aunque el lector esté en otra zona.
+      timeZone: 'Europe/Madrid',
     });
     setCurrentDateStr(formatted.charAt(0).toUpperCase() + formatted.slice(1));
     setIsDark(document.documentElement.classList.contains('dark'));

@@ -1,5 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { aJsonLd } from '../lib/jsonLd';
+import { datosDelSitio } from '../lib/seo/datosEstructurados';
 import { MainApp } from '../components/MainApp';
 import Footer from '../components/Footer.astro';
 import { getNews } from '../lib/news';
@@ -89,4 +91,6 @@ const description = lead
   />
   <Footer />
   <meta slot="head" name="last-build" content={generatedAt} />
+  {/* El sitio y su nombre, para los resultados de búsqueda (plan SEO, 18-dic). */}
+  <script slot="head" is:inline type="application/ld+json" set:html={aJsonLd(datosDelSitio(new URL('/', Astro.site ?? Astro.url).href))} />
 </Layout>

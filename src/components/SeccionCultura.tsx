@@ -58,10 +58,10 @@ const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
 const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 
 const fechaLarga = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 /** Cuántas van en el segundo escalón, con fotografía mediana. */
 const DESTACADAS = 4;

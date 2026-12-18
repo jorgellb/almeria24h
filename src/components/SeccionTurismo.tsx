@@ -63,7 +63,7 @@ const RESPALDO = '/img/placeholder-almeria.svg';
 const hayFoto = (url?: string) => Boolean(url) && url !== RESPALDO;
 
 const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Europe/Madrid' });
 
 const enlace = (p: ArticuloEnPortada) => p.href ?? `/entrada/${p.slug}`;
 

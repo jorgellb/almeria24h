@@ -145,7 +145,7 @@ const reloj = (s: number | null) => {
 };
 
 const diaCorto = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }) : '';
+  iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', timeZone: 'Europe/Madrid' }) : '';
 
 /**
  * La duración, dibujada.

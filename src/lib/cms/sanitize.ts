@@ -14,6 +14,17 @@ import { fotoATamanoPropio } from '../fotos.ts';
 /** Alineaciones admitidas. Cualquier otro valor de `style` se descarta. */
 const ALINEACIONES = [/^left$/, /^center$/, /^right$/, /^justify$/];
 
+/** Los dominios del propio periódico: un enlace a ellos se abre en la misma pestaña. */
+const DOMINIOS_PROPIOS = new Set(['www.actualidadalmanzora.es', 'actualidadalmanzora.es']);
+
+function esDelPeriodico(href: string): boolean {
+  try {
+    return DOMINIOS_PROPIOS.has(new URL(href, 'https://enlace.invalid').hostname);
+  } catch {
+    return false;
+  }
+}
+
 const CONFIG: sanitizeHtml.IOptions = {
   allowedTags: [
     'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
@@ -106,7 +117,9 @@ const CONFIG: sanitizeHtml.IOptions = {
          navegador le pone el de la página y sale del diario igual. Con
          `allowProtocolRelative: false` ya no debería llegar ninguno, pero la
          cuenta de qué es externo no debe depender de eso. */
-      const externo = /^(https?:)?\/\//i.test(href);
+      /* Un enlace absoluto al propio periódico no es externo: abría otra
+         pestaña en mitad de la lectura (plan SEO, 18-dic). */
+      const externo = /^(https?:)?\/\//i.test(href) && !esDelPeriodico(href);
       return {
         tagName,
         attribs: {

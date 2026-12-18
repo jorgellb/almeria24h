@@ -99,7 +99,13 @@ const datosDelMedio = {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {noindex && <meta name="robots" content="noindex, follow" />}
+    {/*
+      Lo indexable lleva `max-image-preview:large`: sin esta directiva (o AMP),
+      Google Discover solo enseña la foto en miniatura (plan SEO, 18-dic).
+    */}
+    {noindex
+      ? <meta name="robots" content="noindex, follow" />
+      : <meta name="robots" content="max-image-preview:large" />}
     {/* Tinta la barra del navegador en móvil con el azul de la marca. */}
     <meta name="theme-color" content="#005ac0" />
     <meta property="og:title" content={title} />
