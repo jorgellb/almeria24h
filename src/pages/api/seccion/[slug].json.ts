@@ -19,6 +19,12 @@ export const prerender = false;
 
 /** Tope de seguridad: nadie pide el archivo entero de una sentada. */
 const MAXIMO = 400;
+/*
+  Con WordPress, `desde` va al gestor como desplazamiento: sin tope, cada número
+  inventado era una consulta nueva (auditoría del 18-dic, hallazgo 11). Ninguna
+  sección llega a tantas noticias; el archivo completo está en ?pagina=N.
+*/
+const MAXIMO_WORDPRESS = 3000;
 
 export const GET: APIRoute = async ({ params, url }) => {
   const slug = String(params.slug ?? '');
@@ -27,6 +33,9 @@ export const GET: APIRoute = async ({ params, url }) => {
   const desde = Math.trunc(Math.max(0, Number(url.searchParams.get('desde') ?? 0) || 0));
   const cuantas = Math.trunc(Math.min(POR_TANDA, Math.max(1, Number(url.searchParams.get('cuantas') ?? POR_TANDA) || POR_TANDA)));
 
+  if (wordpress && (desde >= MAXIMO_WORDPRESS || !Number.isSafeInteger(desde))) {
+    return new Response('Fuera del archivo', { status: 400, headers: { 'Cache-Control': 'no-store' } });
+  }
   if ((!wordpress && desde >= MAXIMO) || !Number.isSafeInteger(desde)) {
     return new Response(JSON.stringify({ piezas: [], hayMas: false }), {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },

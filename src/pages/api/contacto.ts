@@ -5,6 +5,11 @@ import { guardarContacto } from '../../lib/cms/contactos';
 import { guardarContactoWP } from '../../lib/wordpress/contacto';
 import { gestorActivo } from '../../lib/wordpress/gestor';
 import { esPresupuesto, esServicio, INTENCIONES } from '../../lib/comercial/servicios';
+import { CuerpoDemasiadoGrande, leerJSON, respuestaDemasiadoGrande, TOPE_FORMULARIO } from '../../lib/cuerpo';
+import { appendFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { envSecreto } from '../../lib/env';
 
 export const prerender = false;
 
@@ -59,6 +64,19 @@ const texto = (valor: unknown, tope: number): string =>
 const parrafo = (valor: unknown, tope: number): string =>
   typeof valor === 'string' ? valor.trim().slice(0, tope) : '';
 
+/*
+  Fichero de rescate: en el volumen de las fotos reducidas (FOTOS_DIR), que sobrevive a
+  los despliegues. La poda de fotos solo toca los .webp y /foto/ solo sirve esos.
+*/
+const FICHERO_RESCATE = 'contactos-sin-guardar.jsonl';
+
+async function guardarRescate(contacto: unknown): Promise<void> {
+  const carpeta = envSecreto('FOTOS_DIR') || tmpdir();
+  await appendFile(join(carpeta, FICHERO_RESCATE), JSON.stringify({ cuando: new Date().toISOString(), contacto }) + '\n', {
+    mode: 0o600,
+  });
+}
+
 export const POST: APIRoute = async ({ request }) => {
   const cupo = consumir(`contacto:${origenDe(request.headers)}`, LIMITE);
   if (!cupo.permitido) {
@@ -73,8 +91,9 @@ export const POST: APIRoute = async ({ request }) => {
 
   let cuerpo: Record<string, unknown>;
   try {
-    cuerpo = await request.json();
-  } catch {
+    cuerpo = await leerJSON<Record<string, unknown>>(request, TOPE_FORMULARIO);
+  } catch (error) {
+    if (error instanceof CuerpoDemasiadoGrande) return respuestaDemasiadoGrande();
     return json({ error: 'Petición mal formada.' }, 400);
   }
 
@@ -149,25 +168,33 @@ export const POST: APIRoute = async ({ request }) => {
     /*
       Al registro del servidor además de a la base. Es lo que permite ver que
       han entrado contactos sin abrir el panel, y deja rastro aunque alguien
-      borre la fila. Sin el mensaje: eso es del cliente y no tiene por qué
-      quedar copiado en los registros del contenedor.
+      borre la fila. Sin el mensaje ni el correo: son del cliente y no tienen por
+      qué quedar copiados en los registros del contenedor (auditoría del 18-dic,
+      hallazgo 17).
     */
-    console.info(
-      `[contacto] #${id} · ${intencion}${servicio ? ` · ${servicio}` : ''} · ${email}`
-    );
+    console.info(`[contacto] #${id} · ${intencion}${servicio ? ` · ${servicio}` : ''}`);
 
     return json({ ok: true, id });
   } catch (error) {
     /*
-      Si la base falla, el cliente NO se queda sin vía. Se registra el contacto
-      entero en el servidor —incluido el mensaje, que aquí sí, porque es la
-      única copia que va a existir— y se le dice que escriba al correo. Perder
-      un contacto comercial en silencio es lo peor que puede hacer esta página.
+      Si la base falla, el cliente NO se queda sin vía: se le dice que escriba al
+      correo y el contacto se guarda entero en un fichero de rescate, que es la
+      única copia que va a existir. Perder un contacto comercial en silencio es lo
+      peor que puede hacer esta página. Al registro del contenedor va solo el
+      aviso: los datos del cliente no tienen por qué quedar copiados ahí
+      (auditoría del 18-dic, hallazgo 17). Solo si tampoco se puede escribir el
+      fichero se vuelca al registro, como último recurso.
     */
-    console.error(
-      `[contacto] NO SE PUDO GUARDAR (${(error as Error).message}). Contenido: ` +
-        JSON.stringify(contacto)
-    );
+    const motivo = (error as Error).message;
+    try {
+      await guardarRescate(contacto);
+      console.error(`[contacto] NO SE PUDO GUARDAR (${motivo}); copia en ${FICHERO_RESCATE} del volumen de fotos`);
+    } catch (fallo) {
+      console.error(
+        `[contacto] NO SE PUDO GUARDAR (${motivo}) ni copiar al rescate (${(fallo as Error).message}). Contenido: ` +
+          JSON.stringify(contacto)
+      );
+    }
     return json(
       {
         error:

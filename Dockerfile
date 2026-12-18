@@ -112,8 +112,9 @@ EXPOSE 4321
 
 # Comprobación de salud: si el proceso sigue vivo pero no sirve, Coolify lo
 # reinicia en vez de dejar el portal caído esperando a que alguien lo mire.
+# /salud no pregunta a WordPress: un gestor lento no tumba la web (src/pages/salud.ts).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://127.0.0.1:4321/ || exit 1
+  CMD wget --quiet --tries=1 --spider http://127.0.0.1:4321/salud || exit 1
 
 # El portal NO corre como root.
 #

@@ -191,7 +191,13 @@ export default defineConfig({
     genera un servidor que arranca solo con `node ./dist/server/entry.mjs`, que es
     lo que espera Coolify.
   */
-  adapter: node({ mode: 'standalone' }),
+  /*
+    Tope de cuerpo de 1 MB (el adaptador trae 1 GiB): lo mayor que llega de verdad es la
+    foto reducida que manda el gestor para el texto alternativo (unos 540 KB). Las rutas
+    públicas tienen además su tope propio (src/lib/cuerpo.ts). Auditoría del 18-dic,
+    hallazgo 10.
+  */
+  adapter: node({ mode: 'standalone', bodySizeLimit: 1_000_000 }),
 
   /*
     El TLS lo termina el proxy de Coolify, así que al servidor de Node la

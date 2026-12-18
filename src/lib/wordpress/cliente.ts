@@ -34,16 +34,60 @@ export function recordar<T>(clave: string, segundos: number, cargar: () => Promi
   return datos;
 }
 
+/*
+  Cuántas lecturas a la vez se le hacen al gestor. Cada una es un proceso de PHP y
+  una consulta a MariaDB: sin tope, una avalancha de direcciones inventadas (cada una
+  sin caché) llenaba cms y, con él, la web y el escritorio de la redacción
+  (auditoría del 18-dic, hallazgo 11; en la tienda pasó el 7-dic). Lo que pasa del
+  tope espera su turno; si la espera se llena, se contesta 503 enseguida
+  (middleware) en vez de amontonar.
+*/
+export const LECTURAS_A_LA_VEZ = 16;
+export const LECTURAS_EN_ESPERA = 150;
+let enCurso = 0;
+const enEspera: Array<() => void> = [];
+
+export class GestorSaturado extends Error {
+  constructor() {
+    super('El gestor tiene demasiadas lecturas pendientes');
+    this.name = 'GestorSaturado';
+  }
+}
+
+/** Un turno para leer del gestor; devuelve con qué soltarlo. */
+export async function turnoDeLectura(): Promise<() => void> {
+  if (enCurso < LECTURAS_A_LA_VEZ) {
+    enCurso += 1;
+  } else {
+    if (enEspera.length >= LECTURAS_EN_ESPERA) throw new GestorSaturado();
+    // Quien suelta le pasa su sitio al primero de la cola: `enCurso` no cambia.
+    await new Promise<void>((pasa) => enEspera.push(pasa));
+  }
+  let suelto = false;
+  return () => {
+    if (suelto) return;
+    suelto = true;
+    const siguiente = enEspera.shift();
+    if (siguiente) siguiente();
+    else enCurso -= 1;
+  };
+}
+
 export async function leerWP<T>(ruta: string, params: Parametros = {}) {
   const url = new URL(wordpress + '/wp-json/' + ruta);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
-  const respuesta = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!respuesta.ok) throw new Error('WordPress ' + ruta + ' HTTP ' + respuesta.status);
-  const datos = (await respuesta.json()) as T;
-  return { datos, paginas: Number(respuesta.headers.get('x-wp-totalpages')) || 1 };
+  const soltar = await turnoDeLectura();
+  try {
+    const respuesta = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!respuesta.ok) throw new Error('WordPress ' + ruta + ' HTTP ' + respuesta.status);
+    const datos = (await respuesta.json()) as T;
+    return { datos, paginas: Number(respuesta.headers.get('x-wp-totalpages')) || 1 };
+  } finally {
+    soltar();
+  }
 }
 
 /** REST limita las colecciones a 100 por página. Se cachea el resultado transformado. */

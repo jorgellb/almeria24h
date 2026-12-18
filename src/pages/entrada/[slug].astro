@@ -276,10 +276,11 @@ if (!esVistaPrevia) {
   image={entrada.metaImagen ?? entrada.imagenUrl ?? undefined}
   canonicalOverride={canonica}
   noindex={entrada.noindex}
+  sinRedes={esVistaPrevia}
 >
   <Fragment slot="head">
-    <meta property="article:published_time" content={entrada.publicadaEn ?? ''} />
-    {aLaVista[0] && <meta property="article:section" content={aLaVista[0].nombre} />}
+    {!esVistaPrevia && <meta property="article:published_time" content={entrada.publicadaEn ?? ''} />}
+    {!esVistaPrevia && aLaVista[0] && <meta property="article:section" content={aLaVista[0].nombre} />}
     <script is:inline type="application/ld+json" set:html={aJsonLd(jsonLd)} />
     <script is:inline type="application/ld+json" set:html={aJsonLd(migaJsonLd)} />
   </Fragment>

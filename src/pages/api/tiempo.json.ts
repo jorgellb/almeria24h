@@ -42,7 +42,8 @@ export const GET: APIRoute = async () => {
   } catch (error) {
     console.warn('[api/tiempo]', (error as Error).message);
     return new Response(
-      JSON.stringify({ tiempo: null, detalle: (error as Error).message }),
+      // El motivo se queda en el registro: al lector no le sirve y a quien tantea, sí.
+      JSON.stringify({ tiempo: null }),
       { headers: { ...cabeceras, 'Cache-Control': 'no-store' } }
     );
   }

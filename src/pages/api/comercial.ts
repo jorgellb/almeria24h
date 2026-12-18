@@ -1,11 +1,12 @@
 import type { APIRoute } from 'astro';
 import { consumir, origenDe } from '../../lib/limitador';
 import { CAMPO_FICHA, comprobarFicha, RECHAZO } from '../../lib/turnstile';
-import { hayClave, preguntarAlModelo, SinClaveError } from '../../lib/asistente/openrouter';
+import { CupoAgotadoError, hayClave, preguntarParaLector, SinClaveError } from '../../lib/asistente/openrouter';
 import { consultaComercial } from '../../lib/comercial/prompts';
 import { esServicio } from '../../lib/comercial/servicios';
 import { leerAjustes } from '../../lib/cms/ajustes';
 import { AJUSTES_POR_DEFECTO } from '../../lib/cms/ajustesTipos';
+import { CuerpoDemasiadoGrande, leerJSON, respuestaDemasiadoGrande, TOPE_FORMULARIO } from '../../lib/cuerpo';
 
 export const prerender = false;
 
@@ -78,8 +79,9 @@ export const POST: APIRoute = async ({ request }) => {
 
   let cuerpo: Record<string, unknown>;
   try {
-    cuerpo = await request.json();
-  } catch {
+    cuerpo = await leerJSON<Record<string, unknown>>(request, TOPE_FORMULARIO);
+  } catch (error) {
+    if (error instanceof CuerpoDemasiadoGrande) return respuestaDemasiadoGrande();
     return json({ error: 'Petición mal formada.' }, 400);
   }
 
@@ -123,7 +125,7 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   try {
-    const bruto = await preguntarAlModelo(
+    const bruto = await preguntarParaLector(
       consultaComercial(pregunta, historial, {
         correo: ajustes.contactoEmail,
         telefono: ajustes.contactoTelefono,
@@ -156,6 +158,9 @@ export const POST: APIRoute = async ({ request }) => {
 
     return json({ texto, siguientes, servicio });
   } catch (error) {
+    if (error instanceof CupoAgotadoError) {
+      return json({ error: 'El asistente está muy solicitado ahora mismo. Déjanos tus datos en el formulario y te llamamos.' }, 503);
+    }
     if (error instanceof SinClaveError) {
       return json({ error: 'El asistente no está disponible ahora mismo.' }, 503);
     }

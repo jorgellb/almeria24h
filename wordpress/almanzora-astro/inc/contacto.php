@@ -283,3 +283,35 @@ add_action('save_post_almanzora_mensaje', function (int $id) {
     }
     update_post_meta($id, 'almanzora_nota', mb_substr(sanitize_textarea_field(wp_unslash($_POST['almanzora_nota'] ?? '')), 0, 3000));
 });
+
+/*
+  Los mensajes ya atendidos (cerrados o descartados) se borran al cumplir un año.
+  Llevan nombre, correo y teléfono de quien escribió, y guardarlos para siempre no
+  sirve a nadie: lo que sigue vivo con un cliente está en el correo de la redacción
+  (auditoría del 18-dic, hallazgo 17). Los nuevos y en curso no se tocan nunca.
+*/
+const DIAS_MENSAJES_ATENDIDOS = 365;
+
+function borrar_mensajes_atendidos(): int
+{
+    $viejos = get_posts([
+        'post_type' => 'almanzora_mensaje',
+        'post_status' => 'any',
+        'fields' => 'ids',
+        'posts_per_page' => 200,
+        'no_found_rows' => true,
+        'date_query' => [['before' => DIAS_MENSAJES_ATENDIDOS . ' days ago', 'column' => 'post_date_gmt']],
+        'meta_query' => [['key' => 'almanzora_estado', 'value' => ['cerrado', 'descartado'], 'compare' => 'IN']],
+    ]);
+    foreach ($viejos as $id) {
+        wp_delete_post((int) $id, true);
+    }
+    return count($viejos);
+}
+
+add_action('almanzora_mensajes_limpiar', __NAMESPACE__ . '\\borrar_mensajes_atendidos');
+add_action('init', function () {
+    if (!wp_next_scheduled('almanzora_mensajes_limpiar')) {
+        wp_schedule_event(time() + 2 * HOUR_IN_SECONDS, 'daily', 'almanzora_mensajes_limpiar');
+    }
+});

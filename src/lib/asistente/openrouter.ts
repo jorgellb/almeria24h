@@ -78,6 +78,47 @@ const POR_INTENTO_MS = 18_000;
 /** Más de esto y el lector ya se ha ido. Mejor fallar que hacerle esperar. */
 const ESPERA_MAXIMA_MS = 25_000;
 
+/*
+  Tope común de lo que piden los lectores (asistente de noticias y comercial). Los
+  límites por dirección no bastan: con muchas direcciones se agotaría la cuota
+  gratuita de OpenRouter, que comparte el escritorio de la redacción (texto
+  alternativo y transcripciones). Turnstile ya frena a los robots; esto es el
+  último cerrojo (auditoría de seguridad del 18-dic-2026, hallazgo 12). Cuenta en
+  memoria y se cuenta antes de llamar al modelo; lo guardado en caché no cuenta.
+*/
+export const CUPO_LECTORES = { porMinuto: 60, porDia: 800 };
+let minutoLectores = { hasta: 0, cuenta: 0 };
+let diaLectores = { dia: '', cuenta: 0 };
+
+/** El día de Madrid de un instante. */
+function diaDeMadrid(ms: number): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(ms);
+}
+
+/** Reserva una llamada del cupo de lectores; false si ya no queda. */
+export function reservarCupoDeLectores(ahora = Date.now(), cupo = CUPO_LECTORES): boolean {
+  if (minutoLectores.hasta <= ahora) minutoLectores = { hasta: ahora + 60_000, cuenta: 0 };
+  const dia = diaDeMadrid(ahora);
+  if (diaLectores.dia !== dia) diaLectores = { dia, cuenta: 0 };
+  if (minutoLectores.cuenta >= cupo.porMinuto || diaLectores.cuenta >= cupo.porDia) return false;
+  minutoLectores.cuenta += 1;
+  diaLectores.cuenta += 1;
+  return true;
+}
+
+export class CupoAgotadoError extends Error {
+  constructor() {
+    super('Cupo de lectores agotado');
+    this.name = 'CupoAgotadoError';
+  }
+}
+
+/** Lo que pide un lector: pasa por el cupo común y después por el modelo. */
+export async function preguntarParaLector(peticion: Peticion): Promise<string> {
+  if (!reservarCupoDeLectores()) throw new CupoAgotadoError();
+  return preguntarAlModelo(peticion);
+}
+
 export class SinClaveError extends Error {
   constructor() {
     super('Falta OPENROUTER_API_KEY');

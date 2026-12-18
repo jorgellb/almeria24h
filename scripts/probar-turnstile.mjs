@@ -84,6 +84,9 @@ test('sin clave de Turnstile (en local) no se comprueba nada', async () => {
   const { pedir, pedidas } = cloudflare(buena);
   assert.equal(await comprobarFicha(undefined, 'contacto', '203.0.113.9', ajustes(pedir, { secreto: undefined })), true);
   assert.equal(await comprobarFicha(undefined, 'contacto', '203.0.113.9', ajustes(pedir, { secreto: '' })), true);
+  // En producción, sin secreto no pasa nada: una variable que se cae no abre los formularios.
+  assert.equal(await comprobarFicha(FICHA, 'contacto', '203.0.113.9', ajustes(pedir, { secreto: undefined, produccion: true })), false);
+  assert.equal(await comprobarFicha(undefined, 'contacto', '203.0.113.9', ajustes(pedir, { secreto: '', produccion: true })), false);
   assert.equal(pedidas.length, 0);
 });
 

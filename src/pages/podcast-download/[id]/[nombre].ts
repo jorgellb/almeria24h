@@ -25,6 +25,23 @@ export const prerender = false;
  * reproductores de podcast lo piden siempre.
  */
 
+/*
+  Solo se manda a la descarga del propio gestor: una dirección cambiada en la base
+  (o un campo mal puesto) no puede convertir www en un redireccionador hacia
+  cualquier sitio (auditoría del 18-dic, hallazgo 24).
+*/
+const HOSTS_DE_AUDIO = new Set(['cms.actualidadalmanzora.es']);
+
+function destinoDeAudioPropio(direccion: string): boolean {
+  try {
+    const url = new URL(direccion);
+    const propio = wordpress ? new URL(wordpress).host : '';
+    return url.protocol === 'https:' && (HOSTS_DE_AUDIO.has(url.host) || url.host === propio);
+  } catch {
+    return false;
+  }
+}
+
 export const GET: APIRoute = async ({ params, request }) => {
   const id = Number(params.id);
   if (!Number.isInteger(id)) return new Response('No encontrado', { status: 404 });
@@ -40,7 +57,14 @@ export const GET: APIRoute = async ({ params, request }) => {
   if (!episodio) return new Response('No encontrado', { status: 404 });
   // Con WordPress se manda a la descarga del gestor, que cuenta la escucha y
   // entrega el MP3; si no la hay, directamente al fichero.
-  if (wordpress && episodio.ruta) return Response.redirect(episodio.descarga ?? episodio.ruta, 307);
+  if (wordpress && episodio.ruta) {
+    const destino = episodio.descarga ?? episodio.ruta;
+    if (!destinoDeAudioPropio(destino)) {
+      console.error(`[podcast] el episodio ${id} apunta fuera del gestor; no se redirige`);
+      return new Response('No encontrado', { status: 404 });
+    }
+    return Response.redirect(destino, 307);
+  }
 
   const fichero = ficheroDe(episodio);
   if (!fichero) return new Response('No encontrado', { status: 404 });

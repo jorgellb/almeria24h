@@ -4,7 +4,7 @@ import { obtenerEntradaPorSlug } from '../../lib/cms/entradas';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { consumir, origenDe } from '../../lib/limitador';
 import { CAMPO_FICHA, comprobarFicha, RECHAZO } from '../../lib/turnstile';
-import { hayClave, preguntarAlModelo, SinClaveError } from '../../lib/asistente/openrouter';
+import { CupoAgotadoError, hayClave, preguntarParaLector, SinClaveError } from '../../lib/asistente/openrouter';
 import { clave as claveCache, guardar, huellaDe, leer } from '../../lib/asistente/cache';
 import { buscarEnArchivo, paraElModelo } from '../../lib/asistente/buscar';
 import {
@@ -15,6 +15,7 @@ import {
   traducir,
   type Idioma,
 } from '../../lib/asistente/prompts';
+import { CuerpoDemasiadoGrande, leerJSON, respuestaDemasiadoGrande, TOPE_FORMULARIO } from '../../lib/cuerpo';
 
 export const prerender = false;
 
@@ -89,8 +90,9 @@ export const POST: APIRoute = async ({ request }) => {
 
   let cuerpo: Record<string, unknown>;
   try {
-    cuerpo = await request.json();
-  } catch {
+    cuerpo = await leerJSON<Record<string, unknown>>(request, TOPE_FORMULARIO);
+  } catch (error) {
+    if (error instanceof CuerpoDemasiadoGrande) return respuestaDemasiadoGrande();
     return json({ error: 'Petición mal formada.' }, 400);
   }
 
@@ -129,7 +131,7 @@ export const POST: APIRoute = async ({ request }) => {
         return json({ texto: 'No hemos publicado nada sobre eso.', fuentes: [], idioma: 'es' });
       }
 
-      const texto = await preguntarAlModelo(
+      const texto = await preguntarParaLector(
         responderConArchivo(consulta, paraElModelo(encontradas))
       );
 
@@ -180,6 +182,9 @@ export const POST: APIRoute = async ({ request }) => {
         })),
       });
     } catch (error) {
+      if (error instanceof CupoAgotadoError) {
+        return json({ error: 'El asistente está muy solicitado ahora mismo. Inténtalo dentro de un rato.' }, 503);
+      }
       if (error instanceof SinClaveError) {
         return json({ error: 'El asistente no está configurado.' }, 503);
       }
@@ -209,7 +214,7 @@ export const POST: APIRoute = async ({ request }) => {
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma: 'es' });
 
-      const texto = await preguntarAlModelo(explicarFacil(pieza.titulo, pieza.texto));
+      const texto = await preguntarParaLector(explicarFacil(pieza.titulo, pieza.texto));
       // Sin esperar: el lector no aguarda a que el gestor lo guarde.
       void guardar(llave, texto);
       return json({ texto, deCache: false, idioma: 'es' });
@@ -224,7 +229,7 @@ export const POST: APIRoute = async ({ request }) => {
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma });
 
-      const texto = await preguntarAlModelo(traducir(pieza.titulo, pieza.texto, idioma as Idioma));
+      const texto = await preguntarParaLector(traducir(pieza.titulo, pieza.texto, idioma as Idioma));
       // Sin esperar: el lector no aguarda a que el gestor lo guarde.
       void guardar(llave, texto);
       return json({ texto, deCache: false, idioma });
@@ -239,7 +244,7 @@ export const POST: APIRoute = async ({ request }) => {
         Sin caché: cada lector pregunta lo suyo. Y la pregunta no se guarda en
         ninguna parte —ni en la base ni en el registro—: es de él.
       */
-      const texto = await preguntarAlModelo(
+      const texto = await preguntarParaLector(
         responderPregunta(pieza.titulo, pieza.texto, pregunta)
       );
       return json({ texto, deCache: false, idioma: 'es' });
@@ -247,6 +252,9 @@ export const POST: APIRoute = async ({ request }) => {
 
     return json({ error: 'Acción desconocida.' }, 400);
   } catch (error) {
+    if (error instanceof CupoAgotadoError) {
+      return json({ error: 'El asistente está muy solicitado ahora mismo. Inténtalo dentro de un rato.' }, 503);
+    }
     if (error instanceof SinClaveError) {
       return json({ error: 'El asistente no está configurado.' }, 503);
     }

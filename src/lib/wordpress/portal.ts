@@ -3,6 +3,7 @@ import { idDeYoutube, type Video } from '../video/youtube';
 import { AJUSTES_POR_DEFECTO, LIMITES_AJUSTES, TEXTOS_AJUSTES, acotarAjuste } from '../cms/ajustesTipos';
 import { envSecreto } from '../env';
 import { leerWP, recordar, urlHttp } from './cliente';
+import { sanitizeBody } from '../cms/sanitize';
 
 interface Configuracion {
   ajustes?: Record<string, string>;
@@ -98,12 +99,23 @@ function huecoDePiezas(slot: AdSlot, anuncio: CampanaWP, piezas: NonNullable<Cam
   });
   return {
     ...slot, media, advertiser: media[0]?.advertiser ?? (anuncio.anunciante || undefined), href: undefined,
-    html: anuncio.html || undefined,
+    html: htmlDeAnuncio(anuncio.html),
     rotationMs: typeof anuncio.rotacionMs === 'number' ? anuncio.rotacionMs : undefined,
     marquesinaS: typeof anuncio.vueltaS === 'number' ? anuncio.vueltaS : undefined,
     active: anuncio.activo !== false,
     formato: slot.formato && (anuncio.formato === 'ancho' ? 'ancho' : 'pequeno'),
   };
+}
+
+/*
+  El HTML propio de un hueco se pinta tal cual en todas las páginas: pasa por la misma
+  lista blanca que el cuerpo de las noticias (sin scripts, sin atributos de evento,
+  solo http y https, vídeo solo de YouTube). Así una cuenta de la redacción robada no
+  basta para meter código en la web (auditoría del 18-dic, hallazgo 20).
+*/
+function htmlDeAnuncio(html: unknown): string | undefined {
+  if (typeof html !== 'string' || !html.trim()) return undefined;
+  return sanitizeBody(html) || undefined;
 }
 
 export async function anunciosWP(): Promise<AdSlot[]> {
@@ -122,7 +134,7 @@ export async function anunciosWP(): Promise<AdSlot[]> {
     return {
       ...slot, media, advertiser: anuncio.anunciante, href: enlaceAnuncio(anuncio.destino),
       destino: apertura(anuncio.apertura),
-      html: anuncio.html || undefined,
+      html: htmlDeAnuncio(anuncio.html),
       rotationMs: typeof anuncio.rotacionMs === 'number' ? anuncio.rotacionMs : undefined,
       active: anuncio.activo !== false,
       formato: slot.formato && (anuncio.formato === 'ancho' ? 'ancho' : 'pequeno'),

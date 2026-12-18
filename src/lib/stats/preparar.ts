@@ -46,7 +46,16 @@ function anuncios(valor: unknown): Extract<SucesoWP, { t: 'anuncios' }>['a'] {
     const clave = `${e.slot}|${pieza ?? ''}`;
     if (vistos.has(clave)) return [];
     vistos.add(clave);
-    const base = { slot: e.slot, impresiones: numero(e.impresiones), clics: numero(e.clics) };
+    /*
+      El navegador cuenta una vista por imagen y página vista (lib/anunciosVistos.ts):
+      más de una vista o de tres clics de la misma imagen en un suceso no es un lector.
+      El gestor pone además el tope del día por lector (auditoría del 18-dic, hallazgo 8).
+    */
+    const base = {
+      slot: e.slot,
+      impresiones: Math.min(1, Math.max(0, numero(e.impresiones))),
+      clics: Math.min(3, Math.max(0, numero(e.clics))),
+    };
     return [pieza ? { ...base, pieza, vistasEmpresa: numero(e.vistasEmpresa) > 0 ? 1 : 0 } : base];
   });
 }
@@ -56,10 +65,13 @@ export function prepararSuceso(datos: Record<string, unknown>, cabeceras: Header
   const ruta = texto(datos.r, 300);
   if (!sesion || !ruta) return null;
 
-  if (datos.t === 'salida') return { t: 'salida', sesion, ruta, segundos: numero(datos.sec), profundidad: numero(datos.p) };
-  if (datos.t === 'anuncios') return { t: 'anuncios', sesion, ruta, a: anuncios(datos.a) };
-
   const ua = cabeceras.get('user-agent') ?? '';
+  // La huella la pone siempre el servidor con la IP y el navegador: el lector no la elige.
+  const huella = createHash('sha256').update(`${origenDe(cabeceras)}|${ua}`).digest('hex');
+
+  if (datos.t === 'salida') return { t: 'salida', sesion, ruta, segundos: numero(datos.sec), profundidad: numero(datos.p) };
+  if (datos.t === 'anuncios') return { t: 'anuncios', sesion, ruta, huella, a: anuncios(datos.a) };
+
   const agente = leerAgente(ua);
   const utmSource = texto(datos.us, 80);
   const procedencia = leerProcedencia(typeof datos.rf === 'string' ? datos.rf : null, utmSource, propioHost);
@@ -69,7 +81,7 @@ export function prepararSuceso(datos: Record<string, unknown>, cabeceras: Header
     t: 'vista',
     sesion,
     ruta,
-    huella: createHash('sha256').update(`${origenDe(cabeceras)}|${ua}`).digest('hex'),
+    huella,
     titulo: texto(datos.ti, 300),
     seccion: texto(datos.se, 60),
     referente: procedencia.referente?.slice(0, 255) ?? undefined,

@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { envSecreto } from './lib/env';
-import { wordpress } from './lib/wordpress/cliente';
+import { GestorSaturado, wordpress } from './lib/wordpress/cliente';
 import { redireccionAntigua, type ConsultasAntiguas } from './lib/direccionesAntiguas';
 import { episodiosPublicos } from './lib/cms/episodios';
 import { entradasWP, seccionPorDireccion } from './lib/wordpress/noticias';
@@ -109,7 +109,17 @@ const CONSULTAS_ANTIGUAS: ConsultasAntiguas = {
 };
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  const respuesta = await responder(context, next);
+  let respuesta: Response;
+  try {
+    respuesta = await responder(context, next);
+  } catch (error) {
+    // El gestor no da abasto (lib/wordpress/cliente.ts): que vuelvan en un momento.
+    if (!(error instanceof GestorSaturado)) throw error;
+    return new Response('Hay mucha gente leyendo ahora mismo. Vuelve a cargar la página en unos segundos.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '10', 'Cache-Control': 'no-store' },
+    });
+  }
   if (envSecreto('SIN_INDEXAR') !== '1') return respuesta;
   /* Sobre una copia, como la CSP: una redirección trae las cabeceras inmutables. */
   const cabeceras = new Headers(respuesta.headers);
@@ -127,6 +137,8 @@ async function responder(
 ): Promise<Response> {
   if (wordpress) {
     const ruta = context.url.pathname;
+    // La salud del contenedor no espera a nada (src/pages/salud.ts).
+    if (ruta === '/salud') return next();
     if (ruta === '/admin' || ruta === '/admin/') return context.redirect(wordpress + '/wp-admin/', 302);
     if (esDelPanel(ruta) || ruta === '/api/admin') return new Response(null, { status: 404 });
     // Sin el plugin o sin la clave no hay dónde guardar: el formulario manda al correo.

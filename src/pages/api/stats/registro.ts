@@ -5,6 +5,7 @@ import { consumir, origenDe } from '../../../lib/limitador';
 import { prepararSuceso } from '../../../lib/stats/preparar';
 import { wordpress } from '../../../lib/wordpress/cliente';
 import { encolarSuceso, estadisticasWPActivas } from '../../../lib/wordpress/estadisticas';
+import { leerCuerpo, TOPE_SUCESO } from '../../../lib/cuerpo';
 
 export const prerender = false;
 
@@ -17,6 +18,9 @@ export const prerender = false;
   tres, así que no estorba ni al lector más inquieto y corta cualquier bucle.
 */
 const LIMITE = { maximo: 120, ventanaS: 60 };
+/* Los de publicidad, aparte: uno por página vista. Treinta por minuto ya es leer
+   una página cada dos segundos (auditoría del 18-dic, hallazgo 8). */
+const LIMITE_ANUNCIOS = { maximo: 30, ventanaS: 60 };
 
 /**
  * Recolector de visitas. Público: lo llama el navegador de cada lector.
@@ -46,11 +50,15 @@ export const POST: APIRoute = async ({ request }) => {
   if (!consumir(`stats:${origenDe(request.headers)}`, LIMITE).permitido) return vacio;
 
   try {
-    const bruto = await request.text();
-    if (!bruto || bruto.length > 4000) return vacio;
+    // Un suceso cabe de sobra en 4 KB; lo que pase se corta sin leerlo entero.
+    const bruto = await leerCuerpo(request, TOPE_SUCESO);
+    if (!bruto) return vacio;
 
     const datos = JSON.parse(bruto) as Record<string, unknown>;
     if (!datos || typeof datos !== 'object') return vacio;
+    if (datos.t === 'anuncios' && !consumir(`stats-anuncios:${origenDe(request.headers)}`, LIMITE_ANUNCIOS).permitido) {
+      return vacio;
+    }
 
     // Con WordPress, el suceso va al gestor en el siguiente lote y Postgres
     // no se toca. Sin clave o sin portal, no se cuenta nada.

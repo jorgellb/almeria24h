@@ -33,8 +33,41 @@ function podar(ahora: number): void {
   for (const [clave, ventana] of registros) {
     if (ventana.hasta <= ahora) registros.delete(clave);
   }
-  // Si tras podar lo caducado sigue desbordado, se vacía entero.
-  if (registros.size > MAXIMO_CLAVES) registros.clear();
+  /*
+    Si tras podar lo caducado sigue desbordado, se van las más antiguas (el mapa
+    guarda el orden en que entraron) hasta dejar sitio. Antes se vaciaba entero, y
+    eso era un botón para borrar los límites de todos: bastaba con llegar desde
+    diez mil direcciones (auditoría del 18-dic, hallazgo 12).
+  */
+  for (const clave of registros.keys()) {
+    if (registros.size <= MAXIMO_CLAVES * 0.9) break;
+    registros.delete(clave);
+  }
+}
+
+/*
+  Con IPv6, cada conexión de casa o del móvil recibe un bloque /64 entero
+  (2^64 direcciones): contar por dirección exacta era dar cupo infinito a quien
+  cambiara la suya en cada intento. Se cuenta por el bloque. Una IPv4 dentro de
+  IPv6 (`::ffff:1.2.3.4`) cuenta como la IPv4.
+*/
+export function grupoDeOrigen(origen: string): string {
+  if (isIP(origen) !== 6) return origen;
+  const incrustada = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(origen);
+  if (incrustada) return incrustada[1];
+  const [cabeza, cola = ''] = origen.toLowerCase().split('%')[0].split('::');
+  const delante = cabeza ? cabeza.split(':') : [];
+  const detras = cola ? cola.split(':') : [];
+  const ceros = origen.includes('::') ? Array(Math.max(0, 8 - delante.length - detras.length)).fill('0') : [];
+  const grupos = [...delante, ...ceros, ...detras];
+  return grupos.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
+/** `tipo:origen`: el origen se cuenta por su grupo. Las demás claves quedan igual. */
+function claveDeCuenta(clave: string): string {
+  const dos = clave.indexOf(':');
+  if (dos < 0) return clave;
+  return clave.slice(0, dos + 1) + grupoDeOrigen(clave.slice(dos + 1));
 }
 
 export interface Limite {
@@ -88,8 +121,9 @@ function trasCloudflare(salto: string, cabeceras: Headers): string {
   return isIP(lector) ? lector : salto;
 }
 
-export function consumir(clave: string, limite: Limite): Resultado {
+export function consumir(claveDada: string, limite: Limite): Resultado {
   const ahora = Date.now();
+  const clave = claveDeCuenta(claveDada);
 
   if (registros.size > MAXIMO_CLAVES) podar(ahora);
 

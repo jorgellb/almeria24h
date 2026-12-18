@@ -10,6 +10,7 @@ import {
 } from '../../../lib/medios/transcribir';
 import { wordpress } from '../../../lib/wordpress/cliente';
 import { claveDeAstroValida } from '../../../lib/wordpress/gestor';
+import { CuerpoDemasiadoGrande, leerJSON, respuestaDemasiadoGrande, TOPE_FORMULARIO } from '../../../lib/cuerpo';
 
 export const prerender = false;
 
@@ -55,8 +56,9 @@ export const POST: APIRoute = async ({ request }) => {
 
   let cuerpo: { audio?: unknown };
   try {
-    cuerpo = await request.json();
-  } catch {
+    cuerpo = await leerJSON<{ audio?: unknown }>(request, TOPE_FORMULARIO);
+  } catch (error) {
+    if (error instanceof CuerpoDemasiadoGrande) return respuestaDemasiadoGrande();
     return json({ error: 'Petición mal formada.' }, 400);
   }
   const direccion = typeof cuerpo.audio === 'string' ? cuerpo.audio : '';

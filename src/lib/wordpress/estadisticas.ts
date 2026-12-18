@@ -40,6 +40,8 @@ export type SucesoWP =
       t: 'anuncios';
       sesion: string;
       ruta: string;
+      /** sha256(ip|ua), como en las vistas: el gestor cuenta los topes por lector. */
+      huella: string;
       a: { slot: string; pieza?: string; impresiones: number; clics: number; vistasEmpresa?: number }[];
     };
 

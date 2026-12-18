@@ -20,6 +20,12 @@ interface Props {
   noindex?: boolean;
   /** La página lleva anuncios: se precarga su lista (ver la cabecera). */
   anuncios?: boolean;
+  /**
+   * Sin etiquetas para redes (og:, twitter:). La vista previa del gestor: su dirección
+   * lleva la firma, y si alguien la pega en un chat el robot de la red no debe sacar
+   * título ni foto de una pieza sin publicar (auditoría del 18-dic, hallazgo 19).
+   */
+  sinRedes?: boolean;
 }
 
 const {
@@ -30,6 +36,7 @@ const {
   tipoOg = 'website',
   noindex = false,
   anuncios = false,
+  sinRedes = false,
 } = Astro.props;
 
 const selfUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
@@ -108,17 +115,21 @@ const datosDelMedio = {
       : <meta name="robots" content="max-image-preview:large" />}
     {/* Tinta la barra del navegador en móvil con el azul de la marca. */}
     <meta name="theme-color" content="#005ac0" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content={tipoOg} />
-    <meta property="og:locale" content="es_ES" />
-    <meta property="og:url" content={canonical} />
-    <meta property="og:site_name" content="Actualidad Almanzora" />
-    <meta property="og:image" content={ogImage} />
-    <meta property="og:image:alt" content={title} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content={ogImage} />
-    <meta name="twitter:site" content="@actualalmanzora" />
+    {!sinRedes && (
+      <>
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:type" content={tipoOg} />
+        <meta property="og:locale" content="es_ES" />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:site_name" content="Actualidad Almanzora" />
+        <meta property="og:image" content={ogImage} />
+        <meta property="og:image:alt" content={title} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content={ogImage} />
+        <meta name="twitter:site" content="@actualalmanzora" />
+      </>
+    )}
     <link rel="alternate" type="application/rss+xml" title="Actualidad Almanzora" href="/rss.xml" />
     <script
       type="application/ld+json"

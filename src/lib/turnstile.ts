@@ -17,7 +17,10 @@
  * un formulario que se abre cuando falla la cerradura no tiene cerradura.
  *
  * La clave es TURNSTILE_SECRET y las webs admitidas TURNSTILE_HOSTNAMES, las
- * dos en Coolify. Sin clave (en local) no se comprueba nada.
+ * dos en Coolify. Sin clave en local no se comprueba nada; en producción
+ * (NODE_ENV=production, la imagen de Docker) no pasa nada: un despliegue al que se
+ * le cae la variable no abre los formularios a los robots sin que nadie se entere
+ * (auditoría del 18-dic, hallazgo 21). Al arrancar se avisa en el registro.
  */
 import { envSecreto } from './env.ts';
 
@@ -36,6 +39,8 @@ export interface AjustesTurnstile {
   secreto: string | undefined;
   dominios: Set<string>;
   pedir: typeof fetch;
+  /** Sin secreto: en producción se cierra; fuera, se deja pasar. */
+  produccion?: boolean;
 }
 
 /** «a, b,,c» → {a, b, c}. */
@@ -53,6 +58,7 @@ function ajustesDelEntorno(): AjustesTurnstile {
     secreto: envSecreto('TURNSTILE_SECRET'),
     dominios: leerDominios(envSecreto('TURNSTILE_HOSTNAMES')),
     pedir: fetch,
+    produccion: process.env.NODE_ENV === 'production',
   };
 }
 
@@ -68,9 +74,11 @@ export async function comprobarFicha(
   if (!ajustes.secreto) {
     if (!avisado) {
       avisado = true;
-      console.warn('[turnstile] sin TURNSTILE_SECRET: los formularios no comprueban si escribe un robot');
+      console.error(ajustes.produccion
+        ? '[turnstile] sin TURNSTILE_SECRET en producción: los formularios no admiten nada hasta que se ponga'
+        : '[turnstile] sin TURNSTILE_SECRET: los formularios no comprueban si escribe un robot');
     }
-    return true;
+    return !ajustes.produccion;
   }
 
   if (typeof ficha !== 'string' || ficha.length === 0 || ficha.length > 2048) return false;
@@ -105,4 +113,10 @@ export async function comprobarFicha(
     typeof resultado.hostname === 'string' &&
     ajustes.dominios.has(resultado.hostname)
   );
+}
+
+/* Al arrancar, que se vea en el registro si falta algo, sin esperar al primer formulario. */
+if (process.env.NODE_ENV === 'production') {
+  const faltan = ['TURNSTILE_SECRET', 'TURNSTILE_HOSTNAMES'].filter((nombre) => !envSecreto(nombre));
+  if (faltan.length) console.error(`[turnstile] faltan ${faltan.join(' y ')}: los formularios no admiten nada`);
 }
