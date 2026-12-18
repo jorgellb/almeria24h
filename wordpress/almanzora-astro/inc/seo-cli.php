@@ -114,7 +114,7 @@ defined('ABSPATH') || exit;
             'tipo' => 'enlace',
             'parrafo' => (int) $lugar['parrafo'],
             'huella' => $lugar['huella'],
-            'texto_parrafo' => seo_normalizar($lugar['texto']),
+            'texto_parrafo' => trim($lugar['texto']), // tal y como lo lee el lector: es lo que enseña el panel
             'ancla' => (string) $p['ancla'],
             'ocurrencia' => (int) $lugar['ocurrencia'],
             'destino' => $destino,
