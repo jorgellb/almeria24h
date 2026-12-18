@@ -216,3 +216,46 @@
     width: auto;
   }
 }
+
+.aa-seo-grupo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 62rem;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-left: 4px solid #2271b1;
+  background: #fff;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 4%);
+  font-size: 14px;
+}
+
+.aa-seo-grupo span {
+  flex: 1;
+}
+
+.aa-seo-resumen {
+  max-width: 40rem;
+  margin: 8px 0 14px;
+}
+
+.aa-seo-resumen h2 {
+  margin: 8px 0;
+}
+
+.aa-seo-resumen td,
+.aa-seo-resumen th {
+  font-variant-numeric: tabular-nums;
+}
+
+.aa-seo-quitar {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.aa-seo-motivo select {
+  max-width: 100%;
+  margin-top: 8px;
+  font-size: 12px;
+}

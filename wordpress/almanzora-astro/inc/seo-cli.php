@@ -141,6 +141,40 @@ defined('ABSPATH') || exit;
     }
 
     /**
+     * Junta unas anotaciones en un grupo de revisión (p. ej. el piloto), que el panel
+     * enseña aparte con su progreso. No cambia su estado.
+     *
+     * ## OPTIONS
+     *
+     * <grupo>
+     * : Nombre del grupo: minúsculas, cifras y guiones.
+     *
+     * --ids=<ids>
+     * : Números de anotación separados por comas.
+     */
+    public function agrupar(array $args, array $opciones): void
+    {
+        global $wpdb;
+        $grupo = (string) $args[0];
+        if (!preg_match('~^[a-z0-9-]{1,40}$~', $grupo)) {
+            \WP_CLI::error('El grupo solo lleva minúsculas, cifras y guiones.');
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $opciones['ids'])))));
+        $hechas = 0;
+        foreach ($ids as $id) {
+            $fila = seo_fila($id);
+            if (!$fila || $fila->grupo === $grupo) {
+                continue;
+            }
+            if ($wpdb->update(seo_tabla(), ['grupo' => $grupo], ['id' => $id]) === 1) {
+                seo_apuntar($fila, 'agrupar', $fila->estado, $fila->estado, $grupo, $fila->grupo !== '' ? "antes en {$fila->grupo}" : '', 0);
+                $hechas++;
+            }
+        }
+        \WP_CLI::line(sprintf('%d de %d anotaciones en el grupo %s.', $hechas, count($ids), $grupo));
+    }
+
+    /**
      * Cuántas anotaciones hay en cada estado, y si la capa está encendida.
      */
     public function estado(): void

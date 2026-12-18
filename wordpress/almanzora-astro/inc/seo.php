@@ -75,6 +75,7 @@ function seo_crear_tablas(): void
   estado varchar(12) NOT NULL DEFAULT 'propuesta',
   nota varchar(255) NOT NULL DEFAULT '',
   origen varchar(40) NOT NULL DEFAULT '',
+  grupo varchar(40) NOT NULL DEFAULT '',
   lote varchar(40) NOT NULL DEFAULT '',
   version_motor varchar(20) NOT NULL DEFAULT '',
   creado datetime NOT NULL,
@@ -84,6 +85,7 @@ function seo_crear_tablas(): void
   UNIQUE KEY noticia_destino (noticia,destino),
   KEY estado_noticia (estado,noticia),
   KEY destino_id (destino_id),
+  KEY grupo (grupo),
   KEY lote (lote)
 ) $juego;",
         'CREATE TABLE ' . seo_tabla_historial() . " (
@@ -373,6 +375,15 @@ function seo_activar(int $id, string $lote): string
     return 'activa';
 }
 
+/** Por qué se rechaza: sirve para ajustar el motor con lo que decide la redacción. */
+const SEO_MOTIVOS_RECHAZO = [
+    'destino' => 'El destino no tiene que ver',
+    'palabras' => 'Esas palabras no deberían ser un enlace',
+    'sitio' => 'Mal sitio dentro del texto',
+    'sobra' => 'La noticia no lo necesita',
+    'otro' => 'Otro motivo',
+];
+
 /** Lo que puede hacer la redacción con cada estado: acción => [desde, hasta]. */
 const SEO_ACCIONES = [
     'aprobar' => [['propuesta'], 'aprobada'],
@@ -383,7 +394,7 @@ const SEO_ACCIONES = [
 ];
 
 /** Hace una acción del panel sobre una anotación. Devuelve el estado en que queda o ''. */
-function seo_hacer(string $accion, int $id, string $lote): string
+function seo_hacer(string $accion, int $id, string $lote, string $nota = ''): string
 {
     if ($accion === 'aprobar') {
         return seo_aprobar($id, $lote);
@@ -395,7 +406,7 @@ function seo_hacer(string $accion, int $id, string $lote): string
         return '';
     }
     [$desde, $hasta] = SEO_ACCIONES[$accion];
-    return seo_cambiar($id, $desde, $hasta, $accion, $lote) ? $hasta : '';
+    return seo_cambiar($id, $desde, $hasta, $accion, $lote, $nota) ? $hasta : '';
 }
 
 /**

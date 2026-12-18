@@ -79,6 +79,7 @@ function seo_filtros(array $fuente): array
         'buscar' => trim(sanitize_text_field((string) ($fuente['buscar'] ?? ''))),
         'paged' => max(1, (int) ($fuente['paged'] ?? 1)),
         'lote' => preg_match('~^[0-9a-z-]{1,40}$~', (string) ($fuente['lote'] ?? '')) ? $fuente['lote'] : '',
+        'grupo' => preg_match('~^[0-9a-z-]{1,40}$~', (string) ($fuente['grupo'] ?? '')) ? $fuente['grupo'] : '',
     ];
 }
 
@@ -95,6 +96,9 @@ function seo_donde(array $f, bool $con_estado = true): string
     }
     if ($f['destino'] !== '') {
         $partes[] = $wpdb->prepare('a.destino_tipo = %s', $f['destino']);
+    }
+    if ($f['grupo'] !== '') {
+        $partes[] = $wpdb->prepare('a.grupo = %s', $f['grupo']);
     }
     if ($f['buscar'] !== '') {
         $como = '%' . $wpdb->esc_like($f['buscar']) . '%';
@@ -218,6 +222,17 @@ function pantalla_seo(): void
     }
     echo '</div>';
 
+    // Los grupos de revisión (el piloto): se ven aparte y con su progreso.
+    if ($f['grupo'] === '' && $f['vista'] !== 'historial') {
+        foreach ($wpdb->get_results('SELECT a.grupo, COUNT(*) total, SUM(a.estado = \'propuesta\') pendientes FROM ' . seo_tabla()
+            . " a LEFT JOIN {$wpdb->posts} p ON p.ID = a.noticia WHERE a.grupo <> '' AND " . seo_donde($f, false)
+            . ' GROUP BY a.grupo ORDER BY a.grupo') as $grupo) {
+            echo '<div class="aa-seo-grupo"><span><strong>' . esc_html(seo_nombre_grupo($grupo->grupo)) . '</strong>: '
+                . esc_html(sprintf('%d propuestas elegidas para revisar primero; quedan %d.', (int) $grupo->total, (int) $grupo->pendientes))
+                . '</span> <a class="button button-primary" href="' . esc_url(seo_url(['vista' => 'propuesta', 'grupo' => $grupo->grupo])) . '">Revisar</a></div>';
+        }
+    }
+
     // Pestañas por estado, con cuántas hay.
     $cuantas = [];
     foreach ($wpdb->get_results('SELECT a.estado, COUNT(*) n FROM ' . seo_tabla() . " a LEFT JOIN {$wpdb->posts} p ON p.ID = a.noticia WHERE "
@@ -227,13 +242,16 @@ function pantalla_seo(): void
     echo '<ul class="subsubsub">';
     $pestanas = [];
     foreach (SEO_NOMBRES_ESTADO as $estado => $nombre) {
-        $pestanas[] = '<li><a href="' . esc_url(seo_url(['vista' => $estado])) . '"' . ($f['vista'] === $estado ? ' class="current" aria-current="page"' : '') . '>'
+        $pestanas[] = '<li><a href="' . esc_url(seo_url(['vista' => $estado, 'grupo' => $f['grupo']])) . '"' . ($f['vista'] === $estado ? ' class="current" aria-current="page"' : '') . '>'
             . esc_html($nombre) . ' <span class="count">(' . number_format_i18n($cuantas[$estado] ?? 0) . ')</span></a>';
     }
     if ($revisa) {
         $pestanas[] = '<li><a href="' . esc_url(seo_url(['vista' => 'historial'])) . '"' . ($f['vista'] === 'historial' ? ' class="current" aria-current="page"' : '') . '>Historial</a>';
     }
     echo implode(' |</li>', $pestanas) . '</li></ul><br class="clear">';
+    if ($f['grupo'] !== '' && $revisa) {
+        pantalla_seo_resumen_grupo($f['grupo']);
+    }
 
     if ($f['vista'] === 'historial') {
         pantalla_seo_historial($f, $configura);
@@ -244,6 +262,9 @@ function pantalla_seo(): void
     // Filtros.
     echo '<form method="get" class="aa-seo-filtros"><input type="hidden" name="page" value="almanzora-seo">';
     echo '<input type="hidden" name="vista" value="' . esc_attr($f['vista']) . '">';
+    if ($f['grupo'] !== '') {
+        echo '<input type="hidden" name="grupo" value="' . esc_attr($f['grupo']) . '">';
+    }
     echo '<label>Confianza <select name="confianza"><option value="">Todas</option>';
     foreach (['alta' => 'Alta', 'media' => 'Media'] as $valor => $nombre) {
         echo '<option value="' . esc_attr($valor) . '"' . selected($f['confianza'], $valor, false) . '>' . esc_html($nombre) . '</option>';
@@ -266,7 +287,7 @@ function pantalla_seo(): void
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
     wp_nonce_field('almanzora_seo');
     echo '<input type="hidden" name="action" value="almanzora_seo">';
-    foreach (['vista', 'confianza', 'destino', 'buscar'] as $clave) {
+    foreach (['vista', 'confianza', 'destino', 'buscar', 'grupo'] as $clave) {
         echo '<input type="hidden" name="filtro[' . esc_attr($clave) . ']" value="' . esc_attr($f[$clave]) . '">';
     }
 
@@ -339,6 +360,14 @@ function pantalla_seo(): void
             echo '<div class="aa-seo-meta">' . esc_html($fila->nota) . '</div>';
         }
         if ($puede) {
+            if (in_array('rechazar', $acciones, true)) {
+                echo '<label class="aa-seo-motivo"><span class="screen-reader-text">Motivo si la rechazas</span><select name="motivo[' . (int) $fila->id . ']">'
+                    . '<option value="">Motivo si la rechazas…</option>';
+                foreach (SEO_MOTIVOS_RECHAZO as $clave => $texto) {
+                    echo '<option value="' . esc_attr($clave) . '">' . esc_html($texto) . '</option>';
+                }
+                echo '</select></label>';
+            }
             echo '<div class="aa-seo-acciones">';
             foreach ($acciones as $accion) {
                 echo '<button class="button' . ($accion === 'aprobar' ? ' button-primary' : '') . '" type="submit" name="una" value="' . esc_attr($accion . ':' . (int) $fila->id) . '">'
@@ -349,6 +378,47 @@ function pantalla_seo(): void
         echo '</td></tr>';
     }
     echo '</tbody></table></form></div>';
+}
+
+/** El nombre que ve la redacción de un grupo de revisión. */
+function seo_nombre_grupo(string $grupo): string
+{
+    return $grupo === 'piloto-fase4' ? 'Piloto de enlaces' : 'Grupo ' . $grupo;
+}
+
+/**
+ * Cómo va un grupo de revisión: por tipo de destino, cuántas se aprobaron, cuántas se
+ * rechazaron (y por qué) y cuántas faltan. Es lo que dice qué reglas del motor endurecer.
+ */
+function pantalla_seo_resumen_grupo(string $grupo): void
+{
+    global $wpdb;
+    $filas = $wpdb->get_results($wpdb->prepare('SELECT destino_tipo, estado, COUNT(*) n FROM ' . seo_tabla() . ' WHERE grupo = %s GROUP BY destino_tipo, estado', $grupo));
+    if (!$filas) {
+        return;
+    }
+    $tabla = [];
+    foreach ($filas as $fila) {
+        $columna = match ($fila->estado) {
+            'propuesta' => 'pendientes',
+            'rechazada' => 'rechazadas',
+            default => 'aprobadas', // aprobada, activa, suspendida o retirada: alguien dijo que sí
+        };
+        $tabla[$fila->destino_tipo][$columna] = ($tabla[$fila->destino_tipo][$columna] ?? 0) + (int) $fila->n;
+    }
+    $motivos = $wpdb->get_results($wpdb->prepare('SELECT nota, COUNT(*) n FROM ' . seo_tabla() . " WHERE grupo = %s AND estado = 'rechazada' AND nota <> '' GROUP BY nota ORDER BY n DESC", $grupo));
+    echo '<div class="aa-seo-resumen"><h2>' . esc_html(seo_nombre_grupo($grupo)) . ' <a class="aa-seo-quitar" href="' . esc_url(seo_url(['vista' => 'propuesta'])) . '">ver todas las propuestas</a></h2>';
+    echo '<table class="widefat"><thead><tr><th>Destino</th><th>Aprobadas</th><th>Rechazadas</th><th>Por revisar</th><th>Aceptación</th></tr></thead><tbody>';
+    foreach ($tabla as $tipo => $c) {
+        $decididas = ($c['aprobadas'] ?? 0) + ($c['rechazadas'] ?? 0);
+        echo '<tr><td>' . esc_html(SEO_NOMBRES_DESTINO[$tipo] ?? $tipo) . '</td><td>' . (int) ($c['aprobadas'] ?? 0) . '</td><td>' . (int) ($c['rechazadas'] ?? 0)
+            . '</td><td>' . (int) ($c['pendientes'] ?? 0) . '</td><td>' . ($decididas ? esc_html(number_format_i18n(100 * ($c['aprobadas'] ?? 0) / $decididas)) . ' %' : '—') . '</td></tr>';
+    }
+    echo '</tbody></table>';
+    if ($motivos) {
+        echo '<p class="aa-seo-meta">Motivos de rechazo: ' . esc_html(implode(' · ', array_map(fn ($m) => "{$m->nota} ({$m->n})", $motivos))) . '</p>';
+    }
+    echo '</div>';
 }
 
 function pantalla_seo_historial(array $f, bool $configura): void
@@ -449,7 +519,9 @@ add_action('admin_post_almanzora_seo', function () {
                 $quedan['sin permiso'] = ($quedan['sin permiso'] ?? 0) + 1;
                 continue;
             }
-            $estado = seo_hacer($accion, $id, $lote) ?: 'sin cambios';
+            $motivo = (string) ($datos['motivo'][$id] ?? '');
+            $nota = $accion === 'rechazar' && isset(SEO_MOTIVOS_RECHAZO[$motivo]) ? SEO_MOTIVOS_RECHAZO[$motivo] : '';
+            $estado = seo_hacer($accion, $id, $lote, $nota) ?: 'sin cambios';
             $quedan[$estado] = ($quedan[$estado] ?? 0) + 1;
         }
         $partes = [];
