@@ -36,6 +36,8 @@ function anotacion(int $id, string $parrafo, string $ancla, int $ocurrencia, str
 // --- Normalizar: lo que cambia wptexturize al pintar no cambia la huella ---
 igual(seo_normalizar("dijo \u{201C}hola\u{201D} \u{2013} ya\u{2026}  y\u{00A0}más"), 'dijo "hola" - ya... y más', 'comillas, raya, puntos y espacios');
 igual(seo_normalizar("el 'sí' -- y el --- no"), "el 'sí' - y el - no", 'dobles guiones de la redacción');
+igual(seo_normalizar("dijo \u{00AB}hola\u{00BB} y \u{2039}ya\u{203A}"), 'dijo "hola" y \'ya\'', 'comillas latinas: wptexturize en español las pone en lugar de las rectas');
+igual(seo_huella('el cierre de "condena anticipada"'), seo_huella("el cierre de \u{00AB}condena anticipada\u{00BB}"), 'el motor lee rectas y la web pinta latinas');
 igual(seo_huella('Dijo "hola" -- ya...'), seo_huella("Dijo \u{201C}hola\u{201D} \u{2013} ya\u{2026}"), 'misma huella antes y después de pintar');
 
 // --- Bloques: párrafos y elementos de lista, con su texto legible ---

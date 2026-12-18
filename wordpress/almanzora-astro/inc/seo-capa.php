@@ -35,7 +35,8 @@ const SEO_OCULTAS = ['script', 'style'];
 
 /**
  * El texto de un párrafo, comparable aunque WordPress lo pinte con otras comillas,
- * rayas o puntos suspensivos (wptexturize) o con otros espacios.
+ * rayas o puntos suspensivos (wptexturize) o con otros espacios. En español,
+ * wptexturize cambia las comillas rectas por latinas («»): todas cuentan como rectas.
  */
 function seo_normalizar(string $texto): string
 {
@@ -43,6 +44,7 @@ function seo_normalizar(string $texto): string
         "\u{00A0}" => ' ', "\u{2009}" => ' ', "\u{202F}" => ' ', "\u{2007}" => ' ',
         "\u{2018}" => "'", "\u{2019}" => "'", "\u{201A}" => "'", "\u{201B}" => "'", "\u{2032}" => "'",
         "\u{201C}" => '"', "\u{201D}" => '"', "\u{201E}" => '"', "\u{2033}" => '"',
+        "\u{00AB}" => '"', "\u{00BB}" => '"', "\u{2039}" => "'", "\u{203A}" => "'",
         "\u{2026}" => '...', "\u{00D7}" => 'x',
     ]);
     $texto = str_replace(['---', '--', "\u{2014}", "\u{2013}"], '-', $texto);

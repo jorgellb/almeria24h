@@ -13,9 +13,13 @@
  * Estados: propuesta → aprobada → activa. Solo las activas salen en la web. Al aprobar
  * se comprueba el destino en la web pública (responde 200, sin noindex y es su propia
  * canónica) y que el enlace se puede poner en la noticia tal y como se sirve hoy; si
- * algo falla, se queda en «aprobada» con el motivo. Si la redacción cambia el párrafo,
- * o la noticia de destino deja de estar publicada, la anotación pasa sola a
- * «suspendida» y deja de ponerse. Rechazadas y retiradas no se borran.
+ * algo falla, se queda en «aprobada» con el motivo. Rechazadas y retiradas no se borran.
+ *
+ * Servir una noticia nunca cambia nada: el enlace que no encaja en esa respuesta (la
+ * redacción cambió el párrafo, o es una vista previa con otro texto) simplemente no se
+ * pone. Lo pasan a «suspendida», con el motivo, la revisión que se hace al guardar la
+ * noticia, la tarea diaria (almanzora_seo_revisar) y el botón del panel; y la noticia de
+ * destino que deja de estar publicada suspende al momento los enlaces que llevan a ella.
  *
  * Volver atrás: retirar una, retirar un lote entero desde el historial, o apagar la
  * capa (opción almanzora_seo_capa = '0'). El texto guardado de la noticia no cambia
@@ -124,6 +128,24 @@ function seo_capa_encendida(): bool
     return get_option(SEO_OPCION_CAPA, '1') !== '0';
 }
 
+/** Para leer una noticia sin la capa (y ver qué no encaja), mientras dura la lectura. */
+function seo_capa_en_pausa(?bool $pausa = null): bool
+{
+    static $en_pausa = false;
+    if ($pausa !== null) {
+        $en_pausa = $pausa;
+    }
+    return $en_pausa;
+}
+
+/** La tarea diaria que suspende los enlaces activos que ya no encajan. */
+function seo_programar(): void
+{
+    if (!wp_next_scheduled('almanzora_seo_revisar')) {
+        wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'almanzora_seo_revisar');
+    }
+}
+
 function seo_ahora(): string
 {
     return gmdate('Y-m-d H:i:s');
@@ -223,14 +245,20 @@ function seo_anotar(object $fila, string $nota, string $lote = ''): void
 
 /**
  * El HTML de la noticia tal y como lo entrega hoy la API a la web, con los enlaces
- * activos ya puestos. Null si no se puede leer.
+ * activos ya puestos (o sin ellos, con $con_capa = false). Null si no se puede leer.
  */
-function seo_html_servido(int $id): ?string
+function seo_html_servido(int $id, bool $con_capa = true): ?string
 {
     $peticion = new \WP_REST_Request('GET', '/wp/v2/posts/' . $id);
     $peticion->set_param('context', 'view');
     $peticion->set_param('_fields', 'content');
-    $respuesta = rest_do_request($peticion);
+    $antes = seo_capa_en_pausa();
+    seo_capa_en_pausa(!$con_capa);
+    try {
+        $respuesta = rest_do_request($peticion);
+    } finally {
+        seo_capa_en_pausa($antes);
+    }
     if ($respuesta->is_error()) {
         return null;
     }
@@ -370,6 +398,37 @@ function seo_hacer(string $accion, int $id, string $lote): string
     return seo_cambiar($id, $desde, $hasta, $accion, $lote) ? $hasta : '';
 }
 
+/**
+ * Pasa a «suspendida» las activas de una noticia que ya no encajan en ella tal y como se
+ * sirve hoy. Devuelve cuántas.
+ */
+function seo_revisar_noticia(int $noticia): int
+{
+    $activas = seo_anotaciones_de($noticia);
+    if (!$activas) {
+        return 0;
+    }
+    $html = seo_ruta_de_noticia($noticia) === null ? null : seo_html_servido($noticia, false);
+    $fallidas = $html === null
+        ? array_fill_keys(array_column($activas, 'id'), 'la noticia ya no está publicada')
+        : seo_aplicar($html, $activas)['fallidas'];
+    $n = 0;
+    foreach ($fallidas as $id => $motivo) {
+        $n += seo_cambiar((int) $id, ['activa'], 'suspendida', 'suspender', '', $motivo, 0) ? 1 : 0;
+    }
+    return $n;
+}
+
+/** Revisa todas las noticias con enlaces activos. Devuelve cuántos se suspendieron. */
+function seo_revisar_todas(): int
+{
+    $n = 0;
+    foreach (array_keys(seo_noticias_activas()) as $noticia) {
+        $n += seo_revisar_noticia((int) $noticia);
+    }
+    return $n;
+}
+
 /** Suspende las activas que llevan a una noticia que deja de estar donde estaba. */
 function seo_suspender_hacia(int $destino_id, string $motivo): void
 {
@@ -387,7 +446,8 @@ function seo_suspender_hacia(int $destino_id, string $motivo): void
 /* ---------- La capa, al servir la noticia ---------- */
 
 add_filter('rest_prepare_post', function ($respuesta, $post, $peticion) {
-    if (!$respuesta instanceof \WP_REST_Response || ($peticion['context'] ?? 'view') !== 'view' || !seo_capa_encendida()) {
+    if (!$respuesta instanceof \WP_REST_Response || ($peticion['context'] ?? 'view') !== 'view'
+        || seo_capa_en_pausa() || !seo_capa_encendida()) {
         return $respuesta;
     }
     $datos = $respuesta->get_data();
@@ -395,17 +455,23 @@ add_filter('rest_prepare_post', function ($respuesta, $post, $peticion) {
     if (!is_string($html) || !empty($datos['content']['protected']) || !isset(seo_noticias_activas()[(int) $post->ID])) {
         return $respuesta;
     }
+    // Lo que no encaje en esta respuesta no se pone, y aquí no se cambia nada: leer no escribe.
     $resultado = seo_aplicar($html, seo_anotaciones_de((int) $post->ID));
-    // La redacción ha cambiado el párrafo (o ya enlaza ese destino a mano): manda lo suyo.
-    foreach ($resultado['fallidas'] as $id => $motivo) {
-        seo_cambiar((int) $id, ['activa'], 'suspendida', 'suspender', '', $motivo, 0);
-    }
     if ($resultado['puestas']) {
         $datos['content']['rendered'] = $resultado['html'];
         $respuesta->set_data($datos);
     }
     return $respuesta;
 }, 20, 3);
+
+// Al guardar una noticia con enlaces activos: si la redacción cambió el párrafo, manda lo suyo.
+add_action('wp_after_insert_post', function ($id, $post) {
+    if ($post instanceof \WP_Post && $post->post_type === 'post' && isset(seo_noticias_activas()[(int) $id])) {
+        seo_revisar_noticia((int) $id);
+    }
+}, 20, 2);
+
+add_action('almanzora_seo_revisar', __NAMESPACE__ . '\\seo_revisar_todas');
 
 // Una noticia que deja de estar publicada, o que cambia de dirección, deja de recibir enlaces.
 add_action('transition_post_status', function ($nuevo, $viejo, $post) {

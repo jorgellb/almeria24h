@@ -8,8 +8,8 @@
  * Aprobar activa el enlace solo si el destino responde bien en la web pública (seo.php).
  *
  * Editores y administradores revisan las noticias que pueden editar; los autores ven
- * las propuestas de las suyas, sin botones. Aprobar en bloque lo filtrado, retirar un
- * lote entero y apagar la capa: solo administradores.
+ * las propuestas de las suyas, sin botones ni historial. Aprobar en bloque lo filtrado,
+ * retirar un lote entero y apagar la capa: solo administradores.
  */
 
 namespace Almanzora\Astro;
@@ -147,7 +147,7 @@ function seo_simulacion(object $fila, array &$servidos): string
         $enlace = '<a href="' . esc_attr($fila->destino) . '">';
         return str_contains($html, $enlace)
             ? '<span class="aa-seo-bien">En la web</span>'
-            : '<span class="aa-seo-mal">No sale en la web</span>';
+            : '<span class="aa-seo-mal">No sale en la web: se suspenderá en la próxima revisión</span>';
     }
     $prueba = seo_poner($html, (array) $fila);
     return isset($prueba['error'])
@@ -177,6 +177,9 @@ function pantalla_seo(): void
     global $wpdb;
     $f = seo_filtros(wp_unslash($_GET));
     $revisa = current_user_can('aa_seo_revisar');
+    if ($f['vista'] === 'historial' && !$revisa) {
+        $f['vista'] = 'propuesta'; // el historial y los lotes son de toda la redacción
+    }
     $configura = current_user_can('aa_seo_configurar');
     $usuario = get_current_user_id();
 
@@ -198,6 +201,13 @@ function pantalla_seo(): void
     echo '<div class="aa-seo-capa ' . ($encendida ? 'is-on' : 'is-off') . '"><span>'
         . ($encendida ? 'Los enlaces aprobados se están poniendo en la web.' : 'Capa apagada: no se pone ningún enlace en la web, aunque esté aprobado.')
         . '</span>';
+    if ($revisa && ($cuantas_activas = count(seo_noticias_activas()))) {
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        wp_nonce_field('almanzora_seo');
+        echo '<input type="hidden" name="action" value="almanzora_seo"><input type="hidden" name="una" value="revisar:0">';
+        echo '<button class="button" type="submit" title="Se hace sola cada día y al guardar cada noticia">'
+            . esc_html(sprintf('Revisar ahora las %d noticias con enlaces', $cuantas_activas)) . '</button></form>';
+    }
     if ($configura) {
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         wp_nonce_field('almanzora_seo');
@@ -220,7 +230,9 @@ function pantalla_seo(): void
         $pestanas[] = '<li><a href="' . esc_url(seo_url(['vista' => $estado])) . '"' . ($f['vista'] === $estado ? ' class="current" aria-current="page"' : '') . '>'
             . esc_html($nombre) . ' <span class="count">(' . number_format_i18n($cuantas[$estado] ?? 0) . ')</span></a>';
     }
-    $pestanas[] = '<li><a href="' . esc_url(seo_url(['vista' => 'historial'])) . '"' . ($f['vista'] === 'historial' ? ' class="current" aria-current="page"' : '') . '>Historial</a>';
+    if ($revisa) {
+        $pestanas[] = '<li><a href="' . esc_url(seo_url(['vista' => 'historial'])) . '"' . ($f['vista'] === 'historial' ? ' class="current" aria-current="page"' : '') . '>Historial</a>';
+    }
     echo implode(' |</li>', $pestanas) . '</li></ul><br class="clear">';
 
     if ($f['vista'] === 'historial') {
@@ -402,7 +414,10 @@ add_action('admin_post_almanzora_seo', function () {
     $lote = seo_nuevo_lote();
     $aviso = '';
 
-    if ($accion === 'capa' && $configura) {
+    if ($accion === 'revisar') {
+        $aviso = sprintf('Revisadas las noticias con enlaces: %d suspendidos porque ya no encajan.', seo_revisar_todas());
+        $volver = seo_url(['vista' => 'suspendida']);
+    } elseif ($accion === 'capa' && $configura) {
         $encender = !seo_capa_encendida();
         update_option(SEO_OPCION_CAPA, $encender ? '1' : '0', true);
         $aviso = $encender ? 'Capa encendida: los enlaces activos vuelven a la web en unos minutos.' : 'Capa apagada: los enlaces automáticos salen de la web en unos minutos.';
