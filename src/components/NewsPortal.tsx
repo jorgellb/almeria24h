@@ -644,7 +644,7 @@ const ThumbCard: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
       {article.title}
     </h3>
     <div className="mt-1 flex items-center gap-2 text-[11px] font-mono uppercase text-zinc-500">
-      <span>{article.timeAgo}</span>
+      <span>{article.fechaCorta}</span>
       <span>·</span>
       <span className="group-hover:text-brand-600 group-hover:underline">Leer</span>
     </div>

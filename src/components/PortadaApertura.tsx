@@ -1,5 +1,4 @@
 import React from 'react';
-import { Clock } from 'lucide-react';
 import { rutaDe, type ArticuloEnPortada } from '../data/newsData';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
@@ -38,7 +37,7 @@ interface Props {
 
 /* ── Piezas compartidas ─────────────────────────────────────────────────── */
 
-/** Antetítulo: sección en tinta de marca y la antigüedad al lado. */
+/** Antetítulo: sección en tinta de marca y la fecha al lado. */
 const Antetitulo: React.FC<{
   article: ArticuloEnPortada;
   /** Sobre foto oscura la tinta de marca no se lee; se pasa a blanco. */
@@ -49,14 +48,12 @@ const Antetitulo: React.FC<{
       {article.categoryLabel}
     </span>
     <span className={claro ? 'text-white/40' : 'text-zinc-300 dark:text-zinc-700'}>·</span>
-    <span
-      className={`flex items-center gap-1 font-medium normal-case tracking-normal ${
-        claro ? 'text-white/80' : 'text-zinc-500'
-      }`}
+    <time
+      dateTime={article.publishedAt}
+      className={`font-medium normal-case tracking-normal ${claro ? 'text-white/80' : 'text-zinc-500'}`}
     >
-      <Clock className="w-3 h-3" />
-      {article.timeAgo}
-    </span>
+      {article.fechaCorta}
+    </time>
   </div>
 );
 
@@ -179,7 +176,7 @@ const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada; talla?: TallaApoyo }
         {article.title}
       </h3>
       <span className="mt-1 block text-[11px] font-mono uppercase text-zinc-500">
-        {article.timeAgo}
+        {article.fechaCorta}
       </span>
     </div>
     <div
@@ -284,7 +281,7 @@ const ApoyoTexto: React.FC<{ article: ArticuloEnPortada; numero?: number }> = ({
         {article.title}
       </h3>
       <span className="mt-1 block text-[10px] font-mono uppercase text-zinc-500">
-        {article.timeAgo}
+        {article.fechaCorta}
       </span>
     </div>
   </a>
@@ -571,7 +568,7 @@ const Tesela: React.FC<{
         {article.title}
       </h3>
       <span className="mt-1.5 block font-mono text-[10px] uppercase tracking-wide text-white/60">
-        {article.timeAgo}
+        {article.fechaCorta}
       </span>
     </div>
   </a>

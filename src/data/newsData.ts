@@ -36,7 +36,8 @@ export interface Article {
   publishedAt: string;
   /** Posición en «Entradas → Ordenar» del gestor: manda sobre la fecha (lib/ordenEditorial.ts). */
   orden?: number;
-  timeAgo: string;
+  /** «17 dic 2026», para tarjetas y listados (lib/format.ts). Nunca «Hace 7 h». */
+  fechaCorta: string;
   readTime: string;
   imageUrl: string;
   imageCaption: string;
@@ -76,7 +77,7 @@ export type ArticuloEnPortada = Pick<
   | 'publishedAt'
   // Sin él, la portada vuelve a ordenar por fecha (lib/ordenEditorial.ts).
   | 'orden'
-  | 'timeAgo'
+  | 'fechaCorta'
   | 'imageUrl'
   | 'tags'
   | 'sourceName'
@@ -95,7 +96,7 @@ export function paraLaPortada(a: Article): ArticuloEnPortada {
     author: a.author,
     publishedAt: a.publishedAt,
     orden: a.orden,
-    timeAgo: a.timeAgo,
+    fechaCorta: a.fechaCorta,
     imageUrl: a.imageUrl,
     // Las etiquetas se quedan: el buscador de la portada filtra por ellas.
     tags: a.tags,

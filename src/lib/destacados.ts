@@ -136,23 +136,19 @@ export interface PiezaDestacada {
 export type ContenidoDestacados = Record<string, PiezaDestacada[]>;
 
 /**
- * Fecha en formato corto y humano.
+ * «17 de diciembre»: la fecha de una pieza en las bandas de la portada.
  *
- * Se calcula al pintar y no en el build: la portada es estática, así que una
- * fecha ya formateada envejecería con ella y diría «hace 2 horas» tres días
- * después del despliegue.
+ * Antes, lo de las últimas 48 horas salía como «Hace 3 h» o «Ayer». Ahora
+ * siempre es la fecha (Jorge, 18-dic).
  */
 export function fechaCorta(iso?: string | null): string {
   if (!iso) return '';
   const fecha = new Date(iso);
   if (Number.isNaN(fecha.getTime())) return '';
 
-  const minutos = Math.floor((Date.now() - fecha.getTime()) / 60000);
-  if (minutos < 60) return `Hace ${Math.max(1, minutos)} min`;
-  if (minutos < 24 * 60) return `Hace ${Math.floor(minutos / 60)} h`;
-  if (minutos < 48 * 60) return 'Ayer';
-
-  return fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  // En la hora de Almería: el servidor va en UTC y el navegador en la del
+  // lector, y si no coinciden React rehace la página al hidratar.
+  return fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' });
 }
 
 /** Iniciales del autor, para las firmas sin foto. */

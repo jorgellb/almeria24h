@@ -37,7 +37,7 @@ const pieza = (n) => ({
   categoryLabel: 'Comarca',
   author: 'Redacción',
   publishedAt: '2026-12-17T18:00:00Z',
-  timeAgo: 'Hace 7 h',
+  fechaCorta: '17 dic 2026',
   imageUrl: '/foto.jpg',
   tags: [],
 });

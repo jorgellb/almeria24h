@@ -1,7 +1,7 @@
 import type { Article, CategoryId } from '../../data/newsData';
 import type { Entrada } from './types';
 import { wordpress } from '../wordpress/cliente';
-import { formatDate, formatTimeAgo, estimateReadTime } from '../format';
+import { formatDate, fechaDeEntrada, estimateReadTime } from '../format';
 import { toPlainText } from './sanitize';
 
 /**
@@ -63,7 +63,7 @@ export function entradaAArticulo(
     date: formatDate(fecha),
     publishedAt: fecha.toISOString(),
     orden: entrada.orden,
-    timeAgo: formatTimeAgo(fecha),
+    fechaCorta: fechaDeEntrada(fecha),
     // Espera párrafos, no una cadena: en un array de uno cuenta igual.
     readTime: estimateReadTime([texto]),
     imageUrl: entrada.imagenUrl || IMAGEN_DE_RESPALDO,

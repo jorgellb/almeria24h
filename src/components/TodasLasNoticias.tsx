@@ -154,7 +154,7 @@ const Ancha: React.FC<{ article: ArticuloEnPortada; invertida?: boolean }> = ({
         {article.subtitle}
       </p>
       <span className="mt-2 block text-[10px] font-mono uppercase text-zinc-500">
-        {article.timeAgo}
+        {article.fechaCorta}
       </span>
     </div>
   </a>
@@ -178,7 +178,7 @@ const Media: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
         {article.title}
       </h3>
       <span className="mt-1 block text-[10px] font-mono uppercase text-zinc-500">
-        {article.timeAgo}
+        {article.fechaCorta}
       </span>
     </div>
   </a>
@@ -200,7 +200,7 @@ const Tarjeta: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
       {article.title}
     </h3>
     <div className="mt-1 flex items-center gap-2 text-[10px] font-mono uppercase text-zinc-500">
-      <span>{article.timeAgo}</span>
+      <span>{article.fechaCorta}</span>
       <span>·</span>
       <span className="group-hover:text-brand-600 group-hover:underline">Leer</span>
     </div>
@@ -227,7 +227,7 @@ const Texto: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
       {article.title}
     </h3>
     <span className="mt-1.5 block text-[10px] font-mono uppercase text-zinc-500">
-      {article.timeAgo}
+      {article.fechaCorta}
     </span>
   </a>
 );

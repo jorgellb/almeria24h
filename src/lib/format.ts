@@ -5,23 +5,21 @@ export function formatDate(date: Date): string {
 }
 
 /**
- * Se calcula en el build. Con rebuild horario el desfase máximo es de una
- * hora, aceptable para la portada; las fichas guardan además `publishedAt`.
+ * «17 dic 2026»: la fecha de una entrada en tarjetas y listados.
+ *
+ * Fecha y no «Hace 7 h» (Jorge, 18-dic). Además, el «hace» se calculaba al
+ * pintar la página y se quedaba viejo en cuanto la guardaba la caché.
+ *
+ * En la hora de Almería: el servidor va en UTC, y lo publicado a las 23:30 UTC
+ * ya es del día siguiente aquí.
  */
-export function formatTimeAgo(date: Date, now = Date.now()): string {
-  const minutes = Math.floor((now - date.getTime()) / 60_000);
-  if (minutes < 1) return 'Ahora mismo';
-  if (minutes < 60) return `Hace ${minutes} min`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Hace ${hours} h`;
-
-  const days = Math.floor(hours / 24);
-  if (days === 1) return 'Ayer';
-  if (days < 30) return `Hace ${days} días`;
-
-  const months = Math.floor(days / 30);
-  return months === 1 ? 'Hace un mes' : `Hace ${months} meses`;
+export function fechaDeEntrada(fecha: Date | string): string {
+  return new Date(fecha).toLocaleDateString('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Europe/Madrid',
+  });
 }
 
 export function estimateReadTime(paragraphs: string[]): string {
