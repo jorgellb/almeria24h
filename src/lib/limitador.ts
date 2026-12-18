@@ -52,15 +52,26 @@ function podar(ahora: number): void {
   IPv6 (`::ffff:1.2.3.4`) cuenta como la IPv4.
 */
 export function grupoDeOrigen(origen: string): string {
+  return prefijoDeOrigen(origen, 64);
+}
+
+/**
+ * El bloque IPv6 de `bits` (múltiplo de 8, hasta 64) al que pertenece el origen. Una
+ * IPv4 —también dentro de IPv6— y lo que no es una dirección se devuelven tal cual.
+ */
+export function prefijoDeOrigen(origen: string, bits: 32 | 40 | 48 | 56 | 64): string {
   if (isIP(origen) !== 6) return origen;
   const incrustada = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(origen);
   if (incrustada) return incrustada[1];
-  const [cabeza, cola = ''] = origen.toLowerCase().split('%')[0].split('::');
+  const sinZona = origen.toLowerCase().split('%')[0];
+  const [cabeza, cola = ''] = sinZona.split('::');
   const delante = cabeza ? cabeza.split(':') : [];
   const detras = cola ? cola.split(':') : [];
-  const ceros = origen.includes('::') ? Array(Math.max(0, 8 - delante.length - detras.length)).fill('0') : [];
-  const grupos = [...delante, ...ceros, ...detras];
-  return grupos.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+  const ceros = sinZona.includes('::') ? Array(Math.max(0, 8 - delante.length - detras.length)).fill('0') : [];
+  const hex = [...delante, ...ceros, ...detras].map((g) => g.padStart(4, '0')).join('');
+  const corte = hex.slice(0, bits / 4).padEnd(Math.ceil(bits / 16) * 4, '0');
+  const grupos = corte.match(/.{4}/g) ?? [];
+  return grupos.map((g) => g.replace(/^0+(?=.)/, '')).join(':') + `::/${bits}`;
 }
 
 /** `tipo:origen`: el origen se cuenta por su grupo. Las demás claves quedan igual. */

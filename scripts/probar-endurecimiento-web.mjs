@@ -156,3 +156,57 @@ test('al gestor no van más de 16 lecturas a la vez; las demás esperan y la col
   for (let i = 0; i < LECTURAS_A_LA_VEZ; i++) otra.push(await turnoDeLectura());
   otra.forEach((s) => s());
 });
+
+test('prefijos IPv6 de 48 y 56 bits', async () => {
+  const { prefijoDeOrigen } = await cargar('prefijoDeOrigen', './src/lib/limitador', 'limitador4');
+  assert.equal(prefijoDeOrigen('2a02:9130:8001:12ab:abcd::1', 56), '2a02:9130:8001:1200::/56');
+  assert.equal(prefijoDeOrigen('2a02:9130:8001:12ab:abcd::1', 48), '2a02:9130:8001::/48');
+  assert.equal(prefijoDeOrigen('2001:db8::1', 48), '2001:db8:0::/48');
+  assert.equal(prefijoDeOrigen('203.0.113.4', 48), '203.0.113.4');
+});
+
+test('la radio: cupo por IPv4, por /56 y /48 en IPv6, y total', async () => {
+  const { entraOyente } = await cargar('entraOyente', './src/lib/oyentes', 'oyentes1');
+  const casa = Array.from({ length: 10 }, () => entraOyente('198.51.100.20'));
+  assert.ok(casa.every(Boolean));
+  assert.equal(entraOyente('198.51.100.20'), null, 'una IPv4, diez a la vez');
+  casa[0]();
+  casa[0](); // salir dos veces no regala sitio
+  assert.ok(entraOyente('198.51.100.20'), 'al irse uno entra otro');
+  assert.equal(entraOyente('198.51.100.20'), null);
+
+  // Un /56 no pasa de 10 aunque cambie de /64 en cada conexión.
+  const red = Array.from({ length: 10 }, (_, i) => entraOyente(`2001:db8:aa:${i}::1`));
+  assert.ok(red.every(Boolean));
+  assert.equal(entraOyente('2001:db8:aa:42::1'), null);
+  // Un /48 no pasa de 30 aunque reparta entre muchos /56.
+  let dentro = 10;
+  for (let b = 1; b < 10; b++) for (let i = 0; i < 10; i++) if (entraOyente(`2001:db8:aa:${(b << 8) | i}::1`)) dentro++;
+  assert.equal(dentro, 30);
+});
+
+test('la radio: el total se respeta y se libera al salir', async () => {
+  const { entraOyente } = await cargar('entraOyente', './src/lib/oyentes', 'oyentes2');
+  const salidas = [];
+  for (let i = 0; i < 2000 && salidas.length < 600; i++) {
+    const s = entraOyente(`10.${(i >> 8) & 255}.${i & 255}.1`);
+    if (s) salidas.push(s);
+  }
+  assert.equal(salidas.length, 600);
+  assert.equal(entraOyente('192.0.2.200'), null, 'llena');
+  salidas.pop()();
+  assert.ok(entraOyente('192.0.2.200'));
+});
+
+test('los sucesos de publicidad llevan la huella del lector y topes por suceso', async () => {
+  const { prepararSuceso } = await cargar('prepararSuceso', './src/lib/stats/preparar', 'preparar1');
+  const cabeceras = new Headers({ 'user-agent': 'Mozilla/5.0 prueba', 'cf-connecting-ip': '203.0.113.5' });
+  const datos = { t: 'anuncios', s: 'sesion-prueba-1', r: '/', a: [{ slot: 'izq-1', pieza: 'pieza1prueba', impresiones: 20, clics: 20, vistasEmpresa: 5 }] };
+  const suceso = prepararSuceso(datos, cabeceras, 'www.actualidadalmanzora.es');
+  assert.ok(suceso, 'el suceso se acepta');
+  assert.match(suceso.huella, /^[a-f0-9]{64}$/);
+  assert.equal(suceso.a[0].impresiones, 1, 'una vista por imagen y página');
+  assert.equal(suceso.a[0].clics, 3);
+  const otro = prepararSuceso({ ...datos, huella: 'f'.repeat(64) }, cabeceras, 'www.actualidadalmanzora.es');
+  assert.equal(otro.huella, suceso.huella, 'la huella la pone el servidor, no el navegador');
+});

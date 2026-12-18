@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { BASE_AZURACAST, DIRECT_STREAM_URL } from '../../lib/radioStream';
-import { origenDe, grupoDeOrigen } from '../../lib/limitador';
+import { origenDe } from '../../lib/limitador';
+import { entraOyente } from '../../lib/oyentes';
 
 export const prerender = false;
 
@@ -59,33 +60,6 @@ const CABECERAS_DE_AUDIO = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-/*
-  Oyentes a la vez: cada uno es una conexión abierta durante horas en este proceso.
-  Con tope, mil conexiones de un mismo sitio no se comen la memoria ni la salida
-  del servidor. Por dirección (bloque /64 en IPv6) se deja holgura para una casa o
-  una oficina, y para los móviles que salen por la misma IP de su operador.
-*/
-const OYENTES_MAXIMO = 300;
-const OYENTES_POR_ORIGEN = 10;
-let oyentes = 0;
-const porOrigen = new Map<string, number>();
-
-function entraOyente(origen: string): (() => void) | null {
-  const suyos = porOrigen.get(origen) ?? 0;
-  if (oyentes >= OYENTES_MAXIMO || suyos >= OYENTES_POR_ORIGEN) return null;
-  oyentes += 1;
-  porOrigen.set(origen, suyos + 1);
-  let fuera = false;
-  return () => {
-    if (fuera) return;
-    fuera = true;
-    oyentes -= 1;
-    const quedan = (porOrigen.get(origen) ?? 1) - 1;
-    if (quedan > 0) porOrigen.set(origen, quedan);
-    else porOrigen.delete(origen);
-  };
-}
-
 /** El mismo flujo, avisando cuando acaba o el oyente se va (el adaptador cancela al cerrarse la conexión). */
 function conSalida(cuerpo: ReadableStream<Uint8Array>, alSalir: () => void): ReadableStream<Uint8Array> {
   const lector = cuerpo.getReader();
@@ -112,7 +86,7 @@ function conSalida(cuerpo: ReadableStream<Uint8Array>, alSalir: () => void): Rea
 export const GET: APIRoute = async ({ request }) => {
   const acepta = request.headers.get('accept') ?? '*/*';
   const fallos: string[] = [];
-  const salir = entraOyente(grupoDeOrigen(origenDe(request.headers)));
+  const salir = entraOyente(origenDe(request.headers));
   if (!salir) {
     return new Response('La emisora está llena ahora mismo. Inténtalo en un momento.', {
       status: 503,

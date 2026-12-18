@@ -19,8 +19,8 @@
  *
  * La publicidad se factura, así que un lector no puede inflarla: con la huella que
  * manda Astro, cada lector cuenta como mucho un clic y 50 vistas por imagen y día
- * (tabla `anuncios_lectores`, que solo guarda dos días). Sin huella (una web sin
- * actualizar) cuenta como antes.
+ * (tabla `anuncios_lectores`, que solo guarda dos días). Sin huella no cuenta:
+ * la web siempre la pone, así que un suceso sin ella no viene de un lector.
  */
 
 namespace Almanzora\Astro;
@@ -393,9 +393,10 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
         return false;
     }
     $huella = $s['huella'] ?? null;
-    $lector = is_string($huella) && preg_match('/^[a-f0-9]{64}$/', $huella)
-        ? new TopesDelLector($contexto['fecha'], substr(hash('sha256', $contexto['sal'] . '|' . $huella), 0, 32))
-        : null;
+    if (!is_string($huella) || !preg_match('/^[a-f0-9]{64}$/', $huella)) {
+        return false;
+    }
+    $lector = new TopesDelLector($contexto['fecha'], substr(hash('sha256', $contexto['sal'] . '|' . $huella), 0, 32));
     foreach (array_slice($s['a'], 0, 40) as $elemento) {
         $hueco = is_array($elemento) && is_string($elemento['slot'] ?? null) ? $elemento['slot'] : '';
         $campana = $contexto['campanas'][$hueco] ?? null;
@@ -411,19 +412,15 @@ function guardar_anuncios_vistos(array $s, array $contexto): bool
             }
             $empresa = texto_suceso($pieza['empresa'] ?? '', 120) ?? '';
             $vistasEmpresa = entero_suceso($elemento['vistasEmpresa'] ?? 0, 0, 20);
-            if ($lector) {
-                $impresiones = $lector->cuentan($hueco, $pieza['id'], 'i', $impresiones, TOPE_VISTAS_POR_LECTOR);
-                $clics = $lector->cuentan($hueco, $pieza['id'], 'c', $clics, TOPE_CLICS_POR_LECTOR);
-                $vistasEmpresa = $lector->cuentan($hueco, $pieza['id'], 'e', $vistasEmpresa, TOPE_VISTAS_POR_LECTOR);
-            }
+            $impresiones = $lector->cuentan($hueco, $pieza['id'], 'i', $impresiones, TOPE_VISTAS_POR_LECTOR);
+            $clics = $lector->cuentan($hueco, $pieza['id'], 'c', $clics, TOPE_CLICS_POR_LECTOR);
+            $vistasEmpresa = $lector->cuentan($hueco, $pieza['id'], 'e', $vistasEmpresa, TOPE_VISTAS_POR_LECTOR);
             sumar_pieza($contexto['fecha'], $hueco, $pieza, $empresa, $impresiones, $clics);
             sumar_empresa($contexto['fecha'], $hueco, $empresa, $vistasEmpresa, $clics);
             continue;
         }
-        if ($lector) {
-            $impresiones = $lector->cuentan($hueco, '', 'i', $impresiones, TOPE_VISTAS_POR_LECTOR);
-            $clics = $lector->cuentan($hueco, '', 'c', $clics, TOPE_CLICS_POR_LECTOR);
-        }
+        $impresiones = $lector->cuentan($hueco, '', 'i', $impresiones, TOPE_VISTAS_POR_LECTOR);
+        $clics = $lector->cuentan($hueco, '', 'c', $clics, TOPE_CLICS_POR_LECTOR);
         // Sin imagen: con código de red la web solo enseña el código, así que la vista es de la red
         // (su «Nombre para las estadísticas»); sin código, de la primera imagen que se ve.
         $vigentes = trim((string) ($campana['html'] ?? '')) === '' ? piezas_vigentes($campana, $contexto['fecha']) : [];
