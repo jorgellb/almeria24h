@@ -547,11 +547,11 @@ Astro.response.headers.set(
         `NewsPortal` la lleva dentro, así que la rama de abajo ya va servida y
         aquí se la duplicaría. Estas nueve la perdieron al dejar de usarlo, y
         con ella se perdían las impresiones del raíl izquierdo entre 1.280 y
-        1.799 píxeles, que es donde ese raíl no cabe pero tampoco había nada
+        1.599 píxeles, que es donde ese raíl no cabe pero tampoco había nada
         que lo sustituyera.
 
         Cada anuncio decide solo si se pinta: desaparece en cuanto su raíl
-        entra en pantalla, así que arriba de 1.800 esto no se ve.
+        entra en pantalla, así que desde 1.280 esto no se ve.
       */}
       {piezas.length > 0 && conMaquetaPropia && (
         <div class="max-w-7xl mx-auto px-4">

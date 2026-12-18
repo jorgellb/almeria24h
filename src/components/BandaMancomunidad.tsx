@@ -21,8 +21,8 @@ import '../styles/mancomunidad.css';
  * ningún pueblo (Jorge, 17-dic).
  *
  * La maqueta está en styles/mancomunidad.css y depende del ancho de la banda,
- * no del de la pantalla: entre 1280 y 1800 píxeles la columna de publicidad le
- * quita sitio.
+ * no del de la pantalla: desde 1280 píxeles las columnas de publicidad le
+ * quitan sitio.
  */
 
 interface Props {

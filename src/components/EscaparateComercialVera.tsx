@@ -15,7 +15,7 @@ import { ESCAPARATE_COMERCIAL_VERA } from '../data/escaparates';
  *
  * SE REPARTE SEGÚN SU PROPIO ANCHO (consultas de contenedor, `@4xl:` y
  * compañía) y no según el de la pantalla: las columnas de anuncios aparecen a
- * 1280 y a 1800 px y le quitan sitio, así que con 1280 px de pantalla el bloque
+ * 1280 y a 1600 px y le quitan sitio, así que con 1280 px de pantalla el bloque
  * tiene unos 900. Con reglas de pantalla, la ficha se quedaba en 300 px y el
  * titular en cinco líneas.
  *

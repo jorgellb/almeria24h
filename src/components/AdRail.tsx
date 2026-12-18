@@ -22,7 +22,7 @@ interface AdRailProps {
  * que dos, así que la columna central encoge cuando aparecen:
  *   < 1280px  sin raíles (no hay sitio: sería robarle ancho a la noticia)
  *   1280px    sólo el derecho
- *   1800px    los dos
+ *   1600px    los dos
  *
  * El derecho aparecía a 1.400. Se bajó a 1.280 (Jorge, 18-dic) porque ahí caen
  * los portátiles de 1.366×768 y los Full HD con el escalado de Windows al
@@ -30,9 +30,12 @@ interface AdRailProps {
  * sin bajar, porque el primer intercalado queda a unos 1.600 px. A 1.280 la
  * columna mide unos 900 px y las maquetas aguantan. Por debajo no: a 1.100 la
  * columna se queda en 700 y el titular de apertura se parte palabra a palabra.
+ *
+ * El izquierdo aparecía a 1.800 y se bajó a 1.600 el mismo día (Jorge): con
+ * los dos, a 1.600 la columna mide lo mismo que a 1.280 con uno, unos 900 px.
  */
 const VISIBILITY: Record<AdRailProps['side'], string> = {
-  left: 'hidden min-[1800px]:block',
+  left: 'hidden min-[1600px]:block',
   /*
     `order-last`: en el HTML el derecho va ANTES de la columna, junto al
     izquierdo, y se coloca a la derecha por CSS. La página llega a trozos: si
@@ -49,7 +52,7 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
   const slots = railSlots(all, side);
 
   /*
-    ENTRE 1.280 Y 1.799 EL RAÍL DERECHO ACOGE A LOS DE LA IZQUIERDA.
+    ENTRE 1.280 Y 1.599 EL RAÍL DERECHO ACOGE A LOS DE LA IZQUIERDA.
 
     En esa franja —la de un portátil corriente— el raíl izquierdo no cabe, y
     sus huecos se quedaban sin sitio donde aparecer: en la portada los recogía
@@ -58,7 +61,7 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
 
     Acogerlos en el raíl que sí cabe los deja en una posición de verdad, no al
     final de la página. Se esconden solos en cuanto su raíl aparece a los
-    1.800, así que ningún anuncio sale dos veces. Y como es CSS y no una medida
+    1.600, así que ningún anuncio sale dos veces. Y como es CSS y no una medida
     tomada en JavaScript, no hay parpadeo al hidratar.
   */
   const acogidos = side === 'right' ? railSlots(all, 'left') : [];
@@ -93,7 +96,7 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
           <AdUnit key={slot.id} slot={slot} />
         ))}
         {acogidos.map((slot) => (
-          <div key={slot.id} className="min-[1800px]:hidden">
+          <div key={slot.id} className="min-[1600px]:hidden">
             <AdUnit slot={slot} />
           </div>
         ))}
@@ -106,8 +109,8 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
  * El mismo anuncio, intercalado entre noticias cuando no cabe ningún raíl.
  *
  * El corte es uno solo, a 1.280, y vale para los dos lados. Antes los huecos
- * «izq-*» se intercalaban hasta los 1.800 porque su raíl no aparecía hasta
- * entonces; ahora, en esa franja, los acoge el raíl derecho —que sí cabe— y
+ * «izq-*» se intercalaban hasta que aparecía su raíl, porque antes no tenían
+ * otro sitio; ahora, en esa franja, los acoge el raíl derecho —que sí cabe— y
  * salen en una posición de verdad. Mantener además el intercalado los pintaría
  * DOS VECES en la misma página.
  */
@@ -137,13 +140,13 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
  * Mancomunidad, Agricultura, Turismo, Cultura, Sucesos, Noticias, Actividades
  * y Entrevistas— esos componentes sustituyeron a `NewsPortal`, y con él se fue
  * el intercalado sin que nadie lo notara: el raíl izquierdo no aparece hasta
- * los 1.800 píxeles, así que entre 1.280 y 1.799 —un portátil normal— los
+ * los 1.600 píxeles (antes, 1.800), así que entre medias —un portátil normal— los
  * huecos «izq-*» no se pintaban EN NINGÚN SITIO. Ese anunciante estaba pagando
  * por unas impresiones que en las secciones no ocurrían.
  *
  * Sólo se ven POR DEBAJO DE 1.280, que es donde no cabe ningún raíl. De ahí
  * hacia arriba los sirve el raíl derecho, que además acoge a los de la
- * izquierda hasta que el suyo aparece a los 1.800. Así cada anuncio sale
+ * izquierda hasta que el suyo aparece a los 1.600. Así cada anuncio sale
  * exactamente una vez a cualquier ancho. Al decidirlo con CSS y no midiendo la
  * pantalla en JavaScript, no hay parpadeo ni discrepancia entre lo que pinta
  * el servidor y lo que pinta el navegador.

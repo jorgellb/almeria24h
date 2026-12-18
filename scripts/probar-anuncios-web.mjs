@@ -95,18 +95,23 @@ test('el carril derecho se coloca al final aunque vaya antes en el HTML', () => 
   assert.doesNotMatch(izquierdo, /order-last/);
 });
 
-test('el carril derecho aparece a 1.280 px y el intercalado se retira en el mismo punto', async () => {
+test('el carril derecho aparece a 1.280 px, el izquierdo a 1.600, y nada sale dos veces', async () => {
   // A 1.280 px de ancho llegan los portátiles de 1.366×768 y los Full HD con el
   // escalado de Windows al 150 %: sin carril, no veían ningún anuncio sin bajar
   // (Jorge, 18-dic). El corte es el mismo para el carril y para el intercalado:
   // si no coincidieran, entre los dos habría anchos sin anuncio o con el anuncio
   // dos veces.
   const { readFile } = await import('node:fs/promises');
+  const fuente = await readFile(new URL('../src/components/AdRail.tsx', import.meta.url), 'utf8');
   const derecho = renderToStaticMarkup(React.createElement(AdRail, { side: 'right' }));
   const izquierdo = renderToStaticMarkup(React.createElement(AdRail, { side: 'left' }));
   assert.match(derecho, /<aside class="hidden min-\[1280px\]:block\b/);
-  assert.match(izquierdo, /<aside class="hidden min-\[1800px\]:block\b/);
-  const fuente = await readFile(new URL('../src/components/AdRail.tsx', import.meta.url), 'utf8');
+  // El izquierdo, desde 1.600: con los dos, a la noticia le queda el mismo ancho
+  // que a 1.280 con uno (Jorge, 18-dic). Hasta entonces sus anuncios van en el
+  // derecho y se retiran de ahí justo cuando aparece el suyo.
+  assert.match(izquierdo, /<aside class="hidden min-\[1600px\]:block\b/);
+  assert.match(fuente, /<div key=\{slot\.id\} className="min-\[1600px\]:hidden">/);
+  assert.doesNotMatch(fuente, /min-\[1800px\]/);
   assert.match(fuente, /const INLINE_VISIBILITY = 'min-\[1280px\]:hidden';/);
   const paginas = ['components/MainApp.tsx', 'pages/seccion/[slug].astro', 'pages/entrada/[slug].astro', 'pages/pagina/[slug].astro', 'pages/podcast/[slug].astro', 'pages/podcast/index.astro', 'pages/tiempo.astro', 'pages/agenda.astro'];
   for (const p of paginas) {
