@@ -103,15 +103,46 @@ function ip_de_dentro(string $ip): bool
         && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) === false;
 }
 
+/** El propio contenedor: la tarea de wp-cron, las comprobaciones de salud y de despliegue. */
+function ip_de_bucle(string $ip): bool
+{
+    return $ip === '::1' || str_starts_with($ip, '127.');
+}
+
+/*
+  Por dentro (la red de Docker) todas las peticiones llegan a Apache con la misma
+  dirección, la de la pasarela de Traefik: por la red no se distingue a la web de
+  cualquier otro contenedor del servidor. Por eso la web se identifica con su clave
+  (ALMANZORA_CLAVE, la de la web hacia aquí) y, sin ella, una petición de dentro no
+  pasa (auditoría del 18-dic, hallazgo 6). Mientras MODO_CLAVE_INTERNA sea «avisar»
+  pasa igual y queda apuntada en el registro, para ver que no falta en ningún sitio.
+*/
+const MODO_CLAVE_INTERNA = 'avisar';
+const LARGO_MINIMO_CLAVE_INTERNA = 32;
+
+function clave_interna_valida(array $servidor, string $clave): bool
+{
+    $dada = (string) ($servidor['HTTP_X_ALMANZORA_CLAVE'] ?? '');
+    return strlen($clave) >= LARGO_MINIMO_CLAVE_INTERNA && $dada !== '' && hash_equals($clave, $dada);
+}
+
 /**
  * Qué hacer con una petición, sin mirar el pase: `dentro` (pasa sin más), `pase`
  * (tiene que traer el pase de Access), `sin_configurar` (de internet y sin datos de
- * Access: 503) o `fuera` (sin CF-Ray desde una dirección pública: 403).
+ * Access: 503), `fuera` (sin CF-Ray desde una dirección pública: 403) o `sin_clave`
+ * (de la red de Docker sin la clave de la web).
  */
-function como_entra(array $servidor, array $acceso): string
+function como_entra(array $servidor, array $acceso, string $clave_interna = ''): string
 {
     if (!isset($servidor['HTTP_CF_RAY'])) {
-        return ip_de_dentro((string) ($servidor['REMOTE_ADDR'] ?? '')) ? 'dentro' : 'fuera';
+        $ip = (string) ($servidor['REMOTE_ADDR'] ?? '');
+        if (ip_de_bucle($ip)) {
+            return 'dentro';
+        }
+        if (!ip_de_dentro($ip)) {
+            return 'fuera';
+        }
+        return clave_interna_valida($servidor, $clave_interna) ? 'dentro' : 'sin_clave';
     }
     return $acceso['equipo'] === '' || $acceso['aud'] === '' ? 'sin_configurar' : 'pase';
 }
@@ -124,9 +155,17 @@ function candado(): void
     }
     $hecho = true;
     $acceso = datos_de_acceso();
-    $como = como_entra($_SERVER, $acceso);
+    $como = como_entra($_SERVER, $acceso, (string) getenv('ALMANZORA_CLAVE'));
     if ($como === 'dentro') {
         return;
+    }
+    if ($como === 'sin_clave') {
+        $ruta = explode('?', (string) ($_SERVER['REQUEST_URI'] ?? ''), 2)[0];
+        error_log(sprintf('[almanzora candado] petición de dentro sin la clave de la web: %s %s', preg_replace('/[^A-Z]/', '', (string) ($_SERVER['REQUEST_METHOD'] ?? '')), substr(preg_replace('/[^\x21-\x7e]/', '', $ruta), 0, 200)));
+        if (MODO_CLAVE_INTERNA !== 'exigir') {
+            return;
+        }
+        $como = 'fuera';
     }
     if ($como === 'pase') {
         $pase = (string) ($_SERVER['HTTP_CF_ACCESS_JWT_ASSERTION'] ?? '');

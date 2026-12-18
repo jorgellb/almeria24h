@@ -32,12 +32,17 @@ function igual($visto, $esperado, string $que): void
 // Por dónde entra cada petición.
 $con = ['equipo' => 'equipo.cloudflareaccess.com', 'aud' => 'abc'];
 $sin = ['equipo' => '', 'aud' => ''];
+$clave = str_repeat('k', 64);
+$conClave = ['HTTP_X_ALMANZORA_CLAVE' => $clave];
 foreach ([
-    ['la web, por la red de Docker', ['REMOTE_ADDR' => '10.0.1.1'], $con, 'dentro'],
+    ['la web, por la red de Docker y con su clave', ['REMOTE_ADDR' => '10.0.1.1'] + $conClave, $con, 'dentro'],
+    ['otro contenedor, por la red de Docker sin clave', ['REMOTE_ADDR' => '10.0.1.1'], $con, 'sin_clave'],
+    ['otro contenedor con una clave falsa', ['REMOTE_ADDR' => '10.0.1.1', 'HTTP_X_ALMANZORA_CLAVE' => str_repeat('x', 64)], $con, 'sin_clave'],
     ['el cron, desde el propio contenedor', ['REMOTE_ADDR' => '127.0.0.1'], $con, 'dentro'],
     ['por IPv6 local', ['REMOTE_ADDR' => '::1'], $con, 'dentro'],
-    ['IPv6 privada', ['REMOTE_ADDR' => 'fd00::5'], $con, 'dentro'],
-    ['una copia de trabajo sin datos de Access', ['REMOTE_ADDR' => '172.18.0.4'], $sin, 'dentro'],
+    ['IPv6 privada con la clave', ['REMOTE_ADDR' => 'fd00::5'] + $conClave, $con, 'dentro'],
+    ['IPv6 privada sin clave', ['REMOTE_ADDR' => 'fd00::5'], $con, 'sin_clave'],
+    ['una copia de trabajo sin datos de Access, con la clave', ['REMOTE_ADDR' => '172.18.0.4'] + $conClave, $sin, 'dentro'],
     ['sin CF-Ray desde internet', ['REMOTE_ADDR' => '8.8.8.8'], $con, 'fuera'],
     ['sin CF-Ray desde una IPv6 pública', ['REMOTE_ADDR' => '2001:ba0:273:2500::1'], $con, 'fuera'],
     ['sin CF-Ray y sin dirección', [], $con, 'fuera'],
@@ -47,8 +52,11 @@ foreach ([
     ['de internet sin datos de Access', ['HTTP_CF_RAY' => 'x', 'REMOTE_ADDR' => '203.0.113.9'], $sin, 'sin_configurar'],
     ['de internet con medio dato', ['HTTP_CF_RAY' => 'x'], ['equipo' => 'e', 'aud' => ''], 'sin_configurar'],
 ] as [$que, $servidor, $acceso, $esperado]) {
-    igual(como_entra($servidor, $acceso), $esperado, $que);
+    igual(como_entra($servidor, $acceso, $clave), $esperado, $que);
 }
+// Sin clave configurada en el gestor (o corta), nadie de dentro pasa por la clave.
+igual(como_entra(['REMOTE_ADDR' => '10.0.1.1', 'HTTP_X_ALMANZORA_CLAVE' => ''], $con, ''), 'sin_clave', 'sin clave en el gestor');
+igual(como_entra(['REMOTE_ADDR' => '10.0.1.1', 'HTTP_X_ALMANZORA_CLAVE' => 'corta'], $con, 'corta'), 'sin_clave', 'clave corta');
 
 // La ubicación en texto.
 igual(sin_ubicacion('loc +37.2228-001.8170+005.123/ fin', $n), 'loc +00.0000-000.0000+000.000/ fin', 'ISO 6709 con altura');

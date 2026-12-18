@@ -73,13 +73,24 @@ export async function turnoDeLectura(): Promise<() => void> {
   };
 }
 
+/*
+  La web lee del gestor por dentro (sin Cloudflare ni Access) y se identifica con su
+  clave: desde la red de Docker, el gestor solo da por buena una petición que la
+  traiga, así que otro contenedor del servidor no entra sin más (auditoría del
+  18-dic, hallazgo 6). Sin clave (en local, contra un WordPress cualquiera) no se manda.
+*/
+function cabecerasDeLectura(): Record<string, string> {
+  const clave = envSecreto('ALMANZORA_CLAVE');
+  return clave ? { Accept: 'application/json', 'x-almanzora-clave': clave } : { Accept: 'application/json' };
+}
+
 export async function leerWP<T>(ruta: string, params: Parametros = {}) {
   const url = new URL(wordpress + '/wp-json/' + ruta);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   const soltar = await turnoDeLectura();
   try {
     const respuesta = await fetch(url, {
-      headers: { Accept: 'application/json' },
+      headers: cabecerasDeLectura(),
       signal: AbortSignal.timeout(12_000),
     });
     if (!respuesta.ok) throw new Error('WordPress ' + ruta + ' HTTP ' + respuesta.status);
