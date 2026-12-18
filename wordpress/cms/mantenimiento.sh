@@ -63,6 +63,28 @@ done
 GRAVES=$(docker logs --since "$EMPIEZA" "$C" 2>&1 | grep -c "PHP Fatal" || true)
 [ "$GRAVES" = 0 ] || falla "$GRAVES errores graves de PHP desde que empezó la rutina (docker logs del gestor)"
 
+# Los rangos de Cloudflare están escritos a mano en tres sitios: el cortafuegos (solo IPv4:
+# por IPv6 no entra nadie), Traefik (forwardedHeaders.trustedIPs) y el Apache del gestor
+# (RemoteIPTrustedProxy). Si Cloudflare añade uno, sus peticiones por ahí se cortarían o
+# se contarían con su IP; se avisa para cambiarlo a mano en los tres (hallazgo 29).
+rangos() { grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}|[0-9a-f]{1,4}:[0-9a-f:]*/[0-9]{1,3}' | sort -u; }
+solo_v4() { grep -E '^([0-9]{1,3}\.){3}' || true; }
+OFICIALES=$( { curl -fsS --max-time 20 https://www.cloudflare.com/ips-v4; echo; curl -fsS --max-time 20 https://www.cloudflare.com/ips-v6; } | rangos)
+if [ "$(wc -l <<< "$OFICIALES")" -lt 10 ]; then
+  falla "no se ha podido leer la lista de rangos de Cloudflare (cloudflare.com/ips-v4 y ips-v6)"
+else
+  CONF_APACHE=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/apache2/conf-enabled/zz-almanzora-audios.conf"}}{{.Source}}{{end}}{{end}}' "$C")
+  compara() { # nombre, esperados, vistos
+    local sobran faltan
+    faltan=$(comm -23 <(printf '%s\n' "$2") <(printf '%s\n' "$3"))
+    sobran=$(comm -13 <(printf '%s\n' "$2") <(printf '%s\n' "$3"))
+    [ -z "$faltan$sobran" ] || falla "los rangos de Cloudflare han cambiado; en $1 faltan [$(echo $faltan)] y sobran [$(echo $sobran)]. Cambiarlos a mano en el cortafuegos, Traefik y el Apache del gestor (docs/servidor-nuevo.md, «Rangos de Cloudflare»)"
+  }
+  compara "el cortafuegos" "$(solo_v4 <<< "$OFICIALES")" "$(grep '^CLOUDFLARE=' /usr/local/sbin/almanzora-cortafuegos.sh | rangos | solo_v4)"
+  compara "Traefik" "$OFICIALES" "$(docker inspect -f '{{range .Args}}{{println .}}{{end}}' coolify-proxy | grep 'entrypoints.https.forwardedHeaders.trustedIPs' | rangos)"
+  compara "el Apache del gestor" "$OFICIALES" "$(grep '^RemoteIPTrustedProxy' "${CONF_APACHE:-/nada}" 2>/dev/null | rangos)"
+fi
+
 if [ -z "$CAMBIOS" ] && [ "$FALLOS" = 0 ]; then
   echo "Todo al día y verificado; sin cambios, no se manda correo"
   exit 0

@@ -18,14 +18,22 @@ const noAntesDe = (version, minima) => {
   return true;
 };
 
-test('las dos etapas usan la misma versión exacta de Node, ya con el arreglo de Brotli', () => {
+test('todas las etapas usan la misma versión exacta de Node, ya con el arreglo de Brotli', () => {
   const versiones = [...dockerfile.matchAll(/^FROM node:(\S+?)-alpine AS \w+$/gm)].map((m) => m[1]);
-  assert.equal(versiones.length, 2, 'construcción y servidor');
-  assert.equal(versiones[0], versiones[1], 'la misma en las dos');
+  assert.equal(versiones.length, 3, 'construcción, dependencias y servidor');
+  assert.ok(versiones.every((v) => v === versiones[0]), 'la misma en todas');
   // Exacta: con «26-alpine» la versión que se despliega depende del día y no se ve en el repo.
   assert.match(versiones[0], /^\d+\.\d+\.\d+$/);
   const version = versiones[0].split('.').map(Number);
   const minima = PRIMERA_CON_ARREGLO[version[0]];
   assert.ok(minima, `Node ${version[0]} ya no recibe parches`);
   assert.ok(noAntesDe(version, minima), `${versiones[0]} es anterior a ${minima.join('.')}`);
+});
+
+test('la imagen que corre no lleva npm ni lo usa (auditoría del 18-dic, hallazgo 25)', () => {
+  const final = dockerfile.slice(dockerfile.search(/^FROM node:\S+ AS runtime$/m));
+  assert.ok(final.startsWith('FROM'), 'hay una etapa «runtime»');
+  assert.doesNotMatch(final, /^RUN\s+(npm|npx|yarn|corepack)\b/m, 'nada se instala en la etapa final');
+  assert.match(final, /rm -rf[^\n]*\/usr\/local\/lib\/node_modules\/npm/, 'se borra npm de la imagen base');
+  assert.match(final, /COPY --from=dependencias \/app\/node_modules/, 'las dependencias vienen hechas');
 });

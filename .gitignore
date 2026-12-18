@@ -15,9 +15,9 @@ yarn-error.log*
 pnpm-debug.log*
 
 
-# environment variables
-.env
-.env.production
+# environment variables: todas fuera, salvo el ejemplo (auditoría del 18-dic, hallazgo 25)
+.env*
+!.env.example
 
 # macOS-specific files
 .DS_Store

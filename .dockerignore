@@ -14,3 +14,14 @@ dist
 
 *.log
 .DS_Store
+
+# Lo que no hace falta para construir la web (auditoría del 18-dic, hallazgo 25): el
+# gestor (va por wordpress/cms/desplegar.sh), la documentación, el grafo, los ajustes de
+# las herramientas y cualquier ZIP.
+wordpress/
+docs/
+graphify-out/
+.claude/
+.serena/
+.superpowers/
+*.zip

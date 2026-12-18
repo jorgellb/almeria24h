@@ -35,6 +35,7 @@ require_once __DIR__ . '/inc/seo.php';
 require_once __DIR__ . '/inc/seo-panel.php';
 require_once __DIR__ . '/inc/seo-motor.php';
 require_once __DIR__ . '/inc/temas.php';
+require_once __DIR__ . '/inc/purga.php';
 
 // El estilo del lateral de ACF en el editor (antes, el snippet 7 de Code Snippets).
 add_action('admin_enqueue_scripts', function (string $pantalla) {

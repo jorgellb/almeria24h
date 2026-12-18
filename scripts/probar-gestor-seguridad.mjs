@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
-const FICHEROS = ['scripts/probar-gestor-seguridad.php', 'wordpress/almanzora-astro/inc/acceso.php', 'wordpress/almanzora-astro/inc/medios-video.php'];
+const FICHEROS = ['scripts/probar-gestor-seguridad.php', 'wordpress/almanzora-astro/inc/acceso.php', 'wordpress/almanzora-astro/inc/medios-video.php', 'wordpress/almanzora-astro/inc/purga.php'];
 
 function hay(orden, args) {
   return spawnSync(orden, args, { stdio: 'ignore' }).status === 0;

@@ -1,7 +1,8 @@
 <?php
 /**
  * Pruebas de lo que protege el gestor sin necesitar WordPress: por dónde entra cada
- * petición (inc/acceso.php) y la ubicación de los vídeos (inc/medios-video.php).
+ * petición (inc/acceso.php), la ubicación de los vídeos (inc/medios-video.php) y cuándo
+ * se purga Cloudflare (inc/purga.php).
  * Lo lanza scripts/probar-gestor-seguridad.mjs.
  */
 
@@ -13,9 +14,11 @@ namespace Almanzora\Astro;
 // Lo mínimo de WordPress que esos ficheros llaman al cargarse.
 function add_action(...$argumentos): void {}
 function did_action(string $gancho): int { return 0; }
+function wp_parse_url(string $url, int $parte = -1) { return parse_url($url, $parte); }
 
 require __DIR__ . '/../wordpress/almanzora-astro/inc/acceso.php';
 require __DIR__ . '/../wordpress/almanzora-astro/inc/medios-video.php';
+require __DIR__ . '/../wordpress/almanzora-astro/inc/purga.php';
 
 $fallos = 0;
 $pruebas = 0;
@@ -61,6 +64,19 @@ foreach ([
 // Sin clave configurada en el gestor (o corta), nadie de dentro pasa por la clave.
 igual(como_entra(['REMOTE_ADDR' => '10.0.1.1', 'HTTP_X_ALMANZORA_CLAVE' => ''], $con, ''), 'sin_clave', 'sin clave en el gestor');
 igual(como_entra(['REMOTE_ADDR' => '10.0.1.1', 'HTTP_X_ALMANZORA_CLAVE' => 'corta'], $con, 'corta'), 'sin_clave', 'clave corta');
+
+// Cuándo se purga Cloudflare y qué se le pide.
+igual(hay_que_purgar('draft', 'publish', 'post'), true, 'noticia retirada a borrador');
+igual(hay_que_purgar('trash', 'publish', 'podcast'), true, 'informativo a la papelera');
+igual(hay_que_purgar('private', 'publish', 'page'), true, 'página hecha privada');
+igual(hay_que_purgar('publish', 'publish', 'post'), false, 'guardar una noticia publicada');
+igual(hay_que_purgar('publish', 'draft', 'post'), false, 'publicar un borrador');
+igual(hay_que_purgar('draft', 'publish', 'attachment'), false, 'un medio');
+igual(hay_que_purgar('draft', 'publish', 'nav_menu_item'), false, 'un elemento de menú');
+igual(purga_por_host('https://www.actualidadalmanzora.es'), ['hosts' => ['www.actualidadalmanzora.es']], 'purga por host del frente');
+igual(purga_por_host('https://WWW.Actualidadalmanzora.es/'), ['hosts' => ['www.actualidadalmanzora.es']], 'host en minúsculas');
+igual(purga_por_host(''), null, 'sin frente no se purga');
+igual(purga_por_host('no es una dirección'), null, 'frente roto');
 
 // La ubicación en texto.
 igual(sin_ubicacion('loc +37.2228-001.8170+005.123/ fin', $n), 'loc +00.0000-000.0000+000.000/ fin', 'ISO 6709 con altura');

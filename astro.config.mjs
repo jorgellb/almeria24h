@@ -126,6 +126,8 @@ function firmasEstiloPageFlip() {
  * enseguida en producción porque los canónicos salen apuntando ahí.
  */
 const site = process.env.SITE_URL ?? 'http://localhost:4321';
+/** La web de verdad (https): ahí la política de contenido cierra imágenes y audio a https. */
+const sitioSeguro = site.startsWith('https:');
 
 /*
   Dominio propio para autorizar las cabeceras del proxy (ver `security` abajo).
@@ -261,17 +263,24 @@ export default defineConfig({
           Las imágenes vienen de donde diga cada pieza: el archivo propio, las
           que se trajeron de WordPress y Blogger, y las de una campaña. Aquí se
           es ancho a propósito —una foto no ejecuta nada— y `data:` hace falta
-          para los marcadores de posición en línea.
+          para los marcadores de posición en línea. En la web de verdad, solo por
+          https (auditoría del 18-dic): lo que venga en http lo sube antes
+          upgrade-insecure-requests. Una compilación para probar en local por
+          http sigue como antes, para no romper sus propios recursos.
         */
-        'img-src * data: blob:',
+        sitioSeguro ? "img-src 'self' https: data: blob:" : 'img-src * data: blob:',
 
         /*
           Audio y vídeo, por lo mismo: el archivo de declaraciones, los
-          informativos y la emisión. Incluye http: porque el Icecast sólo sirve
-          en claro y en local se le apunta directamente; en producción va por el
-          puente de mismo origen.
+          informativos y la emisión. En la web de verdad solo https: el Icecast
+          sirve en claro, pero en una página https la emisión va siempre por el
+          puente de mismo origen (/radio/stream, ver src/lib/radioStream.ts). En
+          local por http se le apunta directamente, y por eso ahí sigue abierto.
         */
-        'media-src * blob:',
+        sitioSeguro ? "media-src 'self' https: blob:" : 'media-src * blob:',
+
+        // Un enlace http que se cuele en una noticia vieja se pide por https.
+        ...(sitioSeguro ? /** @type {const} */ (['upgrade-insecure-requests']) : []),
 
         // Tipografías: solo las que sirve el propio diario (ver `fonts`).
         "font-src 'self' data:",

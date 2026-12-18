@@ -49,6 +49,18 @@ ENV SITE_URL=$SITE_URL
 RUN npm run build
 
 
+# Las dependencias de producción, en su propia etapa: así npm no tiene que estar en
+# la imagen que corre (auditoría del 18-dic, hallazgo 25). La misma versión de npm
+# que en la etapa de construcción, por lo mismo; `--omit=dev` deja fuera lo que
+# sólo hacía falta para construir.
+FROM node:26.15.0-alpine AS dependencias
+WORKDIR /app
+ARG NPM_VERSION=11.21.3
+RUN npm install --global npm@${NPM_VERSION}
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+
 FROM node:26.15.0-alpine AS runtime
 WORKDIR /app
 
@@ -58,13 +70,15 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=4321
 
-# La misma versión de npm que en la etapa de construcción, por lo mismo.
-ARG NPM_VERSION=11.21.3
-RUN npm install --global npm@${NPM_VERSION}
+# El portal sólo necesita node. Fuera los gestores de paquetes que trae la imagen
+# base (npm, npx, corepack y yarn): quien llegara a ejecutar algo dentro no tendría
+# con qué instalar nada.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 
-# `--omit=dev` deja fuera lo que sólo hacía falta para construir.
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+COPY package.json ./
+COPY --from=dependencias /app/node_modules ./node_modules
 
 COPY --from=build /app/dist ./dist
 # El servidor propio, que pone las cabeceras de seguridad delante de todo.
