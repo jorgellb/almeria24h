@@ -174,12 +174,22 @@ const cuando = (t: { dia: Dia }) => {
   }
   :global(.cabina:not([data-viva]) .botonera[data-inicial]),
   :global(.cabina:not([data-viva]) .botonera:target),
-  :global(.cabina:not([data-viva]) .botonera:has(:target)),
   :global(.cabina[data-viva] .botonera[data-puesta]) {
     display: block;
   }
-  :global(.cabina:not([data-viva]):has(.botonera:target, .botonera :target) .botonera[data-inicial]:not(:target, :has(:target))) {
-    display: none;
+  /*
+    :has() va aparte: un navegador sin él (iOS 15.3, Firefox ESR 115) descarta
+    la lista entera si uno de los selectores lo lleva, y la compilación junta
+    reglas iguales en una lista. Dentro de @supports no se juntan. Sin :has(),
+    y sin JavaScript, valen `#2026-11` y la botonera inicial.
+  */
+  @supports selector(:has(*)) {
+    :global(.cabina:not([data-viva]) .botonera:has(:target)) {
+      display: block;
+    }
+    :global(.cabina:not([data-viva]):has(.botonera:target, .botonera :target) .botonera[data-inicial]:not(:target, :has(:target))) {
+      display: none;
+    }
   }
 
   .botonera {

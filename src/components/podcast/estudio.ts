@@ -49,6 +49,7 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   const volumen = uno<HTMLInputElement>('[data-volumen]');
   const avance = uno<HTMLInputElement>('[data-avance]');
   const ahora = uno<HTMLElement>('[data-ahora]');
+  const fallo = uno<HTMLElement>('[data-fallo]');
   const queda = uno<HTMLElement>('[data-queda]');
   const arco = uno<SVGCircleElement>('[data-arco]');
   const leds = todos<SVGCircleElement>('[data-led]');
@@ -284,6 +285,8 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     quiereSonar = true;
     prepararContexto();
     if (contexto?.state === 'suspended') contexto.resume().catch(() => undefined);
+    // Tras un fallo, otro intento desde el principio de la petición.
+    if (audio.error) audio.load();
     audio.play().catch(() => undefined);
   };
 
@@ -343,8 +346,10 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   audio.addEventListener('play', () => {
     estudio.dataset.estado = 'sonando';
     play?.setAttribute('aria-label', 'Pausar');
+    if (fallo) fallo.textContent = '';
     // La radio en directo se calla: no suenan dos cosas a la vez.
     if (radioSuena()) setRadioState({ isPlaying: false });
+    tomarMandos();
     arrancarAgujas();
   });
   const parar = () => {
@@ -362,47 +367,70 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
   audio.addEventListener('loadedmetadata', pintar);
 
   audio.addEventListener('error', () => {
-    if (!audio.crossOrigin || audio.dataset.sinPermiso === '1' || audio.dataset.enganchado === '1') return;
-    audio.dataset.sinPermiso = '1';
-    const t = audio.currentTime;
-    audio.removeAttribute('crossorigin');
-    audio.load();
-    audio.currentTime = t;
-    if (quiereSonar) audio.play().catch(() => undefined);
+    // Sin permiso CORS se pide una vez sin él: suena igual, sin medir.
+    if (audio.crossOrigin && audio.dataset.sinPermiso !== '1' && audio.dataset.enganchado !== '1') {
+      audio.dataset.sinPermiso = '1';
+      const t = audio.currentTime;
+      audio.removeAttribute('crossorigin');
+      audio.load();
+      audio.currentTime = t;
+      if (quiereSonar) audio.play().catch(() => undefined);
+      return;
+    }
+    // Tampoco así: se dice, en vez de dejar el piloto encendido y en silencio.
+    quiereSonar = false;
+    parar();
+    if (fallo) fallo.textContent = 'No se ha podido cargar el programa. Prueba otra vez dentro de un rato.';
   });
 
-  // Si el oyente pone la radio en directo, la emisión se pausa.
-  const soltarRadio = alCambiarLaRadio(() => {
-    if (radioSuena() && !audio.paused) audio.pause();
-  });
-
-  if ('mediaSession' in navigator) {
-    const titulo = estudio.dataset.titulo ?? document.title;
+  /*
+    Los mandos de los auriculares, el teclado y la pantalla de bloqueo: se piden
+    al sonar y se sueltan al irse o al poner el directo, que no registra los suyos
+    y depende de lo que haga el navegador por defecto.
+  */
+  const ACCIONES: MediaSessionAction[] = ['play', 'pause', 'seekbackward', 'seekforward', 'seekto'];
+  function tomarMandos() {
+    if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: titulo,
+      title: estudio.dataset.titulo ?? document.title,
       artist: 'Radio Actualidad · 105.6 FM',
       album: estudio.dataset.programa ?? 'Radio Actualidad',
     });
-    const acciones: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
-      ['play', () => sonar()],
-      ['pause', () => audio.pause()],
-      ['seekbackward', () => (audio.currentTime = Math.max(0, audio.currentTime - SALTO))],
-      ['seekforward', () => (audio.currentTime = audio.currentTime + SALTO)],
-      [
-        'seekto',
-        (d) => {
-          if (typeof d.seekTime === 'number') audio.currentTime = d.seekTime;
-        },
-      ],
-    ];
-    for (const [accion, manejador] of acciones) {
+    const manejadores: Record<string, MediaSessionActionHandler> = {
+      play: () => sonar(),
+      pause: () => audio.pause(),
+      seekbackward: () => (audio.currentTime = Math.max(0, audio.currentTime - SALTO)),
+      seekforward: () => (audio.currentTime = audio.currentTime + SALTO),
+      seekto: (d) => {
+        if (typeof d.seekTime === 'number') audio.currentTime = d.seekTime;
+      },
+    };
+    for (const accion of ACCIONES) {
       try {
-        navigator.mediaSession.setActionHandler(accion, manejador);
+        navigator.mediaSession.setActionHandler(accion, manejadores[accion]);
       } catch {
         /* acción no admitida en este navegador */
       }
     }
   }
+  function soltarMandos() {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = null;
+    for (const accion of ACCIONES) {
+      try {
+        navigator.mediaSession.setActionHandler(accion, null);
+      } catch {
+        /* acción no admitida en este navegador */
+      }
+    }
+  }
+
+  // Si el oyente pone la radio en directo, la emisión se pausa y los mandos vuelven al directo.
+  const soltarRadio = alCambiarLaRadio(() => {
+    if (!radioSuena()) return;
+    soltarMandos();
+    if (!audio.paused) audio.pause();
+  });
 
   // El documento inerte del ClientRouter deja el audio sin fuente.
   if (audio.networkState === 3 || audio.error) {
@@ -448,8 +476,13 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
 
   return () => {
     soltarRadio();
+    soltarMandos();
     if (animando) cancelAnimationFrame(animando);
     contexto?.close().catch(() => undefined);
+    // Fuera de la página no se sigue bajando un MP3 de cien megas.
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
   };
 }
 

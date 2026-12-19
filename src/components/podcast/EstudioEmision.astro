@@ -215,6 +215,7 @@ const marcasCinta = pasoMinutos
           {fechaCorta && <span class="titulo-fecha">{fechaCorta}</span>}
         </h1>
         {fechaLarga && <p class="fecha">{fechaLarga}{total && <span class="duracion"> · {total}</span>}</p>}
+        <p class="fallo" data-fallo role="status"></p>
       </div>
 
       <svg class="micro" viewBox="0 0 240 390" aria-hidden="true">
@@ -730,6 +731,15 @@ const marcasCinta = pasoMinutos
   }
   .fecha::first-letter {
     text-transform: uppercase;
+  }
+  /* Solo dice algo si el audio no se puede cargar. */
+  .fallo {
+    margin: 0;
+    font: 500 14px/1.4 var(--font-sans);
+    color: #ffb4a8;
+  }
+  .fallo:not(:empty) {
+    margin-top: 10px;
   }
 
   /* El micro, colgado de su brazo, con el cubo de la emisora. */

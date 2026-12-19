@@ -215,7 +215,10 @@ const dia = fechaEnLetra.charAt(0).toUpperCase() + fechaEnLetra.slice(1);
     cursor: pointer;
   }
   .informativo-avance input:disabled { cursor: default; pointer-events: none; }
-  .informativo-avance:has(input:focus-visible) { outline: 2px solid var(--informativo-tinta); outline-offset: 3px; }
+  /* :has() en @supports: la compilación podría juntarlo con otra regla igual y perderla en un navegador sin él. */
+  @supports selector(:has(*)) {
+    .informativo-avance:has(input:focus-visible) { outline: 2px solid var(--informativo-tinta); outline-offset: 3px; }
+  }
 
   .informativo-dia audio { display: none; }
 

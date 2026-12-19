@@ -60,6 +60,7 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   const caja = uno<HTMLElement>('[data-cartuchos]');
   const huecos = todos<HTMLAnchorElement>('[data-cartucho]');
   const avance = uno<HTMLInputElement>('[data-avance]');
+  const teclaCinta = uno<HTMLButtonElement>('[data-cinta-boton]');
   const ahora = uno<HTMLElement>('[data-ahora]');
   const total = uno<HTMLElement>('[data-total]');
   const suena = uno<HTMLElement>('[data-suena]');
@@ -245,10 +246,14 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   let arrastrando = false;
 
   function marcarSonando() {
+    const suenaAlgo = !!cargado && !!audio && !audio.paused;
     for (const hueco of huecos) {
-      const es = !!cargado && !!audio && !audio.paused && Number(hueco.dataset.id) === cargado.id;
-      hueco.toggleAttribute('data-sonando', es);
+      hueco.toggleAttribute('data-sonando', suenaAlgo && Number(hueco.dataset.id) === cargado!.id);
       etiquetar(hueco);
+    }
+    if (teclaCinta) {
+      teclaCinta.disabled = !cargado || !audio || !!audio.error;
+      teclaCinta.setAttribute('aria-label', cargado ? `${suenaAlgo ? 'Pausar' : 'Escuchar'} ${cargado.titulo}` : 'Escuchar');
     }
   }
 
@@ -283,19 +288,21 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
     }
   }
 
+  function parar() {
+    cabina.dataset.estado = 'parado';
+    marcarSonando();
+  }
+
   function escuchar(a: HTMLAudioElement, signal: AbortSignal) {
     const en = (tipo: string, fn: () => void) => a.addEventListener(tipo, fn, { signal });
     en('play', () => {
       cabina.dataset.estado = 'sonando';
       // La radio en directo se calla: no suenan dos cosas a la vez.
       if (radioSuena()) setRadioState({ isPlaying: false });
+      tomarMandos();
       marcarSonando();
       arrancarLeds();
     });
-    const parar = () => {
-      cabina.dataset.estado = 'parado';
-      marcarSonando();
-    };
     en('pause', parar);
     en('ended', parar);
     // Ya suena: el permiso estaba y se puede medir el nivel.
@@ -303,23 +310,38 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
     for (const tipo of ['timeupdate', 'seeked', 'durationchange', 'loadedmetadata']) en(tipo, pintar);
     en('error', () => {
       // Sin permiso CORS se pide una vez sin él: suena igual, sin medir.
-      if (!a.crossOrigin || a.dataset.sinPermiso === '1' || medidor.enganchado(a)) return;
-      a.dataset.sinPermiso = '1';
-      const t = a.currentTime;
-      a.removeAttribute('crossorigin');
-      a.load();
-      a.currentTime = t;
-      if (quiereSonar) a.play().catch(() => undefined);
+      if (a.crossOrigin && a.dataset.sinPermiso !== '1' && !medidor.enganchado(a)) {
+        a.dataset.sinPermiso = '1';
+        const t = a.currentTime;
+        a.removeAttribute('crossorigin');
+        a.load();
+        a.currentTime = t;
+        if (quiereSonar) a.play().catch(() => undefined);
+        return;
+      }
+      // Tampoco así: se dice, en vez de dejar el piloto encendido y en silencio.
+      quiereSonar = false;
+      parar();
+      if (suena) suena.textContent = 'No se ha podido cargar el programa';
+      if (aviso) aviso.textContent = `No se ha podido cargar «${cargado?.titulo ?? 'el programa'}». Prueba otra vez dentro de un rato.`;
+      if (avance) avance.disabled = true;
     });
+  }
+
+  /** Pausa y suelta un audio que se deja: si no, puede seguir bajando un MP3 de cien megas. */
+  function soltarAudio(a: HTMLAudioElement) {
+    a.pause();
+    a.removeAttribute('src');
+    a.load();
   }
 
   function cargar(hueco: HTMLAnchorElement) {
     oyentes?.abort();
-    audio?.pause();
     const nuevo = molde.cloneNode(false) as HTMLAudioElement;
     nuevo.crossOrigin = 'anonymous';
     nuevo.preload = 'auto';
     (audio ?? molde).replaceWith(nuevo);
+    if (audio) soltarAudio(audio);
     oyentes = new AbortController();
     escuchar(nuevo, oyentes.signal);
     nuevo.src = hueco.dataset.audio ?? '';
@@ -336,12 +358,15 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
     if (abrir) abrir.href = cargado.href;
     if (avance) avance.disabled = false;
     pintarAvance(0);
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: cargado.titulo,
-        artist: 'Radio Actualidad · 105.6 FM',
-        album: NOMBRE_PROGRAMA[cargado.tipo],
-      });
+    marcarSonando();
+  }
+
+  function alternar() {
+    if (!audio) return;
+    if (audio.paused) sonar();
+    else {
+      quiereSonar = false;
+      audio.pause();
     }
   }
 
@@ -410,16 +435,17 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
       if (hueco) {
         ev.preventDefault();
         if (hueco.hasAttribute('aria-disabled') || !hueco.dataset.audio) return;
-        if (cargado && audio && Number(hueco.dataset.id) === cargado.id) {
-          if (audio.paused) sonar();
-          else {
-            quiereSonar = false;
-            audio.pause();
-          }
+        if (cargado && audio && !audio.error && Number(hueco.dataset.id) === cargado.id) {
+          alternar();
           return;
         }
         cargar(hueco);
         sonar();
+        return;
+      }
+
+      if (objetivo.closest('[data-cinta-boton]')) {
+        if (cargado && audio && !audio.error) alternar();
         return;
       }
 
@@ -477,35 +503,57 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
 
   window.addEventListener('hashchange', () => irAlAncla(location.hash, true), { signal });
 
-  // Si el oyente pone la radio en directo, el programa se pausa.
-  const soltarRadio = alCambiarLaRadio(() => {
-    if (radioSuena() && audio && !audio.paused) {
-      quiereSonar = false;
-      audio.pause();
-    }
-  });
-
-  if ('mediaSession' in navigator) {
-    const acciones: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
-      ['play', () => sonar()],
-      ['pause', () => audio?.pause()],
-      ['seekbackward', () => audio && (audio.currentTime = Math.max(0, audio.currentTime - 15))],
-      ['seekforward', () => audio && (audio.currentTime = audio.currentTime + 15)],
-      [
-        'seekto',
-        (d) => {
-          if (audio && typeof d.seekTime === 'number') audio.currentTime = d.seekTime;
-        },
-      ],
-    ];
-    for (const [accion, manejador] of acciones) {
+  /*
+    Los mandos de los auriculares, el teclado y la pantalla de bloqueo: se piden
+    al sonar y se sueltan al irse o al poner el directo, que no registra los suyos
+    y depende de lo que haga el navegador por defecto.
+  */
+  const ACCIONES: MediaSessionAction[] = ['play', 'pause', 'seekbackward', 'seekforward', 'seekto'];
+  function tomarMandos() {
+    if (!('mediaSession' in navigator) || !cargado) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: cargado.titulo,
+      artist: 'Radio Actualidad · 105.6 FM',
+      album: NOMBRE_PROGRAMA[cargado.tipo],
+    });
+    const manejadores: Record<string, MediaSessionActionHandler> = {
+      play: () => sonar(),
+      pause: () => audio?.pause(),
+      seekbackward: () => audio && (audio.currentTime = Math.max(0, audio.currentTime - 15)),
+      seekforward: () => audio && (audio.currentTime = audio.currentTime + 15),
+      seekto: (d) => {
+        if (audio && typeof d.seekTime === 'number') audio.currentTime = d.seekTime;
+      },
+    };
+    for (const accion of ACCIONES) {
       try {
-        navigator.mediaSession.setActionHandler(accion, manejador);
+        navigator.mediaSession.setActionHandler(accion, manejadores[accion]);
       } catch {
         /* acción no admitida en este navegador */
       }
     }
   }
+  function soltarMandos() {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = null;
+    for (const accion of ACCIONES) {
+      try {
+        navigator.mediaSession.setActionHandler(accion, null);
+      } catch {
+        /* acción no admitida en este navegador */
+      }
+    }
+  }
+
+  // Si el oyente pone la radio en directo, el programa se pausa y los mandos vuelven al directo.
+  const soltarRadio = alCambiarLaRadio(() => {
+    if (!radioSuena()) return;
+    soltarMandos();
+    if (audio && !audio.paused) {
+      quiereSonar = false;
+      audio.pause();
+    }
+  });
 
   // Si cambia el ancho (giro del móvil, letras que llegan tarde), la aguja se recoloca.
   const vigia = new ResizeObserver(() => moverAguja(false));
@@ -521,8 +569,9 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   return () => {
     fuera.abort();
     oyentes?.abort();
-    audio?.pause();
+    if (audio) soltarAudio(audio);
     soltarRadio();
+    soltarMandos();
     vigia.disconnect();
     if (bucle) cancelAnimationFrame(bucle);
     medidor.cerrar();

@@ -320,3 +320,63 @@ test('la cabina: el texto de cms nunca entra como HTML, el directo se calla y se
   assert.match(c, /dataset\.audio/, 'el audio sale del enlace de descarga que pinta el servidor');
   assert.match(leer('src/components/podcast/Cabina.astro'), /import '\.\/cabina';/);
 });
+
+/*
+  Revisión final (19-dic). Un navegador sin :has() descarta una lista de selectores
+  entera si uno lleva :has(), y Lightning CSS (sin navegadores objetivo, como lo
+  compila Astro) junta reglas con la misma declaración en una sola lista. Así se
+  perdía la botonera entera en un iPhone con iOS 15.3 o en Firefox ESR 115. Todo
+  :has() escrito a mano va dentro de @supports selector(:has(*)), que no se junta.
+*/
+const sinBloquesHas = (css) => {
+  let resto = css;
+  for (;;) {
+    const i = resto.indexOf('@supports selector(:has(*))');
+    if (i < 0) return resto;
+    let j = resto.indexOf('{', i) + 1;
+    for (let nivel = 1; nivel > 0; j++) nivel += resto[j] === '{' ? 1 : resto[j] === '}' ? -1 : 0;
+    resto = resto.slice(0, i) + resto.slice(j);
+  }
+};
+const estiloDe = (ruta) => {
+  const fuente = leer(ruta);
+  return ruta.endsWith('.css') ? fuente : [...fuente.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+};
+
+test(':has() siempre dentro de @supports, para que un navegador sin él no pierda reglas', () => {
+  for (const ruta of [
+    'src/components/podcast/Botonera.astro',
+    'src/components/podcast/Cabina.astro',
+    'src/components/InformativoDelDia.astro',
+    'src/styles/entrevistas.css',
+    'src/styles/mancomunidad.css',
+    'src/styles/opinion-portada.css',
+  ]) {
+    const sinComentarios = estiloDe(ruta).replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(sinBloquesHas(sinComentarios), /:has\(/, ruta);
+  }
+});
+
+test('la cinta tiene su propia tecla para pausar lo que suena, aunque sea de otro día', () => {
+  assert.match(leer('src/components/podcast/Cabina.astro'), /<button[^>]*data-cinta-boton/);
+  assert.match(leer('src/components/podcast/cabina.ts'), /\[data-cinta-boton\]/);
+});
+
+test('los mandos de auriculares y pantalla de bloqueo se piden al sonar y se sueltan al irse o al poner el directo', () => {
+  for (const ruta of ['src/components/podcast/cabina.ts', 'src/components/podcast/estudio.ts']) {
+    const c = leer(ruta);
+    assert.match(c, /setActionHandler\(accion, null\)/, ruta);
+    assert.match(c, /mediaSession\.metadata = null/, ruta);
+    assert.match(c, /return \(\) => \{[\s\S]*soltarMandos\(\);/, `${ruta}: se sueltan al cambiar de página`);
+    assert.match(c, /radioSuena\(\)[\s\S]{0,200}soltarMandos\(\)/, `${ruta}: se sueltan al poner el directo`);
+    assert.match(c, /'play'[\s\S]{0,300}tomarMandos\(\)/, `${ruta}: se piden al sonar`);
+  }
+});
+
+test('un programa que no carga avisa y deja de pedirse en segundo plano', () => {
+  for (const ruta of ['src/components/podcast/cabina.ts', 'src/components/podcast/estudio.ts']) {
+    const c = leer(ruta);
+    assert.match(c, /No se ha podido cargar/, ruta);
+    assert.match(c, /removeAttribute\('src'\)/, `${ruta}: el audio que se deja no sigue bajando`);
+  }
+});

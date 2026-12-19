@@ -61,7 +61,10 @@
   font: italic 400 1.4rem/1 var(--font-serif-title);
   color: var(--acento);
 }
-.banda-tribuna .retrato-tribuna:has(img) { background: none; }
+/* :has() en @supports: la compilación podría juntarlo con otra regla igual y perderla en un navegador sin él. */
+@supports selector(:has(*)) {
+  .banda-tribuna .retrato-tribuna:has(img) { background: none; }
+}
 .banda-tribuna .retrato-tribuna img {
   width: 100%;
   height: 100%;
