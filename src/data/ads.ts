@@ -274,8 +274,19 @@ export function isFilled(slot: AdSlot): boolean {
  * principio, y la columna no salta cuando el navegador recibe la lista.
  */
 export function bandasSinCampana(slots: AdSlot[]): Array<'left' | 'right'> {
-  const lados: Array<['left' | 'right', string]> = [['left', 'izq-'], ['right', 'der-']];
-  return lados.filter(([, prefijo]) => !slots.some((slot) => slot.id.startsWith(prefijo) && isFilled(slot))).map(([lado]) => lado);
+  const porBanda = anunciosPorBanda(slots);
+  return (['left', 'right'] as const).filter((lado) => porBanda[lado] === 0);
+}
+
+/**
+ * Cuántos huecos con campaña lleva cada banda. Lo usa el servidor para
+ * reservar desde el primer pintado el alto que van a ocupar (Layout.astro y
+ * global.css): en una página corta —la de un autor, por ejemplo— la banda
+ * crecía al llegar la lista y empujaba el pie hacia abajo de golpe.
+ */
+export function anunciosPorBanda(slots: AdSlot[]): { left: number; right: number } {
+  const cuantos = (prefijo: string) => slots.filter((slot) => slot.id.startsWith(prefijo) && isFilled(slot)).length;
+  return { left: cuantos('izq-'), right: cuantos('der-') };
 }
 
 /** La velocidad se acota para que nadie configure un parpadeo. */

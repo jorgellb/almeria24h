@@ -211,7 +211,8 @@ const marcasCinta = pasoMinutos
       <div class="pecera">
         <p class="rotulo"><span>{programa}</span><span class="punto">·</span><span>Radio Actualidad 105.6 FM</span></p>
         <h1>
-          <span class="titulo-nombre">{nombre}</span>
+          {/* El espacio no se ve (el h1 es flex), pero sin él el texto del titular decía «Informativo18/12/2026». */}
+          <span class="titulo-nombre">{nombre}</span>{fechaCorta && ' '}
           {fechaCorta && <span class="titulo-fecha">{fechaCorta}</span>}
         </h1>
         {fechaLarga && <p class="fecha">{fechaLarga}{total && <span class="duracion"> · {total}</span>}</p>}

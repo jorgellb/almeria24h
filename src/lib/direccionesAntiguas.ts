@@ -41,6 +41,7 @@ const SIN_EQUIVALENTE = /^\/(?:author|e|search)(?:\/.*)?$/;
 const AUTOR = new RegExp(`^/author/(${SLUG})/?$`, 'i');
 const POR_FECHA = /^\/\d{4}(?:\/\d{2}(?:\/\d{2})?)?\/?$/;
 const AMP = new RegExp(`^/(${SLUG})/amp/?$`, 'i');
+const PUEBLO = new RegExp(`^/pueblo/(${SLUG})/?$`);
 const CATEGORIA = new RegExp(`^/category/(?:${SLUG}/)*(${SLUG})/?$`, 'i');
 
 const portada: Redireccion = { destino: '/', estado: 301 };
@@ -79,6 +80,10 @@ export async function redireccionAntigua(url: URL, gestor: string, consultas: Co
   const categoria = CATEGORIA.exec(ruta);
   if (categoria) return deSeccion(await consultas.seccionDe(categoria[1])) ?? portada;
 
+  // El archivo de un municipio en la web de siempre (la taxonomía «pueblo»): a su sección.
+  const pueblo = PUEBLO.exec(ruta);
+  if (pueblo) return alPueblo(pueblo[1]);
+
   const pagina = /^\/([^/]+)\/?$/.exec(ruta);
   const seccionDePagina = pagina && PAGINAS_QUE_SON_SECCION.get(pagina[1]);
   if (seccionDePagina) return { destino: `/seccion/${seccionDePagina}`, estado: 301 };
@@ -103,11 +108,16 @@ async function destinoDeLoPaginado(base: string, consultas: ConsultasAntiguas): 
   if (trozos.length === 1 && esSlug(trozos[0])) {
     return deSeccion(await consultas.seccionDe(trozos[0])) ?? { destino: `/${trozos[0]}/`, estado: 301 };
   }
-  // Los municipios: /pueblos-cat/<pueblo>/ ya lleva a su sección.
-  if (trozos.length === 2 && trozos[0] === 'pueblos-cat' && esSlug(trozos[1])) {
-    return { destino: `/pueblos-cat/${trozos[1]}/`, estado: 301 };
+  // Los municipios: /pueblos-cat/<pueblo>/ ya lleva a su sección, y /pueblo/<pueblo>/ es su archivo antiguo.
+  if (trozos.length === 2 && (trozos[0] === 'pueblos-cat' || trozos[0] === 'pueblo') && esSlug(trozos[1])) {
+    return alPueblo(trozos[1]);
   }
   return null;
+}
+
+/** /pueblos-cat/<pueblo>/ sabe a qué sección va cada municipio (src/pages/pueblos-cat/[slug].ts). */
+function alPueblo(slug: string): Redireccion {
+  return { destino: `/pueblos-cat/${slug}/`, estado: 301 };
 }
 
 function deSeccion(seccion: string | null): Redireccion | null {

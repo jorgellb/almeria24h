@@ -345,3 +345,15 @@ test('la tira solo se queda quieta donde el navegador sabe medir con cqi', () =>
   assert.match(css, /@supports \(width: 1cqi\)/);
   assert.doesNotMatch(fuera, /data-quieta-(movil|tableta|escritorio)/);
 });
+
+test('el servidor cuenta los anuncios con campaña de cada banda, para reservar su alto desde el principio', async () => {
+  const { anunciosPorBanda } = await import('../src/data/ads.ts');
+  const lleno = (id) => ({ id, label: id, active: true, media: [{ type: 'image', url: 'https://example.org/a.jpg' }] });
+  const vacio = (id) => ({ id, label: id, active: true, media: [] });
+  assert.deepEqual(anunciosPorBanda([lleno('izq-1'), lleno('izq-2'), vacio('izq-3'), lleno('der-1'), lleno('centro-1')]), { left: 2, right: 1 });
+  assert.deepEqual(anunciosPorBanda([{ ...lleno('izq-1'), active: false }, vacio('der-1')]), { left: 0, right: 0 });
+  assert.deepEqual(anunciosPorBanda([]), { left: 0, right: 0 });
+
+  const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+  assert.match(layout, /--anuncios-izquierda:\$\{porBanda\.left\};--anuncios-derecha:\$\{porBanda\.right\}/);
+});

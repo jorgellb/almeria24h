@@ -75,7 +75,8 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
       <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600 text-center">
         Publicidad
       </p>
-      <div className="flex flex-col gap-6">
+      {/* Alto reservado desde el principio según la cuenta del servidor (global.css). */}
+      <div className="flex flex-col gap-6" data-huecos-banda>
         {slots.map((slot) => (
           <AdUnit key={slot.id} slot={slot} />
         ))}
@@ -101,7 +102,8 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
       className={`${INLINE_VISIBILITY} my-8 flex flex-col items-center`}
       aria-hidden="true"
     >
-      <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600">
+      {/* El alto de renglón va fijo: con él calcula global.css lo que reserva cada intercalado. */}
+      <p className="mb-2 text-[10px] leading-[15px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600">
         Publicidad
       </p>
       <AdUnit slot={slot} />
@@ -133,14 +135,19 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
 export const AdInlineTodos: React.FC = () => {
   const { slots } = useAdSlots();
   const enOrden = mobileOrder(slots).filter(isFilled);
-  if (enOrden.length === 0) return null;
 
+  /*
+    La caja va siempre, también vacía: así el servidor la pinta con el alto que
+    van a ocupar los anuncios (cuenta en el <body>, cálculo en global.css) y el
+    pie no baja de golpe cuando llegan. Por encima de 1.280 no se ve, como cada
+    intercalado.
+  */
   return (
-    <>
+    <div className={`${INLINE_VISIBILITY} anuncios-intercalados`} data-anuncios-intercalados aria-hidden="true">
       {enOrden.map((slot) => (
         <AdInline key={slot.id} slot={slot} />
       ))}
-    </>
+    </div>
   );
 };
 

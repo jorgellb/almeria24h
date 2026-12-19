@@ -1243,3 +1243,118 @@ prueba('el menú del móvil con «reducir movimiento»: no se anima nada, tampoc
     await cerrar();
   }
 });
+
+prueba('la banda de anuncios reserva su alto desde el primer pintado: en una página corta el pie no salta al llegar los anuncios', async () => {
+  for (const ancho of [1300, 1600]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      // La lista llega tarde a propósito: lo que se mide es lo que se pinta antes.
+      await pagina.route('**/api/ads.json', async (r) => {
+        await new Promise((listo) => setTimeout(listo, 1500));
+        await r.continue();
+      });
+      await pagina.goto(`${base}/podcast`, { waitUntil: 'domcontentloaded' });
+      const alto = () => pagina.$eval('[data-ad-rail="left"]', (b) => Math.round(b.getBoundingClientRect().height));
+      const antes = await alto();
+      await pagina.waitForSelector('[data-ad-rail="left"] [data-ad-slot="izq-1"]');
+      await pagina.waitForTimeout(300);
+      const despues = await alto();
+      assert.ok(despues > 300, `a ${ancho} px la banda lleva su anuncio (${despues} px)`);
+      assert.ok(Math.abs(despues - antes) <= 2, `a ${ancho} px la banda medía ${antes} px antes de los anuncios y ${despues} después`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+prueba('los anuncios intercalados del móvil reservan su alto desde el primer pintado: el pie no salta al llegar', async () => {
+  for (const ancho of [390, 768]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.route('**/api/ads.json', async (r) => {
+        await new Promise((listo) => setTimeout(listo, 1500));
+        await r.continue();
+      });
+      await pagina.goto(`${base}/podcast`, { waitUntil: 'domcontentloaded' });
+      const alto = () => pagina.$eval('[data-anuncios-intercalados]', (c) => Math.round(c.getBoundingClientRect().height));
+      const antes = await alto();
+      await pagina.waitForSelector('[data-anuncios-intercalados] [data-ad-slot="izq-1"]');
+      await pagina.waitForTimeout(300);
+      const despues = await alto();
+      assert.ok(despues > 300, `a ${ancho} px el intercalado lleva su anuncio (${despues} px)`);
+      assert.ok(Math.abs(despues - antes) <= 2, `a ${ancho} px el intercalado medía ${antes} px antes de los anuncios y ${despues} después`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+/*
+  El gris secundario (fechas, «N citas», rótulos) se lee: 4,5:1 contra su fondo
+  como pide WCAG AA para letra pequeña, en claro y en noche. El zinc-500 de
+  Tailwind se quedaba en 4,1-4,2 sobre el papel hueso y en noche.
+*/
+prueba('el gris de fechas y rótulos llega a 4,5:1 contra su fondo, en claro y en modo noche', async () => {
+  for (const tema of ['light', 'dark']) {
+    const { pagina, errores, cerrar } = await abrir({ ancho: 1300 });
+    try {
+      await pagina.addInitScript((t) => localStorage.setItem('a24h-theme', t), tema);
+      let medidos = 0;
+      for (const ruta of ['/', '/podcast', '/agenda']) {
+        await pagina.goto(`${base}${ruta}`);
+        const medidas = await pagina.evaluate(() => {
+          const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+          const rgb = (col) => { c.clearRect(0, 0, 1, 1); c.fillStyle = '#000'; c.fillStyle = col; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+          const lum = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+          const fondo = (el) => { for (let e = el; e; e = e.parentElement) { const d = rgb(getComputedStyle(e).backgroundColor); if (d[3] > 200) return d; } return [250, 248, 245, 255]; };
+          return [...document.querySelectorAll('.text-zinc-500')]
+            .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && el.getClientRects().length && !el.closest('[aria-hidden="true"]'))
+            .filter((el) => ![...el.classList].some((k) => k.startsWith('dark:text-')))
+            .map((el) => {
+              const a = lum(rgb(getComputedStyle(el).color)), b = lum(fondo(el));
+              return { texto: el.textContent.trim().slice(0, 30), contraste: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+            });
+        });
+        medidos += medidas.length;
+        const flojos = medidas.filter((m) => m.contraste < 4.5).map((m) => `«${m.texto}» ${m.contraste.toFixed(2)}:1`);
+        assert.deepEqual(flojos, [], `${tema} ${ruta}`);
+      }
+      assert.ok(medidos > 0, `${tema}: hay textos en gris secundario que medir`);
+
+      /* Con los datos de prueba salen pocos, así que se mide también sobre los
+         fondos en los que cae de verdad (medidos en producción el 19-dic). */
+      const FONDOS = tema === 'light' ? ['#faf8f5', 'rgb(241,239,234)', 'rgb(244,236,221)', '#ffffff'] : ['#09090b', 'rgb(22,22,26)', 'rgb(27,24,19)'];
+      const sobreFondos = await pagina.evaluate((fondos) => {
+        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const rgb = (col) => { c.clearRect(0, 0, 1, 1); c.fillStyle = '#000'; c.fillStyle = col; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+        const lum = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+        return fondos.map((fondo) => {
+          const caja = document.createElement('div');
+          caja.style.background = fondo;
+          caja.innerHTML = '<span class="text-zinc-500">12 dic 2026</span>';
+          document.body.append(caja);
+          const a = lum(rgb(getComputedStyle(caja.firstChild).color)), b = lum(rgb(fondo));
+          caja.remove();
+          return `${fondo} ${((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2)}`;
+        });
+      }, FONDOS);
+      assert.deepEqual(sobreFondos.filter((m) => Number(m.split(' ').at(-1)) < 4.5), [], `${tema}: ${sobreFondos.join(' · ')}`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+prueba('el titular de un programa lleva espacio entre el nombre y la fecha (lo leen buscadores y lectores)', async () => {
+  const { pagina, errores, cerrar } = await abrir();
+  try {
+    await pagina.goto(`${base}/podcast/informativo-02-09-2025`);
+    assert.equal(await pagina.$eval('.pecera h1', (h) => h.textContent.trim()), 'Informativo 02/09/2025');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});

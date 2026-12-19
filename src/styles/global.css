@@ -25,6 +25,15 @@
   --color-brand-700: #004496;
 
   /*
+    El gris secundario: fechas, «N citas», rótulos, «Leer». El zinc-500 de
+    Tailwind (55,2 % de luz) se quedaba en 4,1-4,2:1 sobre el papel hueso y la
+    crema de la agenda, y la letra pequeña necesita 4,5 (WCAG AA). Al 51 % da
+    4,9 sobre la crema y 5,4 sobre el papel, y sigue entre el 500 y el 600. En
+    modo noche se aclara (ver `html.dark` en la capa base).
+  */
+  --color-zinc-500: oklch(51% 0.016 285.938);
+
+  /*
     Las variables --fuente-* las define <Font> en Layout.astro: la familia
     servida por la web y, detrás, su letra de reserva con las medidas ajustadas.
   */
@@ -41,6 +50,17 @@
 }
 
 @layer base {
+  /*
+    En modo noche el gris secundario va más claro: el zinc-500 daba 4,1:1 sobre
+    el fondo (#09090b) y 3,8 sobre las tarjetas. Al 63 % pasa de 5:1 en las dos
+    y sigue un escalón por debajo del zinc-400, para que la jerarquía no cambie.
+    Se midió el modo noche página a página: este gris no cae nunca sobre un
+    fondo claro.
+  */
+  html.dark {
+    --color-zinc-500: oklch(63% 0.016 285.938);
+  }
+
   html {
     color-scheme: light;
   }
@@ -433,6 +453,42 @@
   .banda-anuncios .hueco-anuncio {
     width: var(--banda, 300px);
     height: calc(var(--banda, 300px) * 2);
+  }
+
+  /*
+    EL ALTO DE LOS ANUNCIOS, RESERVADO ANTES DE QUE LLEGUEN.
+
+    La lista de anuncios la pide el navegador al cargar (src/lib/adsClient.ts),
+    así que el servidor pinta las bandas y los intercalados vacíos. En una
+    página larga no se notaba, pero en una corta —la de un autor— el pie estaba
+    a la vista y bajaba de golpe cuando aparecían: un salto de 0,26 a 0,48 que
+    Google cuenta (CLS, malo desde 0,25). El servidor sabe cuántos huecos tienen
+    campaña en cada lado y lo deja en el <body> (Layout.astro); aquí se
+    convierte en alto con las mismas medidas que da a cada hueco la regla de
+    arriba: dos veces el ancho por hueco y 1,5 rem entre uno y otro en la banda.
+    Sin la cuenta (otra página, o un lado vacío) sale negativo o cero y no
+    reserva nada.
+  */
+  [data-ad-rail='left'] [data-huecos-banda] {
+    min-height: calc(var(--anuncios-izquierda, 0) * var(--banda, 300px) * 2 + (var(--anuncios-izquierda, 0) - 1) * 1.5rem);
+  }
+  [data-ad-rail='right'] [data-huecos-banda] {
+    min-height: calc(var(--anuncios-derecha, 0) * var(--banda, 300px) * 2 + (var(--anuncios-derecha, 0) - 1) * 1.5rem);
+  }
+
+  /*
+    Los intercalados del móvil (`AdInlineTodos`): uno por cada hueco con campaña
+    de las dos bandas. Cada uno es 2 rem de margen, el rótulo «Publicidad»
+    (15 px de renglón y 0,5 rem debajo) y su hueco de 1×2; los márgenes de dos
+    seguidos se juntan en uno, y `flow-root` deja dentro el primero y el
+    último, así que entre todos suman uno más que anuncios hay.
+  */
+  .anuncios-intercalados {
+    --intercalados: calc(var(--anuncios-izquierda, 0) + var(--anuncios-derecha, 0));
+    display: flow-root;
+    min-height: calc(
+      var(--intercalados) * (15px + 0.5rem + 2 * min(300px, 100vw - 2rem) + 2rem) + min(var(--intercalados), 1) * 2rem
+    );
   }
 
   /*

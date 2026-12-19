@@ -139,3 +139,12 @@ test('las direcciones de la web nueva no se tocan ni hacen consultas al gestor',
   }
   assert.deepEqual(c.llamadas, []);
 });
+
+test('el archivo de un municipio de la web de siempre, /pueblo/<pueblo>/, lleva a la sección del pueblo', async () => {
+  assert.deepEqual(await a('/pueblo/los-gallardos/'), { destino: '/pueblos-cat/los-gallardos/', estado: 301 });
+  assert.deepEqual(await a('/pueblo/vera'), { destino: '/pueblos-cat/vera/', estado: 301 });
+  assert.deepEqual(await a('/pueblo/vera/page/2/'), { destino: '/pueblos-cat/vera/', estado: 301 });
+  // Lo que no es un nombre de pueblo no se redirige.
+  assert.equal(await a('/pueblo/'), null);
+  assert.equal(await a('/pueblo/vera/otra-cosa/'), null);
+});
