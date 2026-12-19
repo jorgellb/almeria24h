@@ -49,7 +49,9 @@ escucharlo.
   (`src/lib/radioStore.ts`: `radioSuena`, `setRadioState`, `alCambiarLaRadio`).
 - La web usa el ClientRouter de Astro: el `<audio>` llega a la página nueva
   inerte (ver las notas de `estudio.ts`).
-- **CSP:** no se admite el atributo `style`. Los estilos que cambian van por
+- **CSP:** el atributo `style` sí se admite (`astro.config.mjs`: `'unsafe-inline'`
+  solo para atributos); un bloque `<style>` suelto no. Los estilos van en el
+  `<style>` del componente, que Astro empaqueta, y lo que cambia se mueve por
   clases o por el CSSOM (`el.style.x = …` desde JS, como hace `estudio.ts`).
 - Letras de la casa (`astro.config.mjs`):
   - Playfair Display, para títulos;
@@ -107,8 +109,11 @@ escucharlo.
    - El servidor pinta las 21 botoneras con sus enlaces.
    - El dial enseña una y esconde las demás en el navegador.
    - Cambiar de mes no recarga la página, así que el audio sigue sonando.
-   - Sin JavaScript se ven todas las botoneras una debajo de otra, y cada
-     tecla lleva a su ficha.
+   - Sin JavaScript se ve el mes del último episodio y el dial sigue
+     funcionando: cada mes es un enlace `#2026-11` y el CSS enseña la botonera
+     señalada (`:target`). Cada tecla y cada cartucho llevan a su ficha.
+     (Cambio del 19-dic, mi decisión: pintar las 22 botoneras una debajo de
+     otra hasta que llega el JavaScript haría saltar la página al cargar.)
 2. **Una página por mes** (`/podcast/2026/12`), con el dial hecho de enlaces.
    - Da más páginas vistas.
    - Pero corta el audio al cambiar de mes y es más lenta de usar.
@@ -120,7 +125,7 @@ escucharlo.
 
 ## El diseño
 
-### La fecha de emisión (mi decisión, a confirmar por Jorge)
+### La fecha de emisión (confirmada por Jorge el 19-dic: «por el día del título»)
 
 Cada emisión se coloca en su **día de emisión**, que se calcula así:
 
@@ -148,6 +153,11 @@ Comprobado el 18-dic con los 697 publicados (fechas locales de cms):
 - Después de aplicar la regla no queda ningún programa en sábado ni domingo, y
   hay 360 días con emisión. De ellos, 331 tienen informativo y agenda, 25 solo
   informativo, 1 solo agenda y 3 tienen tres programas.
+- Repasado el 19-dic con los 695 que tienen audio (los que salen en la web):
+  661 coinciden con su título, 21 vuelven al día anterior, 8 traen errata
+  lejana y 5 no traen fecha legible. Quedan 360 días con emisión, ninguno en
+  fin de semana, y tres días con tres programas (20-may-2025, 24-sep-2025 y
+  2-dic-2026).
 - El primer programa pasa a ser el **lunes 31-mar-2025** («Informativo
   31/03/2025», publicado el 1-abr). El dial empieza, pues, en **marzo de
   2025**, con un único día encendido.
@@ -202,7 +212,8 @@ teclas, el dial, el reloj y los cartuchos.
     barrita por programa: roja el informativo, ámbar la agenda y gris el tipo
     `otro`. Si no hubo uno de los dos, su barrita queda apagada.
   - **Apagada:** día laborable pasado sin emisión. Goma oscura con el número gris.
-  - **Futura:** después del último episodio. Plana y más oscura, sin relieve.
+  - **Plana:** fuera del archivo, después del último episodio o antes del
+    primero (marzo de 2025 hasta el 30). Plana y más oscura, sin relieve.
   - **Fuera del mes:** atenuada y sin acción.
 - La tecla puesta se ve hundida y con un aro rojo. La del último episodio
   lleva el rótulo «ÚLTIMO».
@@ -259,7 +270,7 @@ teclas, el dial, el reloj y los cartuchos.
   - En la maqueta ponía «pulsas el día y suena ahí mismo»; queda así: pulsas el
     día y luego su programa.
 - Al cambiar de día mientras suena algo, sigue sonando lo que sonaba.
-- Una tecla apagada o futura no hace nada; si se pulsa, no cambia la cabina.
+- Una tecla apagada o plana no hace nada; si se pulsa, no cambia la cabina.
 - **«Abrir la ficha» mientras suena** (mi decisión): la ficha sigue por el mismo
   segundo, no desde 0:00.
   - El archivo deja el programa y el segundo en `sessionStorage` al pulsar el
