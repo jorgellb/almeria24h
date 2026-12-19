@@ -144,6 +144,16 @@ export function cartuchosDelDia(programas: ProgramaDelDia[]): Cartucho[] {
   ];
 }
 
+const NOMBRE_PROGRAMA = { informativo: 'Informativo', agenda: 'Agenda cultural' } as const;
+
+/** «Informativo» o «Agenda cultural»; el título si ese día hay dos del mismo programa o es otra emisión. */
+export function nombreDelCartucho(cartucho: Cartucho, delDia: Cartucho[]): string {
+  if ('vacio' in cartucho) return NOMBRE_PROGRAMA[cartucho.tipo];
+  if (cartucho.tipo === 'otro') return cartucho.titulo;
+  const iguales = delDia.filter((c) => !('vacio' in c) && c.tipo === cartucho.tipo).length;
+  return iguales > 1 ? cartucho.titulo : NOMBRE_PROGRAMA[cartucho.tipo];
+}
+
 const claveDeMes = (anio: number, mes: number) => `${anio}-${dos(mes)}`;
 
 function armarMes(

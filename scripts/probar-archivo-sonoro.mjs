@@ -14,6 +14,7 @@ import {
   fechaDeEmisionLarga,
   fechaDelTitulo,
   leerAncla,
+  nombreDelCartucho,
   nombreDelMes,
   ordenarDelDia,
   rotuloDelReloj,
@@ -254,4 +255,37 @@ test('la ficha dice el día de emisión y lleva a ese día del archivo', () => {
   const estudio = leer('src/components/podcast/EstudioEmision.astro');
   assert.match(estudio, /data-id=\{id\}/);
   assert.match(leer('src/components/podcast/estudio.ts'), /leerRelevo\(/);
+});
+
+test('la página del archivo: cabina y botoneras, con la publicidad y la caché de siempre', () => {
+  const p = leer('src/pages/podcast/index.astro');
+  assert.match(p, /armarArchivo\(/);
+  assert.match(p, /<Cabina /);
+  assert.doesNotMatch(p, /data-filtro|id="mando"|Lo último|<script is:inline>/);
+  assert.match(p, /s-maxage=60, stale-while-revalidate=600/);
+  assert.match(p, /<AdRail side="left" client:load \/>\s*<AdRail side="right" client:load \/>/);
+  assert.match(p, /<AdInlineTodos client:idle \/>/);
+  assert.match(p, /href="\/feed\/podcast\/"/);
+  const b = leer('src/components/podcast/Botonera.astro');
+  const c = leer('src/components/podcast/Cabina.astro');
+  assert.match(c + b, /:target/, 'sin JavaScript, el dial funciona con anclas');
+  assert.doesNotMatch(c + b, /<style is:inline|set:html/, 'nada de estilos sueltos ni HTML sin escapar');
+  assert.match(b, /id=\{`mes-\$\{mes\.clave\}`\}/, 'las anclas antiguas #mes-AAAA-MM siguen valiendo');
+  assert.match(b, /id=\{`anio-\$\{mes\.anio\}`\}/, 'y las de #anio-AAAA');
+});
+
+test('el nombre de cada cartucho: el del programa, o el título si ese día hay dos iguales', () => {
+  const dia = (e) => ({ ...e, dia: '2026-12-02' });
+  const [agenda, informativo, agendaTemprana] = diciembre().slice(1, 4).map(dia);
+  const dos = cartuchosDelDia([agenda, informativo, agendaTemprana]);
+  assert.deepEqual(dos.map((c) => nombreDelCartucho(c, dos)), [
+    'Informativo',
+    'Agenda Cultural 02/12/2026',
+    'Agenda Cultural 02/12/2026',
+  ]);
+  const hueco = cartuchosDelDia([agenda]);
+  assert.deepEqual(hueco.map((c) => nombreDelCartucho(c, hueco)), ['Informativo', 'Agenda cultural']);
+  const otro = dia(episodio('Información 03/12/2026', '2026-12-03T18:00:00Z'));
+  const conOtro = cartuchosDelDia([otro]);
+  assert.equal(nombreDelCartucho(conOtro[2], conOtro), 'Información 03/12/2026');
 });

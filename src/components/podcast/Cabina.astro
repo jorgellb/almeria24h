@@ -1,0 +1,710 @@
+---
+/**
+ * La cabina del archivo sonoro (diseño: docs/superpowers/specs/2026-12-18-archivo-sonoro-botonera-design.md).
+ *
+ * La pared de espuma de la ficha, con el reloj LED que dice el día puesto, los
+ * vúmetros de luces, el piloto «En el aire», un cartucho por programa del día,
+ * la cinta, el dial de los meses y la botonera del mes.
+ *
+ * Todo se pinta aquí con enlaces de verdad, y sin JavaScript se puede usar:
+ * los meses del dial son anclas (`#2026-11`), las teclas y los cartuchos llevan
+ * a la ficha. Con JavaScript (cabina.ts), pulsar un día lo pone en la cabina y
+ * pulsar un cartucho lo hace sonar aquí mismo.
+ */
+import Botonera from './Botonera.astro';
+import {
+  audioDe,
+  cartuchosDelDia,
+  nombreDelCartucho,
+  nombreDelMes,
+  rotuloDelReloj,
+  type ArchivoSonoro,
+  type Cartucho,
+} from '../../lib/podcast/calendario';
+import { reloj } from '../../lib/radio/reloj';
+
+interface Props {
+  archivo: ArchivoSonoro;
+}
+
+const { archivo } = Astro.props;
+const { meses, mesInicial, ultimoDia, maxCartuchos } = archivo;
+
+/* El día que está puesto al llegar: el del último programa. */
+const teclaInicial = meses
+  .find((m) => m.clave === mesInicial)
+  ?.semanas.flat()
+  .find((t) => t.dia === ultimoDia);
+const cartuchosIniciales: Cartucho[] = teclaInicial ? cartuchosDelDia(teclaInicial.programas) : [];
+const huecos: Array<Cartucho | null> = Array.from({ length: maxCartuchos }, (_, i) => cartuchosIniciales[i] ?? null);
+const primero = teclaInicial?.programas[0];
+
+const MESES_DIAL = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const avisoVacio = (m: (typeof meses)[number]) =>
+  `${nombreDelMes(m.mes)} de ${m.anio}: ${m.mes === 8 ? 'vacaciones, sin emisión' : 'sin emisión'}`;
+
+const LEDS = Array.from({ length: 12 }, (_, i) => (i >= 10 ? 'rojo' : i >= 7 ? 'ambar' : 'verde'));
+---
+
+<section
+  class="cabina"
+  data-cabina
+  data-estado="parado"
+  data-dia-inicial={ultimoDia ?? ''}
+  data-mes-inicial={mesInicial}
+  aria-label="Cabina del archivo sonoro"
+>
+  <div class="cuerpo">
+  <div class="arriba">
+    <div class="reloj">
+      <span data-reloj-fecha>{ultimoDia ? rotuloDelReloj(ultimoDia) : '-- -- --- ----'}</span>
+      <small>Radio Actualidad · 105.6 FM</small>
+    </div>
+
+    <div class="vus" aria-hidden="true">
+      {['I', 'D'].map((canal, i) => (
+        <div class="vu" data-vu={i}>
+          <b>{canal}</b>
+          {LEDS.map((zona) => <i data-led data-zona={zona}></i>)}
+        </div>
+      ))}
+    </div>
+
+    <div class="piloto" data-piloto aria-hidden="true"><span>En el aire</span></div>
+  </div>
+
+  <p class="sr" data-aviso aria-live="polite"></p>
+
+  <div class="cartuchos" data-cartuchos>
+    {huecos.map((c) =>
+      c && !('vacio' in c) ? (
+        <a
+          class="cart"
+          data-cartucho
+          href={`/podcast/${c.slug}`}
+          data-id={c.id}
+          data-tipo={c.tipo}
+          data-audio={audioDe(c)}
+          data-titulo={c.titulo}
+          data-duracion={c.duracionS ?? ''}
+        >
+          <span class="boton" aria-hidden="true"></span>
+          <span class="texto">
+            <b data-cart-nombre>{nombreDelCartucho(c, cartuchosIniciales)}</b>
+            <span data-cart-tiempo>{c.duracionS ? reloj(c.duracionS) : ''}</span>
+          </span>
+        </a>
+      ) : c ? (
+        <a class="cart" data-cartucho data-tipo={c.tipo} aria-disabled="true">
+          <span class="boton" aria-hidden="true"></span>
+          <span class="texto">
+            <b data-cart-nombre>{nombreDelCartucho(c, cartuchosIniciales)}</b>
+            <span data-cart-tiempo>ese día no hubo</span>
+          </span>
+        </a>
+      ) : (
+        <a class="cart" data-cartucho hidden>
+          <span class="boton" aria-hidden="true"></span>
+          <span class="texto">
+            <b data-cart-nombre></b>
+            <span data-cart-tiempo></span>
+          </span>
+        </a>
+      )
+    )}
+  </div>
+
+  <div class="cinta" data-cinta>
+    <div class="cinta-fila">
+      <span class="suena" data-suena>Elige un programa del día</span>
+      <a class="abrir" data-abrir-ficha href={primero ? `/podcast/${primero.slug}` : '/podcast'}>Abrir la ficha</a>
+    </div>
+    <input
+      type="range"
+      class="avance"
+      data-avance
+      min="0"
+      max="1000"
+      step="1"
+      value="0"
+      disabled
+      aria-label="Avance del programa"
+    />
+    <div class="tiempos" aria-hidden="true">
+      <span data-ahora>0:00</span>
+      <span data-total>--:--</span>
+    </div>
+  </div>
+
+  {/* Con permiso: los vúmetros lo miden y la descarga acaba en cms, otro dominio. */}
+  <audio data-audio-cabina preload="none" crossorigin="anonymous"></audio>
+
+  <nav class="dial" data-dial aria-label="Meses del archivo">
+    <div class="rollo" data-dial-rollo>
+      {meses.map((m, i) => (
+        <span class="frecuencia">
+          {(i === 0 || meses[i - 1].anio !== m.anio) && <span class="anio" aria-hidden="true">{m.anio}</span>}
+          {m.vacio ? (
+            <span class="mes" data-mes-dial={m.clave} data-vacio title={avisoVacio(m)}>
+              <span aria-hidden="true">{MESES_DIAL[m.mes - 1]}</span>
+              <span class="sr">{avisoVacio(m)}</span>
+            </span>
+          ) : (
+            <a
+              class="mes"
+              data-mes-dial={m.clave}
+              href={`#${m.clave}`}
+              aria-current={m.clave === mesInicial ? 'true' : undefined}
+            >
+              <span aria-hidden="true">{MESES_DIAL[m.mes - 1]}</span>
+              <span class="sr">{nombreDelMes(m.mes)} de {m.anio}</span>
+            </a>
+          )}
+        </span>
+      ))}
+      <span class="aguja" data-aguja aria-hidden="true"></span>
+    </div>
+  </nav>
+
+  <div class="botoneras">
+    {meses.map((m, i) => (
+      <Botonera
+        mes={m}
+        inicial={m.clave === mesInicial}
+        diaPuesto={m.clave === mesInicial ? ultimoDia : null}
+        abreAnio={i === 0 || meses[i - 1].anio !== m.anio}
+      />
+    ))}
+  </div>
+  </div>
+</section>
+
+<style>
+  /*
+    La pared de espuma de la ficha (los mismos tres grises azulados) y los LED
+    de la casa: rojo el informativo, ámbar la agenda.
+  */
+  .cabina {
+    --led-informativo: #ff3d2e;
+    --led-agenda: #ffb020;
+    --led: var(--led-informativo);
+    --marfil: #f3ede2;
+    --gris-panel: #8f99a5;
+    position: relative;
+    container-type: inline-size;
+    padding: clamp(14px, 3vw, 24px) clamp(12px, 3vw, 24px) clamp(16px, 3vw, 26px);
+    border-radius: 16px;
+    overflow: hidden;
+    color: var(--marfil);
+    background:
+      radial-gradient(90% 60% at 50% -10%, rgb(255 233 196 / 0.16), transparent 70%),
+      linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 0.55)),
+      conic-gradient(from 45deg, #1b222c 0 25%, #161c25 0 50%, #10151c 0 75%, #161c25 0);
+    background-size:
+      auto,
+      auto,
+      24px 24px;
+    box-shadow: 0 24px 50px -24px #000;
+  }
+  .cabina[data-tipo='agenda'] {
+    --led: var(--led-agenda);
+  }
+  .cuerpo {
+    display: grid;
+    gap: 16px;
+  }
+
+  /* ---------- arriba: reloj, vúmetros y piloto ---------- */
+
+  .arriba {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+  }
+  .reloj {
+    flex: 0 1 auto;
+    max-width: 100%;
+    padding: 10px 16px 9px;
+    border-radius: 8px;
+    background: #07090c;
+    box-shadow:
+      inset 0 0 0 2px #2b3038,
+      inset 0 0 18px #000,
+      0 10px 20px -10px #000;
+    font: 500 clamp(18px, 5.4vw, 26px) / 1 var(--font-util);
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    color: var(--led-informativo);
+    text-shadow:
+      0 0 6px rgb(255 61 46 / 0.85),
+      0 0 18px rgb(255 61 46 / 0.45);
+    white-space: nowrap;
+  }
+  .reloj small {
+    display: block;
+    margin-top: 6px;
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    color: #7b2a22;
+    text-shadow: none;
+    text-transform: uppercase;
+  }
+
+  .vus {
+    display: grid;
+    gap: 5px;
+    flex: 1 1 180px;
+    max-width: 260px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #07090c;
+    box-shadow: inset 0 0 0 1px #2b3038;
+  }
+  .vu {
+    display: grid;
+    grid-template-columns: 12px repeat(12, minmax(0, 1fr));
+    align-items: center;
+    gap: 3px;
+  }
+  .vu b {
+    font: 500 9px/1 var(--font-util);
+    color: var(--gris-panel);
+  }
+  .vu i {
+    height: 7px;
+    border-radius: 1px;
+    background: #16301f;
+    transition: background-color 0.06s;
+  }
+  .vu i[data-zona='ambar'] {
+    background: #3b2b0c;
+  }
+  .vu i[data-zona='rojo'] {
+    background: #3d1410;
+  }
+  .vu :global(i.on) {
+    background: #39d96b;
+    box-shadow: 0 0 6px rgb(57 217 107 / 0.7);
+  }
+  .vu :global(i[data-zona='ambar'].on) {
+    background: var(--led-agenda);
+    box-shadow: 0 0 6px rgb(255 176 32 / 0.7);
+  }
+  .vu :global(i[data-zona='rojo'].on) {
+    background: var(--led-informativo);
+    box-shadow: 0 0 6px rgb(255 61 46 / 0.7);
+  }
+
+  .piloto {
+    flex: none;
+    padding: 4px;
+    border-radius: 6px;
+    background: linear-gradient(#454b54, #16191e);
+  }
+  .piloto span {
+    display: block;
+    padding: 8px 14px 7px;
+    border-radius: 3px;
+    font: 800 11px/1 var(--font-sans);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #6a4a45;
+    background: #2b0d0a;
+    box-shadow: inset 0 0 10px rgb(0 0 0 / 0.5);
+    transition:
+      background-color 0.3s,
+      color 0.3s,
+      box-shadow 0.3s;
+  }
+  /* Se enciende solo mientras suena algo, como en la ficha. */
+  .cabina[data-estado='sonando'] .piloto span {
+    color: #fff7f0;
+    background: var(--led-informativo);
+    box-shadow:
+      0 0 22px rgb(255 61 46 / 0.6),
+      inset 0 0 10px rgb(0 0 0 / 0.25);
+  }
+
+  /* ---------- los cartuchos del día ---------- */
+
+  .cartuchos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .cart {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 9px;
+    color: var(--marfil);
+    text-decoration: none;
+    background: linear-gradient(#2a2f37, #171a1f);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 5px 0 #0b0d10,
+      0 9px 14px -6px #000;
+    cursor: pointer;
+    transition: transform 0.08s;
+  }
+  .cart[hidden] {
+    display: none;
+  }
+  .cart:not([aria-disabled]):active {
+    transform: translateY(3px);
+  }
+  .cart:focus-visible {
+    outline: 3px solid var(--led-agenda);
+    outline-offset: 3px;
+  }
+  .boton {
+    position: relative;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--led-informativo);
+    box-shadow: 0 0 14px rgb(255 61 46 / 0.7);
+  }
+  .cart[data-tipo='agenda'] .boton {
+    background: var(--led-agenda);
+    box-shadow: 0 0 14px rgb(255 176 32 / 0.7);
+  }
+  .cart[data-tipo='otro'] .boton {
+    background: #c9d0d8;
+    box-shadow: 0 0 12px rgb(201 208 216 / 0.5);
+  }
+  /* El triángulo de reproducir; mientras suena, las dos barras de pausa. */
+  .boton::before {
+    content: '';
+    position: absolute;
+    left: 12px;
+    top: 9px;
+    border-style: solid;
+    border-width: 7px 0 7px 11px;
+    border-color: transparent transparent transparent #111;
+  }
+  .cart[data-sonando] .boton::before {
+    left: 10px;
+    top: 10px;
+    width: 4px;
+    height: 12px;
+    border: 0;
+    background: #111;
+    box-shadow: 8px 0 0 #111;
+  }
+  .texto {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  /* En el móvil el nombre parte en dos líneas antes que cortarse. */
+  .texto b {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font: 800 12px/1.2 var(--font-sans);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .texto span {
+    font: 400 12px/1.3 var(--font-util);
+    font-variant-numeric: tabular-nums;
+    color: #a7b0bb;
+  }
+  .cart[aria-disabled] {
+    cursor: default;
+    opacity: 0.38;
+  }
+  .cart[aria-disabled] .boton {
+    background: #3a2f2d;
+    box-shadow: none;
+  }
+  .cart[aria-disabled] .boton::before {
+    display: none;
+  }
+  /* Al poner un día, sus cartuchos se encienden un momento para invitar a pulsarlos. */
+  .cartuchos:global([data-invita]) .cart:not([aria-disabled]) {
+    animation: invita 0.9s ease-out;
+  }
+  @keyframes invita {
+    0% {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.12),
+        0 5px 0 #0b0d10,
+        0 0 0 2px var(--marfil),
+        0 0 28px rgb(255 233 196 / 0.6);
+    }
+    100% {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.12),
+        0 5px 0 #0b0d10,
+        0 9px 14px -6px #000;
+    }
+  }
+
+  /* ---------- la cinta ---------- */
+
+  .cinta {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px 8px;
+    border-radius: 9px;
+    background: rgb(7 9 12 / 0.7);
+    box-shadow: inset 0 0 0 1px #2b3038;
+  }
+  .cinta-fila {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+  .suena {
+    overflow: hidden;
+    font: 400 12px/1.3 var(--font-util);
+    color: #c9d0d8;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .abrir {
+    flex: none;
+    font: 500 12px/1.3 var(--font-util);
+    color: var(--marfil);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .abrir:hover,
+  .abrir:focus-visible {
+    color: var(--led-agenda);
+  }
+  .avance {
+    width: 100%;
+    height: 22px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    --avance: 0%;
+  }
+  .avance:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+  .avance::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--led) var(--avance), #040506 var(--avance));
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.9),
+      0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  .avance::-moz-range-track {
+    height: 8px;
+    border-radius: 4px;
+    background: #040506;
+  }
+  .avance::-moz-range-progress {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--led);
+  }
+  .avance::-webkit-slider-thumb {
+    appearance: none;
+    width: 6px;
+    height: 22px;
+    margin-top: -7px;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.5),
+      0 0 12px var(--led);
+  }
+  .avance::-moz-range-thumb {
+    width: 6px;
+    height: 22px;
+    border: 0;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 0 12px var(--led);
+  }
+  .avance:focus-visible {
+    outline: 2px solid var(--led);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .tiempos {
+    display: flex;
+    justify-content: space-between;
+    font: 400 11px/1 var(--font-util);
+    font-variant-numeric: tabular-nums;
+    color: var(--gris-panel);
+  }
+
+  /* ---------- el dial: la escala de una radio de las de antes ---------- */
+
+  .dial {
+    position: relative;
+    height: 64px;
+    border-radius: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    color: #2a1a06;
+    background: linear-gradient(180deg, #f6dca0, #e9bf68 60%, #d9a74e);
+    box-shadow:
+      inset 0 0 0 2px #3a2a12,
+      inset 0 6px 14px rgb(0 0 0 / 0.35),
+      0 0 30px -8px rgb(255 190 80 / 0.5);
+  }
+  .dial::-webkit-scrollbar {
+    display: none;
+  }
+  .rollo {
+    position: relative;
+    display: flex;
+    width: max-content;
+    min-width: 100%;
+    height: 100%;
+    padding: 0 10px;
+  }
+  /* Las marcas finas de la escala. */
+  .rollo::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 8px;
+    height: 12px;
+    background: repeating-linear-gradient(90deg, #2a1a06 0 1px, transparent 1px 7px);
+    opacity: 0.55;
+  }
+  .frecuencia {
+    position: relative;
+    flex: 1 0 36px;
+  }
+  .anio {
+    position: absolute;
+    left: 2px;
+    top: 22px;
+    font: 900 15px/1 var(--font-serif-title);
+  }
+  .mes {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 9px;
+    font: 500 10px/1 var(--font-util);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: inherit;
+    text-decoration: none;
+  }
+  a.mes:hover,
+  a.mes:focus-visible {
+    color: #8a1407;
+  }
+  a.mes:focus-visible {
+    outline: 2px solid #8a1407;
+    outline-offset: -4px;
+    border-radius: 4px;
+  }
+  .mes[aria-current] {
+    font-weight: 500;
+    color: #8a1407;
+  }
+  .mes[data-vacio] {
+    opacity: 0.38;
+    text-decoration: line-through;
+    cursor: not-allowed;
+  }
+  /*
+    La aguja roja. Sin JavaScript no hay aguja: el mes puesto va en rojo. La
+    cabina la coloca y la desliza con un pequeño rebote (cabina.ts).
+  */
+  .aguja {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: #d91c0b;
+    box-shadow: 0 0 8px rgb(217 28 11 / 0.8);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .cabina:global([data-viva]) .aguja {
+    opacity: 1;
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /*
+    En pantalla ancha, la botonera a la izquierda y la mesa (cartuchos y cinta)
+    a la derecha, para que las teclas no crezcan sin medida.
+  */
+  @container (min-width: 760px) {
+    .cuerpo {
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      grid-template-areas:
+        'arriba arriba'
+        'dial dial'
+        'botoneras cartuchos'
+        'botoneras cinta'
+        'botoneras .';
+      grid-template-rows: auto auto auto auto 1fr;
+      column-gap: 22px;
+    }
+    .arriba {
+      grid-area: arriba;
+    }
+    .dial {
+      grid-area: dial;
+    }
+    .botoneras {
+      grid-area: botoneras;
+    }
+    .cartuchos {
+      grid-area: cartuchos;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .cinta {
+      grid-area: cinta;
+      align-self: start;
+    }
+    .cart {
+      padding: 14px 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aguja,
+    .cart,
+    .piloto span,
+    .vu i {
+      transition: none;
+    }
+    .cartuchos:global([data-invita]) .cart:not([aria-disabled]) {
+      animation: none;
+    }
+  }
+</style>

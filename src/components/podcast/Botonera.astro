@@ -1,0 +1,463 @@
+---
+/**
+ * La botonera de un mes del archivo sonoro: una tecla por día, de lunes a
+ * viernes, como la botonera de cartuchos de una cabina.
+ *
+ * - Encendida (hubo emisión): tapa lechosa con luz detrás y una barrita por
+ *   programa, roja el informativo y ámbar la agenda. Es un enlace a la ficha
+ *   de su primer programa; con JavaScript, la cabina lo intercepta y pone el
+ *   día (cabina.ts).
+ * - Apagada: día del archivo sin emisión. Plana: fuera del archivo. Fuera: de
+ *   otro mes, solo para completar la semana; sin `id`, para no repetir el del
+ *   mes vecino.
+ *
+ * Debajo, la lista del mes con un enlace a cada ficha: sirve a los lectores de
+ * pantalla, a quien no tiene JavaScript y a Google. La cabina lee de ahí los
+ * programas de cada día.
+ */
+import {
+  audioDe,
+  cartuchosDelDia,
+  cuentaDelMes,
+  fechaDeEmisionLarga,
+  nombreDelMes,
+  type Dia,
+  type MesDelArchivo,
+  type Tecla,
+} from '../../lib/podcast/calendario';
+import { reloj } from '../../lib/radio/reloj';
+
+interface Props {
+  mes: MesDelArchivo;
+  /** El mes que se ve al llegar (el del último programa). */
+  inicial: boolean;
+  /** El día que está puesto en la cabina al llegar. */
+  diaPuesto: Dia | null;
+  /** Es el primer mes de su año en el archivo: lleva el ancla antigua `#anio-AAAA`. */
+  abreAnio: boolean;
+}
+
+const { mes, inicial, diaPuesto, abreAnio } = Astro.props;
+
+const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const DIAS_CORTOS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const PROGRAMA = { informativo: 'informativo', agenda: 'agenda cultural', otro: 'emisión' } as const;
+
+const nombre = nombreDelMes(mes.mes);
+const titulo = `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)}`;
+const vacaciones = mes.mes === 8;
+
+/** Lo que oye un lector de pantalla en cada tecla. */
+function describir(t: Tecla): string {
+  const fecha = fechaDeEmisionLarga(t.dia);
+  if (t.estado === 'apagada') return `${fecha}: sin emisión`;
+  const programas = t.programas.map((p) => PROGRAMA[p.tipo]);
+  const lista = programas.length > 1 ? `${programas.slice(0, -1).join(', ')} y ${programas.at(-1)}` : programas[0];
+  return `${fecha}: ${lista}${t.ultimo ? ' (el último)' : ''}`;
+}
+
+const cuando = (t: { dia: Dia }) => {
+  const dia = Number(t.dia.slice(8));
+  const semana = (new Date(`${t.dia}T12:00:00Z`).getUTCDay() + 6) % 7;
+  return `${DIAS_CORTOS[semana]} ${dia}`;
+};
+---
+
+<section
+  class="botonera"
+  id={mes.clave}
+  data-botonera={mes.clave}
+  data-columnas={mes.columnas.length}
+  data-inicial={inicial ? '' : undefined}
+  data-puesta={inicial ? '' : undefined}
+  aria-labelledby={`botonera-${mes.clave}`}
+>
+  {/* Las anclas antiguas del archivo (#mes-2025-04, #anio-2025) siguen llevando aquí. */}
+  <span id={`mes-${mes.clave}`} class="ancla"></span>
+  {abreAnio && <span id={`anio-${mes.anio}`} class="ancla"></span>}
+
+  <header class="cabeza">
+    <h2 id={`botonera-${mes.clave}`}>{titulo} <span class="anio">{mes.anio}</span></h2>
+    <p>{cuentaDelMes(mes)}</p>
+  </header>
+
+  {mes.vacio ? (
+    <p class="sin-emision">
+      {vacaciones ? `${titulo} de ${mes.anio}: vacaciones, sin emisión.` : `${titulo} de ${mes.anio}: sin emisión.`}
+    </p>
+  ) : (
+    <>
+      <div class="dias" aria-hidden="true">
+        {mes.columnas.map((c) => <span>{LETRAS[c - 1]}</span>)}
+      </div>
+
+      <div class="teclas" role="group" aria-label={`Días de ${nombre} de ${mes.anio}`}>
+        {mes.semanas.flat().map((t) =>
+          t.estado === 'encendida' ? (
+            <a
+              class="tecla"
+              id={t.dia}
+              data-tecla={t.dia}
+              data-estado="encendida"
+              href={`/podcast/${t.programas[0].slug}`}
+              aria-current={t.dia === diaPuesto ? 'date' : undefined}
+              data-puesta={t.dia === diaPuesto ? '' : undefined}
+            >
+              <span class="numero" aria-hidden="true">{t.numero}</span>
+              <span class="sr">{describir(t)}</span>
+              <span class="luces" aria-hidden="true">
+                {cartuchosDelDia(t.programas).map((c) => (
+                  <i data-luz={c.tipo} data-vacia={'vacio' in c ? '' : undefined}></i>
+                ))}
+              </span>
+              {t.ultimo && <span class="marca" aria-hidden="true">Último</span>}
+            </a>
+          ) : t.estado === 'apagada' ? (
+            <span class="tecla" id={t.dia} data-estado="apagada">
+              <span class="numero" aria-hidden="true">{t.numero}</span>
+              <span class="sr">{describir(t)}</span>
+            </span>
+          ) : (
+            <span class="tecla" data-estado={t.estado} aria-hidden="true">
+              <span class="numero">{t.numero}</span>
+            </span>
+          )
+        )}
+      </div>
+
+      <p class="leyenda" aria-hidden="true">
+        <span><i data-luz="informativo"></i>informativo</span>
+        <span><i data-luz="agenda"></i>agenda</span>
+        <span><i data-luz="apagada"></i>tecla apagada: no hubo emisión</span>
+      </p>
+
+      <details class="lista">
+        <summary>La lista del mes</summary>
+        <ol>
+          {mes.programas.map((p) => (
+            <li>
+              <a
+                href={`/podcast/${p.slug}`}
+                data-programa
+                data-dia={p.dia}
+                data-tipo={p.tipo}
+                data-id={p.id}
+                data-audio={audioDe(p)}
+                data-titulo={p.titulo}
+                data-duracion={p.duracionS ?? ''}
+              >
+                <span class="cuando">{cuando(p)}</span>
+                <i data-luz={p.tipo} aria-hidden="true"></i>
+                <span class="titulo">{p.titulo}</span>
+              </a>
+              {p.duracionS ? <span class="dura">{reloj(p.duracionS)}</span> : null}
+            </li>
+          ))}
+        </ol>
+      </details>
+    </>
+  )}
+</section>
+
+<style>
+  /*
+    Qué botonera se ve.
+
+    Sin JavaScript: la del último programa, o la que señala la dirección
+    (`#2026-11`, `#2026-11-17`, `#mes-2025-04`): el dial son enlaces y el CSS
+    enseña la señalada. Con JavaScript (la cabina pone `data-viva`), la que
+    elige la cabina. Así no se pintan las 22 una debajo de otra mientras llega
+    el script, que haría saltar la página.
+  */
+  .botonera {
+    display: none;
+  }
+  :global(.cabina:not([data-viva]) .botonera[data-inicial]),
+  :global(.cabina:not([data-viva]) .botonera:target),
+  :global(.cabina:not([data-viva]) .botonera:has(:target)),
+  :global(.cabina[data-viva] .botonera[data-puesta]) {
+    display: block;
+  }
+  :global(.cabina:not([data-viva]):has(.botonera:target, .botonera :target) .botonera[data-inicial]:not(:target, :has(:target))) {
+    display: none;
+  }
+
+  .botonera {
+    --columnas: 5;
+    padding: 14px clamp(8px, 2vw, 14px) 16px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #2c3036, #1a1d22);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      inset 0 -2px 0 rgb(0 0 0 / 0.5),
+      0 16px 30px -16px #000;
+  }
+  .botonera[data-columnas='6'] {
+    --columnas: 6;
+  }
+  .botonera[data-columnas='7'] {
+    --columnas: 7;
+  }
+  .ancla {
+    display: block;
+    scroll-margin-top: 6rem;
+  }
+
+  .cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin: 0 2px 12px;
+  }
+  .cabeza h2 {
+    margin: 0;
+    font: 900 clamp(1.35rem, 3vw, 1.65rem) / 1 var(--font-serif-title);
+    color: var(--marfil);
+  }
+  .cabeza .anio {
+    font: 500 0.8rem/1 var(--font-util);
+    letter-spacing: 0.12em;
+    color: var(--gris-panel);
+  }
+  .cabeza p,
+  .sin-emision {
+    margin: 0;
+    font: 500 11px/1.3 var(--font-util);
+    letter-spacing: 0.04em;
+    color: var(--gris-panel);
+  }
+  .sin-emision {
+    padding: 28px 4px 22px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .dias,
+  .teclas {
+    display: grid;
+    grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
+    gap: clamp(6px, 1.5vw, 10px);
+  }
+  .dias span {
+    padding-bottom: 4px;
+    text-align: center;
+    font: 500 11px/1 var(--font-util);
+    letter-spacing: 0.2em;
+    color: var(--gris-panel);
+  }
+
+  /*
+    La tecla: goma oscura con el número grande. Encendida, la tapa es de
+    plástico lechoso con luz detrás, como las de una botonera de cuñas.
+  */
+  .tecla {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1.15;
+    border-radius: clamp(6px, 1.4vw, 9px);
+    font: 800 clamp(1.1rem, 4.4vw, 1.85rem) / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    color: #59606a;
+    background: linear-gradient(180deg, #33383f, #22262b);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      inset 0 -3px 0 rgb(0 0 0 / 0.45),
+      0 5px 0 #0c0e11,
+      0 9px 12px -6px #000;
+    text-decoration: none;
+    transition:
+      transform 0.08s,
+      box-shadow 0.08s;
+  }
+  .tecla[data-estado='fuera'] {
+    opacity: 0.22;
+  }
+  .tecla[data-estado='plana'] {
+    color: #3a4048;
+    background: #1f2227;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.04),
+      0 2px 0 #0c0e11;
+  }
+  .tecla[data-estado='encendida'] {
+    color: #20170a;
+    background: radial-gradient(110% 85% at 50% 35%, #fffaf0 0%, #f6ecd6 45%, #dccaa2 100%);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 -3px 0 rgb(120 90 40 / 0.35),
+      0 5px 0 #0c0e11,
+      0 9px 12px -6px #000,
+      0 0 18px -6px rgb(255 214 140 / 0.7);
+  }
+  .tecla[data-estado='encendida']:hover {
+    transform: translateY(1px);
+  }
+  .tecla[data-estado='encendida']:focus-visible {
+    outline: 3px solid var(--led-agenda);
+    outline-offset: 3px;
+  }
+  /* La puesta (o la que señala la dirección sin JavaScript), hundida y con el aro rojo del piloto. */
+  .tecla[data-puesta],
+  :global(.cabina:not([data-viva])) .tecla:target {
+    transform: translateY(4px);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 -2px 0 rgb(120 90 40 / 0.35),
+      0 1px 0 #0c0e11,
+      0 0 0 3px var(--led-informativo),
+      0 0 26px -2px rgb(255 61 46 / 0.75);
+  }
+  .tecla[data-puesta]:hover,
+  :global(.cabina:not([data-viva])) .tecla:target:hover {
+    transform: translateY(4px);
+  }
+
+  .luces {
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: 11%;
+    display: flex;
+    gap: 4px;
+  }
+  .luces i {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: rgb(0 0 0 / 0.12);
+  }
+  .luces i[data-luz='informativo']:not([data-vacia]) {
+    background: var(--led-informativo);
+    box-shadow: 0 0 6px rgb(255 61 46 / 0.8);
+  }
+  .luces i[data-luz='agenda']:not([data-vacia]) {
+    background: var(--led-agenda);
+    box-shadow: 0 0 6px rgb(255 176 32 / 0.8);
+  }
+  .luces i[data-luz='otro']:not([data-vacia]) {
+    background: #8f99a5;
+  }
+  .marca {
+    position: absolute;
+    top: 7%;
+    right: 8%;
+    font: 500 clamp(6px, 1.4vw, 8px) / 1 var(--font-util);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #b42318;
+  }
+
+  .leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 16px 2px 0;
+    font: 400 11px/1.3 var(--font-util);
+    color: #a7b0bb;
+  }
+  .leyenda i,
+  .lista i {
+    display: inline-block;
+    width: 14px;
+    height: 4px;
+    margin-right: 6px;
+    border-radius: 2px;
+    vertical-align: middle;
+    background: #4a5058;
+  }
+  [data-luz='informativo'] {
+    --luz: var(--led-informativo);
+  }
+  [data-luz='agenda'] {
+    --luz: var(--led-agenda);
+  }
+  .leyenda i[data-luz='informativo'],
+  .leyenda i[data-luz='agenda'],
+  .lista i[data-luz='informativo'],
+  .lista i[data-luz='agenda'] {
+    background: var(--luz);
+  }
+  .leyenda i[data-luz='apagada'] {
+    background: linear-gradient(180deg, #33383f, #22262b);
+    box-shadow: inset 0 0 0 1px #4a5058;
+  }
+
+  .lista {
+    margin: 14px 2px 0;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+    padding-top: 10px;
+    font: 400 12px/1.4 var(--font-util);
+    color: #c9d0d8;
+  }
+  .lista summary {
+    cursor: pointer;
+    width: fit-content;
+    color: #a7b0bb;
+    letter-spacing: 0.06em;
+  }
+  .lista summary:hover,
+  .lista summary:focus-visible {
+    color: var(--marfil);
+  }
+  .lista ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: 2px 18px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lista li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .lista a {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    min-width: 0;
+    padding: 3px 0;
+    color: inherit;
+    text-decoration: none;
+  }
+  .lista a:hover .titulo,
+  .lista a:focus-visible .titulo {
+    color: #fff;
+    text-decoration: underline;
+  }
+  .lista .cuando {
+    flex: none;
+    width: 3.6rem;
+    color: #8f99a5;
+  }
+  .lista .titulo {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .lista .dura {
+    flex: none;
+    color: #6f7883;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tecla {
+      transition: none;
+    }
+  }
+</style>
