@@ -13,6 +13,22 @@
   web anterior.
 */
 
+/** Lo que hace falta de una entrada del IntersectionObserver. */
+export interface EntradaVisible {
+  isIntersecting: boolean;
+  intersectionRatio: number;
+  boundingClientRect: { width: number; height: number };
+}
+
+/**
+ * Si una entrada del observador vale como impresión: la mitad visible, el estándar
+ * habitual, y con tamaño. Una caja de 0×0 dentro de la pantalla sale «a la vista»
+ * con proporción 1, y no la ha visto nadie (la tira en un navegador sin cqi lo hacía).
+ */
+export function esImpresion({ isIntersecting, intersectionRatio, boundingClientRect }: EntradaVisible): boolean {
+  return isIntersecting && intersectionRatio >= 0.49 && boundingClientRect.width > 0 && boundingClientRect.height > 0;
+}
+
 export interface VistaAnuncio {
   slot: string;
   pieza?: string;

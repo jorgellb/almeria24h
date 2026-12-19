@@ -197,9 +197,10 @@ export const APARATOS = [
 ];
 
 /**
- * En un hueco ancho, cuántas de las imágenes que se ven hoy no tienen versión de
- * móvil y cuántas hay: `{ sin, total }`. `null` si ninguna la tiene (entonces en
- * el móvil sale el banner de siempre y no hay nada que avisar).
+ * En un hueco ancho, cuántas de las piezas que se ven hoy (imágenes, vídeos y
+ * YouTube) no tienen imagen de móvil y cuántas hay: `{ sin, total }`. `null` si
+ * ninguna la tiene (entonces en el móvil sale el banner de siempre y no hay nada
+ * que avisar).
  */
 export function piezasSinMovil(campana, hoy) {
   // Todas cuentan: en un hueco que cambia de forma en el móvil, un vídeo o un YouTube

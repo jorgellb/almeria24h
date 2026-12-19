@@ -10,7 +10,7 @@ import {
 } from '../data/ads';
 import { DOMINIO } from '../data/legal';
 import { contador } from '../lib/contadorAnuncios';
-import type { VistaAnuncio } from '../lib/anunciosVistos';
+import { esImpresion, type VistaAnuncio } from '../lib/anunciosVistos';
 import { fotoATamanoPropio } from '../lib/fotos';
 
 /**
@@ -54,8 +54,8 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
     const nodo = caja.current;
     if (!nodo || !('IntersectionObserver' in window)) return;
     const observador = new IntersectionObserver(
-      // La mitad visible: el estándar habitual para dar una impresión por buena.
-      ([entrada]) => setALaVista(entrada.isIntersecting && entrada.intersectionRatio >= 0.49),
+      // La mitad visible y con tamaño: una caja de 0×0 nunca es una impresión.
+      ([entrada]) => setALaVista(esImpresion(entrada)),
       { threshold: 0.5 }
     );
     observador.observe(nodo);
@@ -126,7 +126,12 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
       {pieces.map((piece, i) => {
         const visible = i === index;
         const advertiser = piece.advertiser ?? slot.advertiser;
-        const contenido = <Piece piece={piece} advertiser={advertiser} isActive={visible} />;
+        const alPulsar = () => contador.clic(vistaDe(slot, piece));
+        // Si la pieza ya va dentro de un enlace: el suyo o, en los huecos de antes, el del hueco.
+        const enlazado = Boolean(porPieza ? piece.href ?? slot.href : slot.href);
+        const contenido = (
+          <Piece piece={piece} advertiser={advertiser} isActive={visible} enlazado={enlazado} alPulsar={alPulsar} />
+        );
         return (
           <div
             // La lista no se reordena mientras se ve, y sin id dos piezas pueden repetir dirección.
@@ -145,7 +150,7 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
                 href={piece.href ?? slot.href}
                 destino={piece.destino ?? slot.destino}
                 advertiser={advertiser}
-                alPulsar={() => contador.clic(vistaDe(slot, piece))}
+                alPulsar={alPulsar}
               >
                 {contenido}
               </Enlace>
@@ -223,13 +228,15 @@ const Enlace: React.FC<{
   );
 };
 
-const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }> = ({
-  piece,
-  advertiser,
-  isActive,
-}) => {
+const Piece: React.FC<{
+  piece: AdMedia;
+  advertiser?: string;
+  isActive: boolean;
+  enlazado: boolean;
+  alPulsar: () => void;
+}> = ({ piece, advertiser, isActive, enlazado, alPulsar }) => {
   if (piece.type === 'youtube') {
-    return <AdYouTube piece={piece} isActive={isActive} />;
+    return <AdYouTube piece={piece} isActive={isActive} enlazado={enlazado} advertiser={advertiser} alPulsar={alPulsar} />;
   }
 
   if (piece.type === 'video') {
@@ -271,7 +278,10 @@ const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }
   );
 };
 
-/** YouTube no admite reproductores de menos de 200×200 px en sus normas para incrustarlos. */
+/**
+ * YouTube no admite reproductores de menos de 200×200 px: es parte de sus condiciones
+ * para incrustarlo (Required Minimum Functionality, «Embedded YouTube player size»).
+ */
 const YOUTUBE_MINIMO = 200;
 
 /**
@@ -281,11 +291,20 @@ const YOUTUBE_MINIMO = 200;
  * activa. Es importante: cada iframe de YouTube arrastra bastante peso, y
  * catorce a la vez hundirían la carga de la portada.
  *
- * Si el hueco mide menos de 200 px de ancho o de alto (una banda lateral entre
- * 1.280 y 1.358 px de pantalla), no cabe el reproductor: sale la portada del
- * vídeo, con el enlace de la pieza como cualquier imagen.
+ * Si el hueco mide menos de 200 px de ancho o de alto, no cabe el reproductor:
+ * una banda lateral entre 1.280 y 1.358 px de pantalla, la tira de tres en una
+ * tableta de 768 px, la de cuatro o cinco en el escritorio o un ancho en el
+ * móvil. Sale entonces la portada del vídeo con un botón de reproducir, y lleva
+ * al vídeo en YouTube en una pestaña aparte: el gestor no pide enlace a las
+ * piezas de YouTube, y sin él la portada sería una imagen muerta.
  */
-const AdYouTube: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isActive }) => {
+const AdYouTube: React.FC<{
+  piece: AdMedia;
+  isActive: boolean;
+  enlazado: boolean;
+  advertiser?: string;
+  alPulsar: () => void;
+}> = ({ piece, isActive, enlazado, advertiser, alPulsar }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
   const [cabe, setCabe] = useState<boolean | null>(null);
@@ -328,6 +347,20 @@ const AdYouTube: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isA
     rel: '0',
   });
 
+  /*
+    La portada grande (4:3) cubre el hueco; sus franjas negras quedan sobre el fondo
+    negro del reproductor. El botón dice que es un vídeo y que se puede abrir.
+  */
+  const portada = (
+    <span className="relative block w-full h-full">
+      <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" className="w-full h-full object-cover" />
+      <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 m-auto w-12 h-12 drop-shadow">
+        <circle cx="24" cy="24" r="23" fill="rgb(0 0 0 / .6)" />
+        <path d="M19 15.5v17l14-8.5z" fill="#fff" />
+      </svg>
+    </span>
+  );
+
   return (
     <div ref={ref} className="w-full h-full bg-black">
       {inView && isActive && cabe === true && (
@@ -336,25 +369,23 @@ const AdYouTube: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isA
           title="Publicidad en vídeo"
           allow="autoplay; encrypted-media; picture-in-picture"
           /*
-            Lo justo para el reproductor: sus guiones, su origen, pantalla completa y
-            abrir YouTube aparte. allow-same-origin le deja SU origen (youtube-nocookie),
-            no el nuestro: sin él, YouTube no reproduce. Probado el 19-dic con y sin sandbox.
+            Lo justo para el reproductor: sus guiones, su origen y abrir YouTube en
+            otra pestaña al pulsar su marca. allow-same-origin le deja SU origen
+            (youtube-nocookie), no el nuestro: sin él, YouTube no reproduce. Probado
+            el 19-dic contra YouTube de verdad, con y sin sandbox.
           */
           // oxlint-disable-next-line react/iframe-missing-sandbox
-          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="strict-origin-when-cross-origin"
           loading="lazy"
           className="w-full h-full border-0"
         />
       )}
-      {inView && isActive && cabe === false && (
-        <img
-          src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`}
-          alt="Publicidad en vídeo"
-          loading="lazy"
-          className="w-full h-full object-cover"
-        />
-      )}
+      {inView && isActive && cabe === false && (enlazado ? portada : (
+        <Enlace href={`https://www.youtube.com/watch?v=${id}`} destino="nueva" advertiser={advertiser} alPulsar={alPulsar}>
+          {portada}
+        </Enlace>
+      ))}
     </div>
   );
 };

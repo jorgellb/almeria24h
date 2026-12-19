@@ -312,7 +312,9 @@ test('el CSS elige el número por aparato, mide con cqi y respeta el movimiento 
   assert.match(css, /@media \(max-width: 767\.98px\)[^{]*\{[^@]*--visibles:\s*var\(--v-movil/);
   assert.match(css, /@media \(min-width: 768px\) and \(max-width: 1279\.98px\)[^{]*\{[^@]*--visibles:\s*var\(--v-tableta/);
   assert.match(css, /@media \(min-width: 1280px\)[^{]*\{[^@]*--visibles:\s*var\(--v-escritorio/);
-  assert.match(css, /\.marquesina__pieza\s*\{[^}]*width:\s*300px;[^}]*width:\s*calc\(\(100cqi/);
+  // 300px para todos; el ancho medido con cqi, solo donde se entiende (con var() no se descartaría).
+  assert.match(css, /\.marquesina__pieza\s*\{[^}]*width:\s*300px;/);
+  assert.match(css, /@supports \(width: 1cqi\)\s*\{\s*\.marquesina__pieza\s*\{\s*width:\s*calc\(\(100cqi/);
   assert.match(css, /\.banner-ancho--con-movil\s*\{[^}]*aspect-ratio:\s*6 \/ 5;[^}]*max-width:\s*360px/);
   assert.match(css, /prefers-reduced-motion[\s\S]*\.marquesina__grupo:last-child\s*\{\s*display:\s*none/);
   // Sin bucle no hace falta el hueco del final: con él, la última pieza quedaba cortada 24 px al llegar al final.

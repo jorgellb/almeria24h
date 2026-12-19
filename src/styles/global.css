@@ -582,11 +582,19 @@
     Cada imagen, del ancho justo para que quepan --visibles con sus huecos de
     1,5rem. Los 300px son para el navegador que no entiende cqi: lo de antes.
     No depende del relleno del grupo, que solo está para la costura del bucle.
+    El calc va aparte, en su @supports: lleva var(), y una declaración con var()
+    no se descarta al leerla, así que sin cqi la pieza se quedaba en 0×0 en vez
+    de volver a los 300px.
   */
   .marquesina__pieza {
     width: 300px;
-    width: calc((100cqi - (var(--visibles, 3) - 1) * 1.5rem) / var(--visibles, 3));
     aspect-ratio: 6 / 5;
+  }
+
+  @supports (width: 1cqi) {
+    .marquesina__pieza {
+      width: calc((100cqi - (var(--visibles, 3) - 1) * 1.5rem) / var(--visibles, 3));
+    }
   }
 
   /* Los anchos con imagen de móvil: en el móvil la caja es la de 300×250, centrada. */
@@ -643,9 +651,10 @@
   }
 
   /*
-    Quieta por aparato, solo donde el navegador mide con cqi: sin él (un Firefox
-    anterior al 110), cada pieza se queda en 300 px y, quietas, las que no caben
-    salían cortadas. Allí la tira sigue moviéndose, como antes.
+    Quieta por aparato, solo donde el navegador mide con cqi: sin él (Safari 15,
+    Firefox anterior al 110, Chrome anterior al 105), cada pieza se queda en
+    300 px y, quietas, las que no caben salían cortadas. Allí la tira sigue
+    moviéndose, como antes.
   */
   @supports (width: 1cqi) {
     @media (max-width: 767.98px) {

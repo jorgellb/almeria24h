@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import {
   armarArchivo,
   audioDe,
@@ -419,4 +420,46 @@ test('las unidades de contenedor nunca van dentro del atajo `font`: sin ellas se
     const atajos = leer(ruta).match(/\bfont\s*:[^;]*;/g) ?? [];
     assert.deepEqual(atajos.filter((d) => /\d(cqi|cqw|cqh|cqb|cqmin|cqmax)\b/.test(d)), [], ruta);
   }
+});
+
+test('una unidad de contenedor junto a var() (o guardada en una variable) solo va donde el navegador la entiende', () => {
+  /*
+    La trampa del `font` vale para cualquier propiedad: con var() la declaración se da
+    por buena al leerla y, en un navegador sin cqi (Safari 15, Firefox anterior al 110),
+    se pierde al calcularse sin volver a la de antes. La pieza de la tira se quedaba en
+    0×0 y aun así contaba vistas. Solo es seguro dentro de @supports (width: 1cqi) o de
+    un @container, que esos navegadores se saltan enteros.
+  */
+  const CQ = /\d(cqi|cqw|cqh|cqb|cqmin|cqmax)\b/;
+  const seguro = (marco) => /^@container\b/.test(marco) || /^@supports\b[^{]*\b1cq(i|w|h|b|min|max)\b/.test(marco);
+  const peligrosas = (css) => {
+    const sin = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const marcos = [];
+    const fuera = [];
+    let trozo = '';
+    for (const c of sin) {
+      if (c === '{') {
+        marcos.push(trozo.trim());
+        trozo = '';
+      } else if (c === ';' || c === '}') {
+        const d = trozo.trim();
+        const arriesgada = CQ.test(d) && (d.includes('var(') || d.startsWith('--'));
+        if (arriesgada && !marcos.some(seguro)) fuera.push(d.replace(/\s+/g, ' '));
+        trozo = '';
+        if (c === '}') marcos.pop();
+      } else trozo += c;
+    }
+    return fuera;
+  };
+  const estilos = (ruta) => {
+    const texto = leer(ruta);
+    return ruta.endsWith('.css') ? texto : [...texto.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+  };
+  const rutas = execFileSync('git', ['ls-files', 'src/*.css', 'src/*.astro'], { encoding: 'utf8', cwd: new URL('..', import.meta.url) }).split('\n').filter(Boolean);
+  assert.ok(rutas.length > 20, 'se leen las hojas y los componentes');
+  // Comprobación de la propia prueba: lo que se coló en la tira.
+  assert.deepEqual(peligrosas('.p { width: 300px; width: calc(100cqi / var(--v, 3)); }'), ['width: calc(100cqi / var(--v, 3))']);
+  assert.deepEqual(peligrosas('@supports (width: 1cqi) { .p { width: calc(100cqi / var(--v)); } }'), []);
+  assert.deepEqual(peligrosas('@container (min-width: 40rem) { .p { --lado: 4cqi; } }'), []);
+  for (const ruta of rutas) assert.deepEqual(peligrosas(estilos(ruta)), [], ruta);
 });

@@ -3,7 +3,7 @@
 // Uso: node --test scripts/probar-anuncios-vistos.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearContador } from '../src/lib/anunciosVistos.ts';
+import { crearContador, esImpresion } from '../src/lib/anunciosVistos.ts';
 
 const A = { slot: 'centro-5', pieza: 'paaaaaa', empresa: 'Uno' };
 const B = { slot: 'centro-5', pieza: 'pbbbbbb', empresa: 'Dos' };
@@ -68,4 +68,14 @@ test('la misma empresa con o sin tildes, mayúsculas o espacios al final cuenta 
   contador.vista({ slot: 'centro-5', pieza: 'pcccccc', empresa: 'Ópticas Vera' });
   const porPieza = Object.fromEntries(contador.tomar().flat().map((e) => [e.pieza, e.vistasEmpresa]));
   assert.deepEqual(porPieza, { paaaaaa: 1, pbbbbbb: 0, pcccccc: 1 });
+});
+
+test('un anuncio sin tamaño no cuenta como visto, aunque el navegador lo dé por «a la vista»', () => {
+  // Una caja de 0×0 dentro de la pantalla sale como cortada entera (proporción 1).
+  const caja = (width, height) => ({ width, height });
+  assert.equal(esImpresion({ isIntersecting: true, intersectionRatio: 1, boundingClientRect: caja(0, 0) }), false);
+  assert.equal(esImpresion({ isIntersecting: true, intersectionRatio: 1, boundingClientRect: caja(300, 0) }), false);
+  assert.equal(esImpresion({ isIntersecting: true, intersectionRatio: 0.5, boundingClientRect: caja(300, 250) }), true);
+  assert.equal(esImpresion({ isIntersecting: true, intersectionRatio: 0.3, boundingClientRect: caja(300, 250) }), false);
+  assert.equal(esImpresion({ isIntersecting: false, intersectionRatio: 0, boundingClientRect: caja(300, 250) }), false);
 });

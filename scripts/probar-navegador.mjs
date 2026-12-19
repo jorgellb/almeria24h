@@ -1,16 +1,19 @@
 // La web en un navegador de verdad (Chrome sin ventana): la cabina del archivo sonoro
 // y las bandas de publicidad, sobre el build de Astro y un WordPress simulado con
-// programas y campañas inventados. Nada sale de la máquina: ni la emisora en directo,
-// ni estadísticas, ni YouTube, ni el audio del gestor (es un tono generado aquí).
+// programas y campañas inventados. Nada sale de la máquina: el navegador solo llega a
+// la web y al gestor simulado (ni la emisora, ni estadísticas, ni YouTube; el audio es
+// un tono generado aquí), y el servidor corre con scripts/lib/sin-red.mjs, que corta
+// lo que no sea local (el tiempo de MET Norway, por ejemplo).
 // Necesita `npm run build` antes y un Chrome o Chromium instalado (o su ruta en
-// CHROME); si falta alguno, las pruebas se saltan.
+// CHROME); si falta alguno, las pruebas se saltan. Con un build más antiguo que src/
+// fallan: probarían el código de antes.
 // Uso: npm run test:navegador
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
@@ -19,7 +22,21 @@ const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium
 );
 const ENTRADA = fileURLToPath(new URL('../dist/server/entry.mjs', import.meta.url));
 const falta = !CHROME ? 'no hay Chrome ni Chromium (CHROME=/ruta)' : !existsSync(ENTRADA) ? 'falta el build (npm run build)' : '';
-const prueba = (nombre, fn) => test(nombre, { skip: falta || false, timeout: 60_000 }, fn);
+/** El fichero más reciente de src/ (o de la configuración) si es posterior al build. */
+function buildAnticuado() {
+  if (falta) return '';
+  const raiz = new URL('../', import.meta.url);
+  const build = statSync(ENTRADA).mtimeMs;
+  const fuentes = readdirSync(new URL('src/', raiz), { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => `${f.parentPath}/${f.name}`)
+    .concat(['astro.config.mjs', 'package.json'].map((f) => fileURLToPath(new URL(f, raiz))));
+  const nuevo = fuentes.find((f) => statSync(f).mtimeMs > build);
+  return nuevo ? `el build es anterior a ${nuevo.replace(fileURLToPath(raiz), '')}: npm run build` : '';
+}
+const anticuado = buildAnticuado();
+const prueba = (nombre, fn) =>
+  test(nombre, { skip: falta || false, timeout: 60_000 }, anticuado ? () => assert.fail(anticuado) : fn);
 
 /*
   El archivo de mentira: septiembre y noviembre de 2025 con emisión y octubre sin
@@ -74,7 +91,8 @@ const PORTAL = {
   anuncios: {
     'izq-1': {
       anunciante: 'Vídeo de prueba', activo: true, formato: null, html: '', rotacionMs: 6000,
-      piezas: [{ id: 'pyoutub', tipo: 'youtube', url: `https://youtu.be/${YOUTUBE}`, empresa: 'Vídeo de prueba', destino: 'https://cliente.example/', apertura: 'nueva' }],
+      // Como la guarda el gestor: a una pieza de YouTube no se le pide enlace.
+      piezas: [{ id: 'pyoutub', tipo: 'youtube', url: `https://youtu.be/${YOUTUBE}`, empresa: 'Vídeo de prueba', destino: '' }],
     },
   },
 };
@@ -91,8 +109,29 @@ async function escuchar(servidor) {
   return servidor.address().port;
 }
 
+const SIN_RED = fileURLToPath(new URL('./lib/sin-red.mjs', import.meta.url));
+
+test('el servidor de pruebas no puede salir de la máquina', () => {
+  // `.invalid` nunca existe: aunque el corte fallara, no saldría nada de aquí.
+  const r = spawnSync(
+    process.execPath,
+    ['--import', SIN_RED, '-e', "fetch('https://sin-red.invalid/').then(() => console.log('salió'), () => console.log('cortado'))"],
+    { encoding: 'utf8', timeout: 20_000 }
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'cortado');
+  assert.match(r.stderr, /\[sin-red\] sin-red\.invalid/);
+  // Lo local sigue pasando: el gestor simulado vive en 127.0.0.1.
+  const local = spawnSync(
+    process.execPath,
+    ['--import', SIN_RED, '-e', "require('node:http').createServer((q, s) => s.end('ok')).listen(0, '127.0.0.1', function () { fetch('http://127.0.0.1:' + this.address().port).then((x) => x.text()).then((t) => { console.log(t); process.exit(0); }); })"],
+    { encoding: 'utf8', timeout: 20_000 }
+  );
+  assert.equal(local.stdout.trim(), 'ok', local.stderr);
+});
+
 before(async () => {
-  if (falta) return;
+  if (falta || anticuado) return;
   gestor = createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     const enviar = (datos, paginas = 1) => {
@@ -121,19 +160,21 @@ before(async () => {
   const libre = createServer();
   const puertoWeb = await escuchar(libre);
   libre.close();
-  web = spawn(process.execPath, [ENTRADA], {
+  web = spawn(process.execPath, ['--import', SIN_RED, ENTRADA], {
     env: { ...process.env, WORDPRESS_URL: origenGestor, WORDPRESS_PORTAL: '1', ALMANZORA_CLAVE: '', HOST: '127.0.0.1', PORT: String(puertoWeb) },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   base = `http://127.0.0.1:${puertoWeb}`;
-  for (let i = 0; i < 100; i++) {
+  let arrancada = false;
+  for (let i = 0; i < 100 && !arrancada; i++) {
     try {
-      if ((await fetch(`${base}/podcast`)).ok) break;
+      arrancada = (await fetch(`${base}/podcast`)).ok;
     } catch {
       /* aún arrancando */
     }
-    await new Promise((r) => setTimeout(r, 200));
+    if (!arrancada) await new Promise((r) => setTimeout(r, 200));
   }
+  if (!arrancada) throw new Error('la web no arrancó en 20 s con el build de dist/');
   navegador = await chromium.launch({ executablePath: CHROME, args: ['--autoplay-policy=no-user-gesture-required'] });
 });
 
@@ -368,7 +409,12 @@ prueba('un YouTube en una banda de menos de 200 px sale como portada; con sitio,
       await pagina.goto(`${base}/podcast`);
       const banda = '[data-ad-rail="left"] [data-ad-slot="izq-1"]';
       if (esperado === 'portada') {
-        await pagina.waitForSelector(`${banda} img[src="https://i.ytimg.com/vi/${YOUTUBE}/hqdefault.jpg"]`, { state: 'attached' });
+        // La portada lleva al vídeo en YouTube, aparte: sin enlace sería una imagen muerta.
+        const enlace = await pagina.waitForSelector(
+          `${banda} a[href="https://www.youtube.com/watch?v=${YOUTUBE}"][target="_blank"]:has(img[src="https://i.ytimg.com/vi/${YOUTUBE}/hqdefault.jpg"])`,
+          { state: 'attached' }
+        );
+        assert.match(await enlace.getAttribute('rel'), /^(?=.*\bnoopener\b)(?=.*\bsponsored\b)/);
         assert.equal(await pagina.locator(`${banda} iframe`).count(), 0, `a ${ancho} px no cabe el reproductor`);
         assert.ok((await pagina.$eval(banda, (h) => h.getBoundingClientRect().width)) < 200);
       } else {

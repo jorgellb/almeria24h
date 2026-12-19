@@ -45,7 +45,10 @@ const {
   Las bandas laterales sin ninguna campaña, para no reservarlas: si no, la columna
   se pintaba estrecha y saltaba de lado al llegar la lista de anuncios al
   navegador. La lista está en memoria (30 s con WordPress): no cuesta una
-  petición por página. Si no se puede leer, se reservan las dos, como antes.
+  petición por página. Si el gestor no responde, la lista llega vacía (y así se
+  guarda esos 30 s): no se reserva ninguna, que es lo mismo que recibe el
+  navegador. Una campaña nueva en un lado vacío aparece con la siguiente página
+  que se pinte (o al caducar la copia guardada de esta, si la hay).
 */
 const sinBanda = anuncios ? await readSlots().then(bandasSinCampana, () => []) : [];
 
