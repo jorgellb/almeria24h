@@ -233,3 +233,22 @@ test('la clave del gestor: la propia si está, la de siempre si no, y nunca una 
     }
   }
 });
+
+test('la descarga del podcast solo redirige al gestor (hallazgo 24)', async () => {
+  const { destinoDeAudioPropio } = await cargar('destinoDeAudioPropio', './src/lib/podcast/destino.ts', 'destino');
+  const gestor = 'https://cms.actualidadalmanzora.es';
+  assert.equal(destinoDeAudioPropio('https://cms.actualidadalmanzora.es/podcast-download/8/x.mp3', gestor), true);
+  // En las pruebas el gestor va por http y con puerto: vale su origen exacto.
+  assert.equal(destinoDeAudioPropio('http://127.0.0.1:8891/podcast-download/8/x.mp3', 'http://127.0.0.1:8891'), true);
+  assert.equal(destinoDeAudioPropio('http://127.0.0.1:9999/x.mp3', 'http://127.0.0.1:8891'), false, 'otro puerto');
+  assert.equal(destinoDeAudioPropio('https://otro.example/x.mp3', gestor), false, 'otro sitio');
+  assert.equal(destinoDeAudioPropio('http://cms.actualidadalmanzora.es/x.mp3', gestor), false, 'sin cifrar');
+  assert.equal(destinoDeAudioPropio('javascript:alert(1)', gestor), false);
+  assert.equal(destinoDeAudioPropio('no es una dirección', gestor), false);
+  // Sin gestor configurado, solo el cms de siempre por https.
+  assert.equal(destinoDeAudioPropio('https://cms.actualidadalmanzora.es/x.mp3', undefined), true);
+  assert.equal(destinoDeAudioPropio('https://otro.example/x.mp3', undefined), false);
+  // Un gestor mal configurado con origen opaco («null») no deja pasar otro origen opaco.
+  assert.equal(destinoDeAudioPropio('file:///etc/passwd', 'file:///srv/wordpress'), false);
+  assert.equal(destinoDeAudioPropio('data:text/plain,hola', 'data:text/plain,otro'), false);
+});

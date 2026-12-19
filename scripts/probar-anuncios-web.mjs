@@ -259,6 +259,8 @@ test('la caja del banner ancho pasa a 6:5 en el móvil si alguna pieza del hueco
   const mixto = { ...hueco, media: [{ ...hueco.media[0], urlMovil: 'https://example.org/m.jpg' }, hueco.media[1]] };
   assert.match(renderToStaticMarkup(React.createElement(BannerAncho, { slot: mixto })), /banner-ancho--con-movil/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(BannerAncho, { slot: hueco })), /banner-ancho--con-movil/);
+  // Con código de red se ve el código, no las piezas: la caja sigue siendo la ancha.
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(BannerAncho, { slot: { ...mixto, html: '<div>red</div>' } })), /banner-ancho--con-movil/);
 });
 
 test('la tira dice cuántas se ven en cada aparato y dónde se queda quieta', () => {
@@ -283,4 +285,6 @@ test('el CSS elige el número por aparato, mide con cqi y respeta el movimiento 
   assert.match(css, /\.marquesina__pieza\s*\{[^}]*width:\s*300px;[^}]*width:\s*calc\(\(100cqi/);
   assert.match(css, /\.banner-ancho--con-movil\s*\{[^}]*aspect-ratio:\s*6 \/ 5;[^}]*max-width:\s*360px/);
   assert.match(css, /prefers-reduced-motion[\s\S]*\.marquesina__grupo:last-child\s*\{\s*display:\s*none/);
+  // Sin bucle no hace falta el hueco del final: con él, la última pieza quedaba cortada 24 px al llegar al final.
+  assert.match(css, /prefers-reduced-motion[^{]*\{[^@]*\.marquesina__grupo\s*\{\s*padding-right:\s*0/);
 });

@@ -23,7 +23,7 @@ function medir(piezas, medidas, setMedidas) {
     const movil = pieza.tipo === 'image' && pieza.urlMovil ? claveMovil(pieza.urlMovil) : null;
     if (movil && !medidas[movil]) {
       const imagen = new Image();
-      imagen.onload = () => imagen.naturalWidth && setMedidas((m) => ({ ...m, [movil]: { ancho: imagen.naturalWidth, alto: imagen.naturalHeight } }));
+      imagen.addEventListener('load', () => imagen.naturalWidth && setMedidas((m) => ({ ...m, [movil]: { ancho: imagen.naturalWidth, alto: imagen.naturalHeight } })), { once: true });
       imagen.src = pieza.urlMovil;
     }
     if (medidas[pieza.id] || pieza.tipo === 'youtube') continue;
@@ -31,11 +31,11 @@ function medir(piezas, medidas, setMedidas) {
     if (pieza.tipo === 'video') {
       const video = document.createElement('video');
       video.preload = 'metadata';
-      video.onloadedmetadata = () => guardar(video.videoWidth, video.videoHeight);
+      video.addEventListener('loadedmetadata', () => guardar(video.videoWidth, video.videoHeight), { once: true });
       video.src = pieza.url;
     } else {
       const imagen = new Image();
-      imagen.onload = () => guardar(imagen.naturalWidth, imagen.naturalHeight);
+      imagen.addEventListener('load', () => guardar(imagen.naturalWidth, imagen.naturalHeight), { once: true });
       imagen.src = pieza.url;
     }
   }
@@ -75,7 +75,8 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
   const carrusel = formato === 'pequeno';
   const poner = (cambios) => setBorrador((b) => ({ ...b, ...cambios }));
   const visibles = visiblesDe(borrador.visibles);
-  const sinMovil = formato === 'ancho' ? piezasSinMovil(borrador, hoy) : null;
+  // Con código de red la web enseña el código, no las imágenes: no hay bandas de las que avisar.
+  const sinMovil = formato === 'ancho' && !conRed ? piezasSinMovil(borrador, hoy) : null;
   const ponerPiezas = (cambiar) => setBorrador((b) => ({ ...b, piezas: cambiar(b.piezas) }));
 
   function anadir(nuevas, medidasNuevas) {
@@ -191,10 +192,15 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
           {[['escritorio', 'Escritorio'], ['tableta', 'Tableta'], ['movil', 'Móvil']].map(([aparato, rotulo]) => (
             <label key={aparato}>
               <span>{rotulo}</span>
-              <input
-                type="number" min="1" max={VISIBLES_MAXIMO[aparato]} step="1" value={visibles[aparato]} data-aparato={aparato}
-                onChange={(e) => e.target.value !== '' && poner({ visibles: visiblesDe({ ...visibles, [aparato]: e.target.value }) })}
-              />
+              {/* Desplegable y no casilla numérica: la casilla no dejaba borrar y reescribir (un 2 acababa en «12»). */}
+              <select
+                value={visibles[aparato]} data-aparato={aparato}
+                onChange={(e) => poner({ visibles: visiblesDe({ ...visibles, [aparato]: e.target.value }) })}
+              >
+                {Array.from({ length: VISIBLES_MAXIMO[aparato] }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
             </label>
           ))}
           <small>La web hace cada imagen del ancho justo para llenar la columna. Si caben todas, la fila se queda quieta.</small>

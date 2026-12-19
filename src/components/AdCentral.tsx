@@ -147,11 +147,12 @@ export const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
 
       En el móvil (menos de 768 px), si alguna pieza del hueco trae su imagen de
       móvil (300×250), la caja entera pasa a 6:5 (global.css): las piezas que no
-      la tienen salen con bandas, pero la caja no cambia de alto al rotar.
+      la tienen salen con bandas, pero la caja no cambia de alto al rotar. Con
+      código de red se ve el código y no las piezas: la caja sigue siendo la ancha.
     */}
     <div
       className={`banner-ancho w-full overflow-hidden rounded-lg${
-        slot.media.some((pieza) => pieza.urlMovil) ? ' banner-ancho--con-movil' : ''
+        !slot.html && slot.media.some((pieza) => pieza.urlMovil) ? ' banner-ancho--con-movil' : ''
       }`}
       style={{ ['--banner-proporcion' as string]: `${AD_CENTRAL_ANCHO.width} / ${AD_CENTRAL_ANCHO.height}` }}
     >
@@ -217,6 +218,7 @@ export const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
           {[0, 1].map((copia) => (
             <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1}>
               {piezas.map((pieza, i) => (
+                // oxlint-disable-next-line react/no-array-index-key -- las piezas del gestor de antes no traen id y la tira no se reordena
                 <div key={`${copia}-${i}-${pieza.url}`} className="marquesina__pieza shrink-0 overflow-hidden rounded-lg">
                   <AdCreative slot={{ ...slot, media: [pieza] }} />
                 </div>

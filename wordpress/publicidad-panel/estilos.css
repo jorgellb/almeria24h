@@ -81,7 +81,7 @@
 .aa-visibles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid #dcdcde; border-radius: 6px; }
 .aa-visibles legend { padding: 0 4px; font-weight: 600; }
 .aa-visibles label { display: flex; flex-direction: column; gap: 2px; }
-.aa-visibles input { width: 5em; }
+.aa-visibles select { min-width: 4.5em; }
 .aa-visibles small { flex-basis: 100%; color: #646970; }
 .aa-movil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px; background: #f6f7f7; border-radius: 6px; }
 .aa-movil-titulo { flex-basis: 100%; font-weight: 600; }

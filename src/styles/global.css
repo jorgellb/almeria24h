@@ -719,6 +719,11 @@
       animation: none;
     }
 
+    /* Sin bucle sobra el hueco del final: con él, la última pieza quedaba cortada al llegar. */
+    .marquesina__grupo {
+      padding-right: 0;
+    }
+
     .marquesina__grupo:last-child {
       display: none;
     }

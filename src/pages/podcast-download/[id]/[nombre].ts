@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { ficheroDe } from '../../../lib/podcast';
 import { obtenerEpisodio } from '../../../lib/cms/episodios';
+import { destinoDeAudioPropio } from '../../../lib/podcast/destino';
 import { wordpress } from '../../../lib/wordpress/cliente';
 
 export const prerender = false;
@@ -25,24 +26,6 @@ export const prerender = false;
  * reproductores de podcast lo piden siempre.
  */
 
-/*
-  Solo se manda a la descarga del propio gestor: una dirección cambiada en la base
-  (o un campo mal puesto) no puede convertir www en un redireccionador hacia
-  cualquier sitio (auditoría del 18-dic, hallazgo 24).
-*/
-const HOSTS_DE_AUDIO = new Set(['cms.actualidadalmanzora.es']);
-
-function destinoDeAudioPropio(direccion: string): boolean {
-  try {
-    const url = new URL(direccion);
-    // El gestor configurado vale tal cual, con su esquema y su puerto (en las pruebas va por http).
-    if (wordpress && url.origin === new URL(wordpress).origin) return true;
-    return url.protocol === 'https:' && HOSTS_DE_AUDIO.has(url.host);
-  } catch {
-    return false;
-  }
-}
-
 export const GET: APIRoute = async ({ params, request }) => {
   const id = Number(params.id);
   if (!Number.isInteger(id)) return new Response('No encontrado', { status: 404 });
@@ -60,7 +43,8 @@ export const GET: APIRoute = async ({ params, request }) => {
   // entrega el MP3; si no la hay, directamente al fichero.
   if (wordpress && episodio.ruta) {
     const destino = episodio.descarga ?? episodio.ruta;
-    if (!destinoDeAudioPropio(destino)) {
+    // Solo a la descarga del propio gestor (hallazgo 24): ver lib/podcast/destino.ts.
+    if (!destinoDeAudioPropio(destino, wordpress)) {
       console.error(`[podcast] el episodio ${id} apunta fuera del gestor; no se redirige`);
       return new Response('No encontrado', { status: 404 });
     }

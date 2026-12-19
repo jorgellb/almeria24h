@@ -285,9 +285,17 @@ test('el editor de un hueco pequeño pide cuántas se ven en cada aparato', asyn
   });
   const html = renderToStaticMarkup(React.createElement(App, { datosIniciales: datos, elegidoInicial: 'centro-5' }));
   assert.ok(html.includes('Imágenes a la vez'));
-  const casilla = (aparato) => html.match(new RegExp(`<input[^>]*data-aparato="${aparato}"[^>]*>`))?.[0] ?? '';
-  const valores = ['escritorio', 'tableta', 'movil'].map((aparato) => [casilla(aparato).match(/value="(\d+)"/)?.[1], casilla(aparato).match(/max="(\d+)"/)?.[1]]);
-  assert.deepEqual(valores, [['3', '5'], ['3', '4'], ['1', '3']]);
+  /*
+    Un desplegable y no una casilla numérica: la casilla controlada no dejaba
+    vaciarla con Retroceso, y al escribir 2 se quedaba en «12» (revisión del 19-dic).
+  */
+  assert.doesNotMatch(html, /<input[^>]*data-aparato=/);
+  const lista = (aparato) => html.match(new RegExp(`<select[^>]*data-aparato="${aparato}"[^>]*>([\\s\\S]*?)</select>`))?.[1] ?? '';
+  const valores = ['escritorio', 'tableta', 'movil'].map((aparato) => [
+    lista(aparato).match(/<option value="(\d+)" selected="">/)?.[1],
+    (lista(aparato).match(/<option /g) ?? []).length,
+  ]);
+  assert.deepEqual(valores, [['3', 5], ['3', 4], ['1', 3]]);
   for (const rotulo of ['>Escritorio<', '>Tableta<', '>Móvil<']) assert.ok(html.includes(rotulo), rotulo);
   assert.doesNotMatch(html, /no tienen versión de móvil/);
 });
@@ -303,6 +311,16 @@ test('un hueco ancho avisa de las imágenes sin versión de móvil', async () =>
   const html = renderToStaticMarkup(React.createElement(App, { datosIniciales: datos, elegidoInicial: 'centro-1' }));
   assert.ok(html.includes('En el móvil, 1 de 2 imágenes no tienen versión de móvil: saldrán con bandas.'));
   assert.doesNotMatch(html, /Imágenes a la vez/, 'los anchos no tienen carrusel');
+  // Con código de red la web enseña el código, no las imágenes: el aviso de bandas no toca.
+  const conRed = datosDePrueba({
+    'centro-1': {
+      estado: 'marcha',
+      campana: campana([pieza('pa00001', 'Uno', { urlMovil: 'https://cms.actualidadalmanzora.es/m.jpg' }), pieza('pa00002', 'Dos')],
+        { formato: 'ancho', html: '<div>red</div>' }),
+    },
+  });
+  const deRed = renderToStaticMarkup(React.createElement(App, { datosIniciales: conRed, elegidoInicial: 'centro-1' }));
+  assert.doesNotMatch(deRed, /no tienen versión de móvil/);
 });
 
 test('la ficha de una imagen en un hueco ancho ofrece la imagen de móvil; en uno pequeño, no', async () => {
