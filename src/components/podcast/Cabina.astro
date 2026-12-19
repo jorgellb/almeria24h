@@ -118,7 +118,7 @@ const LEDS = Array.from({ length: 12 }, (_, i) => (i >= 10 ? 'rojo' : i >= 7 ? '
     <div class="cinta-fila">
       {/* Pausa lo que suena aunque sea de otro día: su cartucho ya no está a la vista. */}
       <button type="button" class="tecla-cinta" data-cinta-boton disabled aria-label="Escuchar"></button>
-      <span class="suena" data-suena>Elige un programa del día</span>
+      <span class="suena" data-suena>Elige un programa</span>
       <a class="abrir" data-abrir-ficha href={primero ? `/podcast/${primero.slug}` : '/podcast'}>Abrir la ficha</a>
     </div>
     <input

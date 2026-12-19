@@ -65,7 +65,7 @@ Astro.response.headers.set(
       <header class="mb-6">
         <h1 class="font-serif-title text-4xl font-black leading-none sm:text-5xl">El archivo sonoro</h1>
         <p class="mt-3 font-mono text-xs text-zinc-500 dark:text-zinc-400">
-          {archivo.total.toLocaleString('es-ES')} emisiones · {archivo.horas.toLocaleString('es-ES')} horas{desde && ` desde ${desde}`}
+          {archivo.total.toLocaleString('es-ES')} emisiones · {archivo.horas.toLocaleString('es-ES')} horas{desde && ` desde ${desde}`}{' '}
           <span class="whitespace-nowrap">
             ·{' '}<a href="/feed/podcast/" class="underline underline-offset-2 hover:text-brand-600">Seguir el podcast</a>
           </span>

@@ -380,3 +380,8 @@ test('un programa que no carga avisa y deja de pedirse en segundo plano', () => 
     assert.match(c, /removeAttribute\('src'\)/, `${ruta}: el audio que se deja no sigue bajando`);
   }
 });
+
+test('la cabecera del archivo deja un espacio antes de «· Seguir el podcast»', () => {
+  // Astro se come el salto de línea entre una expresión y una etiqueta: el espacio va explícito.
+  assert.match(leer('src/pages/podcast/index.astro'), /\{' '\}\s*<span class="whitespace-nowrap">/);
+});
