@@ -73,6 +73,9 @@ test('el día de emisión: el del título si cae entre 7 días antes y el día d
   assert.equal(diaDeEmision('Informativo 14-05-2025', '2025-05-14T18:00:00Z'), '2025-05-14');
   // La medianoche de Madrid: las 23:30 UTC del 1-dic ya son el día 2 aquí.
   assert.equal(diaDeEmision('Agenda Cultural', '2026-12-01T23:30:00Z'), '2026-12-02');
+  // En verano Madrid va dos horas por delante: las 22:30 UTC del 30 de junio ya son el 1 de julio.
+  assert.equal(diaDeEmision('Agenda Cultural', '2026-06-30T22:30:00Z'), '2026-07-01');
+  assert.equal(diaDeEmision('Agenda Cultural', '2026-06-30T21:30:00Z'), '2026-06-30');
   assert.equal(diaDeEmision('Informativo 18/12/2026', null), null);
   assert.equal(diaDeEmision('Informativo 18/12/2026', 'no es una fecha'), null);
 });

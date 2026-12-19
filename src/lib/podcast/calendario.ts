@@ -80,6 +80,20 @@ export type Ancla = { mes: string; dia: Dia | null } | { anio: number } | null;
 const ZONA = 'Europe/Madrid';
 const VENTANA_DIAS = 7;
 const MS_DIA = 86_400_000;
+
+/*
+  Los formateadores se crean una vez: `toLocaleDateString` con opciones arma uno
+  nuevo en cada llamada, y /podcast llama a diaDeEmision por cada una de las
+  600 emisiones (unos 40 ms por página, 19-dic).
+*/
+const DIA_EN_MADRID = new Intl.DateTimeFormat('en-US', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' });
+const FECHA_LARGA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** El día (AAAA-MM-DD) de un instante en Madrid, armado por partes: no depende del orden del idioma. */
+function diaEnMadrid(instante: Date): Dia {
+  const parte = Object.fromEntries(DIA_EN_MADRID.formatToParts(instante).map((p) => [p.type, p.value]));
+  return `${parte.year}-${parte.month}-${parte.day}`;
+}
 const DIAS_CORTOS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 const MESES_CORTOS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 const MESES = [
@@ -117,7 +131,7 @@ export function diaDeEmision(titulo: string, publicadoEn: string | null): Dia | 
   if (!publicadoEn) return null;
   const publicado = new Date(publicadoEn);
   if (Number.isNaN(publicado.getTime())) return null;
-  const diaPublicado = publicado.toLocaleDateString('en-CA', { timeZone: ZONA });
+  const diaPublicado = diaEnMadrid(publicado);
   const delTitulo = fechaDelTitulo(titulo);
   if (!delTitulo) return diaPublicado;
   const antes = (aUTC(diaPublicado) - aUTC(delTitulo)) / MS_DIA;
@@ -270,13 +284,7 @@ export function rotuloDelReloj(dia: Dia): string {
 
 /** «martes, 1 de diciembre de 2026». */
 export function fechaDeEmisionLarga(dia: Dia): string {
-  return new Date(aUTC(dia)).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return FECHA_LARGA.format(new Date(aUTC(dia)));
 }
 
 /** 1 → «enero». */
