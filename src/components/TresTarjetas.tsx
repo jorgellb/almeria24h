@@ -190,7 +190,15 @@ const PortadaSonora: React.FC<{ dias: DiaReciente[] | null }> = ({ dias }) => {
         <span data-programa className={`truncate ${ROJO}`}>
           {nombre}
         </span>
-        <span className={`shrink-0 ${APAGADO}`}>105.6 FM</span>
+        {/* El archivo entero, arriba: abajo, junto a los días de antes, no cabía en la tarjeta más
+            estrecha (274 px, entre 1.280 y 1.600 de ancho, con las bandas de publicidad). */}
+        <a
+          data-archivo
+          href="/podcast"
+          className={`shrink-0 whitespace-nowrap rounded-sm transition-colors hover:text-[#c4261d] hover:underline dark:hover:text-[#ff5a4c] ${APAGADO} ${FOCO}`}
+        >
+          Archivo <span aria-hidden="true">→</span>
+        </a>
       </div>
 
       <p className="mt-1.5 flex items-end gap-2.5 whitespace-nowrap">
@@ -304,9 +312,6 @@ const PortadaSonora: React.FC<{ dias: DiaReciente[] | null }> = ({ dias }) => {
                 </a>
               );
             })}
-        <a data-archivo href="/podcast" className={`ml-auto rounded-sm hover:underline ${ROJO} ${FOCO}`}>
-          Archivo <span aria-hidden="true">→</span>
-        </a>
       </div>
     </article>
   );

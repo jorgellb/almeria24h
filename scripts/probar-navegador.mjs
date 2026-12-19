@@ -831,3 +831,71 @@ prueba('la tarjeta de informativos cabe en un móvil de 320 px y se lee: contras
     }
   }
 });
+
+/* El peor caso de fecha: el día de la semana y el mes más largos, con número de dos cifras. */
+const PEOR_FECHA = {
+  episodios: [
+    ['Informativo 28/09/2022', '2022-09-28T17:00:00Z', 7576],
+    ['Agenda Cultural 28/09/2022', '2022-09-28T16:00:00Z', 868],
+    ['Informativo 27/09/2022', '2022-09-27T17:00:00Z', 6000],
+    ['Informativo 26/09/2022', '2022-09-26T17:00:00Z', 6000],
+    ['Informativo 23/09/2022', '2022-09-23T17:00:00Z', 6000],
+    ['Informativo 22/09/2022', '2022-09-22T17:00:00Z', 6000],
+  ].map(([titulo, publicadoEn, duracionS], i) => ({
+    id: 500 + i,
+    slug: titulo.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    titulo,
+    tipo: titulo.startsWith('Agenda') ? 'agenda' : 'informativo',
+    duracionS,
+    publicadoEn,
+  })),
+  total: 6,
+  horas: 10,
+};
+
+prueba('en la tarjeta más estrecha de la web (274 px, con las bandas de publicidad) todo cabe y nada se parte', async () => {
+  // [ancho de la ventana, ancho forzado de la fila o null]: 862 px de fila dejan cada tarjeta en 274 px.
+  for (const [ancho, fila] of [[1440, 862], [320, null]]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.route('**/api/podcast/recientes.json*', (r) =>
+        r.fulfill({ contentType: 'application/json', body: JSON.stringify(PEOR_FECHA) })
+      );
+      await pagina.goto(`${base}/`);
+      const tarjeta = pagina.locator(`${TARJETA}:not([aria-busy])`);
+      await tarjeta.waitFor();
+      if (fila) await pagina.locator(`section:has(${TARJETA})`).evaluate((s, w) => (s.style.width = `${w}px`), fila);
+      const medida = await tarjeta.evaluate((t) => {
+        const caja = t.getBoundingClientRect();
+        const fuera = [...t.querySelectorAll('*')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width && (r.right > caja.right - 17.5 || r.left < caja.left + 17.5);
+          })
+          .map((e) => `${e.tagName}.${String(e.className).slice(0, 40)} «${e.textContent.trim().slice(0, 20)}»`);
+        // Las líneas del TEXTO: un enlace dentro de una fila flex es un bloque y daría un solo rectángulo.
+        const lineas = (sel) =>
+          [...t.querySelectorAll(sel)].map((e) => {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            return new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.bottom))).size;
+          });
+        return {
+          ancho: Math.round(caja.width),
+          fuera,
+          archivo: lineas('a[data-archivo]'),
+          antes: new Set([...t.querySelectorAll('a[data-antes]')].map((a) => Math.round(a.getBoundingClientRect().top))).size,
+          fecha: t.querySelector('[data-fecha]').innerText.replace(/\s+/g, ' '),
+        };
+      });
+      assert.equal(medida.fecha, 'Miércoles septiembre');
+      assert.ok(medida.ancho <= 290, `la tarjeta mide ${medida.ancho} px`);
+      assert.deepEqual(medida.fuera, [], `a ${medida.ancho} px nada pisa el margen de la tarjeta`);
+      assert.deepEqual(medida.archivo, [1], '«Archivo →» en una sola línea');
+      assert.equal(medida.antes, 1, 'los días de antes, en una fila');
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
