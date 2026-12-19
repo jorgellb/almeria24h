@@ -110,6 +110,11 @@ const PORTAL = {
   },
 };
 
+/* Las secciones del menú, como las tiene el gestor: sin ellas la barra solo llevaría Agenda, Tiempo e Informativos. */
+const CATEGORIAS_DEL_MENU = ['Noticias', 'Agricultura', 'Turismo', 'Sucesos', 'Cultura', 'Mancomunidad', 'Actividades', 'Opinión'].map(
+  (name, i) => ({ id: 10 + i, name, slug: name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), parent: 0, count: 1 })
+);
+
 let gestor;
 let origenGestor;
 let web;
@@ -159,6 +164,7 @@ before(async () => {
       return res.end(AUDIO);
     }
     if (u.pathname === '/wp-json/almanzora/v1/portal') return enviar(PORTAL);
+    if (u.pathname === '/wp-json/wp/v2/categories') return enviar(CATEGORIAS_DEL_MENU);
     if (u.pathname === '/wp-json/wp/v2/posts') {
       const pedida = u.searchParams.get('slug');
       return enviar(!pedida || pedida === NOTICIA.slug ? [NOTICIA] : []);
@@ -1093,3 +1099,147 @@ prueba('el redactor de guardia cabe en la pantalla del móvil, también en horiz
   }
 });
 
+
+/*
+  El menú del móvil «En antena» (propuesta C, 19-dic): el relieve del Levante con la
+  torre emitiendo y el botón de la radio arriba; las secciones en botones grandes y,
+  abajo, Agenda, Tiempo e Informativos con su dato del día. Se abre en un móvil de
+  verdad (táctil), sin pulsar nunca la radio.
+*/
+const MENU_MOVIL = '[data-menu-movil]';
+async function abrirMenuMovil({ ancho = 390, alto = 844, tema = 'light', movimiento = 'no-preference', ruta = '/podcast' } = {}) {
+  const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto }, isMobile: true, hasTouch: true, reducedMotion: movimiento });
+  const pagina = await contexto.newPage();
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(e.message));
+  await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
+  await pagina.route('**/api/stats/**', (r) => r.abort());
+  await pagina.route('**/radio/stream**', (r) => r.abort());
+  await pagina.addInitScript((t) => localStorage.setItem('a24h-theme', t), tema);
+  await conTiempo(pagina);
+  await pagina.goto(`${base}${ruta}`);
+  const menu = pagina.locator(MENU_MOVIL);
+  // La cabecera se hidrata al cargar (client:load); se insiste hasta que abra.
+  for (let i = 0; i < 20 && !(await menu.count()); i++) {
+    await pagina.locator('button[aria-label="Abrir el menú de secciones"]').click().catch(() => {});
+    await pagina.waitForTimeout(250);
+  }
+  await menu.waitFor();
+  return { pagina, menu, errores, cerrar: () => contexto.close() };
+}
+/** Que acaben las animaciones de entrada (la luz de «En antena» late siempre: esa no cuenta). */
+const menuQuieto = (pagina) =>
+  pagina.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)
+  );
+
+prueba('el menú del móvil es «En antena»: relieve con la torre, las secciones del menú y abajo agenda, tiempo e informativos; cabe sin deslizar', async () => {
+  const { pagina, menu, errores, cerrar } = await abrirMenuMovil();
+  try {
+    assert.equal(await menu.getAttribute('role'), 'dialog');
+    assert.equal(await menu.getAttribute('aria-modal'), 'true');
+    await pagina.waitForFunction((s) => document.querySelector(`${s} img[data-maqueta]`)?.naturalWidth > 0, MENU_MOVIL);
+    await pagina.waitForFunction((s) => document.querySelector(`${s} canvas[data-ondas]`)?.dataset.animando === 'si', MENU_MOVIL);
+
+    // Las mismas secciones que la barra de escritorio, en el mismo orden; y abajo lo que no es sección.
+    const enBarra = await pagina.$$eval('header nav a[href^="/seccion/"]', (as) => as.filter((a) => !a.closest('[data-menu-movil]')).map((a) => a.getAttribute('href')));
+    const enMenu = await menu.locator('[data-secciones] a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    assert.ok(enBarra.length >= 4, 'hay secciones en el menú de respaldo');
+    assert.deepEqual(enMenu, enBarra);
+    const servicios = menu.locator('[data-servicios] a');
+    assert.deepEqual(await servicios.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['/agenda', '/tiempo', '/podcast']);
+
+    // El dato del día: el tiempo de la cabecera y el último informativo, del gestor (el del 21 de noviembre).
+    await pagina.waitForFunction((s) => /Del 21 nov/.test(document.querySelector(`${s} [data-servicios] a[href="/podcast"]`)?.textContent ?? ''), MENU_MOVIL);
+    assert.match(await servicios.nth(1).textContent(), /Vera 21°/);
+    // La agenda viene de una web de fuera, cortada aquí: sin dato no se inventa ninguno.
+    assert.doesNotMatch(await servicios.nth(0).textContent(), /\d|null|undefined/);
+    // Se abrió desde /podcast: la casilla de Informativos es «donde estás».
+    assert.equal(await servicios.nth(2).getAttribute('aria-current'), 'page');
+
+    assert.equal(await menu.locator('[data-radio-menu]').getAttribute('aria-label'), 'Encender Radio Actualidad, en el 105.6 FM');
+    assert.equal(await menu.locator('[data-logo]').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+
+    // Todo cabe en la pantalla de un móvil corriente, sin deslizar y sin salirse por los lados.
+    await menuQuieto(pagina);
+    const m = await menu.evaluate((d) => {
+      const nav = d.querySelector('nav');
+      const fuera = [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length;
+      const ultimo = d.querySelector('[data-servicios] a:last-child').getBoundingClientRect();
+      return { sobra: nav.scrollHeight - nav.clientHeight, fuera, ultimoAbajo: ultimo.bottom, alto: innerHeight };
+    });
+    assert.ok(m.sobra <= 1, `sobran ${m.sobra} px`);
+    assert.equal(m.fuera, 0);
+    assert.ok(m.ultimoAbajo <= m.alto, 'la última casilla se ve');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('el menú del móvil en pantallas pequeñas y en oscuro: la cruz se ve, lo de abajo se alcanza, los nombres caben, el logotipo no se invierte y el texto se lee', async () => {
+  for (const [ancho, alto, tema] of [[320, 568, 'light'], [375, 667, 'light'], [390, 844, 'dark'], [667, 375, 'light']]) {
+    const { pagina, menu, errores, cerrar } = await abrirMenuMovil({ ancho, alto, tema });
+    try {
+      await menuQuieto(pagina);
+      const cruz = menu.locator('button[aria-label="Cerrar el menú"]');
+      assert.ok(await dentro(pagina, cruz), `a ${ancho}×${alto} la cruz se ve`);
+      const caja = await cruz.boundingBox();
+      assert.ok(caja.y >= 0 && caja.width >= 44 && caja.height >= 44, `a ${ancho}×${alto} la cruz es grande y está dentro`);
+      const cortados = await menu.locator('[data-secciones] a span, [data-servicios] b').evaluateAll((ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 0.5).map((s) => s.textContent));
+      assert.deepEqual(cortados, [], `a ${ancho}×${alto} ningún nombre se corta`);
+      assert.equal(await menu.evaluate((d) => [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length), 0, `a ${ancho}×${alto} nada se sale por la derecha`);
+      await menu.locator('nav').evaluate((n) => n.scrollTo(0, n.scrollHeight));
+      await pagina.waitForTimeout(150);
+      const ultimo = await menu.locator('[data-servicios] a').last().boundingBox();
+      assert.ok(ultimo.y + ultimo.height <= alto + 0.5, `a ${ancho}×${alto} deslizando se llega a la última casilla`);
+      assert.equal(await menu.locator('[data-logo] img').evaluate((i) => getComputedStyle(i).filter), 'none', `en ${tema} el logotipo va tal cual sobre su etiqueta blanca`);
+      const peor = await peorContraste(pagina, `${MENU_MOVIL} nav, ${MENU_MOVIL} [data-radio-menu], ${MENU_MOVIL} [data-en-antena]`);
+      assert.ok(peor.razon >= 4.5, `a ${ancho}×${alto} en ${tema}: «${peor.texto}» con ${peor.razon}:1`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+prueba('el menú del móvil se cierra con la cruz y con Escape, no deja el foco salir, lo devuelve al botón y desde dentro se busca', async () => {
+  const { pagina, menu, errores, cerrar } = await abrirMenuMovil();
+  try {
+    const boton = pagina.locator('button[aria-label="Abrir el menú de secciones"]');
+    await pagina.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Cerrar el menú');
+    assert.equal(await boton.getAttribute('aria-expanded'), 'true');
+    assert.equal(await pagina.evaluate(() => document.body.style.overflow), 'hidden', 'la página de detrás no se desliza');
+    for (let i = 0; i < 25; i++) await pagina.keyboard.press(i % 7 === 6 ? 'Shift+Tab' : 'Tab');
+    assert.ok(await menu.evaluate((d) => d.contains(document.activeElement)), 'el tabulador no sale del menú');
+
+    await pagina.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+    assert.equal(await pagina.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Abrir el menú de secciones');
+    assert.equal(await pagina.evaluate(() => document.body.style.overflow), '');
+
+    await boton.click();
+    await menu.locator('button[aria-label="Cerrar el menú"]').click();
+    await menu.waitFor({ state: 'detached' });
+
+    await boton.click();
+    await menu.locator('button', { hasText: 'Buscar en el diario' }).click();
+    await menu.waitFor({ state: 'detached' });
+    await pagina.locator('[role="dialog"][aria-label="Buscar en Actualidad Almanzora"] input').waitFor();
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('el menú del móvil con «reducir movimiento»: no se anima nada, tampoco las ondas', async () => {
+  const { pagina, menu, errores, cerrar } = await abrirMenuMovil({ movimiento: 'reduce' });
+  try {
+    await pagina.waitForFunction((s) => document.querySelector(`${s} canvas[data-ondas]`)?.dataset.animando === 'no', MENU_MOVIL);
+    const animadas = await menu.evaluate((d) => document.getAnimations().filter((a) => d.contains(a.effect?.target)).length);
+    assert.equal(animadas, 0);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});

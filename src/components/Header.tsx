@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Radio, Search, Moon, Sun, X, Menu, ChevronRight } from 'lucide-react';
+import { Radio, Search, Moon, Sun, Menu } from 'lucide-react';
 import { Buscador } from './Buscador';
 import { CATEGORIES, type EntradaDeMenu } from '../data/newsData';
 import { Logo } from './Logo';
+import { MenuMovil } from './MenuMovil';
 import { OrejaTiempo, PildoraTiempo, useTiempoCabecera } from './Tiempo';
 import { IndicativoRadio } from './IndicativoRadio';
 import { toggleRadio, useRadio } from '../lib/radioStore';
@@ -81,6 +82,8 @@ export const Header: React.FC<HeaderProps> = ({
   const lupa = useRef<HTMLButtonElement>(null);
   const [isDark, setIsDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Al cerrar el menú del móvil el foco vuelve a su botón, como con la lupa. */
+  const botonMenu = useRef<HTMLButtonElement>(null);
 
   /* ¿Sobra menú por la derecha? Lo dice el propio carril, no una suposición. */
   const carril = useRef<HTMLDivElement>(null);
@@ -131,21 +134,16 @@ export const Header: React.FC<HeaderProps> = ({
     setIsDark(document.documentElement.classList.contains('dark'));
   }, []);
 
-  // Con el cajón abierto no debe poder scrollarse la página de detrás.
-  useEffect(() => {
-    document.body.style.overflow = menuOpen ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [menuOpen]);
+  /* El bloqueo del scroll de detrás, Escape y el foco los lleva el propio MenuMovil. */
+  const cerrarMenu = () => {
+    setMenuOpen(false);
+    botonMenu.current?.focus();
+  };
 
-  // Cerrar con Escape es lo esperable en cualquier panel modal.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+  const buscarDesdeElMenu = () => {
+    setMenuOpen(false);
+    setBuscadorAbierto(true);
+  };
 
   const cerrarBuscador = () => {
     setBuscadorAbierto(false);
@@ -194,7 +192,7 @@ export const Header: React.FC<HeaderProps> = ({
   }));
 
   /** La sección activa es la de la dirección: ya no hay filtrado en memoria. */
-  const esActiva = (seccion: (typeof secciones)[number]) =>
+  const esActiva = (seccion: { href: string }) =>
     seccion.href === '/'
       ? rutaActual === '/'
       : rutaActual.startsWith(seccion.href);
@@ -206,17 +204,6 @@ export const Header: React.FC<HeaderProps> = ({
   const claseSeccion = (activa: boolean) =>
     `px-3 py-3 whitespace-nowrap transition-colors border-b-2 ${
       activa ? 'border-brand-600 text-white' : 'border-transparent text-zinc-400 hover:text-white'
-    }`;
-
-  /*
-    py-3 y no py-4. Con nueve secciones sobraba sitio; con la Agenda son diez y
-    en un móvil de 667px de alto —un iPhone SE, que sigue habiendo muchos— la
-    última quedaba fuera del recorte, sin ningún indicio de que hubiera más. La
-    altura de cada fila sigue por encima de los 48px que necesita un dedo.
-  */
-  const claseSeccionCajon = (activa: boolean) =>
-    `w-full flex items-center justify-between py-2.5 border-b border-zinc-900 text-left font-bold uppercase tracking-wide transition-colors ${
-      activa ? 'text-brand-500' : 'text-zinc-200 hover:text-white'
     }`;
 
   return (
@@ -294,6 +281,7 @@ export const Header: React.FC<HeaderProps> = ({
             que abre el listado completo.
           */}
           <button
+            ref={botonMenu}
             onClick={() => setMenuOpen(true)}
             className="md:hidden flex min-w-0 items-center gap-2 py-3 pr-3 font-bold uppercase tracking-wider text-sm"
             aria-expanded={menuOpen}
@@ -362,60 +350,15 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </nav>
 
-      {/* Cajón de secciones (sólo móvil) */}
+      {/* El menú del móvil, «En antena»: el relieve con la torre arriba y las secciones al alcance del pulgar. */}
       {menuOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-zinc-950 text-white">
-          <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800">
-            <Logo variante="compacto" />
-            <button
-              onClick={() => setMenuOpen(false)}
-              className="p-2 text-zinc-400 hover:text-white"
-              aria-label="Cerrar el menú"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-
-        {/*
-          El degradado de abajo es la única señal de que la lista sigue. Sin
-          él, en una pantalla corta el menú parece acabar donde acaba el
-          recorte y nadie desliza para buscar lo que no sabe que existe.
-        */}
-        <div className="relative flex-1 min-h-0">
-          <nav className="h-full overflow-y-auto px-4 py-2">
-            {secciones.map((seccion) => (
-                <a
-                  key={seccion.id}
-                  href={seccion.href}
-                  aria-current={esActiva(seccion) ? 'page' : undefined}
-                  className={claseSeccionCajon(esActiva(seccion))}
-                >
-                  <span className="text-lg">{seccion.label}</span>
-                  <ChevronRight className="w-5 h-5 text-zinc-600" />
-                </a>
-              )
-            )}
-          </nav>
-
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-linear-to-t from-zinc-950 to-transparent"
-            aria-hidden="true"
-          />
-        </div>
-
-          <div className="px-4 py-3 border-t border-zinc-800">
-            <button
-              onClick={() => {
-                toggleRadio();
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-brand-600 text-white font-extrabold uppercase tracking-wide"
-            >
-              <Radio className="w-5 h-5" />
-              {isPlaying ? 'Pausar la radio' : 'Escuchar la radio'}
-            </button>
-          </div>
-        </div>
+        <MenuMovil
+          entradas={secciones}
+          esActiva={esActiva}
+          tiempo={tiempo}
+          onCerrar={cerrarMenu}
+          onBuscar={buscarDesdeElMenu}
+        />
       )}
 
       {/* La ventana de búsqueda. Vive en la cabecera, así que está en todas

@@ -1461,3 +1461,393 @@ body[data-sin-banda-derecha] [data-ad-rail='right'] {
     left: 5.5px;
   }
 }
+
+/*
+  El menú del móvil «En antena» (MenuMovil.tsx, propuesta C del 19-dic).
+
+  Arriba el relieve del Levante con la torre, que crece con la pantalla; abajo,
+  al alcance del pulgar, lo que se toca. En una pantalla baja (un móvil pequeño o
+  en horizontal) el relieve se queda en lo justo y lo de abajo se desliza.
+
+  En @layer components para que `md:hidden` (utilidades) le gane: sin capa, una
+  regla de aquí taparía la de Tailwind y el menú seguiría abierto al ensanchar.
+  En oscuro el relieve sigue claro, como la tarjeta de la portada (es una maqueta
+  iluminada); lo de abajo sí se oscurece.
+*/
+@layer components {
+  .menu-movil {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #ece7df;
+    color: #221c17;
+    animation: menu-aparece 0.3s ease-out both;
+  }
+
+  .menu-movil__mapa {
+    position: relative;
+    isolation: isolate;
+    flex: 1 0 210px;
+    min-height: 210px;
+    overflow: hidden;
+    border-bottom: 1px solid #d9d1c4;
+    background: #ece7df;
+    color: #221c17;
+  }
+
+  .menu-movil__relieve {
+    position: absolute;
+    inset: 0;
+    z-index: -10;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: menu-acerca 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  /* El pie del relieve se aclara para que el 105,6 se lea sobre las sierras. */
+  .menu-movil__mapa::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    z-index: -1;
+    height: 96px;
+    background: linear-gradient(rgb(236 231 223 / 0), rgb(236 231 223 / 0.92) 72%);
+  }
+
+  .menu-movil__arriba {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    left: 14px;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* El logotipo es un JPG con fondo blanco: va en su etiqueta blanca, como la cartela de una maqueta. */
+  .menu-movil__logo {
+    display: inline-flex;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 2px 10px rgb(34 28 23 / 0.14);
+  }
+
+  .menu-movil__logo .logo-marca {
+    height: 24px;
+    filter: none;
+    mix-blend-mode: normal;
+  }
+
+  .menu-movil__cerrar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #fff;
+    color: #221c17;
+    box-shadow: 0 2px 10px rgb(34 28 23 / 0.16);
+  }
+
+  .menu-movil__vivo {
+    position: absolute;
+    top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+    left: 14px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 8px 3px;
+    border-radius: 6px;
+    background: rgb(247 243 237 / 0.88);
+    color: #b3231b;
+    font: 500 10.5px/1.2 var(--fuente-rotulos);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .menu-movil__vivo i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #e24032;
+    animation: menu-luz 1.6s ease-in-out infinite;
+  }
+
+  .menu-movil__radio {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .menu-movil__disco {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #d63a2c;
+    color: #fff;
+    box-shadow: 0 0 0 6px rgb(214 58 44 / 0.16), 0 8px 20px rgb(214 58 44 / 0.3);
+  }
+
+  .menu-movil__frec {
+    display: block;
+    font: 900 34px/0.9 var(--fuente-titulares);
+    letter-spacing: -0.02em;
+  }
+
+  .menu-movil__frec small {
+    margin-left: 4px;
+    color: #b3231b;
+    font: 500 11px var(--fuente-rotulos);
+    letter-spacing: 0.16em;
+  }
+
+  .menu-movil__lema {
+    display: block;
+    margin-top: 5px;
+    color: #4a3f35;
+    font: italic 400 12.5px var(--fuente-cuerpo);
+  }
+
+  .menu-movil__cuerpo {
+    flex: 0 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 12px max(18px, env(safe-area-inset-bottom));
+  }
+
+  .menu-movil__buscar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border: 1px solid #d9d1c4;
+    border-radius: 12px;
+    background: #f7f3ed;
+    color: #6b5f53;
+    font: 500 15px var(--fuente-interfaz);
+  }
+
+  .menu-movil__secciones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .menu-movil__seccion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    min-width: 0;
+    height: 54px;
+    padding: 0 8px 0 12px;
+    border: 1px solid #d9d1c4;
+    border-radius: 12px;
+    background: #f7f3ed;
+    font: 700 clamp(16px, 4.6vw, 18.5px) var(--fuente-titulares);
+    letter-spacing: -0.01em;
+    animation: menu-sube 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(160ms + var(--i, 0) * 28ms);
+  }
+
+  .menu-movil__seccion span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .menu-movil__flecha {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: #b3231b;
+  }
+
+  .menu-movil__seccion[aria-current='page'] {
+    border-color: #221c17;
+    background: #221c17;
+    color: #f7f3ed;
+  }
+
+  .menu-movil__seccion[aria-current='page'] .menu-movil__flecha {
+    color: #ff8a78;
+  }
+
+  .menu-movil__servicios {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .menu-movil__servicio {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 11px 10px 10px;
+    border: 1px dashed #bfb3a3;
+    border-radius: 12px;
+    animation: menu-sube 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(160ms + var(--i, 0) * 28ms);
+  }
+
+  .menu-movil__servicio svg {
+    color: #b3231b;
+  }
+
+  .menu-movil__servicio b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 700 14px var(--fuente-interfaz);
+  }
+
+  .menu-movil__dato {
+    color: #6b5f53;
+    font: 500 9.5px/1.3 var(--fuente-rotulos);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .menu-movil__servicio[aria-current='page'] {
+    border-style: solid;
+    border-color: #221c17;
+  }
+
+  .menu-movil :is(a, button):focus-visible {
+    outline: 3px solid #005ac0;
+    outline-offset: 2px;
+  }
+
+  /* Un móvil muy estrecho (320-359 px): sin flecha, y las casillas de abajo en filas. */
+  @media (max-width: 359px) {
+    .menu-movil__flecha {
+      display: none;
+    }
+
+    .menu-movil__servicios {
+      grid-template-columns: 1fr;
+    }
+
+    .menu-movil__servicio {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .menu-movil__dato {
+      margin-left: auto;
+    }
+  }
+
+  /* Pantalla baja (móvil en horizontal): el relieve, lo justo. */
+  @media (max-height: 500px) {
+    .menu-movil__mapa {
+      flex-basis: 150px;
+      min-height: 150px;
+    }
+
+    .menu-movil__vivo {
+      display: none;
+    }
+  }
+
+  :where(html.dark) .menu-movil {
+    background: #15120f;
+    color: #f3ede5;
+  }
+
+  :where(html.dark) .menu-movil__buscar,
+  :where(html.dark) .menu-movil__seccion {
+    border-color: #3a322b;
+    background: #221d19;
+    color: #f3ede5;
+  }
+
+  :where(html.dark) .menu-movil__buscar {
+    color: #b8ad9f;
+  }
+
+  :where(html.dark) .menu-movil__seccion[aria-current='page'] {
+    border-color: #f3ede5;
+    background: #f3ede5;
+    color: #15120f;
+  }
+
+  :where(html.dark) .menu-movil__seccion[aria-current='page'] .menu-movil__flecha {
+    color: #b3231b;
+  }
+
+  :where(html.dark) .menu-movil__flecha,
+  :where(html.dark) .menu-movil__servicio svg {
+    color: #ff8a78;
+  }
+
+  :where(html.dark) .menu-movil__servicio {
+    border-color: #5a4f45;
+  }
+
+  :where(html.dark) .menu-movil__servicio[aria-current='page'] {
+    border-color: #f3ede5;
+  }
+
+  :where(html.dark) .menu-movil__dato {
+    color: #b8ad9f;
+  }
+
+  :where(html.dark) .menu-movil :is(a, button):focus-visible {
+    outline-color: #4d94f0;
+  }
+}
+
+@keyframes menu-aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes menu-acerca {
+  from {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes menu-sube {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes menu-luz {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-movil,
+  .menu-movil *,
+  .menu-movil *::before,
+  .menu-movil *::after {
+    animation: none !important;
+  }
+}
