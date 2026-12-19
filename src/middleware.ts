@@ -120,6 +120,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '10', 'Cache-Control': 'no-store' },
     });
   }
+  /*
+    Un fichero de _astro que no está nunca se guarda en Cloudflare. Durante el
+    relevo de contenedores de un despliegue, el viejo contesta 404 a los ficheros
+    del nuevo; sin esta cabecera el borde se quedaba ese 404 unos minutos y la web
+    salía sin estilos ni JavaScript (19-dic).
+  */
+  if (respuesta.status === 404 && context.url.pathname.startsWith('/_astro/')) {
+    const cabeceras = new Headers(respuesta.headers);
+    cabeceras.set('Cache-Control', 'no-store');
+    respuesta = new Response(respuesta.body, { status: 404, statusText: respuesta.statusText, headers: cabeceras });
+  }
   if (envSecreto('SIN_INDEXAR') !== '1') return respuesta;
   /* Sobre una copia, como la CSP: una redirección trae las cabeceras inmutables. */
   const cabeceras = new Headers(respuesta.headers);

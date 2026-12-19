@@ -355,6 +355,14 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal((await pedir('/entrada/titulo-viejo-aa8')).headers.get('location'), '/titulo-viejo-aa8/');
   assert.equal((await pedir('/titulo-viejo-aa8/')).headers.get('location'), '/ensayo/');
   assert.equal((await pedir('/nada-aa999/')).status, 404);
+  /*
+    Un fichero de _astro que no está no se guarda en Cloudflare: durante el relevo
+    de contenedores, el viejo contestaba 404 a los ficheros del nuevo y el borde
+    se quedaba ese 404 unos minutos, con la web sin estilos (19-dic).
+  */
+  const sinFichero = await pedir('/_astro/Layout.noexiste.css');
+  assert.equal(sinFichero.status, 404);
+  assert.match(sinFichero.headers.get('cache-control') ?? '', /no-store/);
   const previa = await pedir('/vista-previa/?id=11&u=3&exp=9999999999&firma=' + 'a'.repeat(64));
   assert.equal(previa.status, 200);
   assert.match(previa.headers.get('cache-control'), /no-store/);
