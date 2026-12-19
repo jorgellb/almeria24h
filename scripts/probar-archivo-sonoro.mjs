@@ -1,0 +1,224 @@
+// El archivo sonoro como botonera de cabina (19-dic). Jorge pidió que se vieran
+// claros los días y, sobre la fecha, «por el día del título»: un programa que la
+// redacción sube a la mañana siguiente va al día que dice su título.
+// Uso: node --test scripts/probar-archivo-sonoro.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  armarArchivo,
+  audioDe,
+  cartuchosDelDia,
+  cuentaDelMes,
+  diaDeEmision,
+  fechaDeEmisionLarga,
+  fechaDelTitulo,
+  leerAncla,
+  nombreDelMes,
+  ordenarDelDia,
+  rotuloDelReloj,
+} from '../src/lib/podcast/calendario.ts';
+
+const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8');
+
+/* El tipo, como lo deduce la web (tipoDelTitulo, en episodios.ts). */
+const tipoDe = (titulo) => {
+  const t = titulo.toUpperCase();
+  return t.includes('AGENDA') ? 'agenda' : t.includes('INFORMATIVO') ? 'informativo' : 'otro';
+};
+
+let siguienteId = 1;
+const episodio = (titulo, publicadoEn, duracionS = 600) => ({
+  id: siguienteId++,
+  slug: titulo.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  titulo,
+  tipo: tipoDe(titulo),
+  duracionS,
+  publicadoEn,
+});
+
+/* Los 695 publicados con audio el 19-dic-2026, sacados del gestor en solo lectura. */
+const reales = JSON.parse(leer('scripts/datos/podcast-2026-12-19.json')).map(([t, f]) => episodio(t, f, 3600));
+
+test('la fecha del título: dd/mm/aaaa válida y nada más', () => {
+  assert.equal(fechaDelTitulo('Informativo 01/12/2026'), '2026-12-01');
+  assert.equal(fechaDelTitulo('Agenda Cultural 2/3/2026'), '2026-03-02');
+  for (const t of [
+    'Informativo 14-05-2025',
+    'Informativo 22/12-/2025',
+    'Informativo 15/05/25',
+    'Agenda Cultural 13/10/026',
+    'Agenda Cultural',
+    'Informativo 31/02/2026',
+    'Informativo 101/12/2026',
+  ]) {
+    assert.equal(fechaDelTitulo(t), null, t);
+  }
+});
+
+test('el día de emisión: el del título si cae entre 7 días antes y el día de publicación (Madrid)', () => {
+  assert.equal(diaDeEmision('Informativo 01/12/2026', '2026-12-02T08:45:00Z'), '2026-12-01');
+  assert.equal(diaDeEmision('Agenda Cultural 23/10/2026', '2026-10-24T09:00:00Z'), '2026-10-23');
+  assert.equal(diaDeEmision('Informativo 31/03/2025', '2025-04-01T09:30:48Z'), '2025-03-31');
+  assert.equal(diaDeEmision('Informativo 18/12/2026', '2026-12-25T09:00:00Z'), '2026-12-18', 'siete días justos');
+  assert.equal(diaDeEmision('Informativo 17/12/2026', '2026-12-25T09:00:00Z'), '2026-12-25', 'ocho días: errata');
+  // Errata lejana: se queda el día de publicación.
+  assert.equal(diaDeEmision('Informativo 14/11/2026', '2026-12-14T19:00:00Z'), '2026-12-14');
+  assert.equal(diaDeEmision('Informativo 19/02/2025', '2025-05-20T18:00:00Z'), '2025-05-20');
+  assert.equal(diaDeEmision('Informativo 24/06/2026', '2026-02-24T18:00:00Z'), '2026-02-24', 'título en el futuro');
+  // Sin fecha legible.
+  assert.equal(diaDeEmision('Informativo 14-05-2025', '2025-05-14T18:00:00Z'), '2025-05-14');
+  // La medianoche de Madrid: las 23:30 UTC del 1-dic ya son el día 2 aquí.
+  assert.equal(diaDeEmision('Agenda Cultural', '2026-12-01T23:30:00Z'), '2026-12-02');
+  assert.equal(diaDeEmision('Informativo 18/12/2026', null), null);
+  assert.equal(diaDeEmision('Informativo 18/12/2026', 'no es una fecha'), null);
+});
+
+test('el archivo real: 360 días, ninguno en fin de semana, del 31-mar-2025 al 18-dic-2026', () => {
+  const a = armarArchivo(reales);
+  assert.equal(a.total, 695);
+  assert.equal(a.horas, 695);
+  assert.equal(a.primerDia, '2025-03-31');
+  assert.equal(a.ultimoDia, '2026-12-18');
+  assert.equal(a.meses.length, 22);
+  assert.equal(a.meses[0].clave, '2025-03');
+  assert.equal(a.mesInicial, '2026-12');
+  const encendidas = a.meses.flatMap((m) => m.semanas.flat()).filter((t) => t.estado === 'encendida');
+  assert.equal(encendidas.length, 360);
+  assert.ok(encendidas.every((t) => t.diaSemana <= 5), 'ningún programa en sábado ni domingo');
+  assert.ok(a.meses.every((m) => m.columnas.join() === '1,2,3,4,5'));
+  assert.deepEqual(a.meses.filter((m) => m.vacio).map((m) => m.clave), ['2025-08', '2026-08']);
+  assert.equal(
+    a.meses.reduce((n, m) => n + m.emisiones, 0),
+    695,
+    'ningún programa se pierde'
+  );
+  assert.equal(a.maxCartuchos, 3);
+  // El 1-dic recupera su informativo, subido el 2 por la mañana.
+  const dic = a.meses.at(-1);
+  const uno = dic.semanas.flat().find((t) => t.dia === '2026-12-01');
+  assert.deepEqual(uno.programas.map((p) => p.titulo), ['Informativo 01/12/2026']);
+  // Marzo de 2025: solo el 31 está encendido; lo anterior, fuera del archivo.
+  const marzo = a.meses[0].semanas.flat().filter((t) => t.estado !== 'fuera');
+  assert.deepEqual(marzo.filter((t) => t.estado === 'encendida').map((t) => t.dia), ['2025-03-31']);
+  assert.ok(marzo.filter((t) => t.dia < '2025-03-31').every((t) => t.estado === 'plana'));
+});
+
+/* Diciembre de 2026 de prueba: el 30-nov abre el archivo y el 18-dic lo cierra. */
+const diciembre = () => [
+  episodio('Informativo 30/11/2026', '2026-11-30T19:00:00Z'),
+  episodio('Agenda Cultural 02/12/2026', '2026-12-02T17:00:00Z'),
+  episodio('Informativo 02/12/2026', '2026-12-02T19:00:00Z'),
+  episodio('Agenda Cultural 02/12/2026', '2026-12-02T08:44:00Z'),
+  episodio('Informativo 09/12/2026', '2026-12-09T19:00:00Z'),
+  episodio('Agenda Cultural 09/12/2026', '2026-12-09T18:00:00Z'),
+  episodio('Agenda Cultural 16/12/2026', '2026-12-16T18:00:00Z'),
+  episodio('Informativo 18/12/2026', '2026-12-18T19:00:00Z'),
+  episodio('Agenda Cultural 18/12/2026', '2026-12-18T18:00:00Z'),
+];
+
+test('las teclas de diciembre de 2026', () => {
+  const a = armarArchivo(diciembre());
+  assert.deepEqual(a.meses.map((m) => m.clave), ['2026-11', '2026-12']);
+  const dic = a.meses[1];
+  assert.deepEqual(dic.columnas, [1, 2, 3, 4, 5]);
+  assert.equal(dic.semanas.length, 5);
+  assert.ok(dic.semanas.every((s) => s.length === 5));
+  const tecla = (dia) => dic.semanas.flat().find((t) => t.dia === dia);
+  assert.equal(dic.semanas[0][0].dia, '2026-11-30', 'la primera semana empieza el lunes 30-nov');
+  assert.equal(tecla('2026-11-30').estado, 'fuera', 'el día del mes vecino no se enciende aquí');
+  assert.equal(tecla('2026-12-01').estado, 'apagada');
+  assert.equal(tecla('2026-12-01').diaSemana, 2);
+  assert.equal(tecla('2026-12-02').estado, 'encendida');
+  assert.equal(tecla('2026-12-02').programas.length, 3);
+  assert.equal(tecla('2026-12-18').ultimo, true);
+  assert.equal(tecla('2026-12-17').ultimo, false);
+  assert.equal(tecla('2026-12-21').estado, 'plana', 'después del último episodio');
+  assert.equal(tecla('2027-01-01').estado, 'fuera');
+  assert.equal(dic.diasConEmision, 4);
+  assert.equal(dic.emisiones, 8);
+  assert.equal(dic.vacio, false);
+  assert.deepEqual(
+    dic.programas.map((p) => p.dia),
+    ['2026-12-02', '2026-12-02', '2026-12-02', '2026-12-09', '2026-12-09', '2026-12-16', '2026-12-18', '2026-12-18'],
+    'la lista del mes va por día'
+  );
+  assert.equal(a.ultimoDia, '2026-12-18');
+  assert.equal(a.mesInicial, '2026-12');
+  assert.equal(a.total, 9);
+  assert.equal(a.maxCartuchos, 3);
+});
+
+test('un programa en sábado añade la columna del sábado solo en ese mes', () => {
+  const a = armarArchivo([...diciembre(), episodio('Informativo 05/12/2026', '2026-12-05T18:00:00Z')]);
+  assert.deepEqual(a.meses[0].columnas, [1, 2, 3, 4, 5]);
+  assert.deepEqual(a.meses[1].columnas, [1, 2, 3, 4, 5, 6]);
+  assert.ok(a.meses[1].semanas.every((s) => s.length === 6));
+  const sabado = a.meses[1].semanas.flat().find((t) => t.dia === '2026-12-05');
+  assert.equal(sabado.estado, 'encendida');
+  assert.equal(sabado.diaSemana, 6);
+});
+
+test('un mes sin emisión entre dos que sí la tienen', () => {
+  const a = armarArchivo([
+    episodio('Informativo 31/07/2026', '2026-07-31T19:00:00Z'),
+    episodio('Informativo 01/09/2026', '2026-09-01T19:00:00Z'),
+  ]);
+  assert.deepEqual(a.meses.map((m) => [m.clave, m.vacio]), [['2026-07', false], ['2026-08', true], ['2026-09', false]]);
+  const agosto = a.meses[1];
+  assert.equal(agosto.emisiones, 0);
+  assert.ok(agosto.semanas.flat().filter((t) => t.estado !== 'fuera').every((t) => t.estado === 'apagada'));
+});
+
+test('un archivo vacío no rompe nada', () => {
+  const a = armarArchivo([]);
+  assert.deepEqual(a.meses, []);
+  assert.equal(a.mesInicial, '');
+  assert.equal(a.primerDia, null);
+  assert.equal(a.total, 0);
+  assert.equal(a.maxCartuchos, 2);
+});
+
+test('el orden de un día y sus cartuchos', () => {
+  const [agenda, informativo, agendaTemprana] = diciembre()
+    .slice(1, 4)
+    .map((e) => ({ ...e, dia: '2026-12-02' }));
+  assert.deepEqual(
+    ordenarDelDia([agenda, informativo, agendaTemprana]).map((p) => p.publicadoEn),
+    [informativo.publicadoEn, agendaTemprana.publicadoEn, agenda.publicadoEn],
+    'informativo, agenda, otro; a igualdad, por hora de publicación'
+  );
+  assert.deepEqual(cartuchosDelDia([agenda]), [{ tipo: 'informativo', vacio: true }, agenda]);
+  assert.deepEqual(cartuchosDelDia([informativo]), [informativo, { tipo: 'agenda', vacio: true }]);
+  assert.deepEqual(cartuchosDelDia([agenda, informativo, agendaTemprana]), [informativo, agendaTemprana, agenda]);
+  const otro = { ...episodio('Información 03/12/2026', '2026-12-03T18:00:00Z'), dia: '2026-12-03' };
+  assert.deepEqual(cartuchosDelDia([otro]), [
+    { tipo: 'informativo', vacio: true },
+    { tipo: 'agenda', vacio: true },
+    otro,
+  ]);
+});
+
+test('los rótulos', () => {
+  assert.equal(rotuloDelReloj('2026-12-18'), 'VIE 18 DIC 2026');
+  assert.equal(rotuloDelReloj('2026-12-01'), 'MAR 01 DIC 2026');
+  assert.equal(rotuloDelReloj('2026-12-16'), 'MIÉ 16 DIC 2026');
+  assert.equal(fechaDeEmisionLarga('2026-12-01'), 'martes, 1 de diciembre de 2026');
+  assert.equal(fechaDeEmisionLarga('2025-03-31'), 'lunes, 31 de marzo de 2025');
+  assert.equal(nombreDelMes(1), 'enero');
+  assert.equal(nombreDelMes(8), 'agosto');
+  assert.equal(cuentaDelMes({ diasConEmision: 11, emisiones: 21, vacio: false }), '11 días · 21 emisiones');
+  assert.equal(cuentaDelMes({ diasConEmision: 1, emisiones: 1, vacio: false }), '1 día · 1 emisión');
+  assert.equal(cuentaDelMes({ diasConEmision: 0, emisiones: 0, vacio: true }), 'sin emisión');
+  assert.equal(audioDe({ id: 24144, slug: 'informativo-18-12-2026' }), '/podcast-download/24144/informativo-18-12-2026.mp3');
+});
+
+test('las anclas del archivo', () => {
+  assert.deepEqual(leerAncla('#2026-12-16'), { mes: '2026-12', dia: '2026-12-16' });
+  assert.deepEqual(leerAncla('#2026-12'), { mes: '2026-12', dia: null });
+  assert.deepEqual(leerAncla('#mes-2025-04'), { mes: '2025-04', dia: null });
+  assert.deepEqual(leerAncla('#anio-2025'), { anio: 2025 });
+  for (const h of ['', '#', '#2026-13', '#2026-02-30', '#seguir', '#anio-20x5', '#2026-12-16x']) {
+    assert.equal(leerAncla(h), null, h);
+  }
+});
