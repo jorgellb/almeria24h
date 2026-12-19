@@ -14,6 +14,7 @@
     "test:wordpress": "node --test scripts/probar-wordpress.mjs scripts/probar-wordpress-servicios.mjs",
     "test:cms": "node --test scripts/probar-cms.mjs",
     "test:radio": "node --test scripts/probar-radio.mjs",
+    "test:navegador": "node --test scripts/probar-navegador.mjs",
     "astro": "astro",
     "check": "astro check",
     "lint": "oxlint",
@@ -60,6 +61,7 @@
     "oxlint": "^1.97.0",
     "page-flip": "2.0.7",
     "pdfjs-dist": "6.5.438",
+    "playwright-core": "1.66.0",
     "typescript": "^6.0.3"
   }
 }

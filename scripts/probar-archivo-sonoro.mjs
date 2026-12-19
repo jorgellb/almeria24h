@@ -407,3 +407,16 @@ test('con la cabina viva, teclas y cartuchos se anuncian como botones y el dial 
   assert.match(c, /setAttribute\('aria-describedby', 'dial-flechas'\)/);
   assert.match(c, /removeAttribute\('hidden'\)/);
 });
+
+test('las unidades de contenedor nunca van dentro del atajo `font`: sin ellas se perdería la letra entera', () => {
+  /*
+    Una declaración con var() se da por buena al leerla y solo falla al calcularse:
+    un navegador sin cqi tiraría el `font` entero (peso, tamaño y familia) y no
+    volvería a la declaración anterior. En su propio `font-size`, sin var(), el
+    navegador viejo la descarta al leerla y se queda con el tamaño de antes.
+  */
+  for (const ruta of ['src/components/podcast/Cabina.astro', 'src/components/podcast/Botonera.astro', 'src/styles/global.css']) {
+    const atajos = leer(ruta).match(/\bfont\s*:[^;]*;/g) ?? [];
+    assert.deepEqual(atajos.filter((d) => /\d(cqi|cqw|cqh|cqb|cqmin|cqmax)\b/.test(d)), [], ruta);
+  }
+});

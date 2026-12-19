@@ -417,8 +417,13 @@ const LEDS = Array.from({ length: 12 }, (_, i) => (i >= 10 ? 'rojo' : i >= 7 ? '
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
-    /* Crece con la cabina: «INFORMATIVO» cabe entero en un móvil de 360 px. */
-    font: 800 clamp(10.5px, 3.4cqi, 12px) / 1.2 var(--font-sans);
+    font: 800 12px/1.2 var(--font-sans);
+    /*
+      Crece con la cabina: «INFORMATIVO» cabe entero en un móvil de 360 px. Va
+      aparte del `font`: un navegador sin unidades de contenedor descarta solo
+      esta línea y se queda con los 12 px, en vez de perder la letra entera.
+    */
+    font-size: clamp(10.5px, 3.4cqi, 12px);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     overflow-wrap: break-word;
@@ -674,6 +679,17 @@ const LEDS = Array.from({ length: 12 }, (_, i) => (i >= 10 ? 'rojo' : i >= 7 ? '
   .mes[aria-current] {
     font-weight: 500;
     color: #8a1407;
+  }
+  /*
+    Sin JavaScript no hay aguja, y el dial no puede saber qué mes enseña la
+    dirección (#2026-11, o un día suyo): si enseña otro que el inicial, el
+    inicial deja de ir marcado, en vez de marcar un mes que no se ve. El título
+    de la botonera dice cuál es.
+  */
+  @supports selector(:has(*)) {
+    :global(.cabina:not([data-viva]):has(.botonera:not([data-inicial]):target, .botonera:not([data-inicial]) :target) .mes[aria-current]:not(:hover, :focus-visible)) {
+      color: inherit;
+    }
   }
   .mes[data-vacio] {
     opacity: 0.38;

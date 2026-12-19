@@ -293,14 +293,15 @@ const cuando = (t: { dia: Dia }) => {
       0 2px 0 #0c0e11;
   }
   .tecla[data-estado='encendida'] {
-    color: #20170a;
-    background: radial-gradient(110% 85% at 50% 35%, #fffaf0 0%, #f6ecd6 45%, #dccaa2 100%);
-    box-shadow:
+    --relieve:
       inset 0 1px 0 #fff,
       inset 0 -3px 0 rgb(120 90 40 / 0.35),
       0 5px 0 #0c0e11,
       0 9px 12px -6px #000,
       0 0 18px -6px rgb(255 214 140 / 0.7);
+    color: #20170a;
+    background: radial-gradient(110% 85% at 50% 35%, #fffaf0 0%, #f6ecd6 45%, #dccaa2 100%);
+    box-shadow: var(--relieve);
   }
   .tecla[data-estado='encendida']:hover {
     transform: translateY(1px);
@@ -323,6 +324,19 @@ const cuando = (t: { dia: Dia }) => {
   .tecla[data-puesta]:hover,
   :global(.cabina:not([data-viva])) .tecla:target:hover {
     transform: translateY(4px);
+  }
+  /*
+    Sin JavaScript, el aro es de un solo día: si la dirección señala uno, el del
+    último día emitido (el puesto de salida) vuelve a ser una tecla encendida más.
+  */
+  @supports selector(:has(*)) {
+    :global(.cabina:not([data-viva]):has(.tecla:target)) .tecla[data-puesta]:not(:target) {
+      transform: none;
+      box-shadow: var(--relieve);
+    }
+    :global(.cabina:not([data-viva]):has(.tecla:target)) .tecla[data-puesta]:not(:target):hover {
+      transform: translateY(1px);
+    }
   }
 
   .luces {

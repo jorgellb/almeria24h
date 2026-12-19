@@ -1,0 +1,384 @@
+// La web en un navegador de verdad (Chrome sin ventana): la cabina del archivo sonoro
+// y las bandas de publicidad, sobre el build de Astro y un WordPress simulado con
+// programas y campañas inventados. Nada sale de la máquina: ni la emisora en directo,
+// ni estadísticas, ni YouTube, ni el audio del gestor (es un tono generado aquí).
+// Necesita `npm run build` antes y un Chrome o Chromium instalado (o su ruta en
+// CHROME); si falta alguno, las pruebas se saltan.
+// Uso: npm run test:navegador
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(
+  (ruta) => ruta && existsSync(ruta)
+);
+const ENTRADA = fileURLToPath(new URL('../dist/server/entry.mjs', import.meta.url));
+const falta = !CHROME ? 'no hay Chrome ni Chromium (CHROME=/ruta)' : !existsSync(ENTRADA) ? 'falta el build (npm run build)' : '';
+const prueba = (nombre, fn) => test(nombre, { skip: falta || false, timeout: 60_000 }, fn);
+
+/*
+  El archivo de mentira: septiembre y noviembre de 2025 con emisión y octubre sin
+  ella, que el dial pinta tachado. Informativo y agenda casi todos los días; el
+  último día, el viernes 21 de noviembre.
+*/
+const DIAS = ['2025-09-01', '2025-09-02', '2025-09-03', '2025-11-03', '2025-11-04', '2025-11-20', '2025-11-21'];
+const ULTIMO_DIA = DIAS.at(-1);
+const episodios = DIAS.flatMap((dia, i) => {
+  const [a, m, d] = dia.split('-');
+  return [
+    ['Informativo', `informativo-${d}-${m}-${a}`, 10],
+    ['Agenda cultural', `agenda-cultural-${d}-${m}-${a}`, 14],
+  ].map(([nombre, slug, hora], j) => ({
+    id: 100 + i * 2 + j,
+    slug,
+    title: { rendered: `${nombre} ${d}/${m}/${a}` },
+    excerpt: { rendered: '' },
+    status: 'publish',
+    date_gmt: `${dia}T${hora}:00:00`,
+    modified_gmt: `${dia}T${hora}:00:00`,
+    ssp_episode_guid: '',
+    meta: { audio_file: `https://gestor.prueba/podcast/${slug}.mp3`, duration: '00:05:00', filesize_raw: '1000' },
+    download_link: `https://gestor.prueba/podcast-download/${100 + i * 2 + j}/${slug}.mp3`,
+  }));
+});
+
+/** Un tono de 440 Hz en WAV: suena de verdad y el vúmetro lo puede medir. */
+function tono(segundos = 4, muestreo = 8000) {
+  const n = segundos * muestreo;
+  const wav = Buffer.alloc(44 + n * 2);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + n * 2, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); // PCM
+  wav.writeUInt16LE(1, 22); // mono
+  wav.writeUInt32LE(muestreo, 24);
+  wav.writeUInt32LE(muestreo * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) wav.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / muestreo) * 12000), 44 + i * 2);
+  return wav;
+}
+const AUDIO = tono();
+
+/* Las campañas: un vídeo de YouTube en la banda izquierda y nada en la derecha. */
+const YOUTUBE = 'abcdefghijk';
+const PORTAL = {
+  anuncios: {
+    'izq-1': {
+      anunciante: 'Vídeo de prueba', activo: true, formato: null, html: '', rotacionMs: 6000,
+      piezas: [{ id: 'pyoutub', tipo: 'youtube', url: `https://youtu.be/${YOUTUBE}`, empresa: 'Vídeo de prueba', destino: 'https://cliente.example/', apertura: 'nueva' }],
+    },
+  },
+};
+
+let gestor;
+let origenGestor;
+let web;
+let base;
+let navegador;
+
+async function escuchar(servidor) {
+  servidor.listen(0, '127.0.0.1');
+  await once(servidor, 'listening');
+  return servidor.address().port;
+}
+
+before(async () => {
+  if (falta) return;
+  gestor = createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    const enviar = (datos, paginas = 1) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'x-wp-totalpages': String(paginas), 'x-wp-total': '0' });
+      res.end(JSON.stringify(datos));
+    };
+    // El audio, desde otro origen como el de cms: con permiso CORS en /audio/cors/, sin él en /audio/sin/.
+    if (u.pathname.startsWith('/audio/')) {
+      const cabeceras = { 'content-type': 'audio/wav', 'content-length': String(AUDIO.length) };
+      if (u.pathname.startsWith('/audio/cors/')) cabeceras['access-control-allow-origin'] = '*';
+      res.writeHead(200, cabeceras);
+      return res.end(AUDIO);
+    }
+    if (u.pathname === '/wp-json/almanzora/v1/portal') return enviar(PORTAL);
+    if (u.pathname !== '/wp-json/wp/v2/podcast') return enviar([]);
+    const porPagina = Number(u.searchParams.get('per_page') || 10);
+    if (u.searchParams.get('orderby') === 'modified') {
+      return enviar([{ id: episodios.at(-1).id, modified_gmt: episodios.at(-1).modified_gmt }], episodios.length);
+    }
+    const pagina = Number(u.searchParams.get('page') || 1);
+    enviar(episodios.slice((pagina - 1) * porPagina, pagina * porPagina), Math.ceil(episodios.length / porPagina));
+  });
+  const puertoGestor = await escuchar(gestor);
+  origenGestor = `http://127.0.0.1:${puertoGestor}`;
+
+  const libre = createServer();
+  const puertoWeb = await escuchar(libre);
+  libre.close();
+  web = spawn(process.execPath, [ENTRADA], {
+    env: { ...process.env, WORDPRESS_URL: origenGestor, WORDPRESS_PORTAL: '1', ALMANZORA_CLAVE: '', HOST: '127.0.0.1', PORT: String(puertoWeb) },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  base = `http://127.0.0.1:${puertoWeb}`;
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(`${base}/podcast`)).ok) break;
+    } catch {
+      /* aún arrancando */
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  navegador = await chromium.launch({ executablePath: CHROME, args: ['--autoplay-policy=no-user-gesture-required'] });
+});
+
+after(async () => {
+  await navegador?.close();
+  web?.kill();
+  gestor?.close();
+});
+
+/**
+ * Una página con todo lo de fuera cortado. Las descargas del podcast se desvían a un
+ * audio de prueba: las agendas, con permiso CORS (el vúmetro mide); los
+ * informativos, sin él (suena, pero no se puede medir).
+ */
+async function abrir({ javascript = true, ancho = 1280 } = {}) {
+  const contexto = await navegador.newContext({ javaScriptEnabled: javascript, viewport: { width: ancho, height: 900 } });
+  const pagina = await contexto.newPage();
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(e.message));
+  await pagina.route((u) => !u.href.startsWith(base) && !u.href.startsWith(`${origenGestor}/audio/`), (r) => r.abort());
+  await pagina.route('**/api/stats/**', (r) => r.abort());
+  await pagina.route('**/podcast-download/**', (r) => {
+    const conPermiso = r.request().url().includes('agenda');
+    return r.fulfill({ status: 307, headers: { location: `${origenGestor}/audio/${conPermiso ? 'cors' : 'sin'}/programa.wav` } });
+  });
+  return { pagina, errores, cerrar: () => contexto.close() };
+}
+
+const ROJO_DIAL = 'rgb(138, 20, 7)';
+/** Las teclas con el aro rojo de «puesta» (sin JavaScript, la que señala la dirección). */
+const conAro = (pagina) =>
+  pagina.$$eval('.botonera .tecla', (teclas) =>
+    teclas.filter((t) => getComputedStyle(t).boxShadow.includes('0px 0px 0px 3px')).map((t) => t.id)
+  );
+const botonerasVisibles = (pagina) =>
+  pagina.$$eval('.botonera', (bs) => bs.filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.id));
+
+prueba('sin JavaScript, la dirección enseña su mes y su día, y el dial no marca otro mes', async () => {
+  const { pagina, cerrar } = await abrir({ javascript: false });
+  try {
+    await pagina.goto(`${base}/podcast`);
+    assert.deepEqual(await botonerasVisibles(pagina), ['2025-11']);
+    assert.deepEqual(await conAro(pagina), [ULTIMO_DIA], 'sin dirección, el último día');
+    assert.equal(await pagina.$eval('.mes[data-mes-dial="2025-11"]', (m) => getComputedStyle(m).color), ROJO_DIAL);
+
+    await pagina.goto(`${base}/podcast#2025-09`);
+    assert.deepEqual(await botonerasVisibles(pagina), ['2025-09']);
+    assert.notEqual(
+      await pagina.$eval('.mes[data-mes-dial="2025-11"]', (m) => getComputedStyle(m).color),
+      ROJO_DIAL,
+      'enseña septiembre: noviembre ya no va marcado en el dial'
+    );
+
+    await pagina.goto(`${base}/podcast#2025-11-20`);
+    assert.deepEqual(await botonerasVisibles(pagina), ['2025-11']);
+    assert.deepEqual(await conAro(pagina), ['2025-11-20'], 'un solo aro: el del día de la dirección');
+    assert.equal(await pagina.$eval('.mes[data-mes-dial="2025-11"]', (m) => getComputedStyle(m).color), ROJO_DIAL);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('un mes sin emisión que llega por la dirección: su botonera, la aguja encima y marcado en el dial', async () => {
+  const { pagina, errores, cerrar } = await abrir();
+  try {
+    await pagina.goto(`${base}/podcast#2025-10`);
+    await pagina.waitForSelector('[data-cabina][data-viva]');
+    assert.deepEqual(await botonerasVisibles(pagina), ['2025-10']);
+    const { aguja, mes, marcado } = await pagina.evaluate(() => {
+      const centro = (el) => {
+        const r = el.getBoundingClientRect();
+        return r.left + r.width / 2;
+      };
+      const vacio = document.querySelector('.mes[data-mes-dial="2025-10"]');
+      return {
+        aguja: centro(document.querySelector('[data-aguja]')),
+        mes: centro(vacio),
+        marcado: [...document.querySelectorAll('[data-mes-dial][aria-current]')].map((m) => m.dataset.mesDial),
+      };
+    });
+    assert.ok(Math.abs(aguja - mes) < 2, `la aguja (${aguja}) sobre octubre (${mes})`);
+    assert.deepEqual(marcado, ['2025-10']);
+
+    // Desde el mes vacío, las flechas van al de al lado, no al primero ni al último del dial.
+    await pagina.focus('a[data-mes-dial][tabindex="0"]');
+    await pagina.evaluate(() => {
+      document.querySelector('[data-dial]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    assert.equal(await pagina.evaluate(() => location.hash), '#2025-11');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('volver de la ficha por las migas pone el día una sola vez, callado como al llegar por la dirección', async () => {
+  const { pagina, errores, cerrar } = await abrir();
+  try {
+    // Se llega a la ficha desde el archivo, como quien abre un programa y vuelve.
+    await pagina.goto(`${base}/podcast#2025-09-02`);
+    await pagina.waitForSelector('[data-cabina][data-viva]');
+    await pagina.click('[data-abrir-ficha]');
+    await pagina.waitForURL('**/podcast/informativo-02-09-2025');
+    await pagina.evaluate(() => {
+      window.__avisos = [];
+      window.__destellos = 0;
+      new MutationObserver((cambios) => {
+        for (const c of cambios) {
+          const el = c.target.nodeType === 1 ? c.target : c.target.parentElement;
+          if (c.type === 'attributes' && c.attributeName === 'data-invita' && el.hasAttribute('data-invita')) window.__destellos++;
+          const aviso = el.closest?.('[data-aviso]');
+          if (aviso && aviso.textContent) window.__avisos.push(aviso.textContent);
+        }
+      }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-invita'] });
+    });
+    await pagina.click('nav a[href="/podcast#2025-09-02"]');
+    await pagina.waitForSelector('[data-cabina][data-viva]');
+    /*
+      El ClientRouter, tras llegar, hace `location.href = to.href` con la misma ancla.
+      Chrome no dispara `hashchange` por eso, pero el código del enrutador lo deja a
+      cada navegador: se simula, y la cabina no debe volver a poner el día que ya tiene.
+    */
+    await pagina.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
+    await pagina.waitForTimeout(600);
+    const { avisos, destellos, puesta, reloj } = await pagina.evaluate(() => ({
+      avisos: window.__avisos,
+      destellos: window.__destellos,
+      puesta: document.querySelector('.tecla[data-puesta]')?.id,
+      reloj: document.querySelector('[data-reloj-fecha]').textContent,
+    }));
+    assert.equal(puesta, '2025-09-02');
+    assert.match(reloj, /SEP/i);
+    // Llegar por las migas es llegar por la dirección: el día se pone callado, sin repetirlo.
+    assert.equal(destellos, 0, 'destellos de los cartuchos');
+    assert.deepEqual(avisos, [], 'avisos para lectores de pantalla');
+
+    // Un ancla nueva sí cambia el día, y entonces se avisa.
+    await pagina.evaluate(() => {
+      location.hash = '#2025-09-03';
+    });
+    await pagina.waitForFunction(() => document.querySelector('.tecla[data-puesta]')?.id === '2025-09-03');
+    assert.equal((await pagina.evaluate(() => window.__avisos)).length, 1);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('tras un programa que se mide, uno sin permiso CORS suena con las luces quietas y sin bucle', async () => {
+  const { pagina, errores, cerrar } = await abrir();
+  try {
+    await pagina.addInitScript(() => {
+      window.__cuadros = 0;
+      const original = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (fn) => {
+        window.__cuadros++;
+        return original(fn);
+      };
+    });
+    await pagina.goto(`${base}/podcast`);
+    await pagina.waitForSelector('[data-cabina][data-viva]');
+    await pagina.click('[data-cartucho][data-tipo="agenda"]');
+    await pagina.waitForFunction(() => document.querySelectorAll('[data-led].on').length > 0, null, { timeout: 10_000 });
+
+    await pagina.click('[data-cartucho][data-tipo="informativo"]');
+    await pagina.waitForFunction(
+      () => {
+        const a = document.querySelector('audio[data-audio-cabina]');
+        return a.dataset.sinPermiso === '1' && !a.paused && a.currentTime > 0.3;
+      },
+      null,
+      { timeout: 10_000 }
+    );
+    await pagina.waitForTimeout(800); // lo que tardan en caer las luces
+    const antes = await pagina.evaluate(() => window.__cuadros);
+    await pagina.waitForTimeout(1000);
+    const cuadros = (await pagina.evaluate(() => window.__cuadros)) - antes;
+    assert.ok(cuadros < 5, `cuadros pedidos en un segundo con el programa sin medir: ${cuadros}`);
+    assert.equal(await pagina.evaluate(() => document.querySelectorAll('[data-led].on').length), 0);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('con la cabina viva, la barra espaciadora pone el día sin mover la página', async () => {
+  const { pagina, errores, cerrar } = await abrir();
+  try {
+    await pagina.goto(`${base}/podcast`);
+    await pagina.waitForSelector('[data-cabina][data-viva]');
+    await pagina.focus('[data-botonera][data-puesta] a[data-tecla="2025-11-20"]');
+    const antes = await pagina.evaluate(() => scrollY);
+    await pagina.keyboard.press('Space');
+    assert.equal(await pagina.evaluate(() => document.querySelector('.tecla[data-puesta]')?.id), '2025-11-20');
+    assert.equal(await pagina.evaluate(() => scrollY), antes);
+    assert.equal(await pagina.getAttribute('a[data-tecla="2025-11-20"]', 'aria-pressed'), 'true');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('una banda sin campañas no se reserva: la columna no se mueve cuando llegan los anuncios', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1300 });
+  try {
+    await pagina.goto(`${base}/podcast`, { waitUntil: 'domcontentloaded' });
+    const columna = () => pagina.$eval('.con-bandas > div', (c) => Math.round(c.getBoundingClientRect().left * 10) / 10);
+    const antes = await columna();
+    // «Ninguna» si el carril ya se hidrató y se retiró solo: lo que cuenta es que no ocupe sitio.
+    const display = (lado) =>
+      pagina.evaluate((l) => {
+        const banda = document.querySelector(`[data-ad-rail="${l}"]`);
+        return banda ? getComputedStyle(banda).display : 'ninguna';
+      }, lado);
+    assert.ok(['none', 'ninguna'].includes(await display('right')), 'la derecha, sin campañas, no ocupa sitio desde el principio');
+    assert.equal(await pagina.evaluate(() => document.body.hasAttribute('data-sin-banda-derecha')), true);
+    assert.equal(await pagina.evaluate(() => document.body.hasAttribute('data-sin-banda-izquierda')), false);
+    assert.equal(await display('left'), 'block');
+    await pagina.waitForSelector('[data-ad-rail="left"] [data-ad-slot="izq-1"]');
+    await pagina.waitForTimeout(300);
+    assert.equal(await columna(), antes, 'la columna sigue donde estaba');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('un YouTube en una banda de menos de 200 px sale como portada; con sitio, reproductor con sandbox', async () => {
+  for (const [ancho, esperado] of [[1300, 'portada'], [1600, 'reproductor']]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.goto(`${base}/podcast`);
+      const banda = '[data-ad-rail="left"] [data-ad-slot="izq-1"]';
+      if (esperado === 'portada') {
+        await pagina.waitForSelector(`${banda} img[src="https://i.ytimg.com/vi/${YOUTUBE}/hqdefault.jpg"]`, { state: 'attached' });
+        assert.equal(await pagina.locator(`${banda} iframe`).count(), 0, `a ${ancho} px no cabe el reproductor`);
+        assert.ok((await pagina.$eval(banda, (h) => h.getBoundingClientRect().width)) < 200);
+      } else {
+        const marco = await pagina.waitForSelector(`${banda} iframe[src^="https://www.youtube-nocookie.com/embed/${YOUTUBE}?"]`, { state: 'attached' });
+        assert.match(await marco.getAttribute('sandbox'), /\ballow-scripts\b.*\ballow-same-origin\b/);
+        assert.equal(await pagina.locator(`${banda} img[src*="ytimg"]`).count(), 0);
+      }
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});

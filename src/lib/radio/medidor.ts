@@ -21,6 +21,12 @@ export interface Medidor {
   enganchado(audio: HTMLAudioElement): boolean;
   /** Nivel RMS de cada canal, de 0 a 1; [0, 0] si no mide. */
   niveles(): [number, number];
+  /**
+   * Deja de medir el programa anterior, al cambiar de programa. Sin esto, uno que
+   * llega sin permiso CORS heredaba los analizadores del de antes: el medidor decía
+   * que medía y las luces leían ceros sesenta veces por segundo mientras sonaba.
+   */
+  soltar(): void;
   midiendo(): boolean;
   cerrar(): void;
 }
@@ -122,6 +128,8 @@ export function crearMedidor(alMedir: () => void = () => undefined): Medidor {
     },
 
     midiendo: () => analizadores.length > 0,
+
+    soltar,
 
     cerrar() {
       soltar();

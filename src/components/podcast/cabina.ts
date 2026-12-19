@@ -70,7 +70,12 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   const aguja = uno<HTMLElement>('[data-aguja]');
   const plantilla = uno<HTMLAudioElement>('audio[data-audio-cabina]');
   const botoneras = todos<HTMLElement>('[data-botonera]');
+  /* Los meses del dial: todos se marcan y llevan la aguja; solo los que tuvieron emisión son enlaces. */
+  const marcas = todos<HTMLElement>('[data-mes-dial]');
   const meses = todos<HTMLAnchorElement>('a[data-mes-dial]');
+  /** El mes con emisión más cercano antes (-1) o después (1) de uno: las flechas saltan los vacíos. */
+  const vecino = (clave: string, sentido: -1 | 1) =>
+    sentido < 0 ? meses.findLast((m) => m.dataset.mesDial! < clave) : meses.find((m) => m.dataset.mesDial! > clave);
   const leds = [0, 1].map((canal) => todos<HTMLElement>(`[data-vu="${canal}"] [data-led]`));
   if (!caja || !plantilla || !pantalla) return;
   const molde: HTMLAudioElement = plantilla;
@@ -119,7 +124,7 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   let mesPuesto = cabina.dataset.mesInicial ?? '';
 
   function moverAguja(animar: boolean) {
-    const mes = meses.find((m) => m.dataset.mesDial === mesPuesto);
+    const mes = marcas.find((m) => m.dataset.mesDial === mesPuesto);
     const frecuencia = mes?.parentElement;
     if (!aguja || !frecuencia || !dial) return;
     const x = frecuencia.offsetLeft + frecuencia.offsetWidth / 2 - aguja.offsetWidth / 2;
@@ -138,13 +143,13 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
     const botonera = botoneras.find((b) => b.dataset.botonera === clave);
     if (!botonera) return false;
     for (const b of botoneras) b.toggleAttribute('data-puesta', b === botonera);
-    for (const m of meses) {
-      const es = m.dataset.mesDial === clave;
-      if (es) m.setAttribute('aria-current', 'true');
+    for (const m of marcas) {
+      if (m.dataset.mesDial === clave) m.setAttribute('aria-current', 'true');
       else m.removeAttribute('aria-current');
-      m.tabIndex = es ? 0 : -1;
     }
-    if (!meses.some((m) => m.dataset.mesDial === clave) && meses[0]) meses.at(-1)!.tabIndex = 0;
+    // Al dial se entra por el mes puesto o, si ese mes no tuvo emisión, por el de al lado.
+    const enfoque = meses.find((m) => m.dataset.mesDial === clave) ?? vecino(clave, -1) ?? vecino(clave, 1);
+    for (const m of meses) m.tabIndex = m === enfoque ? 0 : -1;
     mesPuesto = clave;
     moverAguja(animar);
     return true;
@@ -231,7 +236,16 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
 
   /* ---------- la dirección: #2026-12-16, #2026-12 y las antiguas ---------- */
 
-  const anotar = (ancla: string) => history.replaceState(history.state, '', `#${ancla}`);
+  /*
+    El ancla que la cabina ya enseña. El ClientRouter, al llegar a /podcast#día (las
+    migas de la ficha), repite la navegación al ancla: un navegador que dispare ahí
+    `hashchange` haría poner el día otra vez, con aviso y destello. Esa se ignora.
+  */
+  let anclaPuesta = '';
+  const anotar = (ancla: string) => {
+    history.replaceState(history.state, '', `#${ancla}`);
+    anclaPuesta = location.hash;
+  };
 
   /** Un mes que llega por la dirección se pone con su último día de emisión: un enlace a
       «noviembre» enseña noviembre en el reloj y en los cartuchos, no el día de antes. */
@@ -358,6 +372,7 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
     nuevo.preload = 'auto';
     (audio ?? molde).replaceWith(nuevo);
     if (audio) soltarAudio(audio);
+    medidor.soltar();
     oyentes = new AbortController();
     escuchar(nuevo, oyentes.signal);
     nuevo.src = hueco.dataset.audio ?? '';
@@ -408,7 +423,8 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
       const encendidos = ledsDeNivel(nivel[i] ?? 0);
       fila.forEach((led, j) => led.classList.toggle('on', j < encendidos));
     });
-    if ((!audio || audio.paused) && nivel.every((n) => n === 0)) {
+    // Se para cuando no queda nada que pintar: en pausa, o sonando sin poder medirse.
+    if ((!audio || audio.paused || !medidor.midiendo()) && nivel.every((n) => n === 0)) {
       bucle = 0;
       antes = 0;
       return;
@@ -494,12 +510,15 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   dial?.addEventListener(
     'keydown',
     (ev) => {
-      const i = meses.findIndex((m) => m.dataset.mesDial === mesPuesto);
-      const destino =
-        ev.key === 'ArrowLeft' ? i - 1 : ev.key === 'ArrowRight' ? i + 1 : ev.key === 'Home' ? 0 : ev.key === 'End' ? meses.length - 1 : null;
-      if (destino === null) return;
+      const destinos: Record<string, HTMLAnchorElement | undefined> = {
+        ArrowLeft: vecino(mesPuesto, -1),
+        ArrowRight: vecino(mesPuesto, 1),
+        Home: meses[0],
+        End: meses.at(-1),
+      };
+      if (!(ev.key in destinos)) return;
       ev.preventDefault();
-      const mes = meses[Math.max(0, Math.min(meses.length - 1, destino))];
+      const mes = destinos[ev.key];
       if (mes && ponerMes(mes.dataset.mesDial!)) {
         anotar(mes.dataset.mesDial!);
         mes.focus();
@@ -530,7 +549,15 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   avance?.addEventListener('change', soltar, { signal });
   avance?.addEventListener('pointerup', soltar, { signal });
 
-  window.addEventListener('hashchange', () => irAlAncla(location.hash, true), { signal });
+  window.addEventListener(
+    'hashchange',
+    () => {
+      if (location.hash === anclaPuesta) return;
+      anclaPuesta = location.hash;
+      irAlAncla(location.hash, true);
+    },
+    { signal }
+  );
 
   /*
     Los mandos de los auriculares, el teclado y la pantalla de bloqueo: se piden
@@ -593,7 +620,8 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   const diaInicial = cabina.dataset.diaInicial;
   if (diaInicial) ponerDia(diaInicial, { animar: false, desplazar: false });
   irAlAncla(location.hash, false);
-  if (!meses.some((m) => m.getAttribute('aria-current'))) ponerMes(mesPuesto, false);
+  anclaPuesta = location.hash;
+  if (!marcas.some((m) => m.getAttribute('aria-current'))) ponerMes(mesPuesto, false);
 
   return () => {
     fuera.abort();
