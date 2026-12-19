@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import '../styles/tiempo.css';
 import { CURVAS, LUGARES, MUNICIPIOS_LEVANTE, RELIEVE, RIOS, VECINOS, VISTA, type MunicipioMapa } from '../data/levante';
 import { MUNICIPIO_TIEMPO_POR_DEFECTO, validarMunicipioTiempo } from '../data/municipiosTiempo';
@@ -17,6 +17,8 @@ import { ArcoSolar } from './tiempo/ArcoSolar';
 import { Curva24 } from './tiempo/Curva24';
 import { Glifo, GlifoG } from './tiempo/Glifo';
 import { BrujulaMini, RosaVientos } from './tiempo/RosaVientos';
+import { useMedia } from './tiempo/useMedia';
+import { CamarasVera, MUNICIPIO_CON_CAMARAS } from './tiempo/CamarasVera';
 
 /**
  * El tiempo en el Levante almeriense, sobre el mapa de sus catorce municipios.
@@ -46,21 +48,6 @@ interface Fila {
 /* ------------------------------------------------------------------ */
 
 /** Una consulta de medios que React puede leer sin efectos ni avisos de hidratación. */
-function useMedia(consulta: string): boolean {
-  const fuente = useMemo(
-    () => ({
-      suscribir: (avisar: () => void) => {
-        const m = window.matchMedia(consulta);
-        m.addEventListener('change', avisar);
-        return () => m.removeEventListener('change', avisar);
-      },
-      leer: () => window.matchMedia(consulta).matches,
-    }),
-    [consulta]
-  );
-  return useSyncExternalStore(fuente.suscribir, fuente.leer, () => false);
-}
-
 const FAMILIA: Record<TipoGlifo, string> = {
   despejado: 'sol',
   pocasNubes: 'sol',
@@ -274,6 +261,8 @@ export const MapaTiempo: React.FC = () => {
           onModo={setModo}
         />
       </div>
+
+      {elegido === MUNICIPIO_CON_CAMARAS && <CamarasVera quieto={quieto} />}
 
       <section aria-labelledby="catorce-titulo">
         <h2 id="catorce-titulo" className="antetitulo-t mb-3">

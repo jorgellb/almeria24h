@@ -16,6 +16,7 @@ import { once } from 'node:events';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import sharp from 'sharp';
 
 const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(
   (ruta) => ruta && existsSync(ruta)
@@ -84,6 +85,11 @@ function tono(segundos = 4, muestreo = 8000) {
   return wav;
 }
 const AUDIO = tono();
+
+/* Lo que da el servidor de cámaras de mentira: una imagen de 640×360 como las de la costa. */
+const IMAGEN_CAMARA = await sharp({ create: { width: 640, height: 360, channels: 3, background: '#3f86ba' } }).jpeg().toBuffer();
+/** Lo que se le ha pedido: el monitor de cada pedido. */
+const pedidosCamaras = [];
 
 /* Una noticia: sin ninguna, la portada dice «No hay noticias» y no pinta la fila de tres. */
 const NOTICIA = {
@@ -163,6 +169,12 @@ before(async () => {
       res.writeHead(200, cabeceras);
       return res.end(AUDIO);
     }
+    // El servidor de cámaras del Ayuntamiento de Vera (ZoneMinder), de mentira, en el mismo sitio.
+    if (u.pathname === '/zm/cgi-bin/nph-zms') {
+      pedidosCamaras.push(u.searchParams.get('monitor'));
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': String(IMAGEN_CAMARA.length) });
+      return res.end(IMAGEN_CAMARA);
+    }
     if (u.pathname === '/wp-json/almanzora/v1/portal') return enviar(PORTAL);
     if (u.pathname === '/wp-json/wp/v2/categories') return enviar(CATEGORIAS_DEL_MENU);
     if (u.pathname === '/wp-json/wp/v2/posts') {
@@ -184,7 +196,15 @@ before(async () => {
   const puertoWeb = await escuchar(libre);
   libre.close();
   web = spawn(process.execPath, ['--import', SIN_RED, ENTRADA], {
-    env: { ...process.env, WORDPRESS_URL: origenGestor, WORDPRESS_PORTAL: '1', ALMANZORA_CLAVE: '', HOST: '127.0.0.1', PORT: String(puertoWeb) },
+    env: {
+      ...process.env,
+      WORDPRESS_URL: origenGestor,
+      WORDPRESS_PORTAL: '1',
+      ALMANZORA_CLAVE: '',
+      VERA_WEBCAMS_URL: `${origenGestor}/zm/cgi-bin/nph-zms?user=prueba&pass=prueba`,
+      HOST: '127.0.0.1',
+      PORT: String(puertoWeb),
+    },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   base = `http://127.0.0.1:${puertoWeb}`;
@@ -649,6 +669,20 @@ prueba('en un móvil estrecho la píldora del tiempo no le quita sitio al nombre
 });
 
 /** El peor contraste del texto pequeño dentro de unas cajas, con su fondo real (capas con transparencia incluidas). */
+/*
+  El tema elegido, guardado antes de que cargue la página. El script corre
+  también en los iframe, y en el del vídeo de una banda (con sandbox)
+  localStorage está prohibido: ahí no hace falta y no debe romper la prueba.
+*/
+const conTema = (pagina, tema) =>
+  pagina.addInitScript((t) => {
+    try {
+      localStorage.setItem('a24h-theme', t);
+    } catch {
+      /* iframe sin permiso */
+    }
+  }, tema);
+
 const peorContraste = (pagina, cajas) =>
   pagina.evaluate((dondeMirar) => {
     const lienzo = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -688,7 +722,7 @@ prueba('los rótulos pequeños del tiempo y de la radio se leen: contraste AA en
   for (const [ancho, tema] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) {
     const { pagina, errores, cerrar } = await abrir({ ancho });
     try {
-      await pagina.addInitScript((t) => localStorage.setItem('a24h-theme', t), tema);
+      await conTema(pagina, tema);
       await conTiempo(pagina);
       await pagina.goto(`${base}/podcast`);
       await pagina.locator('a[href="/tiempo?municipio=04100"]:visible').first().waitFor();
@@ -811,14 +845,7 @@ prueba('la tarjeta de informativos cabe en un móvil de 320 px y se lee: contras
   for (const [ancho, tema] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark'], [320, 'light']]) {
     const { pagina, errores, cerrar } = await abrir({ ancho });
     try {
-      // También corre en el iframe con sandbox del vídeo de la banda, donde localStorage está prohibido.
-      await pagina.addInitScript((t) => {
-        try {
-          localStorage.setItem('a24h-theme', t);
-        } catch {
-          /* iframe sin permiso */
-        }
-      }, tema);
+      await conTema(pagina, tema);
       await pagina.goto(`${base}/`);
       const tarjeta = pagina.locator(`${TARJETA}:not([aria-busy])`);
       await tarjeta.waitFor();
@@ -1016,13 +1043,7 @@ prueba('la tarjeta de la radio cabe de 274 px a un móvil de 320 y se lee: contr
   for (const [ancho, tema, fila] of [[1440, 'light', 862], [1440, 'dark', 862], [1920, 'light', null], [390, 'dark', null], [320, 'light', null]]) {
     const { pagina, errores, cerrar } = await abrir({ ancho });
     try {
-      await pagina.addInitScript((t) => {
-        try {
-          localStorage.setItem('a24h-theme', t);
-        } catch {
-          /* iframe sin permiso */
-        }
-      }, tema);
+      await conTema(pagina, tema);
       await conEstadoRadio(pagina, 60);
       await pagina.goto(`${base}/`);
       const tarjeta = pagina.locator(RADIO);
@@ -1115,7 +1136,7 @@ async function abrirMenuMovil({ ancho = 390, alto = 844, tema = 'light', movimie
   await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
   await pagina.route('**/api/stats/**', (r) => r.abort());
   await pagina.route('**/radio/stream**', (r) => r.abort());
-  await pagina.addInitScript((t) => localStorage.setItem('a24h-theme', t), tema);
+  await conTema(pagina, tema);
   await conTiempo(pagina);
   await pagina.goto(`${base}${ruta}`);
   const menu = pagina.locator(MENU_MOVIL);
@@ -1300,7 +1321,7 @@ prueba('el gris de fechas y rótulos llega a 4,5:1 contra su fondo, en claro y e
   for (const tema of ['light', 'dark']) {
     const { pagina, errores, cerrar } = await abrir({ ancho: 1300 });
     try {
-      await pagina.addInitScript((t) => localStorage.setItem('a24h-theme', t), tema);
+      await conTema(pagina, tema);
       let medidos = 0;
       for (const ruta of ['/', '/podcast', '/agenda']) {
         await pagina.goto(`${base}${ruta}`);
@@ -1353,6 +1374,108 @@ prueba('el titular de un programa lleva espacio entre el nombre y la fecha (lo l
   try {
     await pagina.goto(`${base}/podcast/informativo-02-09-2025`);
     assert.equal(await pagina.$eval('.pecera h1', (h) => h.textContent.trim()), 'Informativo 02/09/2025');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Las cámaras de Vera en /tiempo                                       */
+/* ------------------------------------------------------------------ */
+
+const CAMARAS = '#camaras-vera';
+/** Las cajas de las tarjetas, en el orden en que salen. */
+const cajasDeTarjetas = (pagina) =>
+  pagina.$$eval(`${CAMARAS} .tarjeta-v`, (ts) => ts.map((t) => {
+    const c = t.getBoundingClientRect();
+    return { x: c.x, y: c.y, ancho: c.width, alto: c.height };
+  }));
+const imagenesCargadas = (pagina, cuantas) =>
+  pagina.waitForFunction(
+    ([sel, n]) => [...document.querySelectorAll(sel)].filter((i) => i.complete && i.naturalWidth > 0).length >= n,
+    [`${CAMARAS} .tarjeta-v img`, cuantas],
+    { timeout: 20_000 }
+  );
+
+prueba('en el tiempo de Vera salen las ocho cámaras del Ayuntamiento sobre su carta, con imagen, y se ven en grande', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  const pedidas = [];
+  pagina.on('request', (q) => pedidas.push(q.url()));
+  try {
+    await pagina.goto(`${base}/tiempo?municipio=04100`);
+    const bloque = pagina.locator(CAMARAS);
+    await bloque.scrollIntoViewIfNeeded();
+    assert.match(await bloque.locator('h2').innerText(), /Vera/);
+    assert.equal(await bloque.locator('.tarjeta-v').count(), 8);
+    // La carta: el dibujo llega aparte, pero llega.
+    await pagina.waitForFunction((sel) => document.querySelectorAll(`${sel} .lienzo-v svg path`).length > 20, CAMARAS);
+    await imagenesCargadas(pagina, 8);
+    assert.ok(pedidosCamaras.length >= 8, 'cada cámara se pide a su servidor');
+
+    // En la pantalla ancha, cada tarjeta encima de la carta, entera y sin pisar a otra.
+    const carta = await bloque.locator('.lienzo-v').boundingBox();
+    const cajas = await cajasDeTarjetas(pagina);
+    for (const [i, c] of cajas.entries()) {
+      assert.ok(c.x >= carta.x - 1 && c.y >= carta.y - 1 && c.x + c.ancho <= carta.x + carta.width + 1 && c.y + c.alto <= carta.y + carta.height + 1, `la tarjeta ${i + 1} está dentro de la carta`);
+      assert.ok(c.ancho > 180, `la tarjeta ${i + 1} se ve (${Math.round(c.ancho)} px)`);
+      for (const otra of cajas.slice(i + 1)) {
+        assert.ok(c.x + c.ancho <= otra.x || otra.x + otra.ancho <= c.x || c.y + c.alto <= otra.y || otra.y + otra.alto <= c.y, 'no se pisan');
+      }
+    }
+    // La hora de la imagen, nunca «hace X».
+    const pie = await bloque.locator('.tarjeta-v').first().innerText();
+    assert.match(pie, /\d{2}:\d{2}/);
+    assert.doesNotMatch(pie, /hace/i);
+
+    // Pulsar una tarjeta la abre en grande; Esc la cierra.
+    await bloque.locator('.tarjeta-v').nth(2).click();
+    const visor = pagina.locator('dialog.visor-v[open]');
+    await visor.waitFor();
+    assert.match(await visor.locator('h3').innerText(), /Cala Marqués/);
+    await pagina.waitForFunction(() => {
+      const i = document.querySelector('dialog.visor-v[open] img');
+      return i && i.complete && i.naturalWidth >= 640;
+    });
+    await pagina.keyboard.press('ArrowRight');
+    await pagina.waitForFunction(() => /El Playazo/.test(document.querySelector('dialog.visor-v[open] h3')?.textContent ?? ''));
+    await pagina.keyboard.press('Escape');
+    await visor.waitFor({ state: 'detached' }).catch(() => {});
+    assert.equal(await pagina.locator('dialog.visor-v[open]').count(), 0);
+
+    // Las imágenes vienen de nuestra web: el servidor de cámaras no sale en la página.
+    assert.deepEqual(pedidas.filter((u) => u.includes('nph-zms')), []);
+    assert.doesNotMatch(await pagina.content(), /zoneminder|nph-zms|pass=/);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('en el móvil las cámaras van en dos columnas debajo de la carta, y nada se sale', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 390 });
+  try {
+    await pagina.goto(`${base}/tiempo?municipio=04100`);
+    const bloque = pagina.locator(CAMARAS);
+    await bloque.scrollIntoViewIfNeeded();
+    await pagina.waitForFunction((sel) => document.querySelectorAll(`${sel} .lienzo-v svg path`).length > 20, CAMARAS);
+    const carta = await bloque.locator('.lienzo-v').boundingBox();
+    const cajas = await cajasDeTarjetas(pagina);
+    assert.equal(new Set(cajas.map((c) => Math.round(c.x))).size, 2, 'dos columnas');
+    for (const c of cajas) assert.ok(c.y >= carta.y + carta.height - 1, 'debajo de la carta');
+    assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nada se sale por la derecha');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('las cámaras son de Vera: con otro municipio elegido no salen', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await pagina.goto(`${base}/tiempo?municipio=04049`);
+    await pagina.waitForFunction(() => document.querySelector('#ficha-tiempo-titulo')?.textContent?.trim() === 'Garrucha');
+    assert.equal(await pagina.locator(CAMARAS).count(), 0);
     assert.deepEqual(errores, []);
   } finally {
     await cerrar();
