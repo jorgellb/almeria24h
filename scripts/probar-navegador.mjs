@@ -1052,3 +1052,44 @@ prueba('la tarjeta de la radio cabe de 274 px a un móvil de 320 y se lee: contr
   }
 });
 
+/* ------------------------------------------------------------------ */
+/* El redactor de guardia en el móvil                                   */
+
+prueba('el redactor de guardia cabe en la pantalla del móvil, también en horizontal: la cruz se ve y cierra', async () => {
+  // [ancho, alto visible]: un móvil pequeño, uno corriente con las barras del navegador a la vista, uno en horizontal.
+  for (const [ancho, alto] of [[375, 560], [390, 664], [320, 480], [844, 390]]) {
+    const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto }, isMobile: true, hasTouch: true });
+    const pagina = await contexto.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    try {
+      await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
+      await pagina.route('**/api/stats/**', (r) => r.abort());
+      await pagina.goto(`${base}/noticia/${NOTICIA.slug}`);
+      const panel = pagina.locator('section[role="dialog"]');
+      // El botón se hidrata cuando el navegador está libre (client:idle): se insiste hasta que abra.
+      for (let i = 0; i < 20 && !(await panel.count()); i++) {
+        await pagina.locator('button[aria-label^="Abrir el redactor"]').click().catch(() => {});
+        await pagina.waitForTimeout(300);
+      }
+      await panel.waitFor();
+      await pagina.waitForTimeout(400);
+      const m = await pagina.evaluate(() => {
+        const p = document.querySelector('section[role="dialog"]').getBoundingClientRect();
+        const x = document.querySelector('button[aria-label="Cerrar el redactor de guardia"]');
+        const c = x.getBoundingClientRect();
+        const encima = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
+        return { arriba: Math.round(p.top), abajo: Math.round(p.bottom), alto: innerHeight, cruzVisible: c.top >= 0 && c.bottom <= innerHeight, cruzLibre: x.contains(encima) };
+      });
+      assert.ok(m.arriba >= 8, `a ${ancho}×${alto} el panel empieza en ${m.arriba} px: se sale por arriba`);
+      assert.ok(m.abajo <= m.alto, `a ${ancho}×${alto} el panel acaba en ${m.abajo} de ${m.alto}`);
+      assert.ok(m.cruzVisible && m.cruzLibre, `a ${ancho}×${alto} la cruz no se ve o algo la tapa`);
+      await pagina.locator('button[aria-label="Cerrar el redactor de guardia"]').click();
+      await panel.waitFor({ state: 'detached' });
+      assert.deepEqual(errores, []);
+    } finally {
+      await contexto.close();
+    }
+  }
+});
+

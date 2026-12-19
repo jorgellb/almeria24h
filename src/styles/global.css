@@ -912,14 +912,28 @@
 }
 .llamada-ia:hover { border-color: var(--azul); transform: translateY(-1px); }
 
+/*
+  El alto máximo es lo que queda A LA VISTA entre el borde de arriba (con un
+  margen y la muesca) y la barra de la radio, sobre la que flota con 1rem de
+  hueco. Antes era el 84 % de `vh`, y en el móvil se salía por arriba y no se
+  veía la cruz para cerrarlo (19-dic): `vh` mide la pantalla con las barras del
+  navegador escondidas, y además no se restaba la radio. `dvh` es lo visible
+  de verdad; va en @supports porque, con var() dentro, un navegador que no
+  lo entienda no caería a la línea de antes sino a ningún tope.
+*/
 .panel-ia {
-  max-height: min(84vh, 46rem);
+  max-height: min(46rem, calc(100vh - var(--alto-radio, 5.5rem) - 1.75rem));
   border: 1px solid var(--filete);
   border-radius: 18px;
   background: var(--cal);
   color: var(--tinta);
   overflow: hidden;
   box-shadow: 0 28px 70px -18px rgb(16 20 28 / 0.5), 0 2px 8px rgb(16 20 28 / 0.1);
+}
+@supports (height: 100dvh) {
+  .panel-ia {
+    max-height: min(46rem, calc(100dvh - var(--alto-radio, 5.5rem) - 1rem - max(0.75rem, env(safe-area-inset-top))));
+  }
 }
 
 /* «De guardia»: un piloto encendido, como el de «en el aire» de un estudio. */
