@@ -1,6 +1,6 @@
 import { AnadirPiezas } from './AnadirPiezas.jsx';
 import { FichaPieza } from './FichaPieza.jsx';
-import { TEXTOS_FORMATO, hayCambios, moverPieza, puedeGuardar, validarPieza } from './logica.js';
+import { TEXTOS_FORMATO, VISIBLES_MAXIMO, hayCambios, moverPieza, piezasSinMovil, puedeGuardar, validarPieza, visiblesDe } from './logica.js';
 import { VistaPrevia } from './VistaPrevia.jsx';
 import { useEffect, useRef, useState } from '../comun/react-de-wordpress.js';
 
@@ -14,9 +14,18 @@ function campanaInicial(hueco) {
   );
 }
 
-/** Mide las imágenes y vídeos que aún no tienen medidas. */
+/** La clave de las medidas de la imagen de móvil: por dirección, así una nueva se vuelve a medir. */
+const claveMovil = (url) => `movil:${url}`;
+
+/** Mide las imágenes y vídeos que aún no tienen medidas, y las imágenes de móvil. */
 function medir(piezas, medidas, setMedidas) {
   for (const pieza of piezas) {
+    const movil = pieza.tipo === 'image' && pieza.urlMovil ? claveMovil(pieza.urlMovil) : null;
+    if (movil && !medidas[movil]) {
+      const imagen = new Image();
+      imagen.onload = () => imagen.naturalWidth && setMedidas((m) => ({ ...m, [movil]: { ancho: imagen.naturalWidth, alto: imagen.naturalHeight } }));
+      imagen.src = pieza.urlMovil;
+    }
     if (medidas[pieza.id] || pieza.tipo === 'youtube') continue;
     const guardar = (ancho, alto) => ancho && alto && setMedidas((m) => ({ ...m, [pieza.id]: { ancho, alto } }));
     if (pieza.tipo === 'video') {
@@ -65,6 +74,8 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
   const formato = hueco.grupo === 'centro' ? (borrador.formato ?? hueco.formato) : null;
   const carrusel = formato === 'pequeno';
   const poner = (cambios) => setBorrador((b) => ({ ...b, ...cambios }));
+  const visibles = visiblesDe(borrador.visibles);
+  const sinMovil = formato === 'ancho' ? piezasSinMovil(borrador, hoy) : null;
   const ponerPiezas = (cambiar) => setBorrador((b) => ({ ...b, piezas: cambiar(b.piezas) }));
 
   function anadir(nuevas, medidasNuevas) {
@@ -174,6 +185,24 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
           <input type="checkbox" checked={borrador.activo} onChange={(e) => poner({ activo: e.target.checked })} /> Hueco activo
         </label>
       </div>
+      {carrusel && (
+        <fieldset className="aa-visibles">
+          <legend>Imágenes a la vez</legend>
+          {[['escritorio', 'Escritorio'], ['tableta', 'Tableta'], ['movil', 'Móvil']].map(([aparato, rotulo]) => (
+            <label key={aparato}>
+              <span>{rotulo}</span>
+              <input
+                type="number" min="1" max={VISIBLES_MAXIMO[aparato]} step="1" value={visibles[aparato]} data-aparato={aparato}
+                onChange={(e) => e.target.value !== '' && poner({ visibles: visiblesDe({ ...visibles, [aparato]: e.target.value }) })}
+              />
+            </label>
+          ))}
+          <small>La web hace cada imagen del ancho justo para llenar la columna. Si caben todas, la fila se queda quieta.</small>
+        </fieldset>
+      )}
+      {sinMovil && sinMovil.sin > 0 && (
+        <p className="aa-aviso aa-ojo">{`En el móvil, ${sinMovil.sin} de ${sinMovil.total} imágenes no tienen versión de móvil: saldrán con bandas.`}</p>
+      )}
       {borrador.piezas.length === 0 && <p>Este hueco no tiene imágenes.</p>}
       {conRed && borrador.piezas.length > 0 && (
         <p className="aa-aviso aa-ojo">Con código de red, la web enseña el código y no las imágenes.</p>
@@ -187,6 +216,7 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
             total={borrador.piezas.length}
             hoy={hoy}
             medida={medidas[pieza.id]}
+            medidaMovil={pieza.urlMovil ? medidas[claveMovil(pieza.urlMovil)] : undefined}
             cifras={hueco.cifras?.[pieza.id]}
             grupo={hueco.grupo}
             formato={formato}

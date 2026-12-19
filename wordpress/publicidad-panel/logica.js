@@ -80,6 +80,8 @@ export function validarPieza(pieza) {
       avisos.push({ campo: 'destino', mensaje: 'El enlace tiene que empezar por https://, http:// o por / si es una página de este periódico.' });
     }
   }
+  const movil = pieza.tipo === 'image' ? (pieza.urlMovil ?? '').trim() : '';
+  if (movil && !esHttp(movil)) avisos.push({ campo: 'urlMovil', mensaje: 'La dirección de la imagen de móvil no es válida.' });
   if (pieza.inicio && pieza.fin && pieza.fin < pieza.inicio) {
     avisos.push({ campo: 'fechas', mensaje: 'La fecha final es anterior a la inicial.' });
   }
@@ -164,4 +166,44 @@ export function piezasQueSeVen(campana, hoy) {
   return (campana.piezas ?? []).filter(
     (pieza) => pieza.activa && (!pieza.inicio || pieza.inicio <= hoy) && (!pieza.fin || pieza.fin >= hoy),
   );
+}
+
+/*
+  Publicidad por aparato (19-dic). Las mismas reglas que el gestor (publicidad.php)
+  y la web (src/data/ads.ts): esta pantalla no importa nada de la web.
+*/
+
+/** Cuántas imágenes del carrusel pequeño se ven a la vez en cada aparato. */
+export const VISIBLES_DE_FABRICA = { escritorio: 3, tableta: 3, movil: 1 };
+export const VISIBLES_MAXIMO = { escritorio: 5, tableta: 4, movil: 3 };
+
+/** Acotadas de 1 al máximo de cada aparato; lo que falte o no sea un número, el de fábrica. */
+export function visiblesDe(v) {
+  const fuente = v && typeof v === 'object' ? v : {};
+  const uno = (aparato) => {
+    const valor = fuente[aparato];
+    const numero = typeof valor === 'number' ? valor : typeof valor === 'string' && valor.trim() !== '' ? Number(valor) : NaN;
+    if (!Number.isFinite(numero)) return VISIBLES_DE_FABRICA[aparato];
+    return Math.min(VISIBLES_MAXIMO[aparato], Math.max(1, Math.trunc(numero)));
+  };
+  return { escritorio: uno('escritorio'), tableta: uno('tableta'), movil: uno('movil') };
+}
+
+/** Los aparatos de la vista previa: id, rótulo y ancho de la columna central en la web. */
+export const APARATOS = [
+  ['escritorio', 'Escritorio', 970],
+  ['tableta', 'Tableta', 736],
+  ['movil', 'Móvil', 358],
+];
+
+/**
+ * En un hueco ancho, cuántas de las imágenes que se ven hoy no tienen versión de
+ * móvil y cuántas hay: `{ sin, total }`. `null` si ninguna la tiene (entonces en
+ * el móvil sale el banner de siempre y no hay nada que avisar).
+ */
+export function piezasSinMovil(campana, hoy) {
+  const imagenes = piezasQueSeVen(campana, hoy).filter((pieza) => pieza.tipo === 'image');
+  const con = imagenes.filter((pieza) => (pieza.urlMovil ?? '').trim() !== '').length;
+  if (con === 0) return null;
+  return { sin: imagenes.length - con, total: imagenes.length };
 }

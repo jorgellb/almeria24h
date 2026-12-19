@@ -9,8 +9,8 @@ import { build } from 'esbuild';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  TEXTOS_ESTADO, TEXTOS_FORMATO, diasHasta, disposicion, hayCambios, medidasHueco, moverPieza, piezaNueva, piezasQueSeVen, proporcionEncaja, resumenEmpresas,
-  puedeGuardar, subirFicheros, tipoDeMedio, validarPieza,
+  APARATOS, TEXTOS_ESTADO, TEXTOS_FORMATO, VISIBLES_DE_FABRICA, diasHasta, disposicion, hayCambios, medidasHueco, moverPieza, piezaNueva, piezasQueSeVen,
+  piezasSinMovil, proporcionEncaja, resumenEmpresas, puedeGuardar, subirFicheros, tipoDeMedio, validarPieza, visiblesDe,
 } from '../wordpress/publicidad-panel/logica.js';
 
 const raiz = new URL('../wordpress/publicidad-panel/', import.meta.url);
@@ -170,11 +170,12 @@ test('la vista previa mueve el carrusel y funde lo ancho', async () => {
   const pinta = (props) => renderToStaticMarkup(React.createElement(VistaPrevia, { hoy: '2026-12-15', ...props }));
   const carrusel = pinta({
     grupo: 'centro', formato: 'pequeno',
-    campana: campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos'), pieza('pa00003', 'Tres')], { formato: 'pequeno', vueltaS: 30 }),
+    campana: campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos'), pieza('pa00003', 'Tres'), pieza('pa00004', 'Cuatro')], { formato: 'pequeno', vueltaS: 30 }),
   });
+  // Cuatro imágenes cuando en el escritorio se ven tres: se mueve (19-dic: con tres o menos se queda quieta).
   assert.ok(carrusel.includes('animation-duration:30s'));
-  // Tres imágenes y su copia oculta, que es la que deja el bucle sin salto (como en la web).
-  assert.equal(carrusel.match(/<img /g)?.length, 6);
+  // Las cuatro y su copia oculta, que es la que deja el bucle sin salto (como en la web).
+  assert.equal(carrusel.match(/<img /g)?.length, 8);
   assert.equal(carrusel.match(/aria-hidden="true"/g)?.length, 1);
   const fundido = pinta({ grupo: 'centro', formato: 'ancho', campana: campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos')], { formato: 'ancho' }) });
   assert.ok(fundido.includes('data-fundido="6000"'));
@@ -257,4 +258,91 @@ test('dentro de un hueco central se elige entre varias pequeñas en carrusel o u
   assert.match(html, /Tamaño de las imágenes/);
   const lateral = renderToStaticMarkup(React.createElement(App, { datosIniciales: datosDePrueba(), elegidoInicial: 'izq-1' }));
   assert.doesNotMatch(lateral, /Tamaño de las imágenes/, 'los laterales tienen un solo tamaño');
+});
+
+// Publicidad por aparato (19-dic): cuántas se ven en cada aparato y la imagen de móvil de los anchos.
+test('cuántas se ven por aparato: de fábrica, acotado y con lo que falte', () => {
+  assert.deepEqual(VISIBLES_DE_FABRICA, { escritorio: 3, tableta: 3, movil: 1 });
+  assert.deepEqual(visiblesDe(undefined), { escritorio: 3, tableta: 3, movil: 1 });
+  assert.deepEqual(visiblesDe({ escritorio: 9, tableta: 0, movil: 'dos' }), { escritorio: 5, tableta: 1, movil: 1 });
+  assert.deepEqual(APARATOS.map(([id, , ancho]) => [id, ancho]), [['escritorio', 970], ['tableta', 736], ['movil', 358]]);
+});
+
+test('la imagen de móvil se valida como en el gestor y se cuentan las que faltan', () => {
+  const base = { ...piezaNueva({ tipo: 'image', url: 'https://cms.example/a.jpg' }), empresa: 'E', sinEnlace: true };
+  assert.deepEqual(validarPieza({ ...base, urlMovil: 'javascript:alert(1)' }).map((a) => [a.campo, a.mensaje]),
+    [['urlMovil', 'La dirección de la imagen de móvil no es válida.']]);
+  assert.deepEqual(validarPieza({ ...base, urlMovil: '' }), []);
+  const hoy = '2026-12-19';
+  assert.equal(piezasSinMovil({ piezas: [base, { ...base, id: 'p2' }] }, hoy), null);
+  assert.deepEqual(piezasSinMovil({ piezas: [{ ...base, urlMovil: 'https://cms.example/m.jpg' }, { ...base, id: 'p2' }] }, hoy), { sin: 1, total: 2 });
+});
+
+test('el editor de un hueco pequeño pide cuántas se ven en cada aparato', async () => {
+  const App = await componente('App.jsx', 'App');
+  const datos = datosDePrueba({
+    'centro-5': { estado: 'marcha', campana: campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos')], { formato: 'pequeno' }) },
+  });
+  const html = renderToStaticMarkup(React.createElement(App, { datosIniciales: datos, elegidoInicial: 'centro-5' }));
+  assert.ok(html.includes('Imágenes a la vez'));
+  const casilla = (aparato) => html.match(new RegExp(`<input[^>]*data-aparato="${aparato}"[^>]*>`))?.[0] ?? '';
+  const valores = ['escritorio', 'tableta', 'movil'].map((aparato) => [casilla(aparato).match(/value="(\d+)"/)?.[1], casilla(aparato).match(/max="(\d+)"/)?.[1]]);
+  assert.deepEqual(valores, [['3', '5'], ['3', '4'], ['1', '3']]);
+  for (const rotulo of ['>Escritorio<', '>Tableta<', '>Móvil<']) assert.ok(html.includes(rotulo), rotulo);
+  assert.doesNotMatch(html, /no tienen versión de móvil/);
+});
+
+test('un hueco ancho avisa de las imágenes sin versión de móvil', async () => {
+  const App = await componente('App.jsx', 'App');
+  const datos = datosDePrueba({
+    'centro-1': {
+      estado: 'marcha',
+      campana: campana([pieza('pa00001', 'Uno', { urlMovil: 'https://cms.actualidadalmanzora.es/m.jpg' }), pieza('pa00002', 'Dos')], { formato: 'ancho' }),
+    },
+  });
+  const html = renderToStaticMarkup(React.createElement(App, { datosIniciales: datos, elegidoInicial: 'centro-1' }));
+  assert.ok(html.includes('En el móvil, 1 de 2 imágenes no tienen versión de móvil: saldrán con bandas.'));
+  assert.doesNotMatch(html, /Imágenes a la vez/, 'los anchos no tienen carrusel');
+});
+
+test('la ficha de una imagen en un hueco ancho ofrece la imagen de móvil; en uno pequeño, no', async () => {
+  const FichaPieza = await componente('FichaPieza.jsx', 'FichaPieza');
+  const nada = () => {};
+  const pinta = (formato, extra = {}, medidaMovil) => renderToStaticMarkup(React.createElement(FichaPieza, {
+    pieza: pieza('pa00001', 'Uno', extra), indice: 0, total: 1, hoy: '2026-12-19', grupo: 'centro', formato, erroresServidor: [],
+    medidaMovil, cambiar: nada, mover: nada, quitar: nada, arrastre: { empezar: nada, terminar: nada, encima: nada, soltar: nada },
+  }));
+  const ancho = pinta('ancho');
+  assert.ok(ancho.includes('Imagen para el móvil (300 × 250)'));
+  assert.ok(ancho.includes('Elegir imagen'));
+  const conMovil = pinta('ancho', { urlMovil: 'https://cms.actualidadalmanzora.es/m.jpg' }, { ancho: 970, alto: 330 });
+  assert.ok(conMovil.includes('src="https://cms.actualidadalmanzora.es/m.jpg"'), 'falta la miniatura');
+  assert.ok(conMovil.includes('La imagen de móvil mide 970×330 y el hueco del móvil es 300×250: se verá con bandas.'));
+  const pequeno = pinta('pequeno', { urlMovil: 'https://cms.actualidadalmanzora.es/m.jpg' });
+  assert.doesNotMatch(pequeno, /Imagen para el móvil|Elegir imagen/);
+  assert.doesNotMatch(pinta('ancho', { tipo: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ' }), /Imagen para el móvil/, 'solo las imágenes');
+});
+
+test('la vista previa cambia de aparato y aplica las reglas de la web', async () => {
+  const VistaPrevia = await componente('VistaPrevia.jsx', 'VistaPrevia');
+  const pinta = (props) => renderToStaticMarkup(React.createElement(VistaPrevia, { hoy: '2026-12-15', ...props }));
+  const tres = campana([pieza('pa00001', 'Uno'), pieza('pa00002', 'Dos'), pieza('pa00003', 'Tres')], { formato: 'pequeno', visibles: { escritorio: 3, tableta: 3, movil: 1 } });
+  const html = pinta({ grupo: 'centro', formato: 'pequeno', campana: tres });
+  const botones = [...html.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[2], m[1]]);
+  assert.deepEqual(botones, [['Escritorio', 'true'], ['Tableta', 'false'], ['Móvil', 'false']]);
+  assert.match(html, /--aa-ancho:970/);
+  assert.match(html, /aa-vp-quieta/);
+  // En el móvil se ve una a la vez: la tira se mueve.
+  const movil = pinta({ grupo: 'centro', formato: 'pequeno', campana: tres, aparatoInicial: 'movil' });
+  assert.match(movil, /--aa-ancho:358/);
+  assert.doesNotMatch(movil, /aa-vp-quieta/);
+  // Un ancho con imagen de móvil en una pieza: en el móvil, caja de 6:5 y esa imagen.
+  const ancho = campana([pieza('pa00001', 'Uno', { urlMovil: 'https://cms.actualidadalmanzora.es/m.jpg' }), pieza('pa00002', 'Dos')], { formato: 'ancho' });
+  const anchoMovil = pinta({ grupo: 'centro', formato: 'ancho', campana: ancho, aparatoInicial: 'movil' });
+  assert.match(anchoMovil, /--aa-ancho:358;--aa-alto:298/);
+  assert.deepEqual([...anchoMovil.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1]),
+    ['https://cms.actualidadalmanzora.es/m.jpg', 'https://cms.actualidadalmanzora.es/pa00002.jpg']);
+  assert.match(pinta({ grupo: 'centro', formato: 'ancho', campana: ancho }), /--aa-ancho:970;--aa-alto:330/);
+  // Los laterales solo salen en el escritorio: sin botones de aparato.
+  assert.doesNotMatch(pinta({ grupo: 'izq', formato: null, campana: campana([pieza('pa00001', 'Uno')]) }), /aria-pressed/);
 });

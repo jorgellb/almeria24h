@@ -16,7 +16,7 @@ function Miniatura({ pieza }) {
 }
 
 /** Los avisos de la ficha: los que bloquean el guardado y los que solo avisan. */
-function avisosDe({ pieza, hoy, medida, grupo, formato, erroresServidor }) {
+function avisosDe({ pieza, hoy, medida, medidaMovil, grupo, formato, erroresServidor }) {
   const bloquean = [...validarPieza(pieza)];
   for (const error of erroresServidor) {
     if (!bloquean.some((aviso) => aviso.campo === error.campo)) bloquean.push(error);
@@ -26,6 +26,9 @@ function avisosDe({ pieza, hoy, medida, grupo, formato, erroresServidor }) {
     const hueco = medidasHueco(grupo, formato);
     avisan.push(`La imagen mide ${medida.ancho}×${medida.alto} y el hueco es ${hueco.ancho}×${hueco.alto}: se verá con bandas.`);
   }
+  if (pieza.urlMovil && medidaMovil && !proporcionEncaja(medidaMovil.ancho, medidaMovil.alto, 'centro', 'pequeno')) {
+    avisan.push(`La imagen de móvil mide ${medidaMovil.ancho}×${medidaMovil.alto} y el hueco del móvil es 300×250: se verá con bandas.`);
+  }
   const dias = diasHasta(pieza.fin, hoy);
   if (dias !== null && dias < 0) avisan.push('Ya ha caducado: no se ve en la web.');
   else if (dias === 0) avisan.push('Acaba hoy.');
@@ -34,10 +37,42 @@ function avisosDe({ pieza, hoy, medida, grupo, formato, erroresServidor }) {
   return { bloquean, avisan };
 }
 
+/**
+ * La imagen que sale en el móvil en un hueco ancho (19-dic): el banner de 970×330
+ * encogido a la columna del móvil no se lee. Es la misma pieza, con sus cifras.
+ */
+function ImagenMovil({ pieza, cambiar }) {
+  function elegir() {
+    const marco = wp.media({ title: 'Imagen para el móvil', library: { type: 'image' }, multiple: false });
+    marco.on('select', () => {
+      const medio = marco.state().get('selection').first()?.toJSON();
+      if (medio?.url) cambiar('urlMovil', medio.url);
+    });
+    marco.open();
+  }
+  return (
+    <div className="aa-movil">
+      <span className="aa-movil-titulo">Imagen para el móvil (300 × 250)</span>
+      {pieza.urlMovil ? (
+        <img className="aa-mini aa-mini-movil" src={pieza.urlMovil} alt="" loading="lazy" />
+      ) : (
+        <small>Sin imagen de móvil: en el móvil sale esta misma, con bandas.</small>
+      )}
+      <button type="button" className="button button-small" onClick={elegir}>Elegir imagen</button>
+      {pieza.urlMovil && (
+        // Se borra el campo (no se deja vacío) para que quitarla deje la ficha como estaba.
+        <button type="button" className="button-link aa-quitar" onClick={() => cambiar('urlMovil', undefined)} aria-label="Quitar la imagen para el móvil">
+          Quitar
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Una ficha por imagen: miniatura, campos, cifras y avisos. */
 export function FichaPieza(props) {
-  const { pieza, indice, total, hoy, medida, cifras, grupo, formato, erroresServidor, cambiar, mover, quitar, arrastre } = props;
-  const { bloquean, avisan } = avisosDe({ pieza, hoy, medida, grupo, formato, erroresServidor });
+  const { pieza, indice, total, hoy, medida, medidaMovil, cifras, grupo, formato, erroresServidor, cambiar, mover, quitar, arrastre } = props;
+  const { bloquean, avisan } = avisosDe({ pieza, hoy, medida, medidaMovil, grupo, formato, erroresServidor });
   const youtube = pieza.tipo === 'youtube';
   const posicion = `la imagen ${indice + 1}`;
   return (
@@ -98,6 +133,7 @@ export function FichaPieza(props) {
           </label>
           <button type="button" className="button-link aa-quitar" onClick={quitar}>Quitar</button>
         </div>
+        {formato === 'ancho' && pieza.tipo === 'image' && <ImagenMovil pieza={pieza} cambiar={cambiar} />}
         <p className="aa-cifras">
           {`Este mes: ${cifra(cifras?.mes)}`} · {`Desde que se puso: ${cifra(cifras?.total)}`}
         </p>
