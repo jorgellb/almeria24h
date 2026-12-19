@@ -7,7 +7,10 @@
  * WebP. La vista grande va «casi en directo» (?vivo=1) y pide cada segundo:
  * ahí la imagen vale 900 ms, para que cada petición del lector traiga una
  * nueva. Al Ayuntamiento le llega, como mucho, algo más de una por segundo y
- * por cámara abierta, la miren cuantos la miren. Así el servidor del Ayuntamiento no carga con nuestras visitas, la
+ * por cámara abierta, la miren cuantos la miren, y entre todas las cámaras
+ * nunca más de VIVOS_POR_SEGUNDO: su línea va justa (con un solo vídeo suyo
+ * ya da menos de una imagen por segundo a tamaño completo). Por encima del
+ * tope, quien mira en vivo recibe la última imagen que haya. Así el servidor del Ayuntamiento no carga con nuestras visitas, la
  * dirección de su servidor (lleva usuario y clave) no sale en nuestras
  * páginas y las imágenes vienen de nuestra web, como todo lo demás.
  *
@@ -26,6 +29,8 @@ export const ANCHOS_WEBCAM = [480, 960] as const;
 /** Lo que vale una imagen antes de pedir otra: para las tarjetas y para la vista grande (que pide cada segundo). */
 const VIGENCIA = 10_000;
 const VIGENCIA_EN_VIVO = 900;
+/** Lo más que se le pide en vivo, sumando todas las cámaras. */
+const VIVOS_POR_SEGUNDO = 2;
 /** Lo que se sigue enseñando la última imagen si la cámara deja de contestar. */
 const CADUCIDAD = 10 * 60_000;
 /** Tras un fallo, lo que se espera antes de volver a preguntar. */
@@ -58,6 +63,7 @@ interface Opciones {
   ahora?: () => number;
   vigenciaMs?: number;
   vigenciaEnVivoMs?: number;
+  vivosPorSegundo?: number;
   caducidadMs?: number;
   pausaTrasFalloMs?: number;
   avisar?: (mensaje: string) => void;
@@ -100,6 +106,7 @@ export function crearCamaras({
   ahora = Date.now,
   vigenciaMs = VIGENCIA,
   vigenciaEnVivoMs = VIGENCIA_EN_VIVO,
+  vivosPorSegundo = VIVOS_POR_SEGUNDO,
   caducidadMs = CADUCIDAD,
   pausaTrasFalloMs = PAUSA_TRAS_FALLO,
   avisar = (mensaje) => console.warn(mensaje),
@@ -109,7 +116,14 @@ export function crearCamaras({
   const pausaHasta = new Map<string, number>();
   /** Las que están fallando: el fallo y la vuelta se apuntan una vez, no en cada intento. */
   const caidas = new Set<string>();
+  /** Cuándo empezaron las peticiones que se hicieron solo por el modo en vivo, en el último segundo. */
+  const vivosRecientes: number[] = [];
   let avisadoSinBase = false;
+
+  function quedaSitioEnVivo(): boolean {
+    while (vivosRecientes.length && ahora() - vivosRecientes[0] >= 1_000) vivosRecientes.shift();
+    return vivosRecientes.length < vivosPorSegundo;
+  }
 
   async function pedir(c: CamaraVera): Promise<Fotograma> {
     // La hora de la imagen es la de cuando se pide, no la de cuando acaba de
@@ -138,6 +152,12 @@ export function crearCamaras({
     if ((pausaHasta.get(c.id) ?? 0) > ahora()) return vale(ultima);
 
     let pedido = enCurso.get(c.id);
+    // A las tarjetas aún les valdría: pedir otra es solo por el modo en vivo, y eso tiene tope común.
+    const soloPorVivo = ultima !== undefined && ahora() - ultima.captura < vigenciaMs;
+    if (!pedido && soloPorVivo) {
+      if (!quedaSitioEnVivo()) return ultima;
+      vivosRecientes.push(ahora());
+    }
     if (!pedido) {
       pedido = pedir(c)
         .then((nuevo) => {

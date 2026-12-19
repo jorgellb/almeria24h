@@ -200,3 +200,20 @@ test('quien mira en vivo y pide cada segundo recibe una imagen nueva cada vez, a
   }
   assert.ok(otro.pedidos.length <= 10, `${otro.pedidos.length} en 9 s`);
 });
+
+test('aunque pidan las ocho cámaras en vivo a la vez, al Ayuntamiento no le llegan más de dos por segundo', async () => {
+  const falso = servidorFalso();
+  const r = reloj();
+  const camaras = crearCamaras({ base: BASE, traer: falso.traer, ahora: r.ahora, avisar: silencio });
+  const ids = ['plaza-mayor', 'calle-mayor', 'cala-marques', 'el-playazo', 'puerto-rey', 'las-marinas', 'laguna-puerto-rey', 'paseo-maritimo'];
+  // La primera imagen de cada una no espera: no hay otra que dar.
+  for (const id of ids) assert.equal((await camaras.servir(id, '960', true)).status, 200);
+  assert.equal(falso.pedidos.length, 8);
+  for (let t = 0; t < 5_000; t += 100) {
+    r.pasar(100);
+    for (const id of ids) assert.equal((await camaras.servir(id, '960', true)).status, 200, 'por encima del tope, la última imagen');
+  }
+  const enVivo = falso.pedidos.length - 8;
+  assert.ok(enVivo <= 10, `${enVivo} peticiones en vivo en 5 s`);
+  assert.ok(enVivo >= 8, `el tope se usa entero (${enVivo})`);
+});
