@@ -388,3 +388,22 @@ test('la cabecera del archivo deja un espacio antes de «· Seguir el podcast»'
   // Astro se come el salto de línea entre una expresión y una etiqueta: el espacio va explícito.
   assert.match(leer('src/pages/podcast/index.astro'), /\{' '\}\s*<span class="whitespace-nowrap">/);
 });
+
+test('con la cabina viva, teclas y cartuchos se anuncian como botones y el dial dice que va con flechas', () => {
+  const c = leer('src/components/podcast/cabina.ts');
+  const cabina = leer('src/components/podcast/Cabina.astro');
+  // Sin JavaScript son enlaces a la ficha; con la cabina viva, pulsarlos pone el día o suena: son botones.
+  assert.match(c, /for \(const tecla of todos<HTMLElement>\('a\[data-tecla\]'\)\) \{[\s\S]{0,200}setAttribute\('role', 'button'\)/);
+  assert.match(c, /for \(const hueco of huecos\) hueco\.setAttribute\('role', 'button'\)/);
+  // Un enlace con papel de botón también tiene que responder a la barra espaciadora.
+  assert.match(c, /ev\.key === ' '[\s\S]{0,300}\.click\(\)/);
+  // El día puesto se marca como tecla pulsada, no como «fecha actual».
+  assert.match(c, /setAttribute\('aria-pressed', 'true'\)/);
+  assert.doesNotMatch(c, /tecla\.setAttribute\('aria-current', 'date'\)/);
+  // El cartucho vacío no lleva nombre propio sobre un elemento sin papel: con el de botón, sí puede.
+  assert.match(c, /hueco\.setAttribute\('aria-disabled', 'true'\)/);
+  // El dial explica sus flechas a quien llega con el teclado o con lector de pantalla.
+  assert.match(cabina, /<span id="dial-flechas" class="sr" hidden>[^<]*flechas[^<]*<\/span>/);
+  assert.match(c, /setAttribute\('aria-describedby', 'dial-flechas'\)/);
+  assert.match(c, /removeAttribute\('hidden'\)/);
+});

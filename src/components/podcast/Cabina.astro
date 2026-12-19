@@ -142,6 +142,8 @@ const LEDS = Array.from({ length: 12 }, (_, i) => (i >= 10 ? 'rojo' : i >= 7 ? '
   <audio data-audio-cabina preload="none" crossorigin="anonymous"></audio>
 
   <nav class="dial" data-dial aria-label="Meses del archivo">
+    {/* Solo con la cabina viva (sin JavaScript, las flechas no hacen nada). */}
+    <span id="dial-flechas" class="sr" hidden>Con las flechas izquierda y derecha, el mes anterior y el siguiente; con Inicio y Fin, el primero y el último.</span>
     <div class="rollo" data-dial-rollo>
       {meses.map((m, i) => (
         <span class="frecuencia">

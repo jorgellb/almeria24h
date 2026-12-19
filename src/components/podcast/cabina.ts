@@ -79,6 +79,22 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
   const comportamiento = (): ScrollBehavior => (sinMovimiento.matches ? 'auto' : 'smooth');
   cabina.setAttribute('data-viva', '');
 
+  /*
+    Sin JavaScript, teclas y cartuchos son enlaces a la ficha del programa. Con
+    la cabina viva, pulsar una tecla pone el día y pulsar un cartucho suena:
+    se anuncian como botones (el día puesto, como tecla pulsada). Con Ctrl o
+    la rueda siguen abriendo la ficha, porque el enlace sigue ahí.
+  */
+  for (const tecla of todos<HTMLElement>('a[data-tecla]')) {
+    tecla.setAttribute('role', 'button');
+    tecla.setAttribute('aria-pressed', String(tecla.hasAttribute('data-puesta')));
+    tecla.removeAttribute('aria-current');
+  }
+  for (const hueco of huecos) hueco.setAttribute('role', 'button');
+  // El dial se mueve con las flechas: se dice a quien llega con el teclado.
+  uno<HTMLElement>('#dial-flechas')?.removeAttribute('hidden');
+  for (const mes of meses) mes.setAttribute('aria-describedby', 'dial-flechas');
+
   /* ---------- los programas de cada día, leídos de la lista del mes ---------- */
 
   const enlaces = new Map<number, HTMLAnchorElement>();
@@ -192,10 +208,10 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
     ponerMes(dia.slice(0, 7), animar);
     for (const t of todos<HTMLElement>('[data-tecla][data-puesta]')) {
       t.removeAttribute('data-puesta');
-      t.removeAttribute('aria-current');
+      t.setAttribute('aria-pressed', 'false');
     }
     tecla.setAttribute('data-puesta', '');
-    tecla.setAttribute('aria-current', 'date');
+    tecla.setAttribute('aria-pressed', 'true');
     pantalla!.textContent = rotuloDelReloj(dia);
     const n = pintarCartuchos(dia);
     if (!cargado && abrir) {
@@ -456,6 +472,19 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
         } catch {
           /* sin sessionStorage: la ficha empieza desde el principio */
         }
+      }
+    },
+    { signal }
+  );
+
+  // Un enlace con papel de botón responde también a la barra espaciadora, como un botón.
+  cabina.addEventListener(
+    'keydown',
+    (ev) => {
+      const boton = (ev.target as Element).closest<HTMLAnchorElement>('a[role="button"]');
+      if (ev.key === ' ' && boton && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        ev.preventDefault();
+        boton.click();
       }
     },
     { signal }
