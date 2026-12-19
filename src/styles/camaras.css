@@ -1,6 +1,7 @@
 /*
-  «Vera, ahora mismo»: las cámaras del Ayuntamiento sobre la carta de Vera
-  (CamarasVera.tsx y CartaVera.tsx). Todo con las variables de .cielo-t
+  Los bloques de cámaras de /tiempo: «Vera, ahora mismo» (CamarasVera.tsx) y
+  «Mojácar, ahora mismo» (CamarasMojacar.tsx), cada uno sobre la carta de su
+  municipio (CartaCamaras.tsx). Todo con las variables de .cielo-t
   (tiempo.css): el mar, la cal, el esparto y el ocre de la página del tiempo,
   y el modo oscuro le llega solo.
 
@@ -108,7 +109,7 @@
 .mar-fondo-c { fill: var(--mar); }
 .aguas-c path { fill: none; stroke: var(--rio); stroke-width: 0.7; }
 .vecinos-c { fill: var(--esparto); }
-.vera-c { fill: var(--cal); }
+.municipio-c { fill: var(--cal); }
 .curvas-c path { fill: none; stroke: var(--linde); stroke-opacity: 0.35; stroke-width: 0.5; }
 .curvas-c .maestra { stroke-opacity: 0.65; stroke-width: 0.85; }
 .humedal-c { fill: var(--rio); fill-opacity: 0.14; }
@@ -127,7 +128,7 @@
 .vias-c .autovia-dentro { stroke: var(--cal); stroke-width: 1.2; }
 
 /* La linde del término, de rayas y puntos como en los mapas oficiales. */
-.linde-vera-c { fill: none; stroke: var(--tinta); stroke-opacity: 0.55; stroke-width: 1; stroke-dasharray: 6 3 1.5 3; }
+.linde-municipio-c { fill: none; stroke: var(--tinta); stroke-opacity: 0.55; stroke-width: 1; stroke-dasharray: 6 3 1.5 3; }
 .costa-c { fill: none; stroke: var(--tinta); stroke-opacity: 0.7; stroke-width: 0.9; stroke-linejoin: round; }
 
 .rotulo-c { paint-order: stroke; stroke: var(--halo); stroke-width: 3.5; stroke-linejoin: round; }
@@ -309,6 +310,81 @@ li.realzada .tarjeta-v { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
 }
 
 /* ------------------------------------------------------------------ */
+/* Las tarjetas de Mojácar                                               */
+/* ------------------------------------------------------------------ */
+
+/*
+  La imagen es el código «Embed» de SkylineWebcams, que no se puede tocar ni
+  tapar: aquí solo se le da sitio (con su forma, 450×264, para que no salte
+  nada al llegar) y lo nuestro, el número y el nombre, va en el pie, debajo.
+  Toda la tarjeta lleva a su directo: el enlace de Skyline se estira por
+  encima con un ::after transparente.
+*/
+.tarjetas-v.tarjetas-m { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+@media (min-width: 560px) {
+  .tarjetas-v.tarjetas-m { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.tarjeta-m {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid var(--marco-tarjeta);
+  border-radius: 3px;
+  background: var(--marco-tarjeta);
+  box-shadow: var(--sombra-v);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.tarjeta-m:hover { transform: translateY(-2px); }
+li.realzada .tarjeta-m { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
+.ventana-m {
+  aspect-ratio: 450 / 264;
+  background: repeating-linear-gradient(135deg, transparent 0 7px, var(--filete) 7px 8px), var(--cal-encima);
+}
+.ventana-m img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ventana-m a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.ventana-m a:focus-visible { outline: none; }
+.ventana-m a:focus-visible::after { outline: 2px solid var(--ocre); outline-offset: -2px; }
+.pie-m {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.45rem;
+  padding: 0.35rem 0.45rem 0.4rem;
+  color: var(--tinta);
+}
+.n-m {
+  grid-row: span 2;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--ocre);
+  color: #fff;
+  font: 700 0.75rem/1.4rem var(--font-util);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.nombre-m {
+  font: 600 0.8rem/1.15 var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fuente-m {
+  font: 0.66rem/1.2 var(--font-util);
+  color: var(--levante);
+}
+
+/* ------------------------------------------------------------------ */
 /* En grande                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -430,6 +506,8 @@ li.realzada .tarjeta-v { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
   .ruta-c { animation: none !important; }
   .carta-v .ruta-c { stroke-dashoffset: 0 !important; }
   .carta-v .remate-c { opacity: 1 !important; }
-  .tarjeta-v { transition: none; }
-  .tarjeta-v:hover { transform: none; }
+  .tarjeta-v,
+  .tarjeta-m { transition: none; }
+  .tarjeta-v:hover,
+  .tarjeta-m:hover { transform: none; }
 }

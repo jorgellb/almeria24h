@@ -18,7 +18,8 @@ import { Curva24 } from './tiempo/Curva24';
 import { Glifo, GlifoG } from './tiempo/Glifo';
 import { BrujulaMini, RosaVientos } from './tiempo/RosaVientos';
 import { useMedia } from './tiempo/useMedia';
-import { CamarasVera, MUNICIPIO_CON_CAMARAS } from './tiempo/CamarasVera';
+import { CamarasMojacar, MUNICIPIO_MOJACAR } from './tiempo/CamarasMojacar';
+import { CamarasVera, MUNICIPIO_VERA } from './tiempo/CamarasVera';
 
 /**
  * El tiempo en el Levante almeriense, sobre el mapa de sus catorce municipios.
@@ -262,7 +263,8 @@ export const MapaTiempo: React.FC = () => {
         />
       </div>
 
-      {elegido === MUNICIPIO_CON_CAMARAS && <CamarasVera quieto={quieto} />}
+      {elegido === MUNICIPIO_VERA && <CamarasVera quieto={quieto} />}
+      {elegido === MUNICIPIO_MOJACAR && <CamarasMojacar quieto={quieto} />}
 
       <section aria-labelledby="catorce-titulo">
         <h2 id="catorce-titulo" className="antetitulo-t mb-3">

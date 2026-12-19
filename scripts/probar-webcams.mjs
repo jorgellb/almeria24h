@@ -144,7 +144,7 @@ test('lo que no es una imagen, o es demasiado grande, no se sirve', async () => 
 });
 
 test('al Ayuntamiento se le pide con tiempo límite y sin seguir redirecciones', async () => {
-  const falso = servidorFalso((url, opciones) => {
+  const falso = servidorFalso((_url, opciones) => {
     assert.ok(opciones?.signal instanceof AbortSignal, 'con tiempo límite');
     assert.equal(opciones?.redirect, 'error');
     return new Response(JPEG, { headers: { 'Content-Type': 'image/jpeg' } });

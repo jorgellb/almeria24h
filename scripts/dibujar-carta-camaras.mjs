@@ -1,19 +1,21 @@
 /**
- * Dibuja la carta de Vera que lleva el bloque de las cámaras en /tiempo.
+ * Dibuja la carta de un municipio con cámaras para su bloque en /tiempo:
+ * Vera o Mojácar (ver ZONAS).
  *
- *   node scripts/dibujar-vera.mjs CARPETA [vista-previa.svg]
+ *   node scripts/dibujar-carta-camaras.mjs ZONA CARPETA [vista-previa.svg]
  *
  * Como el mapa de la comarca (dibujar-levante.mjs), no corre al compilar: se
- * corre a mano y lo que sale (src/data/mapaVera.ts) se guarda en el
- * repositorio. CARPETA es la de los datos bajados una vez
+ * corre a mano y lo que sale (src/data/mapaVera.ts, src/data/mapaMojacar.ts)
+ * se guarda en el repositorio. CARPETA es la de los datos bajados una vez
  * (~/Documentos/datos-mapa-levante en el PC de la redacción, con su LEEME):
  *
- * - `lindes/*.json` y `rios/Río Antas.json`, los mismos del mapa de la comarca.
+ * - `lindes/*.json` y `rios/*.json`, los mismos del mapa de la comarca.
  * - Las teselas Copernicus GLO-90, también las mismas.
- * - `vera/osm-vera.json`: lo que el mapa de la comarca no necesitaba y una
- *   carta a esta escala sí. Una consulta a Overpass (el texto va en el LEEME):
- *   carreteras de autovía a terciaria, casco urbano (`landuse=residential`),
- *   playas, agua y humedales.
+ * - `<zona>/osm-<zona>.json`: lo que el mapa de la comarca no necesitaba y
+ *   una carta a esta escala sí. Una consulta a Overpass (el texto va en el
+ *   LEEME): carreteras de autovía a terciaria, casco urbano
+ *   (`landuse=residential`), playas, agua y humedales.
+ * - `<zona>/osm-<zona>-calles.json`: las calles, de las que sale el casco.
  *
  * Licencias: OpenStreetMap (ODbL) y Copernicus DEM GLO-90 (© DLR y Airbus,
  * distribuido por la ESA). Las dos piden atribución, que va al pie del bloque.
@@ -25,10 +27,46 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cargarCotas } from './lib/cotas-copernicus.mjs';
 
-const CARPETA = process.argv[2];
-const PREVIA = process.argv[3];
-if (!CARPETA) {
-  console.error('Uso: node scripts/dibujar-vera.mjs CARPETA [vista-previa.svg]');
+/*
+  Cada carta: el municipio que va en cal (los demás, en esparto), el
+  recuadro, los ficheros de OpenStreetMap, los ríos y el nombre de lo que sale.
+
+  Vera entera, con el casco a la izquierda y la costa en el centro, y mar de
+  sobra a la derecha: ahí van las tarjetas de las cámaras de la playa. Por
+  abajo entra Garrucha, que es lo que se ve desde el paseo marítimo; por
+  arriba, la AP-7.
+
+  Mojácar: el pueblo en su cerro y la playa, con la desembocadura del río
+  Aguas y el sur de Garrucha arriba y Turre al oeste; el mar, otra vez a la
+  derecha, para las tarjetas.
+*/
+const ZONAS = {
+  vera: {
+    nombre: 'Vera',
+    recuadro: { lonMin: -1.915, lonMax: -1.705, latMin: 37.166, latMax: 37.268 },
+    osm: 'vera/osm-vera.json',
+    calles: 'vera/osm-vera-calles.json',
+    rios: ['Río Antas'],
+    equidistancia: 20,
+    salida: 'mapaVera',
+  },
+  mojacar: {
+    nombre: 'Mojácar',
+    recuadro: { lonMin: -1.945, lonMax: -1.735, latMin: 37.081, latMax: 37.183 },
+    osm: 'mojacar/osm-mojacar.json',
+    calles: 'mojacar/osm-mojacar-calles.json',
+    rios: ['aguas-Río_Aguas'],
+    /* La sierra Cabrera pasa de 900 m: cada 20 m sería un borrón. */
+    equidistancia: 40,
+    salida: 'mapaMojacar',
+  },
+};
+
+const ZONA = ZONAS[process.argv[2]];
+const CARPETA = process.argv[3];
+const PREVIA = process.argv[4];
+if (!ZONA || !CARPETA) {
+  console.error(`Uso: node scripts/dibujar-carta-camaras.mjs ${Object.keys(ZONAS).join('|')} CARPETA [vista-previa.svg]`);
   process.exit(1);
 }
 const RAIZ = new URL('..', import.meta.url).pathname;
@@ -38,13 +76,7 @@ const leer = (ruta) => JSON.parse(readFileSync(ruta, 'utf8'));
 /* El recuadro y la proyección                                          */
 /* ------------------------------------------------------------------ */
 
-/*
-  Vera entera, con el casco a la izquierda y la costa en el centro, y mar de
-  sobra a la derecha: ahí van las tarjetas de las cámaras de la playa. Por
-  abajo entra Garrucha, que es lo que se ve desde el paseo marítimo; por
-  arriba, la AP-7.
-*/
-const lonMin = -1.915, lonMax = -1.705, latMin = 37.166, latMax = 37.268;
+const { lonMin, lonMax, latMin, latMax } = ZONA.recuadro;
 const k = Math.cos((((latMin + latMax) / 2) * Math.PI) / 180);
 const ANCHO = 1000;
 const ESCALA = ANCHO / ((lonMax - lonMin) * k);
@@ -203,7 +235,7 @@ function anillosDe(geojson, tolerancia, areaMinima = 0.5) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tierra: Vera y sus vecinos                                           */
+/* Tierra: el municipio y sus vecinos                                   */
 /* ------------------------------------------------------------------ */
 
 const lindes = readdirSync(join(CARPETA, 'lindes'))
@@ -213,15 +245,15 @@ const lindes = readdirSync(join(CARPETA, 'lindes'))
 const municipios = lindes
   .map((l) => ({ nombre: l.nombre ?? l.display?.split(',')[0], anillos: anillosDe(l.geojson, 0.35) }))
   .filter((m) => m.anillos.length);
-const vera = municipios.find((m) => m.nombre === 'Vera');
-if (!vera) throw new Error('Falta la linde de Vera');
-const vecinos = municipios.filter((m) => m !== vera);
+const termino = municipios.find((m) => m.nombre === ZONA.nombre);
+if (!termino) throw new Error(`Falta la linde de ${ZONA.nombre}`);
+const vecinos = municipios.filter((m) => m !== termino);
 
 /* ------------------------------------------------------------------ */
 /* Lo de OpenStreetMap                                                  */
 /* ------------------------------------------------------------------ */
 
-const osm = leer(join(CARPETA, 'vera', 'osm-vera.json')).elements;
+const osm = leer(join(CARPETA, ZONA.osm)).elements;
 const geometria = (e) => (e.geometry ?? []).map((p) => proyectar([p.lon, p.lat]));
 /** Los anillos de una relación multipolígono, empalmando sus miembros exteriores. */
 const anillosDeRelacion = (e) =>
@@ -269,10 +301,10 @@ const trazoVias = Object.fromEntries(
   ]),
 );
 
-/* El río Antas, que desemboca en la laguna de Puerto Rey. */
-const rioAntas = (() => {
+/* Los ríos: el Antas, que desemboca en la laguna de Puerto Rey; el de Aguas, al norte de la playa de Mojácar. */
+const rios = (() => {
   const tramos = [];
-  for (const e of leer(join(CARPETA, 'rios', 'Río Antas.json'))) {
+  for (const e of ZONA.rios.flatMap((rio) => leer(join(CARPETA, 'rios', `${rio}.json`)))) {
     if (e.category !== 'waterway') continue;
     const g = e.geojson;
     const lineas = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
@@ -286,12 +318,13 @@ const rioAntas = (() => {
 /* ------------------------------------------------------------------ */
 
 /*
-  En OpenStreetMap el casco de Vera no está dibujado como zona urbana: están
+  En OpenStreetMap el casco de Vera no está dibujado como zona urbana (ni
+  buena parte del de Mojácar): están
   sus calles y alguna manzana suelta. Así que la mancha se saca de las calles,
   como generalizan el casco los mapas impresos: una franja de unos 45 m a cada
   lado de cada calle, se cierran los huecos entre manzanas y se traza el
-  contorno. Las calles van aparte (vera/osm-vera-calles.json, otra consulta a
-  Overpass que también está en el LEEME).
+  contorno. Las calles van aparte (<zona>/osm-<zona>-calles.json, otra
+  consulta a Overpass que también está en el LEEME).
 */
 const MALLA = 2;
 const MW = Math.ceil(ANCHO / MALLA) + 1, MH = Math.ceil(ALTO / MALLA) + 1;
@@ -307,7 +340,7 @@ function manchaUrbana() {
       }
     }
   };
-  for (const e of leer(join(CARPETA, 'vera', 'osm-vera-calles.json')).elements) {
+  for (const e of leer(join(CARPETA, ZONA.calles)).elements) {
     if (!['residential', 'living_street', 'pedestrian'].includes(e.tags?.highway)) continue;
     const p = geometria(e);
     for (let t = 1; t < p.length; t++) {
@@ -423,11 +456,11 @@ function curvas(nivel) {
     .join('');
 }
 
-const EQUIDISTANCIA = 20;
+const EQUIDISTANCIA = ZONA.equidistancia;
 const CURVAS = [];
 for (let nivel = EQUIDISTANCIA; nivel < maxima; nivel += EQUIDISTANCIA) {
   const d = curvas(nivel);
-  if (d) CURVAS.push({ nivel, maestra: nivel % 100 === 0, d });
+  if (d) CURVAS.push({ nivel, maestra: nivel % (EQUIDISTANCIA * 5) === 0, d });
 }
 
 /* ------------------------------------------------------------------ */
@@ -547,28 +580,28 @@ const marco = {
   PROYECCION: { lonMin, latMax, k, escala: ESCALA, metrosPorUnidad: Math.round(METROS_POR_UNIDAD * 1000) / 1000 },
 };
 writeFileSync(
-  join(RAIZ, 'src/data/mapaVeraMarco.ts'),
-  `/** El marco de la carta de Vera (src/data/mapaVera.ts). NO SE EDITA A MANO: sale de scripts/dibujar-vera.mjs. */
+  join(RAIZ, `src/data/${ZONA.salida}Marco.ts`),
+  `/** El marco de la carta de ${ZONA.nombre} (src/data/${ZONA.salida}.ts). NO SE EDITA A MANO: sale de scripts/dibujar-carta-camaras.mjs. */
 ${Object.entries(marco)
   .map(([nombre, valor]) => `export const ${nombre} = ${JSON.stringify(valor)} as const;`)
   .join('\n')}
 
 /** Dónde cae en la carta un punto [longitud, latitud], en unidades del viewBox. */
-export function proyectarVera([lon, lat]: readonly [number, number]): [number, number] {
+export function proyectar([lon, lat]: readonly [number, number]): [number, number] {
   return [(lon - PROYECCION.lonMin) * PROYECCION.k * PROYECCION.escala, (PROYECCION.latMax - lat) * PROYECCION.escala];
 }
 `,
 );
 
 const datos = {
-  VERA: vera.anillos.map(anillo).join(''),
+  TERMINO: termino.anillos.map(anillo).join(''),
   VECINOS: vecinos.map((v) => v.anillos.map(anillo).join('')).join(''),
   TIERRA: municipios.map((m) => m.anillos.map(anillo).join('')).join(''),
   CASCO: trazoDe([...mancha, ...casco.map((c) => c.p)]),
   PLAYAS: trazoDe(playas),
   HUMEDALES: trazoDe(humedales),
   AGUA: trazoDe(agua),
-  RIO: rioAntas.map(linea).join(''),
+  RIO: rios.map(linea).join(''),
   VIAS: trazoVias,
   CURVAS,
   COSTA,
@@ -578,8 +611,8 @@ const datos = {
 };
 
 const ts = `/**
- * La carta de Vera del bloque de las cámaras (/tiempo). NO SE EDITA A MANO:
- * sale de scripts/dibujar-vera.mjs con los datos de ~/Documentos/datos-mapa-levante.
+ * La carta de ${ZONA.nombre} del bloque de las cámaras (/tiempo). NO SE EDITA A MANO:
+ * sale de scripts/dibujar-carta-camaras.mjs con los datos de ~/Documentos/datos-mapa-levante.
  *
  * Lindes, río, casco, playas, agua y carreteras: © colaboradores de
  * OpenStreetMap (ODbL). Curvas de nivel cada ${EQUIDISTANCIA} m: Copernicus DEM GLO-90,
@@ -590,9 +623,9 @@ ${Object.entries(datos)
   .map(([nombre, valor]) => `export const ${nombre} = ${JSON.stringify(valor)} as const;`)
   .join('\n')}
 `;
-writeFileSync(join(RAIZ, 'src/data/mapaVera.ts'), ts);
+writeFileSync(join(RAIZ, `src/data/${ZONA.salida}.ts`), ts);
 console.log(
-  `mapaVera.ts: ${(ts.length / 1024).toFixed(1)} KB · ${ANCHO}×${ALTO} · ${METROS_POR_UNIDAD.toFixed(1)} m/u · ` +
+  `${ZONA.salida}.ts: ${(ts.length / 1024).toFixed(1)} KB · ${ANCHO}×${ALTO} · ${METROS_POR_UNIDAD.toFixed(1)} m/u · ` +
     `curvas ${CURVAS.length} (hasta ${Math.round(maxima)} m, ${(CURVAS.reduce((s, c) => s + c.d.length, 0) / 1024).toFixed(1)} KB) · ` +
     `casco ${casco.length} · playas ${playas.length} · humedales ${humedales.length} · agua ${agua.length} · ` +
     `vías ${Object.entries(trazoVias).map(([r, d]) => `${r} ${(d.length / 1024).toFixed(1)} KB`).join(', ')}`,
@@ -604,7 +637,7 @@ if (PREVIA) {
 <rect width="100%" height="100%" fill="#c6dae3"/>
 ${LINEAS_DE_AGUA.map((l, i) => `<path d="${l.d}" fill="none" stroke="#3f86ba" stroke-opacity="${0.45 - i * 0.045}" stroke-width="0.6"/>`).join('')}
 <path d="${datos.VECINOS}" fill="#e3e0d6"/>
-<path d="${datos.VERA}" fill="#f6f7f4"/>
+<path d="${datos.TERMINO}" fill="#f6f7f4"/>
 <clipPath id="t"><path d="${datos.TIERRA}"/></clipPath>
 <g clip-path="url(#t)">${curvasSvg}</g>
 <path d="${datos.CASCO}" fill="#b35e12" fill-opacity="0.16"/>
@@ -617,7 +650,7 @@ ${LINEAS_DE_AGUA.map((l, i) => `<path d="${l.d}" fill="none" stroke="#3f86ba" st
 <path d="${trazoVias.nacional ?? ''}" fill="none" stroke="#10141c" stroke-opacity="0.6" stroke-width="1.3"/>
 <path d="${trazoVias.autovia ?? ''}" fill="none" stroke="#10141c" stroke-width="2.4"/>
 <path d="${trazoVias.autovia ?? ''}" fill="none" stroke="#f6f7f4" stroke-width="1"/>
-<path d="${datos.VERA}" fill="none" stroke="#10141c" stroke-width="1" stroke-dasharray="5 3"/>
+<path d="${datos.TERMINO}" fill="none" stroke="#10141c" stroke-width="1" stroke-dasharray="5 3"/>
 <path d="${COSTA}" fill="none" stroke="#10141c" stroke-opacity="0.8" stroke-width="0.9"/>
 </svg>`;
   writeFileSync(PREVIA, svg);

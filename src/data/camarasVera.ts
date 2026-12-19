@@ -9,7 +9,7 @@
  * Van de norte a sur, y ese es su número en la carta: primero las dos del
  * pueblo y luego la costa, de Cala Marqués a la pérgola del paseo.
  */
-import { proyectarVera, VISTA } from './mapaVeraMarco';
+import { proyectar, VISTA } from './mapaVeraMarco';
 
 export { VISTA };
 
@@ -157,7 +157,7 @@ export function camaraVera(id: string): CamaraVera | undefined {
 
 /** Dónde está la cámara en la carta, en unidades del viewBox. */
 export function chincheta(c: CamaraVera): [number, number] {
-  return proyectarVera([c.lon, c.lat]);
+  return proyectar([c.lon, c.lat]);
 }
 
 export function rectanguloDeTarjeta(c: CamaraVera) {

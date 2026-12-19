@@ -17,7 +17,7 @@
  * pestaña oculta o la tarjeta fuera de la pantalla no se pide nada.
  */
 import React, { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import '../../styles/camaras-vera.css';
+import '../../styles/camaras.css';
 import {
   ANCHO_TARJETA,
   CAMARAS_VERA,
@@ -25,12 +25,12 @@ import {
   VISTA,
   type CamaraVera,
 } from '../../data/camarasVera';
+import { useALaVista } from './useALaVista';
 import { useMedia } from './useMedia';
 
 const CartaVera = lazy(() => import('./CartaVera'));
 
-/** El municipio que tiene cámaras: Vera. */
-export const MUNICIPIO_CON_CAMARAS = '04100';
+export const MUNICIPIO_VERA = '04100';
 
 const CADA_TARJETA = 30_000;
 const CADA_VISOR = 1_000;
@@ -53,26 +53,6 @@ function usePaginaVisible(): boolean {
     () => document.visibilityState === 'visible',
     () => false
   );
-}
-
-/** Si el elemento está en la pantalla (o a `margen` de entrar). Con `unaVez`, se queda en sí. */
-function useALaVista(ref: React.RefObject<Element | null>, margen: string, unaVez = false): boolean {
-  const [dentro, setDentro] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    // Como en el resto de la web: sin IntersectionObserver no se pide nada.
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      ([e]) => {
-        setDentro(e.isIntersecting);
-        if (unaVez && e.isIntersecting) obs.disconnect();
-      },
-      { rootMargin: margen }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [ref, margen, unaVez]);
-  return dentro;
 }
 
 interface Imagen {
