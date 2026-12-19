@@ -190,3 +190,32 @@ test('el título del podcast lleva la fecha escrita y la emisora entera', () => 
   // Otra emisión: su título y la emisora.
   assert.equal(tituloDePodcast({ titulo: 'Especial Feria de Vera', tipo: 'otro', publicada: null }), 'Especial Feria de Vera | Radio Actualidad Almanzora');
 });
+
+test('la descripción de una sección sin texto propio dice qué es y lleva el último titular', async () => {
+  const { descripcionDeSeccion } = await import('../src/lib/seo/descripcionSeccion.ts');
+  const titular = '“Es de vergüenza”: la oposición denuncia que el Centro de Juventud de Pulpí solo abra una hora';
+  assert.equal(
+    descripcionDeSeccion({ nombre: 'Garrucha', municipio: true, titular }),
+    `${titular} · Las noticias de Garrucha en Actualidad Almanzora, el periódico del Levante almeriense y el Almanzora, con Radio Actualidad en directo.`
+  );
+  // Nunca «Todas las noticias de Noticias».
+  assert.equal(
+    descripcionDeSeccion({ nombre: 'Noticias', municipio: false, titular: null }),
+    'Las últimas noticias del Levante almeriense y el Almanzora en Actualidad Almanzora, con Radio Actualidad en directo.'
+  );
+  assert.equal(
+    descripcionDeSeccion({ nombre: 'Sucesos', municipio: false, titular: '  ' }),
+    'Sucesos en Actualidad Almanzora: lo último de la sección en el periódico del Levante almeriense y el Almanzora, con Radio Actualidad en directo.'
+  );
+  // Sin titular sigue pasando de los 110 caracteres: las de antes se quedaban en 51-70.
+  for (const nombre of ['Opinión', 'Mancomunidad', 'Turre']) {
+    assert.ok(descripcionDeSeccion({ nombre, municipio: nombre === 'Turre', titular: null }).length > 110, nombre);
+  }
+});
+
+test('la descripción por defecto del Layout es la del periódico, no la de otra web', async () => {
+  const { readFileSync } = await import('node:fs');
+  const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+  assert.doesNotMatch(layout, /UD Almería/);
+  assert.match(layout, /description = 'Últimas noticias de Almería capital, el Almanzora y la costa, y Radio Actualidad en directo\.'/);
+});

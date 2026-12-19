@@ -24,6 +24,7 @@ import ArchivoDeSeccion from '../../components/ArchivoDeSeccion.astro';
 import PaginasDeSeccion from '../../components/PaginasDeSeccion.astro';
 import { leerPagina, rutaDePagina, ultimaPagina } from '../../lib/seo/paginacion';
 import { migaDePan } from '../../lib/seo/datosEstructurados';
+import { descripcionDeSeccion } from '../../lib/seo/descripcionSeccion';
 import { aJsonLd } from '../../lib/jsonLd';
 import { wordpress } from '../../lib/wordpress/cliente';
 import { totalDeCategoriaWP } from '../../lib/wordpress/noticias';
@@ -299,7 +300,7 @@ const pueblosDelIndice = paraElIndice(true);
 const descripcionDeLaSeccion =
   categoria?.metaDescripcion ??
   categoria?.descripcion ??
-  `Todas las noticias de ${nombreSeccion} en Actualidad Almanzora.`;
+  descripcionDeSeccion({ nombre: nombreSeccion, municipio: SLUGS_MUNICIPIO.has(slugSeccion), titular: piezas[0]?.title });
 /* Cada página del archivo, con su título y su descripción: no son copias de la 1. */
 const descripcion = esArchivo
   ? `Archivo de noticias de ${nombreSeccion} en Actualidad Almanzora, página ${pagina} de ${ultima}.`

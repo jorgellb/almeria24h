@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
 import { armarPiezas } from '../lib/cms/piezasDeSeccion';
+import { atributosDeFoto } from '../lib/fotos';
 
 /*
   El noveno aniversario de Maraú.
@@ -136,6 +137,7 @@ Astro.response.headers.set(
       {portada && (
         <img
           src={portada}
+          {...atributosDeFoto(portada, '100vw', 1600)}
           alt=""
           fetchpriority="high"
           class="absolute inset-0 h-full w-full object-cover object-[center_45%]"
@@ -259,6 +261,7 @@ Astro.response.headers.set(
                   hayFoto(v.foto) && (
                     <img
                       src={v.foto}
+                      {...atributosDeFoto(v.foto, '64px')}
                       alt=""
                       loading="lazy"
                       width="64"
@@ -330,6 +333,7 @@ Astro.response.headers.set(
                     {hayFoto(v.foto) && (
                       <img
                         src={v.foto}
+                        {...atributosDeFoto(v.foto, '80px')}
                         alt=""
                         loading="lazy"
                         width="80"

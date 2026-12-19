@@ -450,3 +450,14 @@ test('ningún componente pide ficheros a /medios/, el volumen del gestor antiguo
     .filter((f) => /['"`(]\/medios\//.test(readFileSync(new URL(f, carpeta), 'utf8')));
   assert.deepEqual(culpables, []);
 });
+
+test('las fotos de la página de Maraú se reducen como las del resto: cada <img> lleva su srcset y su sizes', () => {
+  const pagina = readFileSync(new URL('../src/pages/marau-9-aniversario.astro', import.meta.url), 'utf8');
+  const imagenes = pagina.match(/<img\b[\s\S]*?\/>/g) ?? [];
+  assert.ok(imagenes.length >= 3, `se encuentran las fotos (${imagenes.length})`);
+  for (const img of imagenes) assert.match(img, /\{\.\.\.atributosDeFoto\([^)]+\)\}/, img.replace(/\s+/g, ' ').slice(0, 90));
+  // La portada se ve a todo lo ancho; las caras, a su medida fija.
+  assert.match(pagina, /atributosDeFoto\(portada, '100vw', 1600\)/);
+  assert.match(pagina, /atributosDeFoto\(v\.foto, '64px'\)/);
+  assert.match(pagina, /atributosDeFoto\(v\.foto, '80px'\)/);
+});
