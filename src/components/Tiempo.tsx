@@ -216,7 +216,11 @@ export const OrejaTiempo: React.FC<{ tiempo: TiempoCabecera; recien: boolean; re
             {ahora !== null && (
               <span
                 className="punto-ahora absolute top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full shadow-sm ring-2 ring-[#FAF8F5] dark:ring-zinc-950"
-                style={{ left: `${posicionEnRango(ahora, minima, maxima)}%`, backgroundColor: colorTemperatura(ahora) }}
+                // El centro va de 5,5 px a la anchura menos 5,5 (el radio): en la mínima o en la máxima, el punto entero dentro de la regla.
+                style={{
+                  left: `calc(5.5px + (100% - 11px) * ${posicionEnRango(ahora, minima, maxima) / 100})`,
+                  backgroundColor: colorTemperatura(ahora),
+                }}
               />
             )}
           </span>

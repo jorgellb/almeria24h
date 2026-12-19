@@ -1487,6 +1487,6 @@ body[data-sin-banda-derecha] [data-ad-rail='right'] {
 
 @keyframes punto-llega {
   from {
-    left: 0;
+    left: 5.5px;
   }
 }

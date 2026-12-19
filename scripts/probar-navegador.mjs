@@ -690,3 +690,27 @@ prueba('el anuncio intercalado mide 300×600 y, en un móvil de 320 px, encoge c
     }
   }
 });
+
+prueba('el punto de ahora no se sale de la regla aunque haga justo la máxima o la mínima', async () => {
+  for (const grados of [22, 15]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+    try {
+      const t = tiempoInventado();
+      t.tiempo.horas = t.tiempo.horas.map((h) => ({ ...h, temperatura: grados }));
+      await pagina.route('**/api/tiempo.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(t) }));
+      await pagina.goto(`${base}/podcast`);
+      await pagina.locator('header .punto-ahora').waitFor();
+      await pagina.waitForTimeout(1200); // lo que tarda en llegar a su sitio
+      const [regla, punto] = await pagina.evaluate(() =>
+        ['.regla-tiempo', '.punto-ahora'].map((s) => {
+          const r = document.querySelector(`header ${s}`).getBoundingClientRect();
+          return [Math.round(r.left * 10) / 10, Math.round(r.right * 10) / 10];
+        })
+      );
+      assert.ok(punto[0] >= regla[0] && punto[1] <= regla[1], `a ${grados}°, el punto ${punto} dentro de la regla ${regla}`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
