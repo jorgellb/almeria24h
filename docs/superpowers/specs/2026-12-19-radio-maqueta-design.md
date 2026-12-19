@@ -37,8 +37,8 @@ cortar; abajo «105,6 FM», «Radio Actualidad, desde el Levante» y el botón.
   ve y la pestaña está delante; con «reducir movimiento» queda un fotograma fijo.
 - **Claro también en el tema oscuro**, como se pidió: es la maqueta iluminada.
 - **Sin oyentes**, como antes («2 escuchando» a las cuatro de la mañana no invita a nadie).
-- **Créditos** de OpenStreetMap (ODbL) y Copernicus en la propia tarjeta, porque las lindes
-  y el relieve salen de ahí.
+- **Sin línea de créditos** en la tarjeta: se puso y Jorge la quitó (19-dic). Los créditos
+  de OpenStreetMap y Copernicus siguen en el mapa de /tiempo, que usa los mismos datos.
 - Toda la tarjeta enciende y apaga la radio: un `<button>` de verdad con su etiqueta,
   estirado sobre la tarjeta.
 

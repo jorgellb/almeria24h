@@ -22,7 +22,8 @@
  * ordenar nada. Se dibuja al doble y se reduce, para que los bordes salgan limpios.
  *
  * Licencias: lindes © colaboradores de OpenStreetMap (ODbL); relieve, Copernicus
- * DEM GLO-90 © DLR y Airbus, distribuido por la ESA. La tarjeta lleva el crédito.
+ * DEM GLO-90 © DLR y Airbus, distribuido por la ESA. El crédito completo está en
+ * el mapa de /tiempo (la tarjeta no lo lleva: lo quitó Jorge el 19-dic).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';

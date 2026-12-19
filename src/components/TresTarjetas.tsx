@@ -355,7 +355,8 @@ function llevaEnAntena(desde: string | null): string | null {
  * TODA LA TARJETA ENCIENDE Y APAGA LA RADIO: un `<button>` de verdad estirado
  * sobre ella, para que funcione con teclado y un lector de pantalla diga qué
  * hace. Lo de dentro es decorativo; quien lo describe es la etiqueta del botón.
- * Sólo el crédito del mapa queda por encima, porque es un enlace.
+ * Sin línea de créditos del mapa: Jorge la quitó (19-dic). Los de OpenStreetMap
+ * y Copernicus siguen en el mapa de /tiempo, que usa los mismos datos.
  *
  * Arriba, un dato LEÍDO DEL PROPIO ICECAST: cuánto lleva en antena sin cortar.
  * El recuento de oyentes viene en el dato pero no se pinta: «2 escuchando» a las
@@ -428,12 +429,6 @@ const RadioEnVivo: React.FC = () => {
         </div>
         <p data-lema className="mt-2 whitespace-nowrap font-serif-title text-[13px] italic text-[#4f4339]">
           Radio Actualidad, desde el Levante
-        </p>
-        <p className="relative z-20 mt-1.5 font-util text-[10px] leading-snug text-[#5f544a]">
-          Relieve © DLR y Airbus, Copernicus (UE, ESA) · Lindes ©{' '}
-          <a href="https://www.openstreetmap.org/copyright" rel="noopener" className="underline decoration-[#5f544a]/40 underline-offset-2 hover:decoration-current">
-            OpenStreetMap
-          </a>
         </p>
       </footer>
 

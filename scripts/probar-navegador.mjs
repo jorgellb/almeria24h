@@ -937,8 +937,7 @@ prueba('la tarjeta de la radio: la maqueta con su torre, en antena sin contar oy
     const texto = (await tarjeta.innerText()).replace(/\s+/g, ' ');
     assert.match(texto, /En antena/i);
     assert.match(texto, /105,6/);
-    assert.match(texto, /OpenStreetMap/, 'el crédito de las lindes');
-    assert.match(texto, /Copernicus/, 'el crédito del relieve');
+    assert.doesNotMatch(texto, /OpenStreetMap|Copernicus|Relieve ©/, 'sin la línea de créditos (19-dic, Jorge)');
     assert.doesNotMatch(texto, /\b7\b|escuch|oyente/i, 'el recuento de oyentes no se pinta');
 
     await pagina.waitForFunction((sel) => {
