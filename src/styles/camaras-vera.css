@@ -379,6 +379,9 @@ li.realzada .tarjeta-v { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
   object-fit: cover;
 }
 .hora-visor-v {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   font: 0.8rem/1.4 var(--font-util);
   color: var(--levante);
   font-variant-numeric: tabular-nums;

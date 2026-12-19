@@ -151,3 +151,52 @@ test('al Ayuntamiento se le pide con tiempo límite y sin seguir redirecciones',
   });
   assert.equal((await crearCamaras({ base: BASE, traer: falso.traer, avisar: silencio }).servir('calle-mayor', null)).status, 200);
 });
+
+test('en la vista grande (vivo) la imagen se renueva cada segundo; para las tarjetas sigue valiendo diez', async () => {
+  const falso = servidorFalso();
+  const r = reloj();
+  const camaras = crearCamaras({ base: BASE, traer: falso.traer, ahora: r.ahora, avisar: silencio });
+  const vivo = await camaras.servir('cala-marques', '960', true);
+  assert.equal(vivo.status, 200);
+  assert.equal(vivo.headers.get('cache-control'), 'public, max-age=1', 'el navegador no se la guarda más de un segundo');
+  assert.equal(falso.pedidos.length, 1);
+  r.pasar(600);
+  await camaras.servir('cala-marques', '960', true);
+  assert.equal(falso.pedidos.length, 1, 'dentro del segundo, la misma imagen');
+  r.pasar(500);
+  await camaras.servir('cala-marques', '960', true);
+  assert.equal(falso.pedidos.length, 2, 'pasado el segundo, una nueva');
+  r.pasar(5_000);
+  const tarjeta = await camaras.servir('cala-marques', '480');
+  assert.equal(falso.pedidos.length, 2, 'a la tarjeta le vale la de hace cinco segundos');
+  assert.equal(tarjeta.headers.get('cache-control'), 'public, max-age=5');
+  await camaras.servir('el-playazo', '480', false);
+  r.pasar(2_000);
+  await camaras.servir('el-playazo', '480', false);
+  assert.equal(falso.pedidos.length, 3, 'sin vivo, otra cámara sigue en diez segundos');
+});
+
+test('quien mira en vivo y pide cada segundo recibe una imagen nueva cada vez, aunque el Ayuntamiento tarde en darla', async () => {
+  const r = reloj();
+  // Su servidor tarda 300 ms en contestar.
+  const falso = servidorFalso(() => {
+    r.pasar(300);
+    return new Response(JPEG, { headers: { 'Content-Type': 'image/jpeg' } });
+  });
+  const camaras = crearCamaras({ base: BASE, traer: falso.traer, ahora: r.ahora, avisar: silencio });
+  const inicio = r.ahora();
+  for (let i = 0; i < 4; i++) {
+    r.pasar(inicio + i * 1_000 - r.ahora());
+    await camaras.servir('cala-marques', '960', true);
+  }
+  assert.equal(falso.pedidos.length, 4, 'una por segundo, ni la mitad ni el doble');
+  // Y aunque lo pidan muchos a la vez y a destiempo, no más de una cada 900 ms.
+  const otro = servidorFalso();
+  const r2 = reloj();
+  const muchos = crearCamaras({ base: BASE, traer: otro.traer, ahora: r2.ahora, avisar: silencio });
+  for (let t = 0; t < 9_000; t += 100) {
+    await muchos.servir('el-playazo', '960', true);
+    r2.pasar(100);
+  }
+  assert.ok(otro.pedidos.length <= 10, `${otro.pedidos.length} en 9 s`);
+});

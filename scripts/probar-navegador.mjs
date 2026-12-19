@@ -1452,6 +1452,40 @@ prueba('en el tiempo de Vera salen las ocho cámaras del Ayuntamiento sobre su c
   }
 });
 
+prueba('en grande la cámara va casi en directo: una imagen nueva cada segundo, sin anunciarla cada vez', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  const pedidas = [];
+  pagina.on('request', (q) => pedidas.push(q.url()));
+  try {
+    await pagina.goto(`${base}/tiempo?municipio=04100`);
+    const bloque = pagina.locator(CAMARAS);
+    await bloque.scrollIntoViewIfNeeded();
+    await imagenesCargadas(pagina, 8);
+    await bloque.locator('.tarjeta-v').nth(2).click();
+    await pagina.waitForFunction(() => {
+      const i = document.querySelector('dialog.visor-v[open] img');
+      return i && i.complete && i.naturalWidth >= 640;
+    });
+    const hora = pagina.locator('dialog.visor-v .hora-visor-v');
+    assert.match(await hora.innerText(), /cada segundo/);
+    // Cambia cada segundo: el lector de pantalla no lo dice cada vez.
+    assert.notEqual(await hora.getAttribute('aria-live'), 'polite');
+    assert.notEqual(await hora.getAttribute('aria-live'), 'assertive');
+
+    const deCala = () => pedidosCamaras.filter((m) => m === '7').length;
+    const antes = deCala();
+    const enVivoAntes = pedidas.filter((u) => u.includes('/cala-marques?') && u.includes('vivo=1')).length;
+    await pagina.waitForTimeout(3_500);
+    assert.ok(deCala() - antes >= 2, `al Ayuntamiento se le pide una imagen nueva cada segundo (${deCala() - antes} en 3,5 s)`);
+    assert.ok(pedidas.filter((u) => u.includes('/cala-marques?') && u.includes('vivo=1')).length - enVivoAntes >= 2, 'la vista grande la pide en vivo');
+    // Las tarjetas siguen a su paso: nunca piden en vivo.
+    assert.deepEqual(pedidas.filter((u) => u.includes('ancho=480') && u.includes('vivo=')), []);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
 /*
   Los nombres de las cámaras que no caben en una línea, y las tarjetas en las
   que el número, la hora y el nombre se pisan.

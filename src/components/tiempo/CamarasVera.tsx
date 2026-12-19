@@ -13,8 +13,8 @@
  *
  * Las imágenes vienen de nuestra web (/api/webcams/vera/…, ver
  * src/lib/webcams.ts) y se renuevan solas mientras se ven: las tarjetas cada
- * medio minuto y la vista grande cada diez segundos. Con la pestaña oculta o
- * la tarjeta fuera de la pantalla no se pide nada.
+ * medio minuto y la vista grande, casi en directo, cada segundo. Con la
+ * pestaña oculta o la tarjeta fuera de la pantalla no se pide nada.
  */
 import React, { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/camaras-vera.css';
@@ -33,7 +33,7 @@ const CartaVera = lazy(() => import('./CartaVera'));
 export const MUNICIPIO_CON_CAMARAS = '04100';
 
 const CADA_TARJETA = 30_000;
-const CADA_VISOR = 10_000;
+const CADA_VISOR = 1_000;
 /** Una imagen de hace más de esto ya no lleva el punto de «ahora». */
 const RECIENTE = 3 * 60_000;
 
@@ -89,9 +89,10 @@ interface Imagen {
  * descarga entera y se descodifica antes de cambiarla: así no parpadea. El
  * parámetro `t` cambia una vez por periodo, para que el navegador no se
  * quede con la anterior y para que los lectores del mismo periodo pidan la
- * misma dirección.
+ * misma dirección. Con `vivo`, el servidor la renueva cada segundo en vez de
+ * cada diez (la vista grande).
  */
-function useImagenEnVivo(id: string, ancho: number, cada: number, activa: boolean): Imagen {
+function useImagenEnVivo(id: string, ancho: number, cada: number, activa: boolean, vivo = false): Imagen {
   const [imagen, setImagen] = useState<Imagen>({ src: null, captura: null, reciente: false, sinSenal: false });
   const actual = useRef<string | null>(null);
 
@@ -106,8 +107,11 @@ function useImagenEnVivo(id: string, ancho: number, cada: number, activa: boolea
     const corte = new AbortController();
 
     async function cargar() {
+      const inicio = Date.now();
       try {
-        const r = await fetch(`/api/webcams/vera/${id}?ancho=${ancho}&t=${Math.floor(Date.now() / cada)}`, { signal: corte.signal });
+        const r = await fetch(`/api/webcams/vera/${id}?ancho=${ancho}${vivo ? '&vivo=1' : ''}&t=${Math.floor(inicio / cada)}`, {
+          signal: corte.signal,
+        });
         if (!r.ok) throw new Error(String(r.status));
         const tomada = Date.parse(r.headers.get('last-modified') ?? '');
         const captura = Number.isNaN(tomada) ? null : tomada;
@@ -128,7 +132,8 @@ function useImagenEnVivo(id: string, ancho: number, cada: number, activa: boolea
         // Se queda la última que hubo, con su hora: así se ve que no es de ahora.
         setImagen((i) => ({ ...i, reciente: false, sinSenal: true }));
       }
-      if (viva) siguiente = setTimeout(cargar, cada);
+      // Contado desde que se pidió: así va a su paso aunque la imagen tarde en llegar.
+      if (viva) siguiente = setTimeout(cargar, Math.max(250, cada - (Date.now() - inicio)));
     }
 
     void cargar();
@@ -137,7 +142,7 @@ function useImagenEnVivo(id: string, ancho: number, cada: number, activa: boolea
       corte.abort();
       clearTimeout(siguiente);
     };
-  }, [id, ancho, cada, activa]);
+  }, [id, ancho, cada, activa, vivo]);
 
   return imagen;
 }
@@ -347,7 +352,7 @@ function Visor({ indice, onMover, onCerrar }: { indice: number; onMover: (paso: 
 
 function FotoGrande({ c }: { c: CamaraVera }) {
   const visible = usePaginaVisible();
-  const { src, captura, sinSenal } = useImagenEnVivo(c.id, 960, CADA_VISOR, visible);
+  const { src, captura, sinSenal } = useImagenEnVivo(c.id, 960, CADA_VISOR, visible, true);
   return (
     <>
       <div className="foto-visor-v">
@@ -357,12 +362,21 @@ function FotoGrande({ c }: { c: CamaraVera }) {
           <span className="vacia-v">{sinSenal ? 'Esta cámara no da imagen ahora mismo.' : ''}</span>
         )}
       </div>
-      <p className="hora-visor-v" aria-live="polite">
-        {captura !== null
-          ? `Imagen de las ${HORA_EXACTA.format(captura)}${sinSenal ? ', la última que llegó' : ''}. Se renueva cada diez segundos.`
-          : sinSenal
-            ? 'Sin señal.'
-            : 'Cargando la imagen…'}
+      {/* Cambia cada segundo: no se anuncia. Lo que sí se avisa es que la cámara se cae. */}
+      <p className="hora-visor-v">
+        {captura !== null ? (
+          <>
+            {!sinSenal && <i className="vivo-v" aria-hidden="true" />}
+            {`Imagen de las ${HORA_EXACTA.format(captura)}${sinSenal ? ', la última que llegó' : ''}. Casi en directo: una nueva cada segundo.`}
+          </>
+        ) : sinSenal ? (
+          'Sin señal.'
+        ) : (
+          'Cargando la imagen…'
+        )}
+      </p>
+      <p className="oculto-v" role="status">
+        {sinSenal ? `La cámara de ${c.nombre} ha dejado de dar imagen.` : ''}
       </p>
     </>
   );

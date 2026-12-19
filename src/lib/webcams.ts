@@ -4,7 +4,10 @@
  * Su página las enseña en vídeo directo desde su servidor de cámaras
  * (ZoneMinder). Aquí se le pide una sola imagen de cada cámara cada pocos
  * segundos, la pidan cuantos lectores la pidan, y se sirve reducida y en
- * WebP. Así el servidor del Ayuntamiento no carga con nuestras visitas, la
+ * WebP. La vista grande va «casi en directo» (?vivo=1) y pide cada segundo:
+ * ahí la imagen vale 900 ms, para que cada petición del lector traiga una
+ * nueva. Al Ayuntamiento le llega, como mucho, algo más de una por segundo y
+ * por cámara abierta, la miren cuantos la miren. Así el servidor del Ayuntamiento no carga con nuestras visitas, la
  * dirección de su servidor (lleva usuario y clave) no sale en nuestras
  * páginas y las imágenes vienen de nuestra web, como todo lo demás.
  *
@@ -20,8 +23,9 @@ import { camaraVera, type CamaraVera } from '../data/camarasVera';
 /** Los anchos que se sirven: la tarjeta y la vista grande. */
 export const ANCHOS_WEBCAM = [480, 960] as const;
 
-/** Lo que vale una imagen antes de pedir otra. */
+/** Lo que vale una imagen antes de pedir otra: para las tarjetas y para la vista grande (que pide cada segundo). */
 const VIGENCIA = 10_000;
+const VIGENCIA_EN_VIVO = 900;
 /** Lo que se sigue enseñando la última imagen si la cámara deja de contestar. */
 const CADUCIDAD = 10 * 60_000;
 /** Tras un fallo, lo que se espera antes de volver a preguntar. */
@@ -53,6 +57,7 @@ interface Opciones {
   traer?: typeof fetch;
   ahora?: () => number;
   vigenciaMs?: number;
+  vigenciaEnVivoMs?: number;
   caducidadMs?: number;
   pausaTrasFalloMs?: number;
   avisar?: (mensaje: string) => void;
@@ -94,6 +99,7 @@ export function crearCamaras({
   traer = fetch,
   ahora = Date.now,
   vigenciaMs = VIGENCIA,
+  vigenciaEnVivoMs = VIGENCIA_EN_VIVO,
   caducidadMs = CADUCIDAD,
   pausaTrasFalloMs = PAUSA_TRAS_FALLO,
   avisar = (mensaje) => console.warn(mensaje),
@@ -106,6 +112,10 @@ export function crearCamaras({
   let avisadoSinBase = false;
 
   async function pedir(c: CamaraVera): Promise<Fotograma> {
+    // La hora de la imagen es la de cuando se pide, no la de cuando acaba de
+    // llegar: es más cercana a cuando la tomó la cámara, y quien mira en vivo
+    // cada segundo no se queda con la anterior porque el servidor tarde.
+    const captura = ahora();
     const respuesta = await traer(urlDeCamara(base, c.monitor), {
       signal: AbortSignal.timeout(ESPERA),
       // Una redirección sería su página de entrada o un error: nunca la imagen.
@@ -118,13 +128,13 @@ export function crearCamaras({
     }
     const jpeg = await leerConTope(respuesta, TOPE);
     if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) throw new Error('lo que llega no es una imagen JPEG');
-    return { captura: ahora(), jpeg, webp: new Map() };
+    return { captura, jpeg, webp: new Map() };
   }
 
-  async function fotograma(c: CamaraVera): Promise<Fotograma | null> {
+  async function fotograma(c: CamaraVera, vigencia: number): Promise<Fotograma | null> {
     const ultima = ultimas.get(c.id);
     const vale = (f: Fotograma | undefined) => (f && ahora() - f.captura < caducidadMs ? f : null);
-    if (ultima && ahora() - ultima.captura < vigenciaMs) return ultima;
+    if (ultima && ahora() - ultima.captura < vigencia) return ultima;
     if ((pausaHasta.get(c.id) ?? 0) > ahora()) return vale(ultima);
 
     let pedido = enCurso.get(c.id);
@@ -166,8 +176,8 @@ export function crearCamaras({
   }
 
   return {
-    /** La respuesta para /api/webcams/vera/<id>?ancho=<480|960>. */
-    async servir(id: string, anchoPedido: string | null): Promise<Response> {
+    /** La respuesta para /api/webcams/vera/<id>?ancho=<480|960>[&vivo=1]. */
+    async servir(id: string, anchoPedido: string | null, vivo = false): Promise<Response> {
       const c = camaraVera(id);
       if (!c) return texto('No hay ninguna cámara con ese nombre', 404, 'public, max-age=300');
       const ancho = anchoPedido === null ? ANCHOS_WEBCAM[0] : Number(anchoPedido);
@@ -180,7 +190,8 @@ export function crearCamaras({
         return texto('Sin señal', 503, 'no-store');
       }
 
-      const f = await fotograma(c);
+      const vigencia = vivo ? vigenciaEnVivoMs : vigenciaMs;
+      const f = await fotograma(c, vigencia);
       const webp = f && (await reducir(f, ancho).catch(() => null));
       if (!f || !webp) {
         const r = texto('Sin señal', 503, 'no-store');
@@ -188,7 +199,7 @@ export function crearCamaras({
         return r;
       }
       // Lo que le queda de vida a esta imagen: hasta entonces, el navegador puede quedársela.
-      const resto = Math.max(1, Math.ceil((f.captura + vigenciaMs - ahora()) / 1000));
+      const resto = Math.max(1, Math.ceil((f.captura + vigencia - ahora()) / 1000));
       return new Response(new Uint8Array(webp), {
         headers: {
           'Content-Type': 'image/webp',
