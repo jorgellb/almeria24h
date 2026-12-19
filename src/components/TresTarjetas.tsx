@@ -3,6 +3,17 @@ import { Play, ArrowRight, Train } from 'lucide-react';
 import { useRadio, toggleRadio } from '../lib/radioStore';
 import { RadioAntigua } from './RadioAntigua';
 import { ORIGEN_DE_FOTOS, propsDeFoto } from '../lib/fotos';
+import {
+  duracionCorta,
+  fechaDeEmisionLarga,
+  fechaDePortada,
+  nombreDelCartucho,
+  parteDeDosHoras,
+  ultimosDias,
+  type DiaReciente,
+  type EpisodioDelArchivo,
+  type ProgramaDelDia,
+} from '../lib/podcast/calendario';
 
 /**
  * La fila de tres, entre la apertura de portada y los bloques de sección.
@@ -118,157 +129,186 @@ const SerieTrenes: React.FC<{ piezas: PiezaSerie[] }> = ({ piezas }) => {
 };
 
 /* ------------------------------------------------------------------ */
-/* 2. Los informativos, en versión corta                               */
+/* 2. Los informativos: la portada sonora                              */
 
-interface Emision {
-  slug: string;
-  titulo: string;
-  tipo: string;
-  duracionS: number | null;
-  publicadoEn: string | null;
-}
+/*
+  LA FECHA ES EL TITULAR (propuesta C, elegida por Jorge el 19-dic).
 
-/** Compacto para la lista: «1h49», «14m». Con «1 h 49 min» la columna se
-    partía en dos líneas y descuadraba la fila. */
-const relojCorto = (s: number | null) => {
-  if (s === null) return '';
-  const h = Math.floor(s / 3600);
-  const m = Math.round((s % 3600) / 60);
-  return h > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${m}m`;
-};
+  Antes era una lista de títulos casi iguales («Agenda Cultural 18/1…»,
+  cortados) que repetía el archivo y no decía qué había hoy. Ahora la tarjeta
+  responde a una sola pregunta —qué se emitió el último día— como lo haría una
+  portada de papel: el día en grande, un botón para escucharlo, lo demás que
+  salió ese día y los días de antes, que abren la cabina en su día.
 
-const reloj = (s: number | null) => {
-  if (s === null) return null;
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h > 0 ? `${h} h ${m} min` : `${m} min`;
-};
+  El día de cada programa se calcula igual que en la cabina (ultimosDias usa
+  diaDeEmision): la portada y el archivo no pueden discrepar.
 
-const diaCorto = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', timeZone: 'Europe/Madrid' }) : '';
+  MIENTRAS LLEGAN LOS DATOS se pinta la misma tarjeta con los huecos
+  reservados (aria-busy): llega en el HTML del servidor y no hace saltar la
+  fila. Sólo desaparece si el archivo no devuelve nada.
+*/
 
-/**
- * La duración, dibujada.
- *
- * Es el dato que de verdad distingue los dos programas y no se veía en ninguna
- * parte: un informativo dura casi dos horas y una agenda diez minutos. Puestos
- * en una lista de títulos, los dos ocupan un renglón igual y parecen lo mismo.
- * Con una barra proporcional, la diferencia se ve antes de leer nada.
- *
- * LA REFERENCIA ES FIJA —dos horas—, no la pieza más larga de las que se estén
- * enseñando. Si fuera relativa, la barra de una agenda crecería o encogería
- * según qué otras emisiones la acompañaran ese día, y estaría midiendo el
- * contexto en vez de la emisión. Con referencia fija, una barra a la mitad son
- * siempre sesenta minutos.
- *
- * Las que pasen de las dos horas se quedan al tope, que es honesto: la barra
- * dice «de las más largas», y el minutaje exacto está escrito al lado.
- */
-const REFERENCIA_S = 2 * 3600;
+const CUARTOS = Array.from({ length: 9 }, (_, i) => i); // 0, 15′ … 2 h
 
-const BarraDuracion: React.FC<{ segundos: number | null; tipo: string }> = ({ segundos, tipo }) => {
-  if (!segundos) return null;
-  const parte = Math.min(1, segundos / REFERENCIA_S);
-  return (
-    <span className="block h-1 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-      <span
-        className={`block h-full rounded-full ${
-          tipo === 'agenda' ? 'bg-emerald-500/80' : 'bg-brand-500/80'
-        }`}
-        style={{ width: `${Math.max(3, parte * 100)}%` }}
-      />
-    </span>
-  );
-};
+/** Colores de la tarjeta: papel claro de día y papel tostado de noche. */
+const ROJO = 'text-[#c4261d] dark:text-[#ff5a4c]';
+const APAGADO = 'text-[#5f5a52] dark:text-[#b3ab9e]';
+const FOCO =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c4261d] dark:focus-visible:outline-[#ff5a4c]';
 
-/**
- * El archivo sonoro, en corto.
- *
- * EL DIAL SE MUDÓ A LA TARJETA DE AL LADO, que es donde le corresponde: un dial
- * es la emisora en directo, no un archivo de grabaciones.
- *
- * Lo que manda aquí es lo que de verdad se busca: la última emisión, con su
- * botón y su duración, en su propia caja; y debajo las anteriores, cada una con
- * la barra que dice cuánto dura. Así se ve de un vistazo que hay dos programas
- * distintos y no una sucesión de títulos parecidos.
- */
-const TarjetaInformativos: React.FC<{ emisiones: Emision[]; total: number; horas: number }> = ({
-  emisiones,
-  total,
-  horas,
-}) => {
-  if (emisiones.length === 0) return null;
-  const [abre, ...resto] = emisiones;
+const CAJA_ANTES =
+  'flex min-w-[30px] flex-col items-center rounded-md border border-[#141414]/20 px-1 py-[3px] dark:border-[#f3efe7]/20';
+const HUECOS_ANTES = ['a', 'b', 'c', 'd'];
+
+const conMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+const articulo = (p: ProgramaDelDia, nombre: string) =>
+  p.tipo === 'informativo' ? `el ${nombre.toLowerCase()}` : p.tipo === 'agenda' ? `la ${nombre.toLowerCase()}` : `«${nombre}»`;
+
+const PortadaSonora: React.FC<{ dias: DiaReciente[] | null }> = ({ dias }) => {
+  if (dias && dias.length === 0) return null;
+  const cargando = dias === null;
+  const ultimo = dias?.[0];
+  const principal = ultimo?.programas[0];
+  const otros = ultimo ? ultimo.programas.slice(1, 3) : [];
+  const antes = (dias ?? []).slice(1, 5);
+  const fecha = ultimo ? fechaDePortada(ultimo.dia) : null;
+  const nombre = principal && ultimo ? nombreDelCartucho(principal, ultimo.programas) : 'Informativos';
+  const duracion = duracionCorta(principal?.duracionS ?? null);
+  /** El texto de verdad, o un hueco del mismo tamaño mientras se carga. */
+  const hueco = (valor: React.ReactNode, muestra: string) =>
+    cargando ? <span className="invisible">{muestra}</span> : valor;
 
   return (
-    <div className="flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#04101f] text-white">
-      <div className="flex items-baseline gap-2 border-b border-white/[0.07] px-5 py-3">
-        <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-brand-400">
-          Informativos
+    <article
+      data-portada-sonora
+      aria-busy={cargando || undefined}
+      aria-label={cargando ? 'Cargando los informativos' : undefined}
+      className="flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-[#e6dfd2] bg-[#fffdf8] px-[18px] pb-3.5 pt-4 text-[#141414] shadow-[0_1px_0_#efe9de] dark:border-[#2c2820] dark:bg-[#16140f] dark:text-[#f3efe7] dark:shadow-none"
+    >
+      <div className="flex items-baseline justify-between gap-3 border-b-2 border-current pb-[7px] font-util text-[10px] uppercase tracking-[0.2em]">
+        <span data-programa className={`truncate ${ROJO}`}>
+          {nombre}
         </span>
-        <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-          {total} emisiones{horas > 0 && ` · ${horas} h`}
-        </span>
+        <span className={`shrink-0 ${APAGADO}`}>105.6 FM</span>
       </div>
 
-      {/* La última, en caja propia: es lo que casi todo el mundo viene a buscar. */}
-      <a
-        href={`/podcast/${abre.slug}`}
-        className="group flex items-center gap-3.5 bg-white/[0.04] px-5 py-4 transition-colors hover:bg-white/[0.08]"
-      >
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-600 transition-transform group-hover:scale-105">
-          <Play className="ml-0.5 h-4 w-4 fill-current text-white" />
+      <p className="mt-1.5 flex items-end gap-2.5 whitespace-nowrap">
+        <span
+          data-numero
+          className="font-serif-title text-[88px] font-black leading-[0.82] tracking-[-0.04em] [font-variant-numeric:lining-nums] min-[360px]:text-[104px]"
+        >
+          {hueco(fecha?.numero, '00')}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-mono text-[9px] uppercase tracking-[0.2em] text-brand-400">
-            Lo último
-          </span>
-          <span className="mt-0.5 block truncate font-serif-title text-base font-bold leading-tight transition-colors group-hover:text-brand-400">
-            {abre.titulo}
-          </span>
-          <span className="mt-1.5 flex items-center gap-2">
-            <BarraDuracion segundos={abre.duracionS} tipo={abre.tipo} />
-            <span className="shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
-              {reloj(abre.duracionS)}
-            </span>
-          </span>
+        <span data-fecha className={`flex flex-col pb-1.5 font-serif-title text-lg italic leading-[1.1] ${APAGADO}`}>
+          <b className="text-xl font-extrabold not-italic text-[#141414] dark:text-[#f3efe7]">
+            {hueco(fecha && conMayuscula(fecha.diaSemana), 'Miércoles')}
+          </b>
+          {hueco(fecha?.mes, 'septiembre')}
         </span>
-      </a>
+      </p>
 
-      <ul className="flex-1 divide-y divide-white/[0.07]">
-        {resto.slice(0, 4).map((e) => (
-          <li key={e.slug}>
-            <a
-              href={`/podcast/${e.slug}`}
-              className="group flex items-center gap-3 px-5 py-2 transition-colors hover:bg-white/[0.04]"
-            >
-              <span className="w-10 shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
-                {diaCorto(e.publicadoEn)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-news-body text-xs text-zinc-300 transition-colors group-hover:text-white">
-                  {e.titulo}
-                </span>
-                <span className="mt-1 block">
-                  <BarraDuracion segundos={e.duracionS} tipo={e.tipo} />
-                </span>
-              </span>
-              <span className="w-9 shrink-0 text-right font-mono text-[10px] tabular-nums text-zinc-600">
-                {relojCorto(e.duracionS)}
-              </span>
-            </a>
-          </li>
+      {principal && ultimo ? (
+        <a
+          data-escuchar
+          href={`/podcast/${principal.slug}`}
+          aria-label={`Escuchar ${articulo(principal, nombre)} del ${fechaDeEmisionLarga(ultimo.dia)}${duracion ? `, ${duracion}` : ''}`}
+          className={`group mt-4 flex items-center gap-3 self-start rounded-full pr-2 ${FOCO}`}
+        >
+          <span className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-[#c4261d] text-white shadow-[0_6px_16px_rgb(196_38_29/0.28)] transition-transform group-hover:scale-105 dark:bg-[#ff5a4c] dark:text-[#16140f]">
+            <Play className="ml-0.5 h-[18px] w-[18px] fill-current" />
+          </span>
+          <span className="flex flex-col">
+            <span className="font-sans text-sm font-extrabold uppercase tracking-[0.08em]">Escuchar</span>
+            <span className={`font-util text-[11px] ${APAGADO}`}>{duracion || '\u00a0'}</span>
+          </span>
+        </a>
+      ) : (
+        <span className="mt-4 flex items-center gap-3 self-start" aria-hidden="true">
+          <span className="h-[46px] w-[46px] rounded-full bg-[#141414]/[0.07] dark:bg-[#f3efe7]/[0.08]" />
+          <span className="flex flex-col">
+            <span className="font-sans text-sm font-extrabold uppercase tracking-[0.08em] invisible">Escuchar</span>
+            <span className="font-util text-[11px] invisible">0 h 00</span>
+          </span>
+        </span>
+      )}
+
+      {/* La regla: dos horas fijas, una marca cada cuarto de hora y más larga en las horas. */}
+      <div
+        aria-hidden="true"
+        className="relative mt-3 flex h-3 items-end justify-between border-b border-[#141414]/25 dark:border-[#f3efe7]/25"
+      >
+        {CUARTOS.map((i) => (
+          <i
+            key={i}
+            className={`block w-px ${i % 4 === 0 ? 'h-2.5' : 'h-[5px]'} ${
+              !cargando && (principal?.duracionS ?? 0) >= i * 900
+                ? 'bg-[#c4261d] dark:bg-[#ff5a4c]'
+                : 'bg-[#141414]/30 dark:bg-[#f3efe7]/30'
+            }`}
+          />
         ))}
-      </ul>
+        {!cargando && (
+          <span
+            className="absolute -bottom-px left-0 h-0.5 bg-[#c4261d] dark:bg-[#ff5a4c]"
+            style={{ width: `${parteDeDosHoras(principal?.duracionS ?? null) * 100}%` }}
+          />
+        )}
+      </div>
 
-      <a
-        href="/podcast"
-        className="flex items-center gap-1.5 border-t border-white/[0.07] px-5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400 transition-colors hover:bg-white/[0.04] hover:text-white"
+      <p className="mb-3 mt-3 min-h-5 truncate font-news-body text-[12.5px] leading-5 text-[#4a463f] dark:text-[#d6cfc3]">
+        {otros.length > 0 && ultimo && (
+          <>
+            También:{' '}
+            {otros.map((p, i) => (
+              <React.Fragment key={p.slug}>
+                {i > 0 && ' · '}
+                <a data-tambien href={`/podcast/${p.slug}`} className={`rounded-sm hover:underline ${FOCO}`}>
+                  <b className="text-[#141414] dark:text-[#f3efe7]">{nombreDelCartucho(p, ultimo.programas)}</b>
+                  {p.duracionS ? ` · ${duracionCorta(p.duracionS)}` : ''}{' '}
+                  <span aria-hidden="true" className={ROJO}>
+                    →
+                  </span>
+                </a>
+              </React.Fragment>
+            ))}
+          </>
+        )}
+      </p>
+
+      <div
+        className={`mt-auto flex min-h-[3.1rem] items-center gap-1.5 border-t border-[#141414]/15 pt-3 font-util text-[9px] uppercase tracking-[0.16em] dark:border-[#f3efe7]/15 ${APAGADO}`}
       >
-        Ver el archivo completo
-        <ArrowRight className="h-3 w-3" />
-      </a>
-    </div>
+        <span className="mr-0.5">Antes</span>
+        {cargando
+          ? HUECOS_ANTES.map((h) => (
+              <span key={h} aria-hidden="true" className={CAJA_ANTES}>
+                <small className="invisible text-[8px] tracking-[0.1em]">mié</small>
+                <b className="invisible font-serif-title text-[15px] leading-none tracking-normal">00</b>
+              </span>
+            ))
+          : antes.map((d) => {
+              const f = fechaDePortada(d.dia);
+              return (
+                <a
+                  key={d.dia}
+                  data-antes
+                  href={`/podcast#${d.dia}`}
+                  aria-label={`${f.diaCorto} ${f.numero}: ${fechaDeEmisionLarga(d.dia)}, en el archivo sonoro`}
+                  className={`${CAJA_ANTES} transition-colors hover:border-[#c4261d] dark:hover:border-[#ff5a4c] ${FOCO}`}
+                >
+                  <small className="text-[8px] tracking-[0.1em]">{f.diaCorto}</small>
+                  <b className="font-serif-title text-[15px] leading-none tracking-normal text-[#141414] dark:text-[#f3efe7]">
+                    {f.numero}
+                  </b>
+                </a>
+              );
+            })}
+        <a data-archivo href="/podcast" className={`ml-auto rounded-sm hover:underline ${ROJO} ${FOCO}`}>
+          Archivo <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </article>
   );
 };
 
@@ -381,9 +421,8 @@ const RadioEnVivo: React.FC = () => {
 /* ------------------------------------------------------------------ */
 
 export const TresTarjetas: React.FC = () => {
-  const [emisiones, setEmisiones] = useState<Emision[]>([]);
-  const [total, setTotal] = useState(0);
-  const [horas, setHoras] = useState(0);
+  /* null mientras llegan: la tarjeta de los informativos se pinta con los huecos reservados. */
+  const [dias, setDias] = useState<DiaReciente[] | null>(null);
   const [serie, setSerie] = useState<PiezaSerie[]>([]);
 
   useEffect(() => {
@@ -393,16 +432,18 @@ export const TresTarjetas: React.FC = () => {
       Las dos consultas van sueltas y ninguna puede tumbar la fila: si falla la
       del podcast se pinta la serie y la radio, y al revés. Una portada no se
       queda coja porque un bloque lateral no cargue.
+
+      Catorce emisiones alcanzan para cinco días aunque alguno tenga sólo un
+      programa (informativo y agenda suelen salir juntos).
     */
-    fetch('/api/podcast/recientes.json?n=6')
+    fetch('/api/podcast/recientes.json?n=14')
       .then((r) => r.json())
       .then((d) => {
-        if (!vivo) return;
-        setEmisiones(d.episodios ?? []);
-        setTotal(d.total ?? 0);
-        setHoras(d.horas ?? 0);
+        if (vivo) setDias(ultimosDias((d.episodios ?? []) as EpisodioDelArchivo[], 5));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (vivo) setDias([]);
+      });
 
     fetch('/api/serie/accidentes-trenes.json')
       .then((r) => r.json())
@@ -419,7 +460,7 @@ export const TresTarjetas: React.FC = () => {
   return (
     <section className="mt-8 grid items-stretch gap-5 lg:grid-cols-3">
       <SerieTrenes piezas={serie} />
-      <TarjetaInformativos emisiones={emisiones} total={total} horas={horas} />
+      <PortadaSonora dias={dias} />
       <RadioEnVivo />
     </section>
   );

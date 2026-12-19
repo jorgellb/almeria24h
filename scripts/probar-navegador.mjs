@@ -85,6 +85,19 @@ function tono(segundos = 4, muestreo = 8000) {
 }
 const AUDIO = tono();
 
+/* Una noticia: sin ninguna, la portada dice «No hay noticias» y no pinta la fila de tres. */
+const NOTICIA = {
+  id: 900,
+  slug: 'noticia-de-prueba',
+  title: { rendered: 'Noticia de prueba' },
+  excerpt: { rendered: '<p>Entradilla de prueba.</p>' },
+  content: { rendered: '<p>Texto de prueba.</p>' },
+  status: 'publish',
+  date_gmt: '2025-11-21T09:00:00',
+  modified_gmt: '2025-11-21T09:00:00',
+  categories: [],
+};
+
 /* Las campañas: un vídeo de YouTube en la banda izquierda y nada en la derecha. */
 const YOUTUBE = 'abcdefghijk';
 const PORTAL = {
@@ -146,6 +159,10 @@ before(async () => {
       return res.end(AUDIO);
     }
     if (u.pathname === '/wp-json/almanzora/v1/portal') return enviar(PORTAL);
+    if (u.pathname === '/wp-json/wp/v2/posts') {
+      const pedida = u.searchParams.get('slug');
+      return enviar(!pedida || pedida === NOTICIA.slug ? [NOTICIA] : []);
+    }
     if (u.pathname !== '/wp-json/wp/v2/podcast') return enviar([]);
     const porPagina = Number(u.searchParams.get('per_page') || 10);
     if (u.searchParams.get('orderby') === 'modified') {
@@ -708,6 +725,106 @@ prueba('el punto de ahora no se sale de la regla aunque haga justo la máxima o 
         })
       );
       assert.ok(punto[0] >= regla[0] && punto[1] <= regla[1], `a ${grados}°, el punto ${punto} dentro de la regla ${regla}`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+/* ---- La tarjeta de informativos de la portada (propuesta C, 19-dic) ---- */
+
+const TARJETA = '[data-portada-sonora]';
+
+prueba('la tarjeta de informativos: la fecha grande del último día, escuchar su informativo y los días de antes', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await pagina.goto(`${base}/`);
+    const tarjeta = pagina.locator(`${TARJETA}:not([aria-busy])`);
+    await tarjeta.waitFor();
+    assert.equal(await tarjeta.locator('[data-numero]').innerText(), '21');
+    assert.match(await tarjeta.locator('[data-fecha]').innerText(), /viernes\s+noviembre/i);
+    assert.match(await tarjeta.locator('[data-programa]').innerText(), /^informativo$/i);
+
+    const botonEscuchar = tarjeta.locator('a[data-escuchar]');
+    assert.equal(await botonEscuchar.getAttribute('href'), '/podcast/informativo-21-11-2025');
+    assert.match(await botonEscuchar.innerText(), /Escuchar[\s\S]*5 min/i);
+    assert.match(await botonEscuchar.getAttribute('aria-label'), /informativo del viernes, 21 de noviembre de 2025/i);
+
+    const tambien = tarjeta.locator('a[data-tambien]');
+    assert.equal(await tambien.getAttribute('href'), '/podcast/agenda-cultural-21-11-2025');
+    assert.match(await tambien.innerText(), /Agenda cultural · 5 min/);
+
+    const antes = await tarjeta.locator('a[data-antes]').evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.innerText.replace(/\s+/g, ' ').toLowerCase()]));
+    assert.deepEqual(antes, [
+      ['/podcast#2025-11-20', 'jue 20'],
+      ['/podcast#2025-11-04', 'mar 4'],
+      ['/podcast#2025-11-03', 'lun 3'],
+      ['/podcast#2025-09-03', 'mié 3'],
+    ]);
+    assert.equal(await tarjeta.locator('a[data-archivo]').getAttribute('href'), '/podcast');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('la tarjeta de informativos no hace saltar la fila cuando llegan las emisiones', async () => {
+  for (const ancho of [1440, 390]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      let soltar;
+      const retenida = new Promise((r) => (soltar = r));
+      await pagina.route('**/api/podcast/recientes.json*', async (r) => {
+        await retenida;
+        await r.continue();
+      });
+      await pagina.goto(`${base}/`);
+      const fila = pagina.locator(`section:has(${TARJETA})`);
+      await pagina.locator(`${TARJETA}[aria-busy]`).waitFor();
+      const antes = await fila.boundingBox();
+      const tarjetaAntes = await pagina.locator(TARJETA).boundingBox();
+      soltar();
+      await pagina.locator(`${TARJETA}:not([aria-busy])`).waitFor();
+      const despues = await fila.boundingBox();
+      const tarjetaDespues = await pagina.locator(TARJETA).boundingBox();
+      assert.ok(Math.abs(despues.height - antes.height) <= 1, `a ${ancho} px la fila pasa de ${antes.height} a ${despues.height}`);
+      assert.ok(Math.abs(tarjetaDespues.height - tarjetaAntes.height) <= 1, `a ${ancho} px la tarjeta pasa de ${tarjetaAntes.height} a ${tarjetaDespues.height}`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+prueba('la tarjeta de informativos cabe en un móvil de 320 px y se lee: contraste AA en claro y en oscuro', async () => {
+  for (const [ancho, tema] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark'], [320, 'light']]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      // También corre en el iframe con sandbox del vídeo de la banda, donde localStorage está prohibido.
+      await pagina.addInitScript((t) => {
+        try {
+          localStorage.setItem('a24h-theme', t);
+        } catch {
+          /* iframe sin permiso */
+        }
+      }, tema);
+      await pagina.goto(`${base}/`);
+      const tarjeta = pagina.locator(`${TARJETA}:not([aria-busy])`);
+      await tarjeta.waitFor();
+      const fuera = await tarjeta.evaluate((t) => {
+        const caja = t.getBoundingClientRect();
+        return [...t.querySelectorAll('*')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width && (r.right > caja.right + 0.5 || r.left < caja.left - 0.5);
+          })
+          .map((e) => `${e.tagName}.${String(e.className).slice(0, 40)}`);
+      });
+      assert.deepEqual(fuera, [], `a ${ancho} px nada se sale de la tarjeta`);
+      assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `a ${ancho} px`);
+      const peor = await peorContraste(pagina, TARJETA);
+      assert.ok(peor.razon >= 4.5, `a ${ancho} px en ${tema}: «${peor.texto}» con ${peor.razon}:1`);
       assert.deepEqual(errores, []);
     } finally {
       await cerrar();

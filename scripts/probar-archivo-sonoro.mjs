@@ -12,13 +12,17 @@ import {
   cartuchosDelDia,
   cuentaDelMes,
   diaDeEmision,
+  duracionCorta,
   fechaDeEmisionLarga,
+  fechaDePortada,
   fechaDelTitulo,
   leerAncla,
   nombreDelCartucho,
   nombreDelMes,
   ordenarDelDia,
+  parteDeDosHoras,
   rotuloDelReloj,
+  ultimosDias,
 } from '../src/lib/podcast/calendario.ts';
 import { CLAVE_RELEVO, crearRelevo, leerRelevo } from '../src/lib/podcast/relevo.ts';
 import { caerNivel, LEDS_VU, ledsDeNivel } from '../src/lib/radio/vumetro.ts';
@@ -462,4 +466,50 @@ test('una unidad de contenedor junto a var() (o guardada en una variable) solo v
   assert.deepEqual(peligrosas('@supports (width: 1cqi) { .p { width: calc(100cqi / var(--v)); } }'), []);
   assert.deepEqual(peligrosas('@container (min-width: 40rem) { .p { --lado: 4cqi; } }'), []);
   for (const ruta of rutas) assert.deepEqual(peligrosas(estilos(ruta)), [], ruta);
+});
+
+/* ---- La tarjeta de la portada (19-dic, propuesta C «Portada sonora») ---- */
+
+test('la portada agrupa las últimas emisiones por día de emisión, la más reciente primero', () => {
+  const lista = [
+    episodio('Informativo 18/12/2026', '2026-12-18T19:34:03Z', 7576),
+    episodio('Agenda Cultural 18/12/2026', '2026-12-18T18:49:39Z', 868),
+    episodio('Agenda Cultural 16/12/2026', '2026-12-16T18:51:21Z', 463),
+    // La errata real: publicado el 14-dic con el título del 14 de noviembre. Va al 14-dic.
+    episodio('Informativo 14/11/2026', '2026-12-14T14:47:00Z', 5555),
+    episodio('Agenda Cultural 14/12/2026', '2026-12-14T14:44:00Z', 848),
+    // Subido a la mañana siguiente: va al día de su título.
+    episodio('Informativo 11/12/2026', '2026-12-12T08:15:00Z', 6168),
+    episodio('Programa sin fecha', null),
+  ];
+  const dias = ultimosDias(lista, 5);
+  assert.deepEqual(dias.map((d) => d.dia), ['2026-12-18', '2026-12-16', '2026-12-14', '2026-12-11']);
+  assert.deepEqual(dias[0].programas.map((p) => p.tipo), ['informativo', 'agenda'], 'el informativo delante');
+  assert.deepEqual(dias[2].programas.map((p) => p.titulo), ['Informativo 14/11/2026', 'Agenda Cultural 14/12/2026']);
+  assert.equal(dias[0].programas[0].dia, '2026-12-18');
+  assert.deepEqual(ultimosDias(lista, 2).map((d) => d.dia), ['2026-12-18', '2026-12-16'], 'no pasa de los pedidos');
+  assert.deepEqual(ultimosDias([], 5), []);
+});
+
+test('la fecha grande de la portada: número, día de la semana y mes, en español', () => {
+  assert.deepEqual(fechaDePortada('2026-12-18'), { numero: 18, diaSemana: 'viernes', diaCorto: 'vie', mes: 'diciembre' });
+  assert.deepEqual(fechaDePortada('2026-12-16'), { numero: 16, diaSemana: 'miércoles', diaCorto: 'mié', mes: 'diciembre' });
+  assert.deepEqual(fechaDePortada('2026-03-01'), { numero: 1, diaSemana: 'domingo', diaCorto: 'dom', mes: 'marzo' });
+});
+
+test('la duración en corto: horas con minutos a dos cifras, o minutos', () => {
+  assert.equal(duracionCorta(7576), '2 h 06');
+  assert.equal(duracionCorta(5349), '1 h 29');
+  assert.equal(duracionCorta(3599), '1 h 00');
+  assert.equal(duracionCorta(868), '14 min');
+  assert.equal(duracionCorta(20), '1 min');
+  assert.equal(duracionCorta(0), '');
+  assert.equal(duracionCorta(null), '');
+});
+
+test('la regla de la portada mide sobre dos horas fijas y no se pasa', () => {
+  assert.equal(parteDeDosHoras(3600), 0.5);
+  assert.equal(parteDeDosHoras(7200), 1);
+  assert.equal(parteDeDosHoras(9000), 1);
+  assert.equal(parteDeDosHoras(null), 0);
 });

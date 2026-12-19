@@ -297,6 +297,57 @@ export function audioDe(e: { id: number; slug: string }): string {
   return `/podcast-download/${e.id}/${e.slug}.mp3`;
 }
 
+/* ---- La tarjeta de la portada ---------------------------------------- */
+
+export interface DiaReciente {
+  dia: Dia;
+  /** En el orden de la cabina: informativo, agenda y otros. */
+  programas: ProgramaDelDia[];
+}
+
+/**
+ * Los últimos días con emisión, del más reciente al más antiguo, con el mismo
+ * criterio de día que la cabina (diaDeEmision): la portada y el archivo no
+ * pueden poner un programa en días distintos.
+ */
+export function ultimosDias(episodios: EpisodioDelArchivo[], cuantos: number): DiaReciente[] {
+  const porDia = new Map<Dia, ProgramaDelDia[]>();
+  for (const e of episodios) {
+    const dia = diaDeEmision(e.titulo, e.publicadoEn);
+    if (!dia) continue;
+    porDia.set(dia, [...(porDia.get(dia) ?? []), { ...e, dia }]);
+  }
+  return [...porDia.keys()]
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, cuantos)
+    .map((dia) => ({ dia, programas: ordenarDelDia(porDia.get(dia) ?? []) }));
+}
+
+const DIAS_SEMANA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+/** 2026-12-18 → 18, «viernes», «vie», «diciembre». */
+export function fechaDePortada(dia: Dia): { numero: number; diaSemana: string; diaCorto: string; mes: string } {
+  const [, m, d] = partes(dia);
+  const semana = diaDeLaSemana(dia) - 1;
+  return { numero: d, diaSemana: DIAS_SEMANA[semana], diaCorto: DIAS_CORTOS[semana].toLowerCase(), mes: MESES[m - 1] };
+}
+
+/** «2 h 06» o «14 min»; vacío si no se sabe. Se redondea al minuto. */
+export function duracionCorta(segundos: number | null): string {
+  if (!segundos || segundos <= 0) return '';
+  const minutos = Math.max(1, Math.round(segundos / 60));
+  return minutos < 60 ? `${minutos} min` : `${Math.floor(minutos / 60)} h ${dos(minutos % 60)}`;
+}
+
+/**
+ * Cuánto de la regla llena una emisión. LA REFERENCIA ES FIJA, DOS HORAS (lo
+ * que dura un informativo largo): así media regla son siempre sesenta minutos,
+ * y una agenda de un cuarto de hora se ve corta sin leer nada.
+ */
+export function parteDeDosHoras(segundos: number | null): number {
+  return segundos && segundos > 0 ? Math.min(1, segundos / 7200) : 0;
+}
+
 /** `#2026-12-16`, `#2026-12` y las anclas antiguas `#mes-2025-04` y `#anio-2025`. */
 export function leerAncla(hash: string): Ancla {
   const h = hash.replace(/^#/, '');
