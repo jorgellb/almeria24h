@@ -6,6 +6,8 @@ import { RadioDock } from '../components/RadioDock';
 import Analitica from '../components/Analitica.astro';
 import { wordpress } from '../lib/wordpress/cliente';
 import { estadisticasWPActivas } from '../lib/wordpress/estadisticas';
+import { readSlots } from '../lib/db';
+import { bandasSinCampana } from '../data/ads';
 import '../styles/global.css';
 
 interface Props {
@@ -38,6 +40,14 @@ const {
   anuncios = false,
   sinRedes = false,
 } = Astro.props;
+
+/*
+  Las bandas laterales sin ninguna campaña, para no reservarlas: si no, la columna
+  se pintaba estrecha y saltaba de lado al llegar la lista de anuncios al
+  navegador. La lista está en memoria (30 s con WordPress): no cuesta una
+  petición por página. Si no se puede leer, se reservan las dos, como antes.
+*/
+const sinBanda = anuncios ? await readSlots().then(bandasSinCampana, () => []) : [];
 
 const selfUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const canonical = canonicalOverride ?? selfUrl.href;
@@ -215,6 +225,8 @@ const datosDelMedio = {
   </head>
   <body
     class="min-h-screen flex flex-col antialiased bg-[#FAF8F5] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 selection:bg-brand-600 selection:text-white pb-24"
+    data-sin-banda-izquierda={sinBanda.includes('left') ? '' : undefined}
+    data-sin-banda-derecha={sinBanda.includes('right') ? '' : undefined}
   >
     <slot />
 

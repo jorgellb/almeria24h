@@ -166,14 +166,44 @@ test('la banda se estrecha entre 1.280 y 1.599 y vuelve a 300 desde 1.600', asyn
   // sola banda. A 1.600 vuelven los 300 px de siempre.
   const { readFile } = await import('node:fs/promises');
   const css = await readFile(new URL('../src/styles/global.css', import.meta.url), 'utf8');
-  assert.match(css, /--banda: clamp\(160px, calc\(\(100vw - 15px - 2rem - 2rem - 880px\) \/ 2\), 300px\);/);
+  // El margen y el hueco entre columnas se dicen una vez y el cálculo los usa: cambiar uno no lo descuadra.
+  assert.match(css, /--banda: clamp\(160px, calc\(\(100vw - 15px - 2 \* var\(--margen-bandas\) - 2 \* var\(--hueco-bandas\) - 880px\) \/ 2\), 300px\);/);
+  assert.match(css, /\.con-bandas \{[^}]*gap: var\(--hueco-bandas\);[^}]*padding-inline: var\(--margen-bandas\);/);
+  assert.match(css, /@media \(min-width: 1280px\) \{\s*\.con-bandas \{[^}]*--hueco-bandas: 1rem;[^}]*--margen-bandas: 1rem;/);
   assert.match(css, /@media \(min-width: 1600px\) \{\s*\.con-bandas \{[^}]*--banda: 300px;/);
-  assert.match(css, /\.banda-anuncios \{\s*width: var\(--banda\);/);
-  assert.match(css, /\.banda-anuncios \.hueco-anuncio \{\s*width: var\(--banda\);\s*height: calc\(var\(--banda\) \* 2\);/);
+  assert.doesNotMatch(css, /2rem - 2rem/);
+  // Fuera de .con-bandas, la banda vale lo de siempre en vez de quedarse sin ancho.
+  assert.match(css, /\.banda-anuncios \{\s*width: var\(--banda, 300px\);/);
+  assert.match(css, /\.banda-anuncios \.hueco-anuncio \{\s*width: var\(--banda, 300px\);\s*height: calc\(var\(--banda, 300px\) \* 2\);/);
   // Fuera de una banda (el intercalado, por debajo de 1.280), el hueco sigue a 300×600.
   assert.match(css, /\.hueco-anuncio \{\s*width: 300px;\s*height: 600px;/);
   const unidad = renderToStaticMarkup(React.createElement(AdRailDev, { side: 'right' }));
   assert.match(unidad, /<div class="shrink-0 hueco-anuncio" data-ad-slot="der-1"/);
+  // El rótulo del hueco vacío (solo en desarrollo) no promete 300×600 en una banda que mide menos.
+  assert.match(unidad, /hasta 300 × 600/);
+});
+
+test('un lado sin campañas no se reserva: lo dice el servidor y la columna no salta al llegar la lista', async () => {
+  const { bandasSinCampana } = await import('../src/data/ads.ts');
+  const lleno = (id) => ({ id, label: id, active: true, media: [{ type: 'image', url: 'https://example.org/a.jpg' }] });
+  const vacio = (id) => ({ id, label: id, active: true, media: [] });
+  assert.deepEqual(bandasSinCampana([lleno('izq-1'), vacio('der-1'), lleno('centro-1')]), ['right']);
+  assert.deepEqual(bandasSinCampana([vacio('izq-1'), { ...lleno('der-2'), active: false }]), ['left', 'right']);
+  assert.deepEqual(bandasSinCampana([lleno('izq-3'), { id: 'der-1', label: 'der-1', active: true, media: [], html: '<p>red</p>' }]), []);
+
+  const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+  assert.match(layout, /data-sin-banda-izquierda=/);
+  assert.match(layout, /data-sin-banda-derecha=/);
+  // Fuera de las capas: así gana a la utilidad de Tailwind que enseña la banda desde 1.280.
+  const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+  const sinCapas = css.replace(/@layer[^{]*\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*\}/g, '');
+  assert.match(sinCapas, /body\[data-sin-banda-izquierda\] \[data-ad-rail='left'\],\s*body\[data-sin-banda-derecha\] \[data-ad-rail='right'\] \{\s*display: none;/);
+});
+
+test('el código de una red de anuncios no se sale de su hueco aunque la banda sea estrecha', () => {
+  // Entre 1.280 y 1.599 la banda mide de 160 a 300 px: un código de 300 px fijos se recorta, no tapa la columna.
+  const html = renderToStaticMarkup(React.createElement(AdCreative, { slot: { id: 'der-1', label: 'Der 1', active: true, media: [], html: '<div style="width:300px">red</div>' } }));
+  assert.match(html, /^<div class="w-full h-full overflow-hidden">/);
 });
 
 test('en todas las páginas, los dos carriles van antes de la columna', async () => {
@@ -246,13 +276,13 @@ const { BannerAncho, Marquesina } = await import(`${salidaCentral.href}?${Date.n
 test('una pieza con imagen de móvil la ofrece por debajo de 768 px, antes que la de escritorio', () => {
   const slot = { ...hueco, media: [{ ...hueco.media[0], urlMovil: 'https://example.org/uno-movil.jpg' }] };
   const html = renderToStaticMarkup(React.createElement(AdCreative, { slot }));
-  const movil = html.indexOf('<source media="(max-width: 767px)" srcSet="https://example.org/uno-movil.jpg"');
+  const movil = html.indexOf('<source media="(max-width: 767.98px)" srcSet="https://example.org/uno-movil.jpg"');
   assert.ok(movil >= 0, 'falta la fuente de móvil');
   assert.ok(movil < html.indexOf('<img'), 'la de móvil va antes que la imagen de escritorio');
   const delGestor = { ...hueco, media: [{ ...hueco.media[0], url: 'https://cms.actualidadalmanzora.es/wp-content/uploads/piezas/aaaa.jpg',
     urlMovil: 'https://cms.actualidadalmanzora.es/wp-content/uploads/piezas/bbbb.jpg' }] };
   assert.match(renderToStaticMarkup(React.createElement(AdCreative, { slot: delGestor })),
-    /<source media="\(max-width: 767px\)" type="image\/webp" srcSet="\/foto\/1600\/piezas\/bbbb\.jpg"\/><source media="\(max-width: 767px\)" srcSet="https:\/\/cms\.actualidadalmanzora\.es\/wp-content\/uploads\/piezas\/bbbb\.jpg"\/><source type="image\/webp" srcSet="\/foto\/1600\/piezas\/aaaa\.jpg"\/>/);
+    /<source media="\(max-width: 767\.98px\)" type="image\/webp" srcSet="\/foto\/1600\/piezas\/bbbb\.jpg"\/><source media="\(max-width: 767\.98px\)" srcSet="https:\/\/cms\.actualidadalmanzora\.es\/wp-content\/uploads\/piezas\/bbbb\.jpg"\/><source type="image\/webp" srcSet="\/foto\/1600\/piezas\/aaaa\.jpg"\/>/);
 });
 
 test('la caja del banner ancho pasa a 6:5 en el móvil si alguna pieza del hueco tiene imagen de móvil, y no cambia al rotar', () => {
@@ -279,12 +309,35 @@ test('la tira dice cuántas se ven en cada aparato y dónde se queda quieta', ()
 test('el CSS elige el número por aparato, mide con cqi y respeta el movimiento reducido', () => {
   const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
   assert.match(css, /\.marquesina\s*\{[^}]*container-type:\s*inline-size/);
-  assert.match(css, /@media \(max-width: 767px\)[^{]*\{[^@]*--visibles:\s*var\(--v-movil/);
-  assert.match(css, /@media \(min-width: 768px\) and \(max-width: 1279px\)[^{]*\{[^@]*--visibles:\s*var\(--v-tableta/);
+  assert.match(css, /@media \(max-width: 767\.98px\)[^{]*\{[^@]*--visibles:\s*var\(--v-movil/);
+  assert.match(css, /@media \(min-width: 768px\) and \(max-width: 1279\.98px\)[^{]*\{[^@]*--visibles:\s*var\(--v-tableta/);
   assert.match(css, /@media \(min-width: 1280px\)[^{]*\{[^@]*--visibles:\s*var\(--v-escritorio/);
   assert.match(css, /\.marquesina__pieza\s*\{[^}]*width:\s*300px;[^}]*width:\s*calc\(\(100cqi/);
   assert.match(css, /\.banner-ancho--con-movil\s*\{[^}]*aspect-ratio:\s*6 \/ 5;[^}]*max-width:\s*360px/);
   assert.match(css, /prefers-reduced-motion[\s\S]*\.marquesina__grupo:last-child\s*\{\s*display:\s*none/);
   // Sin bucle no hace falta el hueco del final: con él, la última pieza quedaba cortada 24 px al llegar al final.
   assert.match(css, /prefers-reduced-motion[^{]*\{[^@]*\.marquesina__grupo\s*\{\s*padding-right:\s*0/);
+});
+
+test('los cortes por aparato no dejan huecos con zoom: 767,5 px es móvil y 1.279,5 tableta', () => {
+  /*
+    Con zoom, el ancho de la ventana puede tener decimales: entre «max-width: 767px»
+    y «min-width: 768px» quedaba medio píxel sin ninguna regla (3 a la vez en el
+    móvil, la imagen de escritorio). Los máximos van a .98, como hace Bootstrap.
+  */
+  for (const ruta of ['src/styles/global.css', 'src/components/AdCreative.tsx']) {
+    const texto = readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(texto, /max-width:\s*(767|1279)px/, ruta);
+  }
+});
+
+test('la tira solo se queda quieta donde el navegador sabe medir con cqi', () => {
+  /*
+    Un Firefox anterior al 110 no entiende cqi: cada pieza se queda en 300 px y,
+    quieta, las que no caben salían cortadas. Sin cqi sigue moviéndose, como antes.
+  */
+  const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+  const fuera = css.replace(/@supports \(width: 1cqi\)\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g, '');
+  assert.match(css, /@supports \(width: 1cqi\)/);
+  assert.doesNotMatch(fuera, /data-quieta-(movil|tableta|escritorio)/);
 });

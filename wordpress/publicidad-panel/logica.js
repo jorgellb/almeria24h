@@ -202,8 +202,10 @@ export const APARATOS = [
  * el móvil sale el banner de siempre y no hay nada que avisar).
  */
 export function piezasSinMovil(campana, hoy) {
-  const imagenes = piezasQueSeVen(campana, hoy).filter((pieza) => pieza.tipo === 'image');
-  const con = imagenes.filter((pieza) => (pieza.urlMovil ?? '').trim() !== '').length;
+  // Todas cuentan: en un hueco que cambia de forma en el móvil, un vídeo o un YouTube
+  // (que no llevan imagen de móvil) también salen con bandas.
+  const piezas = piezasQueSeVen(campana, hoy);
+  const con = piezas.filter((pieza) => pieza.tipo === 'image' && (pieza.urlMovil ?? '').trim() !== '').length;
   if (con === 0) return null;
-  return { sin: imagenes.length - con, total: imagenes.length };
+  return { sin: piezas.length - con, total: piezas.length };
 }

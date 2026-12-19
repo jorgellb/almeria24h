@@ -393,35 +393,38 @@
   */
   .con-bandas {
     --banda: 300px;
+    --hueco-bandas: 1.5rem;
+    --margen-bandas: 0px;
     display: flex;
     justify-content: center;
-    gap: 1.5rem;
-    padding-inline: 0;
+    gap: var(--hueco-bandas);
+    padding-inline: var(--margen-bandas);
   }
   @media (min-width: 1280px) {
     .con-bandas {
-      --banda: clamp(160px, calc((100vw - 15px - 2rem - 2rem - 880px) / 2), 300px);
-      gap: 1rem;
-      padding-inline: 1rem;
+      --hueco-bandas: 1rem;
+      --margen-bandas: 1rem;
+      --banda: clamp(160px, calc((100vw - 15px - 2 * var(--margen-bandas) - 2 * var(--hueco-bandas) - 880px) / 2), 300px);
     }
   }
   @media (min-width: 1600px) {
     .con-bandas {
       --banda: 300px;
-      gap: 1.5rem;
-      padding-inline: 1.5rem;
+      --hueco-bandas: 1.5rem;
+      --margen-bandas: 1.5rem;
     }
   }
+  /* Con reserva: una banda fuera de .con-bandas mide lo de siempre en vez de quedarse sin ancho. */
   .banda-anuncios {
-    width: var(--banda);
+    width: var(--banda, 300px);
   }
   .hueco-anuncio {
     width: 300px;
     height: 600px;
   }
   .banda-anuncios .hueco-anuncio {
-    width: var(--banda);
-    height: calc(var(--banda) * 2);
+    width: var(--banda, 300px);
+    height: calc(var(--banda, 300px) * 2);
   }
 
   /*
@@ -559,13 +562,15 @@
     Cuántas imágenes del carrusel pequeño se ven a la vez en cada aparato: las
     pone el gestor en --v-escritorio, --v-tableta y --v-movil (AdCentral.tsx).
     Los cortes son los de la publicidad: móvil por debajo de 768 px, escritorio
-    desde 1.280 (donde salen las bandas laterales) y tableta entre medias.
+    desde 1.280 (donde salen las bandas laterales) y tableta entre medias. Los
+    máximos van a .98: con zoom, la ventana puede medir 767,5 px, y con 767 se
+    quedaba medio píxel sin regla ninguna.
   */
-  @media (max-width: 767px) {
+  @media (max-width: 767.98px) {
     .marquesina { --visibles: var(--v-movil, 1); }
   }
 
-  @media (min-width: 768px) and (max-width: 1279px) {
+  @media (min-width: 768px) and (max-width: 1279.98px) {
     .marquesina { --visibles: var(--v-tableta, 3); }
   }
 
@@ -589,7 +594,7 @@
     aspect-ratio: var(--banner-proporcion, 970 / 330);
   }
 
-  @media (max-width: 767px) {
+  @media (max-width: 767.98px) {
     .banner-ancho--con-movil {
       aspect-ratio: 6 / 5;
       max-width: 360px;
@@ -637,66 +642,73 @@
     display: none;
   }
 
-  @media (max-width: 767px) {
-    .marquesina[data-quieta-movil] {
-      mask-image: none;
+  /*
+    Quieta por aparato, solo donde el navegador mide con cqi: sin él (un Firefox
+    anterior al 110), cada pieza se queda en 300 px y, quietas, las que no caben
+    salían cortadas. Allí la tira sigue moviéndose, como antes.
+  */
+  @supports (width: 1cqi) {
+    @media (max-width: 767.98px) {
+      .marquesina[data-quieta-movil] {
+        mask-image: none;
+      }
+
+      .marquesina[data-quieta-movil] .marquesina__pista {
+        animation: none;
+        justify-content: center;
+        width: 100%;
+      }
+
+      /* Sin la costura del bucle: las que se ven llenan la columna justa. */
+      .marquesina[data-quieta-movil] .marquesina__grupo {
+        padding-right: 0;
+      }
+
+      .marquesina[data-quieta-movil] .marquesina__grupo:last-child {
+        display: none;
+      }
     }
 
-    .marquesina[data-quieta-movil] .marquesina__pista {
-      animation: none;
-      justify-content: center;
-      width: 100%;
+    @media (min-width: 768px) and (max-width: 1279.98px) {
+      .marquesina[data-quieta-tableta] {
+        mask-image: none;
+      }
+
+      .marquesina[data-quieta-tableta] .marquesina__pista {
+        animation: none;
+        justify-content: center;
+        width: 100%;
+      }
+
+      /* Sin la costura del bucle: las que se ven llenan la columna justa. */
+      .marquesina[data-quieta-tableta] .marquesina__grupo {
+        padding-right: 0;
+      }
+
+      .marquesina[data-quieta-tableta] .marquesina__grupo:last-child {
+        display: none;
+      }
     }
 
-    /* Sin la costura del bucle: las que se ven llenan la columna justa. */
-    .marquesina[data-quieta-movil] .marquesina__grupo {
-      padding-right: 0;
-    }
+    @media (min-width: 1280px) {
+      .marquesina[data-quieta-escritorio] {
+        mask-image: none;
+      }
 
-    .marquesina[data-quieta-movil] .marquesina__grupo:last-child {
-      display: none;
-    }
-  }
+      .marquesina[data-quieta-escritorio] .marquesina__pista {
+        animation: none;
+        justify-content: center;
+        width: 100%;
+      }
 
-  @media (min-width: 768px) and (max-width: 1279px) {
-    .marquesina[data-quieta-tableta] {
-      mask-image: none;
-    }
+      /* Sin la costura del bucle: las que se ven llenan la columna justa. */
+      .marquesina[data-quieta-escritorio] .marquesina__grupo {
+        padding-right: 0;
+      }
 
-    .marquesina[data-quieta-tableta] .marquesina__pista {
-      animation: none;
-      justify-content: center;
-      width: 100%;
-    }
-
-    /* Sin la costura del bucle: las que se ven llenan la columna justa. */
-    .marquesina[data-quieta-tableta] .marquesina__grupo {
-      padding-right: 0;
-    }
-
-    .marquesina[data-quieta-tableta] .marquesina__grupo:last-child {
-      display: none;
-    }
-  }
-
-  @media (min-width: 1280px) {
-    .marquesina[data-quieta-escritorio] {
-      mask-image: none;
-    }
-
-    .marquesina[data-quieta-escritorio] .marquesina__pista {
-      animation: none;
-      justify-content: center;
-      width: 100%;
-    }
-
-    /* Sin la costura del bucle: las que se ven llenan la columna justa. */
-    .marquesina[data-quieta-escritorio] .marquesina__grupo {
-      padding-right: 0;
-    }
-
-    .marquesina[data-quieta-escritorio] .marquesina__grupo:last-child {
-      display: none;
+      .marquesina[data-quieta-escritorio] .marquesina__grupo:last-child {
+        display: none;
+      }
     }
   }
 
@@ -1389,4 +1401,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .escaparate-cv [data-tira] .cv-pieza { animation: none; opacity: 1; }
+}
+
+/*
+  Una banda lateral sin ninguna campaña no se reserva (Layout.astro lo dice en el
+  <body>). Va fuera de las capas para ganar a la utilidad de Tailwind que la
+  enseña desde 1.280. El carril también se retira solo al recibir la lista, pero
+  entonces la columna ya se había pintado estrecha y saltaba de lado.
+*/
+body[data-sin-banda-izquierda] [data-ad-rail='left'],
+body[data-sin-banda-derecha] [data-ad-rail='right'] {
+  display: none;
 }

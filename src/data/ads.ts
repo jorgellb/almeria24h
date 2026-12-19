@@ -268,6 +268,16 @@ export function isFilled(slot: AdSlot): boolean {
   return Boolean(slot.html) || slot.media.length > 0;
 }
 
+/**
+ * Las bandas laterales sin ninguna campaña puesta. Lo calcula el servidor al
+ * pintar la página (Layout.astro): una banda vacía no se reserva desde el
+ * principio, y la columna no salta cuando el navegador recibe la lista.
+ */
+export function bandasSinCampana(slots: AdSlot[]): Array<'left' | 'right'> {
+  const lados: Array<['left' | 'right', string]> = [['left', 'izq-'], ['right', 'der-']];
+  return lados.filter(([, prefijo]) => !slots.some((slot) => slot.id.startsWith(prefijo) && isFilled(slot))).map(([lado]) => lado);
+}
+
 /** La velocidad se acota para que nadie configure un parpadeo. */
 export function rotationSpeed(slot: AdSlot): number {
   const raw = slot.rotationMs ?? DEFAULT_ROTATION_MS;

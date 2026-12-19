@@ -276,6 +276,10 @@ test('la imagen de móvil se valida como en el gestor y se cuentan las que falta
   const hoy = '2026-12-19';
   assert.equal(piezasSinMovil({ piezas: [base, { ...base, id: 'p2' }] }, hoy), null);
   assert.deepEqual(piezasSinMovil({ piezas: [{ ...base, urlMovil: 'https://cms.example/m.jpg' }, { ...base, id: 'p2' }] }, hoy), { sin: 1, total: 2 });
+  // Un vídeo o un YouTube no tienen imagen de móvil: en un hueco que cambia de forma, también salen con bandas.
+  const video = { ...piezaNueva({ tipo: 'video', url: 'https://cms.example/v.mp4' }), id: 'p3', empresa: 'E', sinEnlace: true };
+  const youtube = { ...piezaNueva({ tipo: 'youtube', url: 'https://youtu.be/abcdefghijk' }), id: 'p4', empresa: 'E', sinEnlace: true };
+  assert.deepEqual(piezasSinMovil({ piezas: [{ ...base, urlMovil: 'https://cms.example/m.jpg' }, video, youtube] }, hoy), { sin: 2, total: 3 });
 });
 
 test('el editor de un hueco pequeño pide cuántas se ven en cada aparato', async () => {
@@ -297,10 +301,10 @@ test('el editor de un hueco pequeño pide cuántas se ven en cada aparato', asyn
   ]);
   assert.deepEqual(valores, [['3', 5], ['3', 4], ['1', 3]]);
   for (const rotulo of ['>Escritorio<', '>Tableta<', '>Móvil<']) assert.ok(html.includes(rotulo), rotulo);
-  assert.doesNotMatch(html, /no tienen versión de móvil/);
+  assert.doesNotMatch(html, /no tienen imagen de móvil/);
 });
 
-test('un hueco ancho avisa de las imágenes sin versión de móvil', async () => {
+test('un hueco ancho avisa de las piezas sin imagen de móvil', async () => {
   const App = await componente('App.jsx', 'App');
   const datos = datosDePrueba({
     'centro-1': {
@@ -309,7 +313,7 @@ test('un hueco ancho avisa de las imágenes sin versión de móvil', async () =>
     },
   });
   const html = renderToStaticMarkup(React.createElement(App, { datosIniciales: datos, elegidoInicial: 'centro-1' }));
-  assert.ok(html.includes('En el móvil, 1 de 2 imágenes no tienen versión de móvil: saldrán con bandas.'));
+  assert.ok(html.includes('En el móvil, 1 de 2 piezas no tienen imagen de móvil: saldrán con bandas.'));
   assert.doesNotMatch(html, /Imágenes a la vez/, 'los anchos no tienen carrusel');
   // Con código de red la web enseña el código, no las imágenes: el aviso de bandas no toca.
   const conRed = datosDePrueba({
@@ -320,7 +324,7 @@ test('un hueco ancho avisa de las imágenes sin versión de móvil', async () =>
     },
   });
   const deRed = renderToStaticMarkup(React.createElement(App, { datosIniciales: conRed, elegidoInicial: 'centro-1' }));
-  assert.doesNotMatch(deRed, /no tienen versión de móvil/);
+  assert.doesNotMatch(deRed, /no tienen imagen de móvil/);
 });
 
 test('la ficha de una imagen en un hueco ancho ofrece la imagen de móvil; en uno pequeño, no', async () => {

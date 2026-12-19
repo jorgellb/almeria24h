@@ -59,8 +59,9 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
     siempre las hay, y la columna de la noticia se estrechaba y se corría de
     lado al llegar los anuncios, unos dos segundos después de pintarse: en
     Opinión a 1.400 px era un salto de 0,59 (Google da por malo desde 0,25).
-    Ahora el salto solo ocurre en el caso raro: un lado sin ninguna campaña,
-    que se retira cuando la lista lo confirma.
+    Un lado sin ninguna campaña ya no se reserva: el servidor lo sabe al pintar
+    la página y lo dice en el <body> (Layout.astro y global.css). Aquí se retira
+    también al llegar la lista, por si alguien la vació entre medias.
   */
   if (ready && visible.length === 0) return null;
 
@@ -122,9 +123,9 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
  *
  * Sólo se ven POR DEBAJO DE 1.280, que es donde no cabe ningún raíl. De ahí
  * hacia arriba cada uno sale en su raíl, que desde el 18-dic aparecen los dos
- * a la vez. Así cada anuncio sale exactamente una vez a cualquier ancho. Al decidirlo con CSS y no midiendo la
- * pantalla en JavaScript, no hay parpadeo ni discrepancia entre lo que pinta
- * el servidor y lo que pinta el navegador.
+ * a la vez. Así cada anuncio sale exactamente una vez a cualquier ancho. Al
+ * decidirlo con CSS y no midiendo la pantalla en JavaScript, no hay parpadeo
+ * ni discrepancia entre lo que pinta el servidor y lo que pinta el navegador.
  *
  * Van en el orden alterno de móvil —izq-1, der-1, izq-2…— para que los huecos
  * que se ven antes en escritorio sean también los primeros aquí.
@@ -145,10 +146,11 @@ export const AdInlineTodos: React.FC = () => {
 
 /**
  * Un hueco de 300×600, o del ancho de su banda y el doble de alto entre 1.280
- * y 1.599 px (`.hueco-anuncio` en global.css). Si no tiene creatividad no se pinta en producción:
- * un diario con cajas grises vacías queda peor que uno sin publicidad, y
- * además evita estirar la página con un raíl más alto que el contenido.
- * En desarrollo sí se marca, para ver la estructura y el identificador.
+ * y 1.599 px (`.hueco-anuncio` en global.css). Si no tiene creatividad no se
+ * pinta en producción: un diario con cajas grises vacías queda peor que uno
+ * sin publicidad, y además evita estirar la página con un raíl más alto que el
+ * contenido. En desarrollo sí se marca, para ver la estructura y el
+ * identificador.
  */
 const AdUnit: React.FC<{ slot: AdSlot }> = ({ slot }) => {
   const filled = isFilled(slot);
@@ -165,7 +167,7 @@ const AdUnit: React.FC<{ slot: AdSlot }> = ({ slot }) => {
       ) : (
         <div className="w-full h-full rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 flex flex-col items-center justify-center gap-1 text-zinc-400 dark:text-zinc-600">
           <span className="font-mono text-sm">
-            {AD_WIDTH} × {AD_HEIGHT}
+            hasta {AD_WIDTH} × {AD_HEIGHT}
           </span>
           <span className="font-mono text-xs uppercase tracking-widest">{slot.id}</span>
         </div>

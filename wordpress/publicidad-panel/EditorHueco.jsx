@@ -53,7 +53,7 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
   const [errores, setErrores] = useState({});
   const [aviso, setAviso] = useState(null);
   const [guardando, setGuardando] = useState(false);
-  const desde = useRef(null);
+  const desdeRef = useRef(null);
   const ventana = useRef(null);
   const [previa, setPrevia] = useState(false);
   const sucio = hayCambios(borrador, original);
@@ -88,21 +88,21 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
 
   const arrastre = {
     empezar(evento, indice) {
-      desde.current = indice;
+      desdeRef.current = indice;
       evento.dataTransfer.effectAllowed = 'move';
       evento.dataTransfer.setData('text/plain', String(indice));
     },
     terminar() {
-      desde.current = null;
+      desdeRef.current = null;
     },
     encima(evento) {
-      if (desde.current !== null) evento.preventDefault();
+      if (desdeRef.current !== null) evento.preventDefault();
     },
     soltar(evento, indice) {
-      if (desde.current === null) return;
+      if (desdeRef.current === null) return;
       evento.preventDefault();
-      const origen = desde.current;
-      desde.current = null;
+      const origen = desdeRef.current;
+      desdeRef.current = null;
       if (origen !== indice) ponerPiezas((piezas) => moverPieza(piezas, origen, indice));
     },
   };
@@ -207,7 +207,7 @@ export function EditorHueco({ hueco, hoy, puedeHtml, medidasIniciales, alCambiar
         </fieldset>
       )}
       {sinMovil && sinMovil.sin > 0 && (
-        <p className="aa-aviso aa-ojo">{`En el móvil, ${sinMovil.sin} de ${sinMovil.total} imágenes no tienen versión de móvil: saldrán con bandas.`}</p>
+        <p className="aa-aviso aa-ojo">{`En el móvil, ${sinMovil.sin} de ${sinMovil.total} piezas no tienen imagen de móvil: saldrán con bandas.`}</p>
       )}
       {borrador.piezas.length === 0 && <p>Este hueco no tiene imágenes.</p>}
       {conRed && borrador.piezas.length > 0 && (

@@ -102,7 +102,8 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
     return (
       <div
         ref={caja}
-        className="w-full h-full"
+        // Recortado: en una banda de 160-300 px, un código de 300 px fijos no tapa la columna.
+        className="w-full h-full overflow-hidden"
         // Los clics dentro de un iframe de la red no llegan aquí; los del resto, sí.
         onClickCapture={() => contador.clic({ slot: slot.id })}
         dangerouslySetInnerHTML={{ __html: slot.html }}
@@ -128,6 +129,8 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
         const contenido = <Piece piece={piece} advertiser={advertiser} isActive={visible} />;
         return (
           <div
+            // La lista no se reordena mientras se ve, y sin id dos piezas pueden repetir dirección.
+            // oxlint-disable-next-line react/no-array-index-key
             key={`${piece.id ?? piece.url}-${i}`}
             data-ad-pieza={piece.id}
             className={`absolute inset-0 transition-opacity duration-700 ${
@@ -157,6 +160,8 @@ export const AdCreative: React.FC<AdCreativeProps> = ({ slot }) => {
         <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5 pointer-events-none">
           {pieces.map((_, i) => (
             <span
+              // Un punto por posición: el índice es lo que representa.
+              // oxlint-disable-next-line react/no-array-index-key
               key={i}
               className={`h-1.5 rounded-full transition-all ${
                 i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/50'
@@ -253,7 +258,7 @@ const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }
     768 px el navegador se queda con la primera fuente que encaja. Se pide solo
     la que se ve, nunca las dos.
   */
-  const MOVIL = '(max-width: 767px)';
+  const MOVIL = '(max-width: 767.98px)'; // .98: con zoom, 767,5 px también es móvil
   const webpMovil = piece.urlMovil ? fotoATamanoPropio(piece.urlMovil) : undefined;
   if (!webp && !piece.urlMovil) return imagen;
   return (
@@ -266,16 +271,24 @@ const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }
   );
 };
 
+/** YouTube no admite reproductores de menos de 200×200 px en sus normas para incrustarlos. */
+const YOUTUBE_MINIMO = 200;
+
 /**
  * Vídeo de YouTube. No se aloja nada: se guarda el ID y se incrusta.
  *
  * El iframe sólo se monta cuando el hueco entra en pantalla y es la pieza
  * activa. Es importante: cada iframe de YouTube arrastra bastante peso, y
  * catorce a la vez hundirían la carga de la portada.
+ *
+ * Si el hueco mide menos de 200 px de ancho o de alto (una banda lateral entre
+ * 1.280 y 1.358 px de pantalla), no cabe el reproductor: sale la portada del
+ * vídeo, con el enlace de la pieza como cualquier imagen.
  */
 const AdYouTube: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isActive }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
+  const [cabe, setCabe] = useState<boolean | null>(null);
   const id = youtubeId(piece.url);
 
   useEffect(() => {
@@ -285,7 +298,15 @@ const AdYouTube: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isA
       rootMargin: '200px',
     });
     observer.observe(node);
-    return () => observer.disconnect();
+    const medida = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setCabe(width >= YOUTUBE_MINIMO && height >= YOUTUBE_MINIMO);
+    });
+    medida.observe(node);
+    return () => {
+      observer.disconnect();
+      medida.disconnect();
+    };
   }, []);
 
   if (!id) {
@@ -309,14 +330,29 @@ const AdYouTube: React.FC<{ piece: AdMedia; isActive: boolean }> = ({ piece, isA
 
   return (
     <div ref={ref} className="w-full h-full bg-black">
-      {inView && isActive && (
+      {inView && isActive && cabe === true && (
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${id}?${params}`}
           title="Publicidad en vídeo"
           allow="autoplay; encrypted-media; picture-in-picture"
+          /*
+            Lo justo para el reproductor: sus guiones, su origen, pantalla completa y
+            abrir YouTube aparte. allow-same-origin le deja SU origen (youtube-nocookie),
+            no el nuestro: sin él, YouTube no reproduce. Probado el 19-dic con y sin sandbox.
+          */
+          // oxlint-disable-next-line react/iframe-missing-sandbox
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="strict-origin-when-cross-origin"
           loading="lazy"
           className="w-full h-full border-0"
+        />
+      )}
+      {inView && isActive && cabe === false && (
+        <img
+          src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`}
+          alt="Publicidad en vídeo"
+          loading="lazy"
+          className="w-full h-full object-cover"
         />
       )}
     </div>
