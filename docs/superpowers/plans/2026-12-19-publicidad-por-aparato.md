@@ -38,7 +38,7 @@ Los publica en `portal.anuncios`. La web los convierte en `AdSlot.visibles` y `A
 
 ---
 
-### Tarea 1: el gestor guarda y publica `visibles` y `urlMovil`
+### Task 1: el gestor guarda y publica `visibles` y `urlMovil`
 
 **Ficheros:**
 - Modificar: `wordpress/almanzora-astro/inc/publicidad.php` (`normalizar_pieza`, `validar_hueco`, `anuncios_publicos`; constantes nuevas)
@@ -116,7 +116,7 @@ Expected: las 2 FALLAN, porque hoy `urlMovil` se pierde y `visibles` no existe.
 
 - [ ] **Paso 5: commit** `Publicidad por aparato: el gestor guarda la imagen de móvil y cuántas se ven`
 
-### Tarea 2: la web pinta la imagen de móvil y ajusta la tira por aparato
+### Task 2: la web pinta la imagen de móvil y ajusta la tira por aparato
 
 **Ficheros:**
 - Modificar: `src/data/ads.ts`:
@@ -222,7 +222,7 @@ Expected: FALLA en `urlMovil` y `visibles`.
 
 - [ ] **Paso 5: commit** `Publicidad por aparato: la web pinta la imagen de móvil y ajusta la tira a cada pantalla`
 
-### Tarea 3: la pantalla Almanzora → Publicidad
+### Task 3: la pantalla Almanzora → Publicidad
 
 **Ficheros:**
 - Modificar: `wordpress/publicidad-panel/logica.js`:
@@ -307,7 +307,7 @@ Expected: las 5 nuevas FALLAN (no existen las exportaciones ni los textos).
 
 - [ ] **Paso 6: commit** `Publicidad por aparato: la pantalla del gestor, con vista previa por aparato`
 
-### Tarea 4: subir, desplegar la web y comprobar en producción
+### Task 4: subir, desplegar la web y comprobar en producción
 
 - [ ] **Paso 1:** subir la rama a `wordpress-sin-cabeza` y a `main`, y comprobar con `git ls-remote origin refs/heads/main`.
 - [ ] **Paso 2:** desplegar la web con la API de Coolify (`deploy?uuid=p3u1fywclwef9h8pgj98yhtu&force=false`), esperar a `finished` con el commit nuevo y comprobar que el registro de la web no tiene errores.
