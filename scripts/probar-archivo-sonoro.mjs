@@ -20,6 +20,7 @@ import {
   rotuloDelReloj,
 } from '../src/lib/podcast/calendario.ts';
 import { CLAVE_RELEVO, crearRelevo, leerRelevo } from '../src/lib/podcast/relevo.ts';
+import { caerNivel, LEDS_VU, ledsDeNivel } from '../src/lib/radio/vumetro.ts';
 
 const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8');
 
@@ -274,18 +275,48 @@ test('la página del archivo: cabina y botoneras, con la publicidad y la caché 
   assert.match(b, /id=\{`anio-\$\{mes\.anio\}`\}/, 'y las de #anio-AAAA');
 });
 
-test('el nombre de cada cartucho: el del programa, o el título si ese día hay dos iguales', () => {
+test('el nombre de cada cartucho: el del programa, numerado si ese día hay dos iguales', () => {
   const dia = (e) => ({ ...e, dia: '2026-12-02' });
   const [agenda, informativo, agendaTemprana] = diciembre().slice(1, 4).map(dia);
   const dos = cartuchosDelDia([agenda, informativo, agendaTemprana]);
+  // Las dos agendas del 2-dic se titulan igual: el título no las distingue, el orden de subida sí.
   assert.deepEqual(dos.map((c) => nombreDelCartucho(c, dos)), [
     'Informativo',
-    'Agenda Cultural 02/12/2026',
-    'Agenda Cultural 02/12/2026',
+    'Agenda cultural (1)',
+    'Agenda cultural (2)',
   ]);
   const hueco = cartuchosDelDia([agenda]);
   assert.deepEqual(hueco.map((c) => nombreDelCartucho(c, hueco)), ['Informativo', 'Agenda cultural']);
   const otro = dia(episodio('Información 03/12/2026', '2026-12-03T18:00:00Z'));
   const conOtro = cartuchosDelDia([otro]);
   assert.equal(nombreDelCartucho(conOtro[2], conOtro), 'Información 03/12/2026');
+});
+
+test('los LED del vúmetro de la cabina', () => {
+  assert.equal(LEDS_VU, 12);
+  assert.equal(ledsDeNivel(0), 0);
+  assert.equal(ledsDeNivel(1), 12);
+  assert.equal(ledsDeNivel(0.5), 6);
+  assert.equal(ledsDeNivel(0.5, 10), 5);
+  assert.equal(ledsDeNivel(2), 12);
+  assert.equal(ledsDeNivel(-1), 0);
+  assert.equal(ledsDeNivel(NaN), 0);
+  assert.equal(caerNivel(0.2, 0.9, 0.016), 0.9, 'sube al momento');
+  assert.ok(Math.abs(caerNivel(0.9, 0, 0.1) - 0.75) < 1e-9, 'baja a 1,5 por segundo');
+  assert.equal(caerNivel(0.05, 0, 0.1), 0, 'no baja de cero');
+  assert.equal(caerNivel(0.5, NaN, 0.1), 0.35, 'un nivel roto cuenta como silencio');
+  assert.equal(caerNivel(0.5, 0, 10), 0, 'un salto largo entre fotogramas la deja en reposo');
+});
+
+test('la cabina: el texto de cms nunca entra como HTML, el directo se calla y se limpia al cambiar de página', () => {
+  const c = leer('src/components/podcast/cabina.ts');
+  assert.doesNotMatch(c, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
+  assert.match(c, /alCambiarLaRadio\(/);
+  assert.match(c, /setRadioState\(\{ isPlaying: false \}\)/);
+  assert.match(c, /astro:before-swap/);
+  assert.match(c, /astro:page-load/);
+  assert.match(c, /crearRelevo\(/);
+  assert.match(c, /leerAncla\(/);
+  assert.match(c, /dataset\.audio/, 'el audio sale del enlace de descarga que pinta el servidor');
+  assert.match(leer('src/components/podcast/Cabina.astro'), /import '\.\/cabina';/);
 });

@@ -71,3 +71,25 @@ export function moverAguja(aguja: Aguja, objetivo: number, dt: number): Aguja {
 }
 
 export const enReposo = (aguja: Aguja): boolean => aguja.pos < 0.002 && Math.abs(aguja.vel) < 0.02;
+
+/* ---------- los vúmetros de luces de la cabina del archivo ---------- */
+
+/** Luces de cada escalera: siete verdes, tres ámbar y dos rojas. */
+export const LEDS_VU = 12;
+/* Lo que baja por segundo: la luz sube al momento y cae despacio, como un medidor de pico. */
+const CAIDA_POR_SEGUNDO = 1.5;
+
+/** Cuántas luces se encienden con un nivel de 0 (reposo) a 1 (+3 VU). */
+export function ledsDeNivel(fraccion: number, total: number = LEDS_VU): number {
+  if (!Number.isFinite(fraccion) || fraccion <= 0) return 0;
+  return Math.round(Math.min(1, fraccion) * total);
+}
+
+/** El nivel que se pinta: sube de golpe al de la señal y, si esta baja, cae a 1,5 por segundo. */
+export function caerNivel(previo: number, objetivo: number, dt: number): number {
+  const destino = Number.isFinite(objetivo) ? Math.max(0, objetivo) : 0;
+  const antes = Number.isFinite(previo) ? previo : 0;
+  if (destino >= antes) return destino;
+  const paso = CAIDA_POR_SEGUNDO * (Number.isFinite(dt) ? Math.max(0, dt) : 0);
+  return Math.max(destino, antes - paso);
+}
