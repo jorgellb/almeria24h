@@ -499,6 +499,43 @@ test('publicidad: el portal publica las fichas y lo que entiende la web de antes
   assert.deepEqual(JSON.parse(salida), [['paaaaaa', 'pbbbbbb'], 'Uno', 'https://uno.example/', 2, 30000, 30, true, '', false, []]);
 });
 
+test('publicidad: imagen de móvil por pieza y cuántas se ven por aparato', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\validar_hueco;
+    $p = fn ($x = []) => $x + ['id' => 'pabc123', 'tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/a.jpg',
+      'empresa' => 'Óptica', 'destino' => 'https://optica.example/', 'apertura' => 'auto', 'activa' => true];
+    $ancho = validar_hueco('centro-2', ['formato' => 'ancho', 'piezas' => [$p(['urlMovil' => 'https://cms.actualidadalmanzora.es/m.jpg']),
+      $p(['id' => 'pdef456', 'urlMovil' => '']), $p(['id' => 'pghi789', 'tipo' => 'youtube', 'url' => 'https://youtu.be/dQw4w9WgXcQ', 'destino' => '', 'urlMovil' => 'https://cms.actualidadalmanzora.es/m.jpg'])]], false, [], true);
+    $mala = validar_hueco('centro-2', ['formato' => 'ancho', 'piezas' => [$p(['urlMovil' => 'javascript:alert(1)'])]], false, [], true);
+    $peq = validar_hueco('centro-5', ['formato' => 'pequeno', 'visibles' => ['escritorio' => 9, 'tableta' => 0, 'movil' => 'dos'], 'piezas' => [$p()]], false, [], true);
+    $vieja = validar_hueco('centro-6', ['formato' => 'pequeno', 'piezas' => [$p()]], false, [], true);
+    $lat = validar_hueco('izq-1', ['visibles' => ['escritorio' => 2], 'piezas' => [$p()]], false, [], true);
+    echo wp_json_encode([array_map(fn ($x) => $x['urlMovil'] ?? null, $ancho['campana']['piezas']), $ancho['errores'],
+      array_column($mala['errores'], 'campo'), array_column($mala['errores'], 'mensaje'),
+      $peq['campana']['visibles'] ?? null, $vieja['campana']['visibles'] ?? null, array_key_exists('visibles', $lat['campana'])]);`);
+  assert.deepEqual(JSON.parse(salida), [
+    ['https://cms.actualidadalmanzora.es/m.jpg', null, null], [],
+    ['urlMovil'], ['La dirección de la imagen de móvil no es válida.'],
+    { escritorio: 5, tableta: 1, movil: 1 }, { escritorio: 3, tableta: 3, movil: 1 }, false]);
+});
+
+// Sin escribir la publicidad de verdad: los huecos de prueba llegan por el filtro de la opción.
+test('publicidad: el portal publica la imagen de móvil en los anchos y «visibles» en los pequeños', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `
+    $p = fn ($x) => $x + ['tipo' => 'image', 'url' => 'https://cms.actualidadalmanzora.es/' . $x['id'] . '.jpg', 'empresa' => 'E', 'destino' => '',
+      'sinEnlace' => true, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
+    $c = fn ($x) => $x + ['anunciante' => '', 'activo' => true, 'html' => '', 'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 1];
+    add_filter('pre_option_aa_astro_anuncios', fn () => [
+      'centro-2' => $c(['formato' => 'ancho', 'piezas' => [$p(['id' => 'paaaaaa', 'urlMovil' => 'https://cms.actualidadalmanzora.es/movil.jpg']), $p(['id' => 'pbbbbbb'])]]),
+      'centro-5' => $c(['formato' => 'pequeno', 'visibles' => ['escritorio' => 4, 'tableta' => 2, 'movil' => 2], 'piezas' => [$p(['id' => 'pcccccc', 'urlMovil' => 'https://cms.actualidadalmanzora.es/x.jpg'])]]),
+      'centro-6' => $c(['formato' => 'pequeno', 'piezas' => [$p(['id' => 'pdddddd'])]]),
+    ]);
+    $r = \\Almanzora\\Astro\\anuncios_publicos('2026-12-19');
+    echo wp_json_encode([array_map(fn ($x) => $x['urlMovil'] ?? null, $r['centro-2']['piezas']), $r['centro-2']['visibles'] ?? null,
+      $r['centro-5']['visibles'] ?? null, $r['centro-5']['piezas'][0]['urlMovil'] ?? null, $r['centro-6']['visibles'] ?? null]);`);
+  assert.deepEqual(JSON.parse(salida), [['https://cms.actualidadalmanzora.es/movil.jpg', null], null,
+    { escritorio: 4, tableta: 2, movil: 2 }, null, { escritorio: 3, tableta: 3, movil: 1 }]);
+});
+
 test('publicidad: el portal da las imágenes con un nombre que no quitan los bloqueadores (16-dic)', { skip: !SSH }, () => {
   // Pasó con Galasa: EasyList quita todo fichero con «_300x600_» en el nombre,
   // y la redacción pone la medida en el nombre de casi todos los banners.
@@ -535,7 +572,7 @@ test('publicidad: el escaparate de la portada cuenta como un hueco más, con su 
     // Lo guardado en la pantalla de Publicidad no puede cambiar de quién es el escaparate.
     update_option('aa_astro_anuncios', ['escaparate' => ['anunciante' => 'Otra', 'piezas' => [['id' => 'comercialvera50', 'empresa' => 'Otra']]]]
       + (array) get_option('aa_astro_anuncios', []));
-    \\Almanzora\\Astro\\guardar_lote([['t' => 'anuncios', 'a' => [
+    \\Almanzora\\Astro\\guardar_lote([['t' => 'anuncios', 'huella' => bin2hex(random_bytes(32)), 'a' => [
       ['slot' => 'escaparate', 'pieza' => 'comercialvera50', 'impresiones' => 1, 'clics' => 2, 'vistasEmpresa' => 1],
       ['slot' => 'escaparate', 'pieza' => 'pinventada', 'impresiones' => 1, 'clics' => 1, 'vistasEmpresa' => 1]]]], time());
     [$despuesEmpresa, $despuesPieza, $inventada] = [$empresa(), $pieza('comercialvera50'), $pieza('pinventada')];
@@ -545,7 +582,8 @@ test('publicidad: el escaparate de la portada cuenta como un hueco más, con su 
       $despuesPieza['i'] - $antesPieza['i'], $despuesPieza['c'] - $antesPieza['c'], $inventada, $otra,
       // Fuera de la pantalla de Publicidad: ni es uno de sus huecos ni sale en el portal.
       array_key_exists('escaparate', \\Almanzora\\Astro\\huecos()), array_key_exists('escaparate', \\Almanzora\\Astro\\anuncios_publicos($hoy))]);`);
-  assert.deepEqual(JSON.parse(salida), [1, 2, 1, 2, { i: 0, c: 0 }, 0, false, false]);
+  // Los 2 clics se quedan en 1: desde el 18-dic cada lector cuenta un clic por imagen y día (TOPE_CLICS_POR_LECTOR).
+  assert.deepEqual(JSON.parse(salida), [1, 1, 1, 1, { i: 0, c: 0 }, 0, false, false]);
 });
 
 test('publicidad: la API da los 22 huecos con su estado y sus cifras', { skip: !SSH }, () => {
@@ -554,7 +592,7 @@ test('publicidad: la API da los 22 huecos con su estado y sus cifras', { skip: !
       'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
     update_option('aa_astro_anuncios', ['centro-5' => ['anunciante' => '', 'formato' => 'pequeno', 'activo' => true, 'html' => '', 'rotacionMs' => 6000,
       'vueltaS' => 40, 'modificado' => 1, 'piezas' => [$p('paaaaaa', 'Uno'), $p('pbbbbbb', 'Dos')]]]);
-    \\Almanzora\\Astro\\guardar_lote([['t' => 'anuncios', 'a' => [
+    \\Almanzora\\Astro\\guardar_lote([['t' => 'anuncios', 'huella' => bin2hex(random_bytes(32)), 'a' => [
       ['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
       ['slot' => 'centro-5', 'pieza' => 'pbbbbbb', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1]]]], time());
     $r = rest_do_request(new WP_REST_Request('GET', '/almanzora/v1/publicidad')); $d = $r->get_data();

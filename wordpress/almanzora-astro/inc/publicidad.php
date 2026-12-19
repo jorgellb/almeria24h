@@ -20,6 +20,21 @@ const MEDIOS_POR_HUECO = 20;
 const DIAS_AVISO_FIN = 7;
 const PATRON_PIEZA = '/^[a-z0-9]{6,20}$/';
 
+/*
+  LA PUBLICIDAD POR APARATO (19-dic). Dos campos opcionales, para que lo guardado
+  antes siga valiendo tal cual:
+
+  - `visibles`, en los huecos centrales: cuántas imágenes del carrusel pequeño se
+    ven a la vez en escritorio, tableta y móvil. La web las hace del tamaño justo
+    para llenar la columna. Sin él, los de fábrica.
+  - `urlMovil`, en las piezas de imagen: la imagen de 300×250 que sale en el móvil
+    en un hueco ancho, porque el banner de 970×330 encogido a 358×122 no se lee.
+    Es la misma pieza (mismo id, enlace y cifras); sin ella, sale la de escritorio.
+*/
+const VISIBLES_DE_FABRICA = ['escritorio' => 3, 'tableta' => 3, 'movil' => 1];
+const VISIBLES_MAXIMO = ['escritorio' => 5, 'tableta' => 4, 'movil' => 3];
+const MENSAJE_URL_MOVIL = 'La dirección de la imagen de móvil no es válida.';
+
 /** Los huecos con su rótulo, en el orden de la web. */
 function huecos(): array
 {
@@ -120,6 +135,23 @@ function acotar(int $valor, int $minimo, int $maximo): int
     return max($minimo, min($maximo, $valor));
 }
 
+/**
+ * Cuántas imágenes se ven a la vez en cada aparato, acotadas de 1 al máximo de
+ * cada uno. Lo que falte o no sea un número se queda en el de fábrica.
+ *
+ * @return array{escritorio: int, tableta: int, movil: int}
+ */
+function visibles_de($bruto): array
+{
+    $bruto = is_array($bruto) ? $bruto : [];
+    $visibles = [];
+    foreach (VISIBLES_DE_FABRICA as $aparato => $fabrica) {
+        $valor = $bruto[$aparato] ?? null;
+        $visibles[$aparato] = is_numeric($valor) ? acotar((int) $valor, 1, VISIBLES_MAXIMO[$aparato]) : $fabrica;
+    }
+    return $visibles;
+}
+
 /** Milisegundos de ahora: la marca con la que la pantalla sabe si otro guardó entretanto. */
 function marca_de_guardado(): int
 {
@@ -156,6 +188,12 @@ function normalizar_pieza(array $cruda, array $usados): array
     if ($poster !== '') {
         $pieza['poster'] = $poster;
     }
+    // Solo las imágenes llevan versión de móvil; vacía, la pieza no la tiene.
+    $movil_bruta = $tipo === 'image' && is_string($cruda['urlMovil'] ?? null) ? trim($cruda['urlMovil']) : '';
+    $movil = url_http($movil_bruta);
+    if ($movil !== '') {
+        $pieza['urlMovil'] = $movil;
+    }
     $pieza += [
         'empresa' => sanitize_text_field((string) ($cruda['empresa'] ?? '')),
         'destino' => $youtube || $sin_enlace ? '' : enlace_anuncio($destino_bruto),
@@ -179,6 +217,9 @@ function normalizar_pieza(array $cruda, array $usados): array
         } elseif ($pieza['destino'] === '') {
             $errores['destino'] = 'El enlace tiene que empezar por https://, http:// o por / si es una página de este periódico.';
         }
+    }
+    if ($movil_bruta !== '' && $movil === '') {
+        $errores['urlMovil'] = MENSAJE_URL_MOVIL;
     }
     if ($pieza['inicio'] !== '' && $pieza['fin'] !== '' && $pieza['fin'] < $pieza['inicio']) {
         $errores['fechas'] = 'La fecha final es anterior a la inicial.';
@@ -237,6 +278,9 @@ function validar_hueco(string $hueco, array $bruto, bool $puede_html, array $gua
         'piezas' => $piezas,
         'modificado' => (int) ($guardado['modificado'] ?? 0),
     ];
+    if (str_starts_with($hueco, 'centro-')) {
+        $campana['visibles'] = visibles_de($bruto['visibles'] ?? null);
+    }
     return ['campana' => !$piezas && $html === '' ? null : $campana, 'errores' => $errores];
 }
 
@@ -421,9 +465,15 @@ function anuncios_publicos(string $hoy): array
             continue;
         }
         $formato = formato_de($hueco, $campana['formato'] ?? null);
-        $vigentes = array_map(fn ($pieza) => array_merge($pieza, array_map(__NAMESPACE__ . '\\url_neutra',
-            array_intersect_key($pieza, array_flip(($pieza['tipo'] ?? '') === 'image' ? ['url', 'poster'] : ['poster'])))),
-            piezas_vigentes($campana, $hoy));
+        // La imagen de móvil solo sale en los huecos anchos: en un pequeño se conserva guardada por si vuelve a ancho.
+        $con_movil = $formato === 'ancho';
+        $vigentes = array_map(function ($pieza) use ($con_movil) {
+            if (!$con_movil || ($pieza['tipo'] ?? '') !== 'image') {
+                unset($pieza['urlMovil']);
+            }
+            $neutras = ($pieza['tipo'] ?? '') === 'image' ? ['url', 'poster', 'urlMovil'] : ['poster'];
+            return array_merge($pieza, array_map(__NAMESPACE__ . '\\url_neutra', array_intersect_key($pieza, array_flip($neutras))));
+        }, piezas_vigentes($campana, $hoy));
         $primera = $vigentes[0] ?? null;
         $vuelta = (int) ($campana['vueltaS'] ?? VUELTA_POR_DEFECTO);
         $publicos[$hueco] = [
@@ -436,9 +486,12 @@ function anuncios_publicos(string $hoy): array
             'rotacionMs' => movimiento_de($hueco, $formato) === 'carrusel' ? $vuelta * 1000 : (int) ($campana['rotacionMs'] ?? ROTACION_POR_DEFECTO),
             'vueltaS' => $vuelta,
             'activo' => ($campana['activo'] ?? true) && ($vigentes || $html !== ''),
-            'piezas' => array_map(fn ($pieza) => array_intersect_key($pieza, array_flip(['id', 'tipo', 'url', 'poster', 'empresa', 'apertura']))
+            'piezas' => array_map(fn ($pieza) => array_intersect_key($pieza, array_flip(['id', 'tipo', 'url', 'poster', 'urlMovil', 'empresa', 'apertura']))
                 + ['destino' => empty($pieza['sinEnlace']) ? (string) $pieza['destino'] : ''], $vigentes),
         ];
+        if ($formato === 'pequeno') {
+            $publicos[$hueco]['visibles'] = visibles_de($campana['visibles'] ?? null);
+        }
     }
     return $publicos;
 }
