@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import {
   AD_CENTRAL_ANCHO,
-  AD_CENTRAL_PEQUENO,
   isFilled,
   marquesinaSegundos,
+  visiblesDe,
   type AdSlot,
 } from '../data/ads';
 import { useAdSlots } from '../lib/adsClient';
@@ -129,7 +129,7 @@ const Etiqueta = () => (
   </p>
 );
 
-const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
+export const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
   <div data-ad-slot={slot.id} data-anunciante={slot.advertiser} data-ad-formato="ancho">
     <Etiqueta />
     {/*
@@ -144,10 +144,16 @@ const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
       nada. Es 970×330 y no 970×250 como antes: las creatividades que se cargan
       de verdad rondan la proporción 3, y con el hueco a 3,88 se les recortaba
       una cuarta parte del alto. Ahora encajan sin recorte.
+
+      En el móvil (menos de 768 px), si alguna pieza del hueco trae su imagen de
+      móvil (300×250), la caja entera pasa a 6:5 (global.css): las piezas que no
+      la tienen salen con bandas, pero la caja no cambia de alto al rotar.
     */}
     <div
-      className="w-full overflow-hidden rounded-lg"
-      style={{ aspectRatio: `${AD_CENTRAL_ANCHO.width} / ${AD_CENTRAL_ANCHO.height}` }}
+      className={`banner-ancho w-full overflow-hidden rounded-lg${
+        slot.media.some((pieza) => pieza.urlMovil) ? ' banner-ancho--con-movil' : ''
+      }`}
+      style={{ ['--banner-proporcion' as string]: `${AD_CENTRAL_ANCHO.width} / ${AD_CENTRAL_ANCHO.height}` }}
     >
       <AdCreative slot={slot} />
     </div>
@@ -165,11 +171,15 @@ const BannerAncho: React.FC<{ slot: AdSlot }> = ({ slot }) => (
  * Así hereda el enlace, el vídeo, el texto alternativo y el resto sin duplicar
  * nada, y de paso no rota: aquí el movimiento lo pone la tira.
  */
-const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
+export const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
   const piezas = slot.media;
-
-  // Con una sola pieza no hay nada que desplazar.
-  const animar = piezas.length > 1;
+  /*
+    Cuántas se ven a la vez en escritorio, tableta y móvil, elegidas en el gestor.
+    El CSS escoge la del aparato y hace cada imagen del ancho justo para llenar
+    la columna. Si caben todas, en ese aparato la tira se queda quieta y centrada.
+  */
+  const visibles = visiblesDe(slot.visibles);
+  const quieta = (n: number) => (piezas.length <= n ? true : undefined);
   const duracion = marquesinaSegundos(
     slot.marquesinaS ?? (slot.rotationMs ? Math.round(slot.rotationMs / 1000) : undefined)
   );
@@ -189,7 +199,17 @@ const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
         cuando la primera copia sale por la izquierda, la segunda ocupa
         exactamente su sitio. Por eso la animación llega sólo al -50%.
       */}
-      <div className={`marquesina ${animar ? '' : 'marquesina--quieta'}`}>
+      <div
+        className="marquesina"
+        style={{
+          ['--v-escritorio' as string]: String(visibles.escritorio),
+          ['--v-tableta' as string]: String(visibles.tableta),
+          ['--v-movil' as string]: String(visibles.movil),
+        }}
+        data-quieta-escritorio={quieta(visibles.escritorio)}
+        data-quieta-tableta={quieta(visibles.tableta)}
+        data-quieta-movil={quieta(visibles.movil)}
+      >
         <div
           className="marquesina__pista"
           style={{ ['--marquesina-duracion' as string]: `${duracion}s` }}
@@ -197,11 +217,7 @@ const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
           {[0, 1].map((copia) => (
             <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1}>
               {piezas.map((pieza, i) => (
-                <div
-                  key={`${copia}-${i}-${pieza.url}`}
-                  className="shrink-0 overflow-hidden rounded-lg"
-                  style={{ width: AD_CENTRAL_PEQUENO.width, height: AD_CENTRAL_PEQUENO.height }}
-                >
+                <div key={`${copia}-${i}-${pieza.url}`} className="marquesina__pieza shrink-0 overflow-hidden rounded-lg">
                   <AdCreative slot={{ ...slot, media: [pieza] }} />
                 </div>
               ))}

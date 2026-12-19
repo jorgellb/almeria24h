@@ -35,8 +35,9 @@ const HOSTS_DE_AUDIO = new Set(['cms.actualidadalmanzora.es']);
 function destinoDeAudioPropio(direccion: string): boolean {
   try {
     const url = new URL(direccion);
-    const propio = wordpress ? new URL(wordpress).host : '';
-    return url.protocol === 'https:' && (HOSTS_DE_AUDIO.has(url.host) || url.host === propio);
+    // El gestor configurado vale tal cual, con su esquema y su puerto (en las pruebas va por http).
+    if (wordpress && url.origin === new URL(wordpress).origin) return true;
+    return url.protocol === 'https:' && HOSTS_DE_AUDIO.has(url.host);
   } catch {
     return false;
   }

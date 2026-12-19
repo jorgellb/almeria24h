@@ -551,6 +551,50 @@
     overflow: hidden;
     /* Los bordes se difuminan para que las piezas no aparezcan de golpe. */
     mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+    /* Las piezas se miden contra la propia tira (100cqi), no contra la ventana. */
+    container-type: inline-size;
+  }
+
+  /*
+    Cuántas imágenes del carrusel pequeño se ven a la vez en cada aparato: las
+    pone el gestor en --v-escritorio, --v-tableta y --v-movil (AdCentral.tsx).
+    Los cortes son los de la publicidad: móvil por debajo de 768 px, escritorio
+    desde 1.280 (donde salen las bandas laterales) y tableta entre medias.
+  */
+  @media (max-width: 767px) {
+    .marquesina { --visibles: var(--v-movil, 1); }
+  }
+
+  @media (min-width: 768px) and (max-width: 1279px) {
+    .marquesina { --visibles: var(--v-tableta, 3); }
+  }
+
+  @media (min-width: 1280px) {
+    .marquesina { --visibles: var(--v-escritorio, 3); }
+  }
+
+  /*
+    Cada imagen, del ancho justo para que quepan --visibles con sus huecos de
+    1,5rem. Los 300px son para el navegador que no entiende cqi: lo de antes.
+    No depende del relleno del grupo, que solo está para la costura del bucle.
+  */
+  .marquesina__pieza {
+    width: 300px;
+    width: calc((100cqi - (var(--visibles, 3) - 1) * 1.5rem) / var(--visibles, 3));
+    aspect-ratio: 6 / 5;
+  }
+
+  /* Los anchos con imagen de móvil: en el móvil la caja es la de 300×250, centrada. */
+  .banner-ancho {
+    aspect-ratio: var(--banner-proporcion, 970 / 330);
+  }
+
+  @media (max-width: 767px) {
+    .banner-ancho--con-movil {
+      aspect-ratio: 6 / 5;
+      max-width: 360px;
+      margin-inline: auto;
+    }
   }
 
   .marquesina__pista {
@@ -570,7 +614,10 @@
     animation-play-state: paused;
   }
 
-  /* Con una sola pieza no hay desplazamiento y se centra. */
+  /*
+    Tira quieta y centrada: con una sola pieza (la tira de titulares de la
+    portada) o, en los anuncios, en el aparato donde caben todas a la vez.
+  */
   .marquesina--quieta {
     mask-image: none;
   }
@@ -581,8 +628,76 @@
     width: 100%;
   }
 
+  /* Sin la costura del bucle: las que se ven llenan la columna justa. */
+  .marquesina--quieta .marquesina__grupo {
+    padding-right: 0;
+  }
+
   .marquesina--quieta .marquesina__grupo:last-child {
     display: none;
+  }
+
+  @media (max-width: 767px) {
+    .marquesina[data-quieta-movil] {
+      mask-image: none;
+    }
+
+    .marquesina[data-quieta-movil] .marquesina__pista {
+      animation: none;
+      justify-content: center;
+      width: 100%;
+    }
+
+    /* Sin la costura del bucle: las que se ven llenan la columna justa. */
+    .marquesina[data-quieta-movil] .marquesina__grupo {
+      padding-right: 0;
+    }
+
+    .marquesina[data-quieta-movil] .marquesina__grupo:last-child {
+      display: none;
+    }
+  }
+
+  @media (min-width: 768px) and (max-width: 1279px) {
+    .marquesina[data-quieta-tableta] {
+      mask-image: none;
+    }
+
+    .marquesina[data-quieta-tableta] .marquesina__pista {
+      animation: none;
+      justify-content: center;
+      width: 100%;
+    }
+
+    /* Sin la costura del bucle: las que se ven llenan la columna justa. */
+    .marquesina[data-quieta-tableta] .marquesina__grupo {
+      padding-right: 0;
+    }
+
+    .marquesina[data-quieta-tableta] .marquesina__grupo:last-child {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .marquesina[data-quieta-escritorio] {
+      mask-image: none;
+    }
+
+    .marquesina[data-quieta-escritorio] .marquesina__pista {
+      animation: none;
+      justify-content: center;
+      width: 100%;
+    }
+
+    /* Sin la costura del bucle: las que se ven llenan la columna justa. */
+    .marquesina[data-quieta-escritorio] .marquesina__grupo {
+      padding-right: 0;
+    }
+
+    .marquesina[data-quieta-escritorio] .marquesina__grupo:last-child {
+      display: none;
+    }
   }
 
   @keyframes marquesina-desplazar {

@@ -7,6 +7,14 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// De 32 caracteres o más: una clave más corta no se acepta (LARGO_MINIMO_CLAVE, auditoría del 18-dic).
+const CLAVE = 'clave-de-prueba-con-32-caracteres-o-mas';
+const carpetaRescate = mkdtempSync(join(tmpdir(), 'probar-contacto-'));
+const rescate = () => readFileSync(join(carpetaRescate, 'contactos-sin-guardar.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
 const servidores = [];
 async function local(atender) {
@@ -17,6 +25,7 @@ async function local(atender) {
   return 'http://127.0.0.1:' + servidor.address().port;
 }
 after(() => {
+  rmSync(carpetaRescate, { recursive: true, force: true });
   for (const servidor of servidores) {
     servidor.closeAllConnections?.();
     servidor.close();
@@ -138,7 +147,9 @@ before(async () => {
   process.env.OPENROUTER_API_KEY = 'prueba';
   process.env.OPENROUTER_URL = openrouter + '/v1/chat/completions';
   process.env.WORDPRESS_PORTAL = '1';
-  process.env.ALMANZORA_CLAVE = 'clave-de-prueba';
+  process.env.ALMANZORA_CLAVE = CLAVE;
+  // El fichero de rescate de los contactos, en una carpeta propia de la prueba.
+  process.env.FOTOS_DIR = carpetaRescate;
   process.env.ASTRO_NODE_AUTOSTART = 'disabled';
   delete process.env.DATABASE_URL;
   const errorOriginal = console.error;
@@ -171,7 +182,7 @@ test('contacto: el formulario guarda en el gestor y no da el correo como única 
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { ok: true, id: 41 });
   assert.equal(gestor.contactos.length, 1);
-  assert.equal(gestor.contactos[0].clave, 'clave-de-prueba');
+  assert.equal(gestor.contactos[0].clave, CLAVE);
   assert.equal(JSON.parse(gestor.contactos[0].cuerpo).email, 'ana@example.org');
   assert.doesNotMatch(gestor.contactos[0].cuerpo, /198\.51\.100\.23|navegador-de-prueba/);
 
@@ -187,11 +198,14 @@ test('contacto: el formulario guarda en el gestor y no da el correo como única 
     { 'x-forwarded-for': '198.51.100.25' });
   assert.equal(roto.status, 503);
   assert.match((await roto.json()).error, /correo/);
-  // Todo lo que escribió el lector: es la única copia que va a existir.
-  const linea = errores.find((l) => l.includes('NO SE PUDO GUARDAR') && l.includes('Mensaje que solo queda en el registro.'));
-  assert.ok(linea, 'el mensaje no está en el registro');
+  // Todo lo que escribió el lector va al fichero de rescate, que es la única copia que va a existir;
+  // al registro del contenedor, solo el aviso (auditoría del 18-dic, hallazgo 17).
+  assert.ok(errores.some((l) => l.includes('NO SE PUDO GUARDAR') && l.includes('contactos-sin-guardar.jsonl')), 'falta el aviso');
+  assert.ok(!errores.some((l) => l.includes('Mensaje que solo queda en el registro.')), 'el mensaje se copió al registro');
+  const copia = JSON.stringify(rescate().find((r) => r.contacto.mensaje === 'Mensaje que solo queda en el registro.'));
+  assert.ok(copia, 'el mensaje no está en el rescate');
   for (const dato of ['600123123', 'Zapatería de Vera', 'hasta-150', 'https://www.google.com/']) {
-    assert.ok(linea.includes(dato), `falta ${dato} en el registro`);
+    assert.ok(copia.includes(dato), `falta ${dato} en el rescate`);
   }
 
   // El gestor no contesta: a los 10 s el lector tiene su respuesta.
@@ -201,7 +215,7 @@ test('contacto: el formulario guarda en el gestor y no da el correo como única 
     { 'x-forwarded-for': '198.51.100.26' });
   assert.equal(lento.status, 503);
   assert.ok(Date.now() - inicio < 12_000, 'espera de más de 12 s');
-  assert.ok(errores.some((linea) => linea.includes('NO SE PUDO GUARDAR') && linea.includes('Mensaje con el gestor colgado.')));
+  assert.ok(rescate().some((r) => r.contacto.mensaje === 'Mensaje con el gestor colgado.'), 'el mensaje no está en el rescate');
   gestor.contacto = 'bien';
 
   // La página ya no manda al lector a su programa de correo.
@@ -242,7 +256,7 @@ test('asistente: la caché vive en el gestor y cambia si cambia la noticia', asy
     Date.now = reloj;
     gestor.cacheRota = false;
   }
-  assert.ok(gestor.clavesAsistente.length > 0 && gestor.clavesAsistente.every((c) => c === 'clave-de-prueba'));
+  assert.ok(gestor.clavesAsistente.length > 0 && gestor.clavesAsistente.every((c) => c === CLAVE));
 });
 
 test('podcast del día: el de su día en Madrid, con Informativo primero', async () => {
@@ -262,7 +276,7 @@ test('podcast del día: el de su día en Madrid, con Informativo primero', async
 test('gestor: texto alternativo solo con la clave', async () => {
   const pedirAlt = (cuerpo, cabeceras = {}) => enviarJSON('/api/gestor/alt', cuerpo, cabeceras);
   const foto = 'data:image/jpeg;base64,' + Buffer.from('foto pequeña').toString('base64');
-  const clave = { 'x-almanzora-clave': 'clave-de-prueba' };
+  const clave = { 'x-almanzora-clave': CLAVE };
   assert.equal((await pedirAlt({ imagen: foto })).status, 401);
   assert.equal((await pedirAlt({ imagen: foto }, { 'x-almanzora-clave': 'otra' })).status, 401);
   assert.equal((await pedirAlt({ imagen: 'https://example.org/a.jpg' }, clave)).status, 400);

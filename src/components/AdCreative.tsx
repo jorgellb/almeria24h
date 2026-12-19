@@ -248,10 +248,19 @@ const Piece: React.FC<{ piece: AdMedia; advertiser?: string; isActive: boolean }
     `img`. Solo las piezas subidas al gestor; las demás, tal cual.
   */
   const webp = fotoATamanoPropio(piece.url);
-  if (!webp) return imagen;
+  /*
+    La imagen de móvil (300×250) de los huecos anchos va antes: por debajo de
+    768 px el navegador se queda con la primera fuente que encaja. Se pide solo
+    la que se ve, nunca las dos.
+  */
+  const MOVIL = '(max-width: 767px)';
+  const webpMovil = piece.urlMovil ? fotoATamanoPropio(piece.urlMovil) : undefined;
+  if (!webp && !piece.urlMovil) return imagen;
   return (
     <picture className="block w-full h-full">
-      <source type="image/webp" srcSet={webp} />
+      {webpMovil && <source media={MOVIL} type="image/webp" srcSet={webpMovil} />}
+      {piece.urlMovil && <source media={MOVIL} srcSet={piece.urlMovil} />}
+      {webp && <source type="image/webp" srcSet={webp} />}
       {imagen}
     </picture>
   );

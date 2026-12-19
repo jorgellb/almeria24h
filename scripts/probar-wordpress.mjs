@@ -42,9 +42,11 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   };
   // Solo se sirve al pedirla por id: si sale en la ficha, es que llegó como relacionada.
   const soloRelacionada = { ...noticia, id: 13, slug: 'solo-relacionada', title: { rendered: 'Solo como relacionada' } };
-  // Sin SEO propio: la descripción para Google sale de la entradilla de ACF.
+  // Sin SEO propio: la descripción para Google sale de la entradilla de ACF, si tiene sustancia
+  // (60 caracteres o más, fase 6 de SEO del 18-dic); si no, del primer párrafo.
+  const ENTRADILLA_LARGA = 'La entradilla de ACF cuenta lo esencial de la noticia en una sola frase completa.';
   const soloAcf = { ...completa, id: 12, slug: 'solo-acf',
-    almanzora: { ...completa.almanzora, seo: { titulo: null, descripcion: null, noindex: false } } };
+    almanzora: { ...completa.almanzora, entradilla: ENTRADILLA_LARGA, seo: { titulo: null, descripcion: null, noindex: false } } };
   // Una noticia de Fiestas: ya no va al bloque «Fiestas & Celebraciones», que es solo de cuadernillos (15-dic).
   const fiesta = { ...noticia, id: 14, slug: 'verbena', categories: [40], title: { rendered: 'Verbena de ensayo' }, date_gmt: '2025-01-06T12:00:00' };
   // Una página de feria con su libro (flipbook) y los PDF de la biblioteca de cms (16-dic).
@@ -77,16 +79,17 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       anuncios: {
         'izq-1': { anunciante: 'Campaña', destino: 'https://cliente.example/', apertura: 'nueva', formato: null, html: '', rotacionMs: 8000, activo: true,
                    medios: [{ tipo: 'image', url: 'https://example.org/cartel.jpg' }, { tipo: 'youtube', url: 'https://youtu.be/dQw4w9WgXcQ' }] },
-        'der-1': { anunciante: 'Red', destino: '', apertura: 'auto', formato: null, medios: [], html: '<ins class="red"></ins>', rotacionMs: 6000, activo: true },
+        'der-1': { anunciante: 'Red', destino: '', apertura: 'auto', formato: null, medios: [], html: '<p><a href="https://red.example/">Red</a></p><script>alert(1)</script>', rotacionMs: 6000, activo: true },
         'centro-2': { anunciante: 'Apagada', destino: '', apertura: 'auto', formato: 'ancho', medios: [{ tipo: 'image', url: 'https://example.org/b.jpg' }], html: '', rotacionMs: 6000, activo: false },
         // Un banner que lleva a una página del periódico (Maraú, 16-dic); «//» es otro sitio y no vale.
         'centro-1': { anunciante: 'Marau 9 aniv', destino: '', apertura: 'auto', formato: 'ancho', html: '', rotacionMs: 6000, activo: true, medios: [],
-                      piezas: [{ id: 'pmarau1', tipo: 'image', url: 'https://example.org/marau.jpg', empresa: 'Marau 9 aniv', destino: '/marau-9-aniversario', apertura: 'auto' },
+                      piezas: [{ id: 'pmarau1', tipo: 'image', url: 'https://example.org/marau.jpg', urlMovil: 'https://example.org/marau-movil.jpg', empresa: 'Marau 9 aniv', destino: '/marau-9-aniversario', apertura: 'auto' },
                                { id: 'pfuera1', tipo: 'image', url: 'https://example.org/fuera.jpg', empresa: 'Fuera', destino: '//otro.example/x', apertura: 'auto' }] },
         'izq-2': { anunciante: 'Casa', destino: '/seccion/accidentes-trenes', apertura: 'auto', formato: null, html: '', rotacionMs: 6000, activo: true,
                    medios: [{ tipo: 'image', url: 'https://example.org/casa.jpg' }] },
         // La forma nueva: una ficha por imagen, con su empresa y su enlace, y los campos viejos al lado.
         'centro-5': { anunciante: 'Uno', destino: 'https://uno.example/', apertura: 'auto', formato: 'pequeno', html: '', rotacionMs: 30000, vueltaS: 30, activo: true,
+                      visibles: { escritorio: 4, tableta: 9, movil: 'x' },
                       medios: [{ tipo: 'image', url: 'https://example.org/uno.jpg' }, { tipo: 'image', url: 'https://example.org/dos.jpg' }],
                       piezas: [{ id: 'paaaaaa', tipo: 'image', url: 'https://example.org/uno.jpg', empresa: 'Uno', destino: 'https://uno.example/', apertura: 'auto' },
                                { id: 'pbbbbbb', tipo: 'image', url: 'https://example.org/dos.jpg', empresa: 'Dos', destino: '', apertura: 'auto' },
@@ -331,7 +334,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.ok(!articulo.includes('Foto: '), 'sin crédito no se pinta «Foto:»');
   assert.doesNotMatch(completaHtml, /Firma de prueba/);
   // La ficha no pinta la entradilla (repite el primer párrafo); se usa como descripción.
-  assert.match(await html('/solo-acf/'), /<meta name="description" content="Entradilla ACF"/);
+  assert.ok((await html('/solo-acf/')).includes(`<meta name="description" content="${ENTRADILLA_LARGA}"`), 'la descripción es la entradilla');
   assert.match(completaHtml, /href="\/solo-relacionada\/"/);
   assert.doesNotMatch(completaHtml, /borrador-relacionado/);
   for (const p of ocultas) assert.equal((await pedir('/' + p.slug + '/')).status, 404, p.slug);
@@ -370,7 +373,9 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal(slots[0].media[0].url, 'https://example.org/cartel.jpg');
   const por = Object.fromEntries(slots.map(s => [s.id, s]));
   assert.deepEqual([por['izq-1'].destino, por['izq-1'].rotationMs, por['izq-1'].media.map(m => m.type)], ['nueva', 8000, ['image', 'youtube']]);
-  assert.equal(por['der-1'].html, '<ins class="red"></ins>');
+  // El código de un hueco pasa por la lista blanca de las noticias (auditoría del 18-dic, hallazgo 20).
+  assert.match(por['der-1'].html, /<a href="https:\/\/red\.example\/"[^>]*>Red<\/a>/);
+  assert.doesNotMatch(por['der-1'].html, /script|alert/);
   assert.equal(por['centro-2'].active, false);
   assert.equal(por['centro-2'].formato, 'ancho');
   const c5 = por['centro-5'];
@@ -382,6 +387,10 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.equal(por['izq-1'].href, 'https://cliente.example/'); // la forma vieja sigue igual
   assert.deepEqual(por['centro-1'].media.map(m => [m.id, m.href]), [['pmarau1', '/marau-9-aniversario'], ['pfuera1', undefined]], 'el banner de Maraú lleva a su página');
   assert.equal(por['izq-2'].href, '/seccion/accidentes-trenes');
+  // Publicidad por aparato (19-dic): la imagen de móvil de los anchos y cuántas se ven en los pequeños, acotadas.
+  assert.deepEqual(por['centro-1'].media.map(m => m.urlMovil), ['https://example.org/marau-movil.jpg', undefined]);
+  assert.deepEqual(c5.visibles, { escritorio: 4, tableta: 4, movil: 1 });
+  assert.equal(por['centro-1'].visibles, undefined);
   assert.match(await html('/rss.xml'), /\/ensayo\//);
   const mapa = await html('/sitemap.xml');
   assert.match(mapa, /\/ensayo\//);

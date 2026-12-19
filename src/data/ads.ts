@@ -82,6 +82,34 @@ export interface AdMedia {
   href?: string;
   destino?: DestinoEnlace;
   advertiser?: string;
+  /**
+   * Solo imágenes de huecos anchos: la de 300×250 que sale por debajo de 768 px,
+   * porque el banner de 970×330 encogido a la columna del móvil no se lee.
+   * Es la misma pieza (mismo id, enlace y cifras); sin ella, sale la de siempre.
+   */
+  urlMovil?: string;
+}
+
+/** Cuántas imágenes del carrusel pequeño se ven a la vez en cada aparato. */
+export type Visibles = { escritorio: number; tableta: number; movil: number };
+
+/** Las mismas que el gestor (publicidad.php) y la pantalla de Publicidad (logica.js). */
+export const VISIBLES_DE_FABRICA: Readonly<Visibles> = { escritorio: 3, tableta: 3, movil: 1 };
+export const VISIBLES_MAXIMO: Readonly<Visibles> = { escritorio: 5, tableta: 4, movil: 3 };
+
+/**
+ * Cuántas se ven en cada aparato, acotadas de 1 al máximo de cada uno. Lo que
+ * falte o no sea un número se queda en el de fábrica.
+ */
+export function visiblesDe(v?: Partial<Record<keyof Visibles, unknown>> | null): Visibles {
+  const fuente = v && typeof v === 'object' ? v : {};
+  const uno = (aparato: keyof Visibles): number => {
+    const valor = fuente[aparato];
+    const numero = typeof valor === 'number' ? valor : typeof valor === 'string' && valor.trim() !== '' ? Number(valor) : NaN;
+    if (!Number.isFinite(numero)) return VISIBLES_DE_FABRICA[aparato];
+    return Math.min(VISIBLES_MAXIMO[aparato], Math.max(1, Math.trunc(numero)));
+  };
+  return { escritorio: uno('escritorio'), tableta: uno('tableta'), movil: uno('movil') };
 }
 
 /**
@@ -185,6 +213,8 @@ export interface AdSlot {
   formato?: FormatoCentral;
   /** Segundos por vuelta del carrusel de los huecos pequeños del centro. */
   marquesinaS?: number;
+  /** Solo los pequeños del centro: cuántas imágenes se ven a la vez en cada aparato. */
+  visibles?: Visibles;
 }
 
 function buildRail(side: 'izq' | 'der'): AdSlot[] {

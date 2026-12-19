@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
 
 // El compilado va a node_modules/.cache para que encuentre `react` como el resto del proyecto.
 const salida = new URL('../node_modules/.cache/probar-anuncios/AdCreative.mjs', import.meta.url);
@@ -225,4 +226,61 @@ test('la lista sigue fresca cuando el carril usa la precarga', async () => {
   const cabecera = /'Cache-Control': '(public[^']*)'/.exec(fuente)?.[1] ?? '';
   const maxAge = Number(/(?:^|[ ,])max-age=(\d+)/.exec(cabecera)?.[1]);
   assert.ok(maxAge >= 10 && maxAge <= 30, `max-age=${maxAge} en «${cabecera}»`);
+});
+
+// La publicidad por aparato (19-dic): la imagen de móvil de los anchos y cuántas se ven a la vez en los pequeños.
+const salidaCentral = new URL('../node_modules/.cache/probar-anuncios/AdCentral.mjs', import.meta.url);
+await build({
+  entryPoints: [new URL('../src/components/AdCentral.tsx', import.meta.url).pathname],
+  outfile: salidaCentral.pathname,
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  jsx: 'automatic',
+  external: ['react', 'react-dom', 'react/jsx-runtime'],
+  define: { 'import.meta.env.DEV': 'false' },
+  logLevel: 'silent',
+});
+const { BannerAncho, Marquesina } = await import(`${salidaCentral.href}?${Date.now()}`);
+
+test('una pieza con imagen de móvil la ofrece por debajo de 768 px, antes que la de escritorio', () => {
+  const slot = { ...hueco, media: [{ ...hueco.media[0], urlMovil: 'https://example.org/uno-movil.jpg' }] };
+  const html = renderToStaticMarkup(React.createElement(AdCreative, { slot }));
+  const movil = html.indexOf('<source media="(max-width: 767px)" srcSet="https://example.org/uno-movil.jpg"');
+  assert.ok(movil >= 0, 'falta la fuente de móvil');
+  assert.ok(movil < html.indexOf('<img'), 'la de móvil va antes que la imagen de escritorio');
+  const delGestor = { ...hueco, media: [{ ...hueco.media[0], url: 'https://cms.actualidadalmanzora.es/wp-content/uploads/piezas/aaaa.jpg',
+    urlMovil: 'https://cms.actualidadalmanzora.es/wp-content/uploads/piezas/bbbb.jpg' }] };
+  assert.match(renderToStaticMarkup(React.createElement(AdCreative, { slot: delGestor })),
+    /<source media="\(max-width: 767px\)" type="image\/webp" srcSet="\/foto\/1600\/piezas\/bbbb\.jpg"\/><source media="\(max-width: 767px\)" srcSet="https:\/\/cms\.actualidadalmanzora\.es\/wp-content\/uploads\/piezas\/bbbb\.jpg"\/><source type="image\/webp" srcSet="\/foto\/1600\/piezas\/aaaa\.jpg"\/>/);
+});
+
+test('la caja del banner ancho pasa a 6:5 en el móvil si alguna pieza del hueco tiene imagen de móvil, y no cambia al rotar', () => {
+  const mixto = { ...hueco, media: [{ ...hueco.media[0], urlMovil: 'https://example.org/m.jpg' }, hueco.media[1]] };
+  assert.match(renderToStaticMarkup(React.createElement(BannerAncho, { slot: mixto })), /banner-ancho--con-movil/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(BannerAncho, { slot: hueco })), /banner-ancho--con-movil/);
+});
+
+test('la tira dice cuántas se ven en cada aparato y dónde se queda quieta', () => {
+  const tres = { ...hueco, formato: 'pequeno', marquesinaS: 10, visibles: { escritorio: 3, tableta: 3, movil: 1 },
+    media: [hueco.media[0], hueco.media[1], { ...hueco.media[1], id: 'pcccccc' }] };
+  const html = renderToStaticMarkup(React.createElement(Marquesina, { slot: tres }));
+  assert.match(html, /--v-escritorio:3;--v-tableta:3;--v-movil:1/);
+  assert.match(html, /data-quieta-escritorio="true"/);
+  assert.match(html, /data-quieta-tableta="true"/);
+  assert.doesNotMatch(html, /data-quieta-movil/);
+  assert.equal(html.match(/class="marquesina__pieza/g)?.length, 6, 'la tira va dos veces');
+  const deFabrica = renderToStaticMarkup(React.createElement(Marquesina, { slot: { ...tres, visibles: undefined } }));
+  assert.match(deFabrica, /--v-escritorio:3;--v-tableta:3;--v-movil:1/);
+});
+
+test('el CSS elige el número por aparato, mide con cqi y respeta el movimiento reducido', () => {
+  const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+  assert.match(css, /\.marquesina\s*\{[^}]*container-type:\s*inline-size/);
+  assert.match(css, /@media \(max-width: 767px\)[^{]*\{[^@]*--visibles:\s*var\(--v-movil/);
+  assert.match(css, /@media \(min-width: 768px\) and \(max-width: 1279px\)[^{]*\{[^@]*--visibles:\s*var\(--v-tableta/);
+  assert.match(css, /@media \(min-width: 1280px\)[^{]*\{[^@]*--visibles:\s*var\(--v-escritorio/);
+  assert.match(css, /\.marquesina__pieza\s*\{[^}]*width:\s*300px;[^}]*width:\s*calc\(\(100cqi/);
+  assert.match(css, /\.banner-ancho--con-movil\s*\{[^}]*aspect-ratio:\s*6 \/ 5;[^}]*max-width:\s*360px/);
+  assert.match(css, /prefers-reduced-motion[\s\S]*\.marquesina__grupo:last-child\s*\{\s*display:\s*none/);
 });

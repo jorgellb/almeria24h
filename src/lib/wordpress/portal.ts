@@ -1,4 +1,4 @@
-import { ALL_SLOTS, type AdSlot, type AdMedia, type DestinoEnlace } from '../../data/ads';
+import { ALL_SLOTS, visiblesDe, type AdSlot, type AdMedia, type DestinoEnlace } from '../../data/ads';
 import { idDeYoutube, type Video } from '../video/youtube';
 import { AJUSTES_POR_DEFECTO, LIMITES_AJUSTES, TEXTOS_AJUSTES, acotarAjuste } from '../cms/ajustesTipos';
 import { envSecreto } from '../env';
@@ -24,7 +24,11 @@ interface CampanaWP {
   vueltaS?: number;
   activo?: boolean;
   // Desde la pantalla nueva: una ficha por imagen, ya filtrada a las que se ven hoy.
-  piezas?: { id?: string; tipo?: string; url?: string; poster?: string; empresa?: string; destino?: string; apertura?: string }[];
+  piezas?: {
+    id?: string; tipo?: string; url?: string; poster?: string; urlMovil?: string; empresa?: string; destino?: string; apertura?: string;
+  }[];
+  // Solo los pequeños del centro: cuántas imágenes se ven a la vez en cada aparato (19-dic).
+  visibles?: Partial<Record<'escritorio' | 'tableta' | 'movil', unknown>>;
 }
 
 const APERTURAS: readonly string[] = ['auto', 'misma', 'nueva'] satisfies DestinoEnlace[];
@@ -88,13 +92,17 @@ const tipoDe = (valor?: string): AdMedia['type'] => (valor === 'video' || valor 
 
 // Cada ficha trae su enlace y su empresa; el hueco ya no tiene enlace propio.
 function huecoDePiezas(slot: AdSlot, anuncio: CampanaWP, piezas: NonNullable<CampanaWP['piezas']>): AdSlot {
+  const formato = slot.formato && (anuncio.formato === 'ancho' ? 'ancho' : 'pequeno');
   const media = piezas.flatMap((pieza): AdMedia[] => {
     const url = urlHttp(pieza?.url);
     if (!url) return [];
+    const type = tipoDe(pieza.tipo);
     const poster = urlHttp(pieza.poster);
+    // La imagen de móvil solo cuenta en las imágenes de un hueco ancho.
+    const urlMovil = type === 'image' && formato === 'ancho' ? urlHttp(pieza.urlMovil) : undefined;
     return [{
-      type: tipoDe(pieza.tipo), url, id: pieza.id, href: enlaceAnuncio(pieza.destino), destino: apertura(pieza.apertura),
-      advertiser: pieza.empresa || undefined, ...(poster ? { poster } : {}),
+      type, url, id: pieza.id, href: enlaceAnuncio(pieza.destino), destino: apertura(pieza.apertura),
+      advertiser: pieza.empresa || undefined, ...(poster ? { poster } : {}), ...(urlMovil ? { urlMovil } : {}),
     }];
   });
   return {
@@ -103,7 +111,8 @@ function huecoDePiezas(slot: AdSlot, anuncio: CampanaWP, piezas: NonNullable<Cam
     rotationMs: typeof anuncio.rotacionMs === 'number' ? anuncio.rotacionMs : undefined,
     marquesinaS: typeof anuncio.vueltaS === 'number' ? anuncio.vueltaS : undefined,
     active: anuncio.activo !== false,
-    formato: slot.formato && (anuncio.formato === 'ancho' ? 'ancho' : 'pequeno'),
+    formato,
+    ...(formato === 'pequeno' ? { visibles: visiblesDe(anuncio.visibles) } : {}),
   };
 }
 
