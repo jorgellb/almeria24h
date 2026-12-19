@@ -243,7 +243,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(await html('/api/estilos.css'), /--logo-alto-escritorio:80px/);
   assert.doesNotMatch(portada, /La entradilla … Leer más/);
   // Comercial Vera va justo debajo de la fila de trenes, informativos y radio, como en la web original (16-dic).
-  const [radio, escaparate, fiestasEn] = ['105,6 FM', 'aria-label="Publicidad: Comercial Vera"', 'Reportajes fotográficos'].map((t) => portada.indexOf(t));
+  const [radio, escaparate, fiestasEn] = ['data-radio-maqueta', 'aria-label="Publicidad: Comercial Vera"', 'Reportajes fotográficos'].map((t) => portada.indexOf(t));
   assert.ok(radio > -1 && escaparate > radio, 'Comercial Vera, después de la radio');
   assert.ok(fiestasEn > escaparate, 'y antes de los bloques de sección');
   // «Fiestas & Celebraciones» enseña solo los cuadernillos del gestor, en su orden y con su portada (15-dic).

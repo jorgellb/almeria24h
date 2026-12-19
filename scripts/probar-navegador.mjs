@@ -206,8 +206,12 @@ after(async () => {
  * audio de prueba: las agendas, con permiso CORS (el vúmetro mide); los
  * informativos, sin él (suena, pero no se puede medir).
  */
-async function abrir({ javascript = true, ancho = 1280 } = {}) {
-  const contexto = await navegador.newContext({ javaScriptEnabled: javascript, viewport: { width: ancho, height: 900 } });
+async function abrir({ javascript = true, ancho = 1280, movimiento = 'no-preference' } = {}) {
+  const contexto = await navegador.newContext({
+    javaScriptEnabled: javascript,
+    viewport: { width: ancho, height: 900 },
+    reducedMotion: movimiento,
+  });
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(e.message));
@@ -899,3 +903,153 @@ prueba('en la tarjeta más estrecha de la web (274 px, con las bandas de publici
     }
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* La tarjeta de la radio: la maqueta                                   */
+
+const RADIO = '[data-radio-maqueta]';
+/** El Icecast, de mentira: en antena desde hace `horas` y con oyentes, que la tarjeta no debe pintar. */
+const conEstadoRadio = (pagina, horas = 5) =>
+  pagina.route('**/api/radio/estado.json', (r) =>
+    r.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ enAntenaDesde: new Date(Date.now() - horas * H - 60_000).toISOString(), bitrate: 128, oyentes: 7 }),
+    })
+  );
+/** Cuántos píxeles pintados tiene el lienzo de las ondas. */
+const pintado = (pagina) =>
+  pagina.locator(`${RADIO} canvas[data-ondas]`).evaluate((c) => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+
+prueba('la tarjeta de la radio: la maqueta con su torre, en antena sin contar oyentes, y toda ella enciende y apaga', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await conEstadoRadio(pagina, 5);
+    await conRadioColgada(pagina);
+    await pagina.goto(`${base}/`);
+    const tarjeta = pagina.locator(RADIO);
+    await tarjeta.scrollIntoViewIfNeeded();
+    await tarjeta.locator('[data-antena]', { hasText: '5 h sin cortar' }).waitFor();
+    const texto = (await tarjeta.innerText()).replace(/\s+/g, ' ');
+    assert.match(texto, /En antena/i);
+    assert.match(texto, /105,6/);
+    assert.match(texto, /OpenStreetMap/, 'el crédito de las lindes');
+    assert.match(texto, /Copernicus/, 'el crédito del relieve');
+    assert.doesNotMatch(texto, /\b7\b|escuch|oyente/i, 'el recuento de oyentes no se pinta');
+
+    await pagina.waitForFunction((sel) => {
+      const img = document.querySelector(sel);
+      return img?.complete && img.naturalWidth === 1000;
+    }, `${RADIO} img[data-maqueta]`);
+    await pagina.waitForFunction(() => document.querySelector('[data-radio-maqueta] canvas[data-ondas]')?.dataset.animando === 'si');
+    assert.ok((await pintado(pagina)) > 1000, 'las ondas se pintan');
+
+    const boton = tarjeta.locator('button');
+    assert.equal(await boton.count(), 1, 'un solo botón');
+    assert.equal(await boton.getAttribute('aria-label'), 'Encender Radio Actualidad, en el 105.6 FM');
+    const caja = await tarjeta.boundingBox();
+    const cajaBoton = await boton.boundingBox();
+    assert.ok(cajaBoton.width >= caja.width - 2 && cajaBoton.height >= caja.height - 2, 'el botón cubre la tarjeta entera');
+    await tarjeta.click({ position: { x: 30, y: caja.height / 2 } });
+    assert.equal(await boton.getAttribute('aria-label'), 'Pausar la emisión de Radio Actualidad');
+    await tarjeta.getByText('Sonando ahora').waitFor();
+    await pagina.locator('header [data-indicativo-radio][data-sonando]').waitFor();
+    await boton.press('Enter');
+    assert.equal(await boton.getAttribute('aria-label'), 'Encender Radio Actualidad, en el 105.6 FM');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('la maqueta sólo se mueve a la vista, y con «reducir movimiento» queda quieta pero pintada', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await conEstadoRadio(pagina);
+    await pagina.goto(`${base}/`);
+    const lienzo = `${RADIO} canvas[data-ondas]`;
+    await pagina.locator(lienzo).waitFor({ state: 'attached' });
+    await pagina.evaluate(() => window.scrollTo(0, 0));
+    await pagina.locator(RADIO).evaluate((t) => {
+      // Lejos de la vista: la tarjeta, bien por debajo del borde de la ventana.
+      t.style.marginTop = '3000px';
+    });
+    await pagina.waitForFunction((sel) => document.querySelector(sel).dataset.animando === 'no', lienzo);
+    await pagina.locator(RADIO).scrollIntoViewIfNeeded();
+    await pagina.waitForFunction((sel) => document.querySelector(sel).dataset.animando === 'si', lienzo);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+
+  const quieta = await abrir({ ancho: 1440, movimiento: 'reduce' });
+  try {
+    await conEstadoRadio(quieta.pagina);
+    await quieta.pagina.goto(`${base}/`);
+    const tarjeta = quieta.pagina.locator(RADIO);
+    await tarjeta.scrollIntoViewIfNeeded();
+    await quieta.pagina.waitForFunction(() => document.querySelector('[data-radio-maqueta] canvas[data-ondas]')?.dataset.animando === 'no');
+    await quieta.pagina.waitForFunction(() => {
+      const c = document.querySelector('[data-radio-maqueta] canvas[data-ondas]');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      return d.some((v, i) => i % 4 === 3 && v);
+    });
+    const antes = await pintado(quieta.pagina);
+    await quieta.pagina.waitForTimeout(800);
+    assert.equal(await pintado(quieta.pagina), antes, 'el fotograma no cambia');
+    assert.deepEqual(quieta.errores, []);
+  } finally {
+    await quieta.cerrar();
+  }
+});
+
+prueba('la tarjeta de la radio cabe de 274 px a un móvil de 320 y se lee: contraste AA en claro y en oscuro', async () => {
+  for (const [ancho, tema, fila] of [[1440, 'light', 862], [1440, 'dark', 862], [1920, 'light', null], [390, 'dark', null], [320, 'light', null]]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.addInitScript((t) => {
+        try {
+          localStorage.setItem('a24h-theme', t);
+        } catch {
+          /* iframe sin permiso */
+        }
+      }, tema);
+      await conEstadoRadio(pagina, 60);
+      await pagina.goto(`${base}/`);
+      const tarjeta = pagina.locator(RADIO);
+      await tarjeta.locator('[data-antena]', { hasText: '2 días sin cortar' }).waitFor();
+      if (fila) await pagina.locator(`section:has(${RADIO})`).evaluate((s, w) => (s.style.width = `${w}px`), fila);
+      const medida = await tarjeta.evaluate((t) => {
+        const caja = t.getBoundingClientRect();
+        const fuera = [...t.querySelectorAll('header *, footer *')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width && (r.right > caja.right - 11.5 || r.left < caja.left + 11.5);
+          })
+          .map((e) => `${e.tagName}.${String(e.className).slice(0, 40)} «${e.textContent.trim().slice(0, 20)}»`);
+        const lineas = (sel) => {
+          const r = document.createRange();
+          r.selectNodeContents(t.querySelector(sel));
+          return new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.bottom))).size;
+        };
+        return { ancho: Math.round(caja.width), alto: Math.round(caja.height), fuera, antena: lineas('[data-antena]'), lema: lineas('[data-lema]') };
+      });
+      if (fila) assert.ok(medida.ancho <= 290, `la tarjeta mide ${medida.ancho} px`);
+      assert.deepEqual(medida.fuera, [], `a ${medida.ancho} px nada pisa el margen de la tarjeta`);
+      assert.equal(medida.antena, 1, `a ${medida.ancho} px «2 días sin cortar» en una línea`);
+      assert.equal(medida.lema, 1, `a ${medida.ancho} px el lema en una línea`);
+      assert.ok(medida.alto >= 330 && medida.alto <= 420, `alta como sus vecinas: ${medida.alto} px`);
+      assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `a ${ancho} px`);
+      const peor = await peorContraste(pagina, RADIO);
+      assert.ok(peor.razon >= 4.5, `a ${medida.ancho} px en ${tema}: «${peor.texto}» con ${peor.razon}:1`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+

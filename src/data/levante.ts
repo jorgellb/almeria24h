@@ -41,6 +41,13 @@ export interface MunicipioMapa {
 /** Lienzo al que están proyectados los trazados. */
 export const VISTA = { ancho: 1000, alto: 1214 };
 
+/**
+ * La proyección del lienzo, para quien tenga que pasar de grados a unidades del
+ * mapa o al revés (la maqueta de la radio lee alturas en metros con ella):
+ * x = (lon - lonMin) · k · escala, y = (latMax - lat) · escala.
+ */
+export const PROYECCION = { lonMin: -2.2114274, latMax: 37.5486386, k: 0.7962514822732119, escala: 1883.9379123308277, metrosPorUnidad: 59.088996124226696 };
+
 /** El sombreado del relieve, que cubre el lienzo entero. */
 export const RELIEVE = '/mapas/levante-relieve.webp';
 

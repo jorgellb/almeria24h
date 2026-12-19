@@ -38,6 +38,7 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { cargarCotas } from './lib/cotas-copernicus.mjs';
 import { MUNICIPIOS_LEVANTE as ANTERIORES } from '../src/data/levante.ts';
 
 const CARPETA = process.argv[2];
@@ -338,45 +339,7 @@ const rios = RIOS.map(({ nombre, ficheros }) => {
 /* Relieve                                                              */
 /* ------------------------------------------------------------------ */
 
-const teselas = new Map();
-async function cargarTesela(lat, lon) {
-  const clave = `${lat},${lon}`;
-  if (teselas.has(clave)) return teselas.get(clave);
-  const ns = lat >= 0 ? `N${String(lat).padStart(2, '0')}` : `S${String(-lat).padStart(2, '0')}`;
-  const eo = lon >= 0 ? `E${String(lon).padStart(3, '0')}` : `W${String(-lon).padStart(3, '0')}`;
-  const ruta = join(CARPETA, `Copernicus_DSM_COG_30_${ns}_00_${eo}_00_DEM.tif`);
-  let tesela = null;
-  if (existsSync(ruta)) {
-    const { data, info } = await sharp(ruta, { limitInputPixels: false }).raw({ depth: 'float' }).toBuffer({ resolveWithObject: true });
-    const todo = new Float32Array(data.buffer, data.byteOffset, data.length / 4);
-    const z = new Float32Array(info.width * info.height);
-    for (let i = 0; i < z.length; i++) z[i] = todo[i * info.channels];
-    tesela = { z, ancho: info.width, alto: info.height, lat, lon };
-  } else {
-    console.warn('Falta la tesela', ruta, '— se toma como mar');
-  }
-  teselas.set(clave, tesela);
-  return tesela;
-}
-
-function cota(lat, lon) {
-  const t = teselas.get(`${Math.floor(lat)},${Math.floor(lon)}`);
-  if (!t) return 0;
-  const fx = (lon - t.lon) * (t.ancho - 1);
-  const fy = (t.lat + 1 - lat) * (t.alto - 1);
-  const x0 = Math.max(0, Math.min(t.ancho - 2, Math.floor(fx)));
-  const y0 = Math.max(0, Math.min(t.alto - 2, Math.floor(fy)));
-  const dx = fx - x0, dy = fy - y0;
-  const v = (x, y) => t.z[y * t.ancho + x];
-  return (
-    v(x0, y0) * (1 - dx) * (1 - dy) + v(x0 + 1, y0) * dx * (1 - dy) +
-    v(x0, y0 + 1) * (1 - dx) * dy + v(x0 + 1, y0 + 1) * dx * dy
-  );
-}
-
-for (let lat = Math.floor(latMin); lat <= Math.floor(latMax); lat++) {
-  for (let lon = Math.floor(lonMin); lon <= Math.floor(lonMax); lon++) await cargarTesela(lat, lon);
-}
+const cota = await cargarCotas(CARPETA, { latMin, latMax, lonMin, lonMax });
 
 /*
   Sombreado del relieve: luz del noroeste, como en los mapas topográficos, y
@@ -564,6 +527,13 @@ export interface MunicipioMapa {
 
 /** Lienzo al que están proyectados los trazados. */
 export const VISTA = { ancho: ${ANCHO}, alto: ${ALTO} };
+
+/**
+ * La proyección del lienzo, para quien tenga que pasar de grados a unidades del
+ * mapa o al revés (la maqueta de la radio lee alturas en metros con ella):
+ * x = (lon - lonMin) · k · escala, y = (latMax - lat) · escala.
+ */
+export const PROYECCION = { lonMin: ${lonMin}, latMax: ${latMax}, k: ${k}, escala: ${ESCALA}, metrosPorUnidad: ${METROS_POR_UNIDAD} };
 
 /** El sombreado del relieve, que cubre el lienzo entero. */
 export const RELIEVE = '/${RELIEVE.replace(/^public\//, '')}';

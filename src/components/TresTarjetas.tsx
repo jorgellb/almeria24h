@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Play, ArrowRight, Train } from 'lucide-react';
+import { Play, Pause, ArrowRight, Train } from 'lucide-react';
 import { useRadio, toggleRadio } from '../lib/radioStore';
-import { RadioAntigua } from './RadioAntigua';
+import { OndasMaqueta } from './OndasMaqueta';
+import { MAQUETA } from '../data/maqueta';
 import { ORIGEN_DE_FOTOS, propsDeFoto } from '../lib/fotos';
 import {
   duracionCorta,
@@ -340,85 +341,108 @@ function llevaEnAntena(desde: string | null): string | null {
 }
 
 /**
- * La emisora, en directo.
+ * La emisora, en directo: la maqueta.
  *
- * LA TARJETA ES EL APARATO. Tres versiones anteriores decían «radio» con
- * palabras —un rótulo con botón, un disco centrado, un dial plano— y ninguna lo
- * parecía. Ahora hay un receptor dibujado, y encenderlo es pulsarlo.
+ * EL LEVANTE EN 3D, CON LA ANTENA EN MEDIO. Una maqueta blanca del relieve de
+ * verdad (los catorce municipios en blanco, lo de alrededor en gris, el mar como
+ * la base) con una torre de celosía roja en el emisor, de la que salen cúpulas de
+ * onda que crecen sobre el territorio y lo tiñen al pasar. Lo eligió Jorge entre
+ * veinticuatro maquetas (la «U»). La maqueta es una imagen que se dibuja una vez
+ * (scripts/dibujar-maqueta.mjs) y se ve aunque no cargue el JavaScript; lo que se
+ * mueve lo pinta OndasMaqueta encima. Es clara también en el tema oscuro: es una
+ * maqueta iluminada.
  *
- * TODO EL APARATO ES EL BOTÓN, envuelto en un `<button>` de verdad para que
- * funcione con teclado y para que un lector de pantalla anuncie qué hace. El
- * dibujo es decorativo por dentro; quien lo describe es la etiqueta del botón.
+ * TODA LA TARJETA ENCIENDE Y APAGA LA RADIO: un `<button>` de verdad estirado
+ * sobre ella, para que funcione con teclado y un lector de pantalla diga qué
+ * hace. Lo de dentro es decorativo; quien lo describe es la etiqueta del botón.
+ * Sólo el crédito del mapa queda por encima, porque es un enlace.
  *
- * Debajo, datos LEÍDOS DEL PROPIO ICECAST: cuánto lleva en antena sin cortar y
- * a qué calidad emite. El recuento de oyentes viene en el dato pero no se
- * pinta: «2 escuchando» a las cuatro de la mañana no invita a nadie a entrar, y
- * enseñarlo sólo cuando el número acompaña sería hacer trampa.
+ * Arriba, un dato LEÍDO DEL PROPIO ICECAST: cuánto lleva en antena sin cortar.
+ * El recuento de oyentes viene en el dato pero no se pinta: «2 escuchando» a las
+ * cuatro de la mañana no invita a nadie a entrar, y enseñarlo sólo cuando el
+ * número acompaña sería hacer trampa.
+ *
+ * El emisor está, de momento, en Vera: el sitio de verdad se pone en
+ * src/lib/radio/maqueta.ts y se vuelve a dibujar la maqueta.
  */
 const RadioEnVivo: React.FC = () => {
   const { isPlaying } = useRadio();
-  const [estado, setEstado] = useState<{ enAntenaDesde: string | null; bitrate: number | null }>({
-    enAntenaDesde: null,
-    bitrate: null,
-  });
+  const [enAntenaDesde, setEnAntenaDesde] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
     fetch('/api/radio/estado.json')
       .then((r) => r.json())
-      .then((d) => vivo && setEstado(d))
+      .then((d) => vivo && setEnAntenaDesde(d.enAntenaDesde ?? null))
       .catch(() => undefined);
     return () => {
       vivo = false;
     };
   }, []);
 
-  const antena = llevaEnAntena(estado.enAntenaDesde);
+  const antena = llevaEnAntena(enAntenaDesde);
 
   return (
-    <div className="flex min-h-[15rem] flex-col overflow-hidden rounded-2xl border border-amber-200/15 bg-gradient-to-b from-[#241a12] to-[#12100e] text-white">
-      <div className="flex items-baseline gap-2 border-b border-white/[0.07] px-5 py-3">
-        <span className="flex items-center gap-2">
-          <span
-            className={`h-2 w-2 rounded-full ${
-              isPlaying ? 'animate-pulse bg-red-500' : 'bg-red-500/70'
-            }`}
-          />
-          <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-amber-100/80">
-            {isPlaying ? 'Sonando ahora' : 'En antena'}
-          </span>
+    <div
+      data-radio-maqueta
+      className="group relative isolate flex min-h-[21rem] flex-col overflow-hidden rounded-2xl border border-[#d9d1c4] bg-[#ece7df] text-[#221c17] shadow-[0_18px_40px_-28px_rgba(60,40,25,0.55)]"
+    >
+      <img
+        data-maqueta
+        src={MAQUETA.imagen}
+        alt=""
+        width={1000}
+        height={1000}
+        loading="lazy"
+        decoding="async"
+        className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover"
+      />
+      <OndasMaqueta encendida={isPlaying} />
+
+      <header className="flex items-center gap-2 bg-gradient-to-b from-[#f4f1eb] from-55% to-transparent px-4 pb-7 pt-3.5">
+        <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full bg-[#c4261d] ${isPlaying ? 'animate-pulse' : ''}`} />
+        <span className="font-util text-[10px] font-bold uppercase tracking-[0.2em] text-[#3d332b]">
+          {isPlaying ? 'Sonando ahora' : 'En antena'}
         </span>
         {antena && (
-          <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-amber-100/40">
+          <span data-antena className="ml-auto whitespace-nowrap font-util text-[10px] uppercase tracking-wider text-[#5f544a]">
             {antena}
           </span>
         )}
-      </div>
+      </header>
+
+      <div className="flex-1" />
+
+      <footer className="bg-gradient-to-t from-[#e8e3da] from-70% to-transparent px-4 pb-3 pt-10">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-[#c4261d] text-white shadow-[0_8px_18px_-8px_rgba(196,38,29,0.8)] transition-transform duration-200 group-hover:scale-105"
+          >
+            {isPlaying ? <Pause className="h-6 w-6 fill-current" /> : <Play className="ml-1 h-6 w-6 fill-current" />}
+          </span>
+          <span className="font-serif-title text-[46px] font-black leading-[0.9] tracking-tight">
+            105,6
+            <small className="ml-1.5 font-util text-[13px] font-bold tracking-[0.12em] text-[#b3231b]">FM</small>
+          </span>
+        </div>
+        <p data-lema className="mt-2 whitespace-nowrap font-serif-title text-[13px] italic text-[#4f4339]">
+          Radio Actualidad, desde el Levante
+        </p>
+        <p className="relative z-20 mt-1.5 font-util text-[10px] leading-snug text-[#5f544a]">
+          Relieve © DLR y Airbus, Copernicus (UE, ESA) · Lindes ©{' '}
+          <a href="https://www.openstreetmap.org/copyright" rel="noopener" className="underline decoration-[#5f544a]/40 underline-offset-2 hover:decoration-current">
+            OpenStreetMap
+          </a>
+        </p>
+      </footer>
 
       <button
         type="button"
         onClick={toggleRadio}
-        aria-label={
-          isPlaying
-            ? 'Pausar la emisión de Radio Actualidad'
-            : 'Encender Radio Actualidad, en el 105.6 FM'
-        }
-        className="group flex flex-1 items-center justify-center px-3 py-2 transition-transform hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-amber-300"
-      >
-        <RadioAntigua encendida={isPlaying} />
-      </button>
-
-      <div className="flex items-baseline gap-2 border-t border-white/[0.07] px-5 py-2.5">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-200">
-          105,6 FM
-        </span>
-        <span className="font-serif-title text-sm font-bold text-amber-50">Radio Actualidad</span>
-        {estado.bitrate && (
-          <span className="ml-auto font-mono text-[9px] uppercase tracking-wider text-amber-100/35">
-            {estado.bitrate} kbps
-          </span>
-        )}
-      </div>
+        aria-label={isPlaying ? 'Pausar la emisión de Radio Actualidad' : 'Encender Radio Actualidad, en el 105.6 FM'}
+        className="absolute inset-0 z-10 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#c4261d]"
+      />
     </div>
   );
 };
