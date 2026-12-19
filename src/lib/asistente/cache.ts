@@ -92,13 +92,13 @@ async function guardarEnGestor(llave: string, texto: string): Promise<void> {
   }
 }
 
-export async function leer(clave: string): Promise<string | null> {
-  if (wordpress) return gestorActivo() ? leerDelGestor(clave) : null;
+export async function leer(llave: string): Promise<string | null> {
+  if (wordpress) return gestorActivo() ? leerDelGestor(llave) : null;
   try {
     await asegurar();
     const { rows } = await getPool().query<{ texto: string }>(
       'select texto from asistente_cache where clave = $1',
-      [clave]
+      [llave]
     );
     return rows[0]?.texto ?? null;
   } catch (error) {
@@ -113,14 +113,14 @@ export async function leer(clave: string): Promise<string | null> {
 }
 
 /** Nunca falla: si no se puede guardar, se registra y la respuesta al lector sigue. */
-export async function guardar(clave: string, texto: string): Promise<void> {
-  if (wordpress) return gestorActivo() ? guardarEnGestor(clave, texto) : undefined;
+export async function guardar(llave: string, texto: string): Promise<void> {
+  if (wordpress) return gestorActivo() ? guardarEnGestor(llave, texto) : undefined;
   try {
     await asegurar();
     await getPool().query(
       `insert into asistente_cache (clave, texto) values ($1, $2)
        on conflict (clave) do update set texto = excluded.texto, creada_en = now()`,
-      [clave, texto]
+      [llave, texto]
     );
   } catch (error) {
     console.error('[asistente] No se pudo guardar en caché:', (error as Error).message);

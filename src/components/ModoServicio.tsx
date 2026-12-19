@@ -513,10 +513,12 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
                   <div lang={respuesta.idioma}>
                     {enParrafos(respuesta.texto).map((parrafo, i) =>
                       i === 0 ? (
+                        // oxlint-disable-next-line react/no-array-index-key -- trozos de una respuesta fija: ni se reordenan ni se quitan
                         <h3 key={i} className="font-serif-title text-[19px] font-bold leading-snug">
                           {parrafo}
                         </h3>
                       ) : (
+                        // oxlint-disable-next-line react/no-array-index-key -- trozos de una respuesta fija: ni se reordenan ni se quitan
                         <p key={i} className="mt-3 text-[15px] leading-[1.65]">
                           {parrafo}
                         </p>
@@ -526,6 +528,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
                 ) : (
                   <p className="text-[16px] leading-[1.65]">
                     {frasear(respuesta.texto).map((f, i) => (
+                      // oxlint-disable-next-line react/no-array-index-key -- trozos de una respuesta fija: ni se reordenan ni se quitan
                       <React.Fragment key={i}>
                         <span
                           className={f.fuente ? `frase-ia${f.fuente === enlazada ? ' activa' : ''}` : undefined}

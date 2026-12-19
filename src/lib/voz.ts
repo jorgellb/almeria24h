@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /**
  * Locución en voz alta.
@@ -159,11 +159,20 @@ export function trocearTexto(texto: string): TrozoVoz[] {
   return trozos;
 }
 
+/** Si este navegador tiene síntesis de voz. No cambia mientras la página está abierta. */
+const hayVozEnElNavegador = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+const sinCambios = () => () => {};
+
 export function useLocutor() {
   const [estado, setEstado] = useState<EstadoVoz>('parado');
   const [progreso, setProgreso] = useState({ actual: 0, total: 0 });
   const [voces, setVoces] = useState<SpeechSynthesisVoice[]>([]);
-  const [soportado, setSoportado] = useState(true);
+  /*
+    Si el navegador sabe leer en voz alta. En el servidor se da por bueno (como se
+    pintaba antes) y en el navegador se mira de verdad, sin un efecto que lo
+    cambie después de pintar.
+  */
+  const soportado = useSyncExternalStore(sinCambios, hayVozEnElNavegador, () => true);
 
   const trozos = useRef<TrozoVoz[]>([]);
   const indice = useRef(0);
@@ -173,10 +182,7 @@ export function useLocutor() {
   const detenido = useRef(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setSoportado(false);
-      return;
-    }
+    if (!hayVozEnElNavegador()) return;
     // Las voces llegan tarde: en Chrome la primera llamada devuelve una lista
     // vacía y el navegador avisa después con este evento.
     const cargar = () => setVoces(window.speechSynthesis.getVoices());
@@ -264,7 +270,8 @@ export function useLocutor() {
     };
   }, []);
 
-  const decirSiguiente = useCallback(() => {
+  // Con nombre propio: se vuelve a llamar a sí misma al acabar cada trozo.
+  const decirSiguiente = useCallback(function decir() {
     if (detenido.current) return;
 
     const trozo = trozos.current[indice.current];
@@ -297,12 +304,12 @@ export function useLocutor() {
 
     const seguir = () => {
       indice.current += 1;
-      if (trozo.pausa) setTimeout(decirSiguiente, trozo.pausa);
-      else decirSiguiente();
+      if (trozo.pausa) setTimeout(decir, trozo.pausa);
+      else decir();
     };
 
-    locucion.onend = seguir;
-    locucion.onerror = seguir;
+    locucion.addEventListener('end', seguir);
+    locucion.addEventListener('error', seguir);
 
     window.speechSynthesis.speak(locucion);
   }, [limpiarResaltado]);
