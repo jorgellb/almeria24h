@@ -201,6 +201,8 @@
   color: #fff;
   text-align: left;
   cursor: zoom-in;
+  /* El nombre se mide por el ancho de la tarjeta (ver .nombre-v). */
+  container-type: inline-size;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .tarjeta-v:hover { transform: translateY(-2px); }
@@ -237,29 +239,39 @@ li.realzada .tarjeta-v { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+/* Abajo, el nombre con todo el ancho; arriba a la derecha, la hora. */
 .pie-v {
   position: absolute;
   inset: auto 0 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.4rem;
   padding: 1.6rem 0.5rem 0.35rem;
   background: linear-gradient(to top, rgb(8 12 18 / 0.85), rgb(8 12 18 / 0));
 }
 .nombre-v {
-  font: 600 0.8rem/1.15 var(--font-sans);
+  display: block;
+  font: 600 0.78rem/1.15 var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
 }
+/* Que «Laguna de Puerto Rey» quepa entera de 140 a 190 px de tarjeta. */
+@supports (font-size: 1cqi) {
+  .nombre-v { font-size: clamp(0.66rem, 7.4cqi, 0.9rem); }
+}
 .hora-v {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  flex: none;
-  font: 500 0.72rem/1 var(--font-util);
+  height: 1.4rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: rgb(8 12 18 / 0.62);
+  font: 500 0.7rem/1 var(--font-util);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  opacity: 0.95;
 }
 .vivo-v,
 .parado-v {
@@ -294,7 +306,6 @@ li.realzada .tarjeta-v { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
     width: var(--w);
     pointer-events: auto;
   }
-  .nombre-v { font-size: 0.85rem; }
 }
 
 /* ------------------------------------------------------------------ */

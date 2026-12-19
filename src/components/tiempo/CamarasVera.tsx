@@ -253,19 +253,19 @@ function Tarjeta({
             <span className="oculto-v">Ver en grande la cámara de </span>
             {c.nombre}
           </span>
-          <span className="hora-v">
-            {captura !== null ? (
-              <>
-                <i className={reciente ? 'vivo-v' : 'parado-v'} aria-hidden="true" />
-                <span className="oculto-v">imagen de las </span>
-                {HORA.format(captura)}
-              </>
-            ) : sinSenal ? (
-              'Sin señal'
-            ) : (
-              <span aria-hidden="true">··:··</span>
-            )}
-          </span>
+        </span>
+        <span className="hora-v">
+          {captura !== null ? (
+            <>
+              <i className={reciente ? 'vivo-v' : 'parado-v'} aria-hidden="true" />
+              <span className="oculto-v">imagen de las </span>
+              {HORA.format(captura)}
+            </>
+          ) : sinSenal ? (
+            'Sin señal'
+          ) : (
+            <span aria-hidden="true">··:··</span>
+          )}
         </span>
       </button>
     </li>

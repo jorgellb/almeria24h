@@ -1452,6 +1452,42 @@ prueba('en el tiempo de Vera salen las ocho cámaras del Ayuntamiento sobre su c
   }
 });
 
+/*
+  Los nombres de las cámaras que no caben en una línea, y las tarjetas en las
+  que el número, la hora y el nombre se pisan.
+*/
+const tarjetasApretadas = (pagina) =>
+  pagina.evaluate((sel) => {
+    const cortan = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const mal = [];
+    for (const t of document.querySelectorAll(`${sel} .tarjeta-v`)) {
+      const nombre = t.querySelector('.nombre-v');
+      const alto = parseFloat(getComputedStyle(nombre).lineHeight);
+      const [n, hora, caja] = [t.querySelector('.n-v'), t.querySelector('.hora-v'), nombre].map((e) => e.getBoundingClientRect());
+      if (nombre.getBoundingClientRect().height > alto * 1.5) mal.push(`${nombre.textContent} en dos líneas`);
+      if (cortan(n, hora) || cortan(hora, caja) || cortan(n, caja)) mal.push(`${nombre.textContent}: número, hora y nombre se pisan`);
+    }
+    return mal;
+  }, CAMARAS);
+
+prueba('los nombres de las cámaras caben en una línea, también con la carta estrecha entre las bandas', async () => {
+  for (const [ancho, estrecha] of [[390, false], [1440, true]]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.goto(`${base}/tiempo?municipio=04100`);
+      // Con las dos bandas de publicidad, a 1.440 px la carta mide unos 860.
+      // (Por el DOM y no con una hoja: la CSP de la web no deja meter estilos.)
+      if (estrecha) await pagina.locator(CAMARAS).evaluate((el) => (el.style.maxWidth = '860px'));
+      await pagina.locator(CAMARAS).scrollIntoViewIfNeeded();
+      await pagina.waitForFunction((sel) => [...document.querySelectorAll(`${sel} .hora-v`)].every((h) => /\d\d:\d\d/.test(h.textContent)), CAMARAS);
+      assert.deepEqual(await tarjetasApretadas(pagina), [], `a ${ancho} px`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
 prueba('en el móvil las cámaras van en dos columnas debajo de la carta, y nada se sale', async () => {
   const { pagina, errores, cerrar } = await abrir({ ancho: 390 });
   try {
