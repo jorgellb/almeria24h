@@ -3,7 +3,8 @@ import { Radio, Search, Moon, Sun, X, Menu, ChevronRight } from 'lucide-react';
 import { Buscador } from './Buscador';
 import { CATEGORIES, type EntradaDeMenu } from '../data/newsData';
 import { Logo } from './Logo';
-import { Tiempo } from './Tiempo';
+import { OrejaTiempo, PildoraTiempo, useTiempoCabecera } from './Tiempo';
+import { IndicativoRadio } from './IndicativoRadio';
 import { toggleRadio, useRadio } from '../lib/radioStore';
 
 /**
@@ -70,6 +71,10 @@ export const Header: React.FC<HeaderProps> = ({
   }, [revisarMenu, seccionesDelServidor]);
 
   const [currentDateStr, setCurrentDateStr] = useState('');
+  /* La fecha corta, para la tableta: en su columna la larga partía en dos líneas. */
+  const [fechaCorta, setFechaCorta] = useState('');
+  /* Un solo pedido para la oreja del tiempo (escritorio y tableta) y la píldora del móvil. */
+  const { tiempo, recien, reloj } = useTiempoCabecera();
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   /* Para devolver el foco a la lupa al cerrar: quien navega con el teclado
      tiene que volver a donde estaba, no al principio de la página. */
@@ -114,7 +119,15 @@ export const Header: React.FC<HeaderProps> = ({
       // La fecha de hoy en Almería, aunque el lector esté en otra zona.
       timeZone: 'Europe/Madrid',
     });
+    // oxlint-disable-next-line react/set-state-in-effect -- la fecha es la del navegador al abrir: la página puede venir de la caché de ayer
     setCurrentDateStr(formatted.charAt(0).toUpperCase() + formatted.slice(1));
+    const corta = new Date().toLocaleDateString('es-ES', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'Europe/Madrid',
+    });
+    setFechaCorta(corta.charAt(0).toUpperCase() + corta.slice(1));
     setIsDark(document.documentElement.classList.contains('dark'));
   }, []);
 
@@ -213,12 +226,20 @@ export const Header: React.FC<HeaderProps> = ({
           Fecha y tiempo en columna, no anidados: un <span> con display:flex
           dentro de un <p> heredaba el interlineado del párrafo y dejaba el
           icono descolgado respecto a la línea de la fecha.
+
+          El alto de la columna, reservado: la fecha y el tiempo llegan después de
+          pintarse la página y, sin reserva, la cabecera crecía unos 20 px y todo
+          lo de debajo saltaba (en cada carga y en cada cambio de página). Son la
+          fecha (16) + el hueco (8) + la oreja del tiempo (62 en tableta, 66 en
+          escritorio): todos sus renglones tienen el alto fijado, no dependen de
+          la letra.
         */}
-        <div className="hidden md:flex flex-col items-start gap-1 min-w-0">
-          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-            {currentDateStr}
+        <div className="hidden md:flex flex-col items-start gap-2 min-w-0 md:min-h-[86px] lg:min-h-[90px]">
+          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+            <span className="lg:hidden">{fechaCorta}</span>
+            <span className="hidden lg:inline">{currentDateStr}</span>
           </span>
-          <Tiempo />
+          {tiempo && <OrejaTiempo tiempo={tiempo} recien={recien} reloj={reloj} />}
         </div>
 
         <a
@@ -260,9 +281,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
-          <span className="text-[11px] tracking-[0.16em] font-semibold text-zinc-500 dark:text-zinc-400 uppercase whitespace-nowrap">
-            Noticias · 105.6 FM
-          </span>
+          <IndicativoRadio sonando={isPlaying} />
         </div>
       </div>
 
@@ -276,7 +295,7 @@ export const Header: React.FC<HeaderProps> = ({
           */}
           <button
             onClick={() => setMenuOpen(true)}
-            className="md:hidden flex items-center gap-2 py-3 pr-3 font-bold uppercase tracking-wider text-sm"
+            className="md:hidden flex min-w-0 items-center gap-2 py-3 pr-3 font-bold uppercase tracking-wider text-sm"
             aria-expanded={menuOpen}
             aria-label="Abrir el menú de secciones"
           >
@@ -320,7 +339,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           </div>
 
-          <div className="ml-auto md:ml-0 shrink-0">
+          <div className="ml-auto md:ml-0 shrink-0 flex items-center gap-1">
+            {tiempo && <PildoraTiempo tiempo={tiempo} reloj={reloj} />}
             {/*
               La lupa abre la ventana de búsqueda, y lo hace en TODAS las
               páginas. Antes el buscador filtraba las noticias que la portada

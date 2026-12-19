@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../styles/tiempo.css';
 import { CURVAS, LUGARES, MUNICIPIOS_LEVANTE, RELIEVE, RIOS, VECINOS, VISTA, type MunicipioMapa } from '../data/levante';
-import { MUNICIPIO_TIEMPO_POR_DEFECTO } from '../data/municipiosTiempo';
+import { MUNICIPIO_TIEMPO_POR_DEFECTO, validarMunicipioTiempo } from '../data/municipiosTiempo';
 import {
   fuerzaViento,
   resumenComarca,
@@ -152,6 +152,13 @@ export const MapaTiempo: React.FC = () => {
   const ficha = useRef<HTMLElement>(null);
   const quieto = useMedia('(prefers-reduced-motion: reduce)');
   const ancho = useMedia('(min-width: 1024px)');
+
+  // Quien llega desde el tiempo de la cabecera (/tiempo?municipio=04100) ve la ficha de ese municipio.
+  useEffect(() => {
+    const pedido = validarMunicipioTiempo(new URLSearchParams(location.search).get('municipio') ?? '');
+    // oxlint-disable-next-line react/set-state-in-effect -- la dirección solo se conoce en el navegador; leerla al pintar descuadraría la hidratación
+    if (pedido) setElegido(pedido);
+  }, []);
 
   /*
     El servidor contesta al momento con lo que tenga. Si falta algún

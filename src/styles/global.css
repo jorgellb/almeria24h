@@ -418,9 +418,17 @@
   .banda-anuncios {
     width: var(--banda, 300px);
   }
+  /*
+    Fuera de una banda (el intercalado, por debajo de 1.280): 300×600. En un
+    móvil de 320 px no caben 300 más el margen de la página (1rem a cada lado) y
+    todo se desplazaba de lado; ahí encoge a lo que quede, con la misma
+    proporción. Se mide con la ventana y no con un porcentaje: el contenedor de
+    la página es una columna flex centrada que toma el ancho de lo que lleva
+    dentro, y con un 100 % el hueco dejaba de darle ancho y se quedaba en 70 px.
+  */
   .hueco-anuncio {
-    width: 300px;
-    height: 600px;
+    width: min(300px, 100vw - 2rem);
+    aspect-ratio: 1 / 2;
   }
   .banda-anuncios .hueco-anuncio {
     width: var(--banda, 300px);
@@ -1421,4 +1429,64 @@
 body[data-sin-banda-izquierda] [data-ad-rail='left'],
 body[data-sin-banda-derecha] [data-ad-rail='right'] {
   display: none;
+}
+
+/*
+  Las orejas de la cabecera (Tiempo.tsx e IndicativoRadio.tsx). La aguja del dial
+  es roja, como la del receptor de la portada: al darle a escuchar barre el dial
+  desde el 87,5 hasta el 105.6 y, mientras suena, brilla y respira. El punto de la
+  regla del tiempo recorre la regla hasta la temperatura de ahora la primera vez
+  que se ve en la visita, no en cada página.
+*/
+.indicativo-radio .aguja {
+  stroke: #d0281c;
+}
+
+.dark .indicativo-radio .aguja {
+  stroke: #f2614f;
+}
+
+.indicativo-radio[data-sonando] .aguja {
+  filter: drop-shadow(0 0 2px rgb(240 70 50 / 0.9));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .indicativo-radio[data-sintonizando] .aguja {
+    animation: sintonizar 1.1s cubic-bezier(0.22, 0.9, 0.25, 1) both;
+  }
+
+  .indicativo-radio[data-sonando]:not([data-sintonizando]) .aguja {
+    animation: aguja-viva 2.6s ease-in-out infinite;
+  }
+
+  .oreja-tiempo[data-animar] .punto-ahora {
+    animation: punto-llega 0.9s cubic-bezier(0.22, 0.9, 0.25, 1) 0.15s both;
+  }
+}
+
+/* En unidades del dibujo del dial (100 de ancho): -88.3 es el 87,5, el principio de la banda. */
+@keyframes sintonizar {
+  from {
+    transform: translateX(-88.3px);
+  }
+
+  70% {
+    transform: translateX(2px);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes aguja-viva {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes punto-llega {
+  from {
+    left: 0;
+  }
 }

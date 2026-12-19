@@ -175,8 +175,10 @@ test('la banda se estrecha entre 1.280 y 1.599 y vuelve a 300 desde 1.600', asyn
   // Fuera de .con-bandas, la banda vale lo de siempre en vez de quedarse sin ancho.
   assert.match(css, /\.banda-anuncios \{\s*width: var\(--banda, 300px\);/);
   assert.match(css, /\.banda-anuncios \.hueco-anuncio \{\s*width: var\(--banda, 300px\);\s*height: calc\(var\(--banda, 300px\) \* 2\);/);
-  // Fuera de una banda (el intercalado, por debajo de 1.280), el hueco sigue a 300×600.
-  assert.match(css, /\.hueco-anuncio \{\s*width: 300px;\s*height: 600px;/);
+  // Fuera de una banda (el intercalado, por debajo de 1.280), el hueco sigue a 300×600; en un móvil
+  // de 320 px, con el margen de la página, encoge a lo que quede con la misma proporción.
+  // Con la ventana y no con un porcentaje: el contenedor de la página toma el ancho de lo que lleva dentro.
+  assert.match(css, /\.hueco-anuncio \{\s*width: min\(300px, 100vw - 2rem\);\s*aspect-ratio: 1 \/ 2;/);
   const unidad = renderToStaticMarkup(React.createElement(AdRailDev, { side: 'right' }));
   assert.match(unidad, /<div class="shrink-0 hueco-anuncio" data-ad-slot="der-1"/);
   // El rótulo del hueco vacío (solo en desarrollo) no promete 300×600 en una banda que mide menos.

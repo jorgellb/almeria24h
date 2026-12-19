@@ -428,3 +428,265 @@ prueba('un YouTube en una banda de menos de 200 px sale como portada; con sitio,
     }
   }
 });
+
+/* El tiempo de la cabecera, inventado: las horas alrededor del momento de la prueba. */
+const H = 3_600_000;
+function tiempoInventado() {
+  const hora = Math.floor(Date.now() / H) * H;
+  return {
+    tiempo: {
+      municipio: 'Vera', codigo: '04100', maxima: 22, minima: 15, cielo: 'Parcialmente nuboso', icono: 'nubes', simbolo: 'partlycloudy',
+      ahora: { temperatura: 21, noche: false, cielo: 'Parcialmente nuboso', icono: 'nubes', simbolo: 'partlycloudy' },
+      horas: [0, 1, 2].map((i) => ({ hora: new Date(hora + i * H).toISOString(), temperatura: 21 - i, simbolo: 'partlycloudy', noche: false })),
+    },
+  };
+}
+const conTiempo = (pagina) =>
+  pagina.route('**/api/tiempo.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(tiempoInventado()) }));
+/** Que una caja esté entera dentro de la ventana, sin desbordar por la derecha. */
+const dentro = async (pagina, loc) => {
+  const c = await loc.boundingBox();
+  const ancho = await pagina.evaluate(() => innerWidth);
+  return c && c.width > 0 && c.x >= 0 && c.x + c.width <= ancho;
+};
+
+prueba('el tiempo de la cabecera se ve, se entiende y lleva a /tiempo en escritorio, tableta y móvil', async () => {
+  for (const [ancho, donde] of [[1440, 'header > div'], [820, 'header > div'], [390, 'nav']]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await conTiempo(pagina);
+      await pagina.goto(`${base}/podcast`);
+      const enlace = pagina.locator(`${donde} a[href="/tiempo?municipio=04100"]`).first();
+      await enlace.waitFor({ state: 'visible' });
+      assert.ok(await dentro(pagina, enlace), `a ${ancho} px el tiempo cabe en la pantalla`);
+      const texto = (await enlace.innerText()).replace(/\s+/g, ' ');
+      assert.match(texto, /21°/, `a ${ancho} px se ve la temperatura de ahora`);
+      assert.match(texto, /vera/i, `a ${ancho} px se ve el municipio`);
+      // Lo que oye un lector de pantalla: qué es cada número.
+      assert.match(await enlace.getAttribute('aria-label'), /Vera.*21 grados.*mínima 15.*máxima 22/i);
+      if (ancho >= 768) assert.match(texto, /15°.*22°/, 'la mínima y la máxima, en orden');
+      assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `a ${ancho} px nada se sale`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+prueba('pulsar el tiempo abre /tiempo con el mismo municipio, y la dirección elige la ficha', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await conTiempo(pagina);
+    await pagina.goto(`${base}/podcast`);
+    await pagina.locator('header > div a[href="/tiempo?municipio=04100"]').click();
+    await pagina.waitForURL(`${base}/tiempo?municipio=04100`);
+    await pagina.waitForFunction(() => document.querySelector('#ficha-tiempo-titulo')?.textContent?.trim() === 'Vera');
+    await pagina.goto(`${base}/tiempo?municipio=04049`);
+    await pagina.waitForFunction(() => document.querySelector('#ficha-tiempo-titulo')?.textContent?.trim() === 'Garrucha');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('encima del menú, Radio Actualidad con su dial en el 105.6, también en el móvil', async () => {
+  for (const ancho of [1440, 820, 390]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.goto(`${base}/podcast`);
+      const indicativo = pagina.locator('header [data-indicativo-radio]');
+      await indicativo.waitFor({ state: 'visible' });
+      assert.match((await indicativo.innerText()).replace(/\s+/g, ' '), /radio actualidad.*105\.6.*fm/i);
+      assert.ok(await dentro(pagina, indicativo), `a ${ancho} px el indicativo cabe`);
+      const aguja = await pagina.$eval('[data-indicativo-radio] [data-aguja-dial]', (a) => Number(a.getAttribute('x1')));
+      assert.equal(Math.round(aguja * 10) / 10, 88.3, 'la aguja en el 105.6');
+      assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+/** Dónde empieza la barra del menú: si la cabecera crece al llegar algo, todo lo de debajo salta. */
+const altoCabecera = (pagina) => pagina.evaluate(() => Math.round(document.querySelector('nav').getBoundingClientRect().top));
+
+prueba('cuando llegan la fecha y el tiempo la cabecera no crece: nada salta debajo', async () => {
+  for (const ancho of [1440, 1024, 820, 390]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      let soltar;
+      const llega = new Promise((r) => (soltar = r));
+      await pagina.route('**/api/tiempo.json', async (r) => {
+        await llega;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(tiempoInventado()) });
+      });
+      await pagina.goto(`${base}/podcast`);
+      const alCargar = await altoCabecera(pagina);
+      if (ancho >= 768) await pagina.waitForFunction(() => /\d/.test(document.querySelector('header > div > div')?.textContent ?? ''));
+      const conFecha = await altoCabecera(pagina);
+      soltar();
+      await pagina.locator('a[href="/tiempo?municipio=04100"]:visible').first().waitFor();
+      const yaConTiempo = await altoCabecera(pagina);
+      assert.deepEqual([alCargar, conFecha], [yaConTiempo, yaConTiempo], `a ${ancho} px la barra del menú no se mueve`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+/** La radio se queda «conectando»: puesta, sin sonar y sin rendirse mientras dura la prueba. */
+const conRadioColgada = async (pagina) => {
+  await pagina.route('**/radio/stream**', () => {});
+  await pagina.addInitScript(() => {
+    window.__barridos = 0;
+    new MutationObserver((cambios) => {
+      for (const c of cambios) if (c.target.hasAttribute('data-sintonizando')) window.__barridos++;
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-sintonizando'] });
+  });
+};
+
+prueba('la aguja barre el dial al encender la radio, y no otra vez al cambiar de página con la radio puesta', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await conTiempo(pagina);
+    await conRadioColgada(pagina);
+    await pagina.goto(`${base}/podcast`);
+    await pagina.locator('header [data-indicativo-radio]').waitFor();
+    await pagina.locator('header button[title^="Escuchar"]').click();
+    await pagina.locator('header [data-indicativo-radio][data-sonando]').waitFor();
+    await pagina.waitForFunction(() => window.__barridos === 1);
+    await pagina.waitForFunction(() => !document.querySelector('[data-indicativo-radio][data-sintonizando]'));
+    // Por el menú, sin recargar: la cabecera se vuelve a montar con la radio sonando.
+    await pagina.evaluate(() => (window.__mismaVisita = true));
+    await pagina.locator('nav a[href="/tiempo"]').first().click();
+    await pagina.waitForURL(`${base}/tiempo`);
+    await pagina.locator('header [data-indicativo-radio][data-sonando]').waitFor();
+    await pagina.waitForTimeout(1500);
+    assert.equal(await pagina.evaluate(() => window.__mismaVisita), true, 'se cambió de página sin recargar');
+    assert.equal(await pagina.evaluate(() => window.__barridos), 1, 'al cambiar de página la aguja no vuelve a barrer');
+    // Apagarla y encenderla otra vez sí es sintonizar de nuevo.
+    await pagina.locator('header button[title^="Pausar"]').click();
+    await pagina.locator('header [data-indicativo-radio]:not([data-sonando])').waitFor();
+    await pagina.locator('header button[title^="Escuchar"]').click();
+    await pagina.waitForFunction(() => window.__barridos === 2);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('encender y apagar la radio enseguida no deja la aguja a medio barrer', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await conRadioColgada(pagina);
+    await pagina.goto(`${base}/podcast`);
+    await pagina.locator('header [data-indicativo-radio]').waitFor();
+    await pagina.locator('header button[title^="Escuchar"]').click();
+    await pagina.locator('header button[title^="Pausar"]').click();
+    await pagina.waitForTimeout(1600);
+    assert.equal(await pagina.locator('[data-indicativo-radio][data-sintonizando]').count(), 0, 'la aguja vuelve a su sitio');
+    await pagina.locator('header button[title^="Escuchar"]').click();
+    await pagina.waitForFunction(() => window.__barridos === 2, null, { timeout: 3000 });
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('en un móvil estrecho la píldora del tiempo no le quita sitio al nombre de la sección', async () => {
+  for (const ancho of [320, 360, 390]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await conTiempo(pagina);
+      await pagina.goto(`${base}/podcast`);
+      const pildora = pagina.locator('nav a[href="/tiempo?municipio=04100"]');
+      await pildora.waitFor({ state: 'visible' });
+      assert.ok(await dentro(pagina, pildora), `a ${ancho} px la píldora cabe`);
+      assert.match(await pildora.innerText(), /21°/);
+      const etiqueta = pagina.locator('nav button[aria-label="Abrir el menú de secciones"] span');
+      assert.ok(await etiqueta.evaluate((e) => e.scrollWidth <= e.clientWidth), `a ${ancho} px la sección se lee entera`);
+      const fuera = await pagina.evaluate(() =>
+        [...document.querySelectorAll('body *')]
+          .filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5)
+          .slice(0, 4)
+          .map((e) => `${e.tagName}.${String(e.className).slice(0, 50)}`)
+      );
+      assert.deepEqual(fuera, [], `a ${ancho} px nada se sale por la derecha`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+/** El peor contraste del texto pequeño dentro de unas cajas, con su fondo real (capas con transparencia incluidas). */
+const peorContraste = (pagina, cajas) =>
+  pagina.evaluate((dondeMirar) => {
+    const lienzo = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = (color) => {
+      lienzo.clearRect(0, 0, 1, 1);
+      lienzo.fillStyle = color;
+      lienzo.fillRect(0, 0, 1, 1);
+      const d = lienzo.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2], d[3] / 255];
+    };
+    const sobre = (arriba, abajo) => [0, 1, 2].map((i) => arriba[i] * arriba[3] + abajo[i] * (1 - arriba[3])).concat(1);
+    const fondo = (el) => {
+      const capas = [];
+      for (let e = el; e; e = e.parentElement) capas.push(rgba(getComputedStyle(e).backgroundColor));
+      return capas.reverse().reduce((abajo, capa) => sobre(capa, abajo), [255, 255, 255, 1]);
+    };
+    const luz = (c) =>
+      [0.2126, 0.7152, 0.0722].reduce((s, k, i) => {
+        const v = c[i] / 255;
+        return s + k * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      }, 0);
+    let peor = { razon: Infinity, texto: '' };
+    for (const caja of document.querySelectorAll(dondeMirar))
+      for (const el of caja.querySelectorAll('*')) {
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+        const estilo = getComputedStyle(el);
+        if (!el.getClientRects().length || parseFloat(estilo.fontSize) >= 24) continue;
+        const f = fondo(el);
+        const [a, b] = [luz(sobre(rgba(estilo.color), f)), luz(f)].sort((x, y) => y - x);
+        const razon = (a + 0.05) / (b + 0.05);
+        if (razon < peor.razon) peor = { razon: Math.round(razon * 100) / 100, texto: el.textContent.trim() };
+      }
+    return peor;
+  }, cajas);
+
+prueba('los rótulos pequeños del tiempo y de la radio se leen: contraste AA en claro y en oscuro', async () => {
+  for (const [ancho, tema] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.addInitScript((t) => localStorage.setItem('a24h-theme', t), tema);
+      await conTiempo(pagina);
+      await pagina.goto(`${base}/podcast`);
+      await pagina.locator('a[href="/tiempo?municipio=04100"]:visible').first().waitFor();
+      const peor = await peorContraste(pagina, 'a[href="/tiempo?municipio=04100"], [data-indicativo-radio]');
+      assert.ok(peor.razon >= 4.5, `a ${ancho} px en ${tema}: «${peor.texto}» con ${peor.razon}:1`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
+prueba('el anuncio intercalado mide 300×600 y, en un móvil de 320 px, encoge con su proporción sin sacar la página', async () => {
+  for (const [ancho, esperado] of [[390, [300, 600]], [320, [288, 576]]]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.goto(`${base}/podcast`);
+      const hueco = pagina.locator('.hueco-anuncio:visible').first();
+      await hueco.waitFor();
+      const caja = await hueco.boundingBox();
+      assert.deepEqual([Math.round(caja.width), Math.round(caja.height)], esperado, `a ${ancho} px`);
+      assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
