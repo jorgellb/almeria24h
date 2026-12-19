@@ -52,3 +52,11 @@ test('los iconos grandes existen, miden lo que dicen y se enlazan', async () => 
   );
   assert.match(layout, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/);
 });
+
+test('el icono de 192 px está comprimido: el móvil lo pide al abrir la web', async () => {
+  // Pesaba 19 KB. Con paleta de 256 colores y sin tramado (un mapa de dos azules)
+  // no se distingue del original ampliado al doble, y se queda en 10.
+  const datos = await leer('public/icono-192.png');
+  assert.deepEqual(medidaPng(datos), [192, 192]);
+  assert.ok(datos.length < 12 * 1024, `pesa ${datos.length} bytes`);
+});

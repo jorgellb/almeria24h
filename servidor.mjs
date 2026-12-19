@@ -12,6 +12,7 @@
 import http from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { normalize, resolve, sep, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // El módulo de Astro arranca su propio servidor al importarlo si no se le dice
 // lo contrario, y entonces sobraría este.
@@ -270,6 +271,36 @@ function servirMedio(peticion, respuesta, ruta) {
   return true;
 }
 
+/*
+  Los ficheros fijos de public/ sin huella en el nombre: el logo, los iconos y
+  los mapas. Astro los sirve con `max-age=0`, así que el navegador volvía a
+  preguntar por cada uno en cada página que se abría. Una hora sin preguntar y
+  un día sirviendo el guardado mientras lo comprueba por detrás: si se cambia
+  uno con el mismo nombre (el mapa de la maqueta se regenera así), se ve el
+  nuevo en la visita siguiente. Los de /_astro/ llevan huella y ya son
+  inmutables. Solo si el fichero existe: una ruta que no está acaba en la
+  página 404 de Astro, y esa no se puede quedar guardada una hora.
+*/
+const CLIENTE = fileURLToPath(new URL('./dist/client/', import.meta.url));
+const FIJOS = /^\/(?:img|mapas|anuncios)\/|^\/(?:favicon\.ico|icono-192\.png|apple-touch-icon\.png)$/;
+
+function esFicheroFijo(ruta) {
+  if (!FIJOS.test(ruta)) return false;
+  let limpia;
+  try {
+    limpia = decodeURIComponent(ruta);
+  } catch {
+    return false;
+  }
+  const fichero = resolve(CLIENTE, '.' + limpia);
+  if (!fichero.startsWith(CLIENTE)) return false;
+  try {
+    return statSync(fichero).isFile();
+  } catch {
+    return false;
+  }
+}
+
 const servidor = http.createServer((peticion, respuesta) => {
   for (const [clave, valor] of Object.entries(CABECERAS)) {
     respuesta.setHeader(clave, valor);
@@ -295,6 +326,10 @@ const servidor = http.createServer((peticion, respuesta) => {
   // El archivo de imágenes va antes que Astro: vive fuera del proyecto, en un
   // volumen, así que el servidor de Astro no sabe nada de él.
   if (servirMedio(peticion, respuesta, ruta)) return;
+
+  if (esFicheroFijo(ruta)) {
+    respuesta.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+  }
 
   handler(peticion, respuesta);
 });
@@ -330,7 +365,7 @@ function precalentar() {
       signal: AbortSignal.timeout(20_000),
     })
       .then((r) => console.log(`[portal] precalentado ${ruta} (${r.status})`))
-      .catch((error) => console.warn(`[portal] no se pudo precalentar ${ruta}:`, error.message));
+      .catch((error) => console.warn('[portal] no se pudo precalentar %s: %s', ruta, error.message));
   }
 }
 

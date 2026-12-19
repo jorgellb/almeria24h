@@ -219,3 +219,21 @@ test('la descripción por defecto del Layout es la del periódico, no la de otra
   assert.doesNotMatch(layout, /UD Almería/);
   assert.match(layout, /description = 'Últimas noticias de Almería capital, el Almanzora y la costa, y Radio Actualidad en directo\.'/);
 });
+
+/*
+  El logo mide 2.008×442 (4,5:1). WhatsApp, Facebook y X recortan la vista
+  previa a 1,91:1, así que al compartir la portada, una sección o un informativo
+  salía el logo cortado por los dos lados. La imagen de respaldo es una tarjeta
+  con la proporción que piden, con el logo entero dentro.
+*/
+test('al compartir una página sin foto sale una tarjeta de 1.200×630, no el logo recortado', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { default: sharp } = await import('sharp');
+  const tarjeta = await sharp(new URL('../public/img/compartir.jpg', import.meta.url).pathname).metadata();
+  assert.deepEqual([tarjeta.format, tarjeta.width, tarjeta.height], ['jpeg', 1200, 630]);
+  const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+  assert.match(layout, /image \?\? '\/img\/compartir\.jpg'/);
+  // Con sus medidas declaradas, para que la vista previa salga a la primera y no en pequeño.
+  assert.match(layout, /<meta property="og:image:width" content="1200" \/>/);
+  assert.match(layout, /<meta property="og:image:height" content="630" \/>/);
+});
