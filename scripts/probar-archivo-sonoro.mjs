@@ -18,6 +18,7 @@ import {
   ordenarDelDia,
   rotuloDelReloj,
 } from '../src/lib/podcast/calendario.ts';
+import { CLAVE_RELEVO, crearRelevo, leerRelevo } from '../src/lib/podcast/relevo.ts';
 
 const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8');
 
@@ -221,4 +222,36 @@ test('las anclas del archivo', () => {
   for (const h of ['', '#', '#2026-13', '#2026-02-30', '#seguir', '#anio-20x5', '#2026-12-16x']) {
     assert.equal(leerAncla(h), null, h);
   }
+});
+
+test('el relevo del archivo a la ficha: el mismo programa, por el mismo segundo', () => {
+  assert.equal(CLAVE_RELEVO, 'archivo-sonoro:relevo');
+  const r = crearRelevo(24144, 760.4, true, 1000);
+  assert.deepEqual(leerRelevo(r, 24144, 2000), { t: 760.4, sonando: true });
+  assert.deepEqual(leerRelevo(crearRelevo(24144, 12, false, 1000), 24144, 2000), { t: 12, sonando: false });
+  assert.equal(leerRelevo(r, 24143, 2000), null, 'otro programa');
+  assert.equal(leerRelevo(r, 24144, 61_001), null, 'caducado al minuto');
+  for (const malo of [
+    null,
+    '',
+    '{',
+    'null',
+    '{"id":24144,"t":-1,"sonando":true,"hasta":9e15}',
+    '{"id":24144,"t":"x","sonando":true,"hasta":9e15}',
+    '{"id":"24144","t":5,"sonando":true,"hasta":9e15}',
+  ]) {
+    assert.equal(leerRelevo(malo, 24144, 0), null, String(malo));
+  }
+});
+
+test('la ficha dice el día de emisión y lleva a ese día del archivo', () => {
+  const ficha = leer('src/pages/podcast/[slug].astro');
+  assert.match(ficha, /diaDeEmision\(episodio\.titulo, episodio\.publicadoEn\)/);
+  assert.match(ficha, /fechaDeEmisionLarga\(/);
+  assert.match(ficha, /href=\{diaEmision \? `\/podcast#\$\{diaEmision\}` : '\/podcast'\}/);
+  assert.doesNotMatch(ficha, /weekday: 'long'/, 'la fecha larga ya no se calcula sin zona horaria');
+  assert.match(ficha, /<EstudioEmision\s+id=\{episodio\.id\}/);
+  const estudio = leer('src/components/podcast/EstudioEmision.astro');
+  assert.match(estudio, /data-id=\{id\}/);
+  assert.match(leer('src/components/podcast/estudio.ts'), /leerRelevo\(/);
 });

@@ -1,6 +1,7 @@
 import { cifrasDelReloj, ledsEncendidos, reloj, segmentosDe } from '../../lib/radio/reloj';
 import { anguloDeAguja, enReposo, fraccionDeNivel, moverAguja, PIVOTE_VU, type Aguja } from '../../lib/radio/vumetro';
 import { alCambiarLaRadio, radioSuena, setRadioState } from '../../lib/radioStore';
+import { CLAVE_RELEVO, leerRelevo } from '../../lib/podcast/relevo';
 
 /**
  * El estudio de la ficha de cada emisión: el reloj, el piloto, la mesa con sus
@@ -18,6 +19,9 @@ import { alCambiarLaRadio, radioSuena, setRadioState } from '../../lib/radioStor
  *
  * La radio en directo de la barra de abajo y la emisión no suenan a la vez:
  * la que empieza calla a la otra. La tecla «Directo» de la mesa la pone.
+ *
+ * Quien llega desde la cabina del archivo sonoro con este programa puesto
+ * sigue por el mismo segundo (relevo.ts).
  */
 
 const VELOCIDADES = [1, 1.25, 1.5, 2];
@@ -409,9 +413,38 @@ function iniciar(raiz: HTMLElement): (() => void) | undefined {
     }
   }
 
+  /*
+    El relevo del archivo sonoro: el archivo dejó qué programa sonaba y por qué
+    segundo. Si es este, se sigue por ahí. El ClientRouter mantiene el mismo
+    documento, así que el navegador suele dejar sonar sin otro toque; si no lo
+    deja, la ficha se queda preparada en ese segundo.
+  */
+  function recogerRelevo() {
+    try {
+      const relevo = leerRelevo(sessionStorage.getItem(CLAVE_RELEVO), Number(estudio.dataset.id), Date.now());
+      sessionStorage.removeItem(CLAVE_RELEVO);
+      return relevo;
+    } catch {
+      return null; // sin sessionStorage: desde el principio
+    }
+  }
+  function seguirDesde(t: number, sonando: boolean) {
+    const situar = () => {
+      audio.currentTime = t;
+      pintar();
+    };
+    if (audio.readyState >= 1) situar();
+    else audio.addEventListener('loadedmetadata', situar, { once: true });
+    pintarReloj(t, true);
+    pintarAvance(t);
+    if (sonando) sonar();
+  }
+
   pintar();
   pintarAgujas();
-  encender();
+  const relevo = recogerRelevo();
+  if (relevo) seguirDesde(relevo.t, relevo.sonando);
+  else encender();
 
   return () => {
     soltarRadio();

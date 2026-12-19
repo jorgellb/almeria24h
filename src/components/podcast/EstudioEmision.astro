@@ -20,6 +20,8 @@ import { cifrasDelReloj, poligonosDeCifra, puntosEnCirculo, reloj, SEGMENTOS, se
 import { anguloDeAguja, fraccionDeVU, GIRO_AGUJA, PIVOTE_VU } from '../../lib/radio/vumetro';
 
 interface Props {
+  /** El episodio: la ficha recoge el segundo por el que iba el archivo sonoro (relevo.ts). */
+  id: number;
   audio: string;
   titulo: string;
   programa: string;
@@ -27,7 +29,7 @@ interface Props {
   duracionS: number | null;
 }
 
-const { audio, titulo, programa, fechaLarga, duracionS } = Astro.props;
+const { id, audio, titulo, programa, fechaLarga, duracionS } = Astro.props;
 
 /* «Informativo 15/12/2026»: el nombre en la letra de la casa y la fecha en la del rótulo. */
 const partes = /^(.*?)\s+(\d{1,2}\/\d{1,2}\/\d{2,4})$/.exec(titulo.trim());
@@ -143,6 +145,7 @@ const marcasCinta = pasoMinutos
 <section
   class="estudio"
   data-estudio
+  data-id={id}
   data-estado="parado"
   data-duracion={duracionS ?? ''}
   data-horas={conHoras ? '1' : '0'}

@@ -8,6 +8,7 @@ import { AdInlineTodos, AdRail } from '../../components/AdRail';
 import { episodioPorSlug, episodiosPublicos } from '../../lib/cms/episodios';
 import { descripcionDe } from '../../lib/podcastFeed';
 import { tituloDePodcast } from '../../lib/seo/metadatos';
+import { diaDeEmision, fechaDeEmisionLarga } from '../../lib/podcast/calendario';
 
 /*
   La ficha de un episodio. En servidor, como la de una noticia: un informativo
@@ -33,10 +34,14 @@ const duracionS = episodio.duracionS || null;
 const descripcion = descripcionDe(episodio);
 const audio = `/podcast-download/${episodio.id}/${episodio.slug}.mp3`;
 
-const fecha = episodio.publicadoEn ? new Date(episodio.publicadoEn) : null;
-const fechaLarga = fecha
-  ? fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  : '';
+/*
+  La fecha que se ve es la del DÍA DE EMISIÓN, la misma que en el archivo: un
+  informativo subido a la mañana siguiente dice el día de su título (Jorge,
+  19-dic: «por el día del título»). Antes salía la de publicación y, además, sin
+  la zona de Madrid: el servidor va en UTC. El JSON-LD sigue con la de publicación.
+*/
+const diaEmision = diaDeEmision(episodio.titulo, episodio.publicadoEn);
+const fechaLarga = diaEmision ? fechaDeEmisionLarga(diaEmision) : '';
 
 const PROGRAMA: Record<string, string> = {
   informativo: 'Informativo',
@@ -55,10 +60,9 @@ const delPrograma = todos.filter((e) => e.tipo === episodio.tipo);
 const donde = delPrograma.findIndex((e) => e.id === episodio.id);
 const masNuevo = donde > 0 ? delPrograma[donde - 1] : null;
 const masViejo = donde >= 0 && donde < delPrograma.length - 1 ? delPrograma[donde + 1] : null;
-const dia = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' }) : '');
-const mismoDia = episodio.tipo === 'otro'
+const mismoDia = episodio.tipo === 'otro' || !diaEmision
   ? null
-  : todos.find((e) => e.id !== episodio.id && e.tipo !== episodio.tipo && e.tipo !== 'otro' && dia(e.publicadoEn) === dia(episodio.publicadoEn)) ?? null;
+  : todos.find((e) => e.id !== episodio.id && e.tipo !== episodio.tipo && e.tipo !== 'otro' && diaDeEmision(e.titulo, e.publicadoEn) === diaEmision) ?? null;
 const megas = episodio.bytes ? Math.round(episodio.bytes / 1048576) : null;
 
 /* Los cartuchos de «Sigue escuchando», cada uno con el color de su programa. */
@@ -111,11 +115,12 @@ Astro.response.headers.set(
       <nav class="mb-6 flex flex-wrap items-center gap-2 font-sans text-xs text-zinc-500">
         <a href="/" class="font-semibold hover:text-brand-600">PORTADA</a>
         <span>›</span>
-        <a href="/podcast" class="font-bold text-brand-600 hover:underline dark:text-brand-500">PODCAST</a>
+        <a href={diaEmision ? `/podcast#${diaEmision}` : '/podcast'} class="font-bold text-brand-600 hover:underline dark:text-brand-500">PODCAST</a>
       </nav>
 
       <article class="emision" data-emision data-programa={episodio.tipo}>
         <EstudioEmision
+          id={episodio.id}
           audio={audio}
           titulo={episodio.titulo}
           programa={programa}
