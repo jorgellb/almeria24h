@@ -4,6 +4,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import Footer from '../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../components/AdRail';
 import { MapaTiempo } from '../components/MapaTiempo';
+import { RELIEVE } from '../data/levante';
 
 /*
   El tiempo del Levante. Va por servidor y no se congela en el build: una
@@ -28,6 +29,12 @@ Astro.response.headers.set(
   title="El tiempo en el Levante almeriense | Actualidad Almanzora"
   description="Predicción para los catorce municipios del Levante almeriense: Mojácar, Vera, Garrucha, Carboneras, Cuevas del Almanzora, Pulpí, Huércal-Overa y el resto de la comarca."
 >
+  {/*
+    El relieve del mapa es lo más grande de la página y lo que mide el LCP. Va dentro
+    del SVG, donde no se le puede dar prioridad, y bajaba con prioridad media detrás
+    de las letras: 4,3 s en móvil con 4G lenta (20-dic). Misma dirección que el mapa.
+  */}
+  <link slot="head" rel="preload" as="image" href={RELIEVE} fetchpriority="high" />
   <SiteHeader />
 
   <div class="con-bandas">

@@ -62,7 +62,9 @@ const Antetitulo: React.FC<{
  *
  * `eager` y sin `lazy`: es la imagen más grande de la primera pantalla y es
  * casi siempre el mayor elemento que mide Core Web Vitals. Dejarla perezosa
- * retrasa justo lo que se está midiendo.
+ * retrasa justo lo que se está midiendo. Y con prioridad alta (20-dic): sin ella
+ * bajaba a la vez que las letras y las fotos de más abajo, y en móvil con 4G
+ * lenta tardaba 5 s. React la precarga desde la cabecera con la misma prioridad.
  */
 const FotoApertura: React.FC<{
   article: ArticuloEnPortada;
@@ -74,6 +76,7 @@ const FotoApertura: React.FC<{
       src={article.imageUrl} {...propsDeFoto(article.imageUrl, '(min-width: 1024px) 616px, (min-width: 640px) 95vw, 92vw')}
       alt=""
       loading="eager"
+      fetchPriority="high"
       className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
     />
     {article.category === SLUG_MANCOMUNIDAD && (
@@ -441,6 +444,7 @@ const Cartel: React.FC<Props> = ({ lead, support }) => (
           src={lead.imageUrl} {...propsDeFoto(lead.imageUrl, '(min-width: 1024px) 1000px, (min-width: 640px) 120vw, 134vw')}
           alt=""
           loading="eager"
+          fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-linear-to-t from-black via-black/55 to-transparent" />
@@ -529,6 +533,7 @@ const Tesela: React.FC<{
       )}
       alt=""
       loading={prioritaria ? 'eager' : 'lazy'}
+      fetchPriority={prioritaria ? 'high' : undefined}
       className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
     />
 
@@ -651,6 +656,7 @@ const Tipografico: React.FC<Props> = ({ lead, support }) => (
           src={lead.imageUrl} {...propsDeFoto(lead.imageUrl, '(min-width: 1024px) 1000px, (min-width: 640px) 120vw, 134vw')}
           alt=""
           loading="eager"
+          fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover"
         />
         {/* Más opaco abajo que en el cartel: aquí el titular es más grande y
@@ -891,6 +897,7 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
               src={lead.imageUrl} {...propsDeFoto(lead.imageUrl, '(min-width: 1024px) 968px, (min-width: 640px) 170vw, 112vw')}
               alt=""
               loading="eager"
+              fetchPriority="high"
               className="absolute inset-0 w-full h-full object-cover"
             />
             {/*

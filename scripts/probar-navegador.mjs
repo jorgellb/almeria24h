@@ -585,6 +585,59 @@ prueba('cuando llegan la fecha y el tiempo la cabecera no crece: nada salta deba
   }
 });
 
+/* El tiempo de la comarca, inventado: un municipio con su hora y tres días. */
+function levanteInventado() {
+  const hora = Math.floor(Date.now() / H) * H;
+  const dia = (n) => new Date(hora + n * 24 * H).toISOString().slice(0, 10);
+  return {
+    completo: true,
+    actualizado: new Date(hora).toISOString(),
+    municipios: [{
+      codigo: '04100', nombre: 'Vera',
+      tiempo: {
+        municipio: 'Vera', codigo: '04100', maxima: 22, minima: 15, cielo: 'Parcialmente nuboso', icono: 'nubes', simbolo: 'partlycloudy',
+        vientoKmh: 12, vientoGrados: 270, actualizado: new Date(hora).toISOString(),
+        ahora: { temperatura: 21, sensacion: 20, humedad: 60, noche: false, cielo: 'Parcialmente nuboso', icono: 'nubes', simbolo: 'partlycloudy', vientoKmh: 12, vientoGrados: 270 },
+        horas: [0, 1, 2].map((i) => ({ hora: new Date(hora + i * H).toISOString(), temperatura: 21 - i, simbolo: 'partlycloudy', noche: false })),
+        proximos: [1, 2, 3].map((n) => ({ fecha: dia(n), maxima: 20 + n, minima: 12, cielo: 'Despejado', icono: 'sol', simbolo: 'clearsky_day', lluviaMm: 0, vientoKmh: 10, vientoGrados: 90 })),
+      },
+    }],
+  };
+}
+
+prueba('en /tiempo, cuando llega la predicción nada salta: los días y el mapa se quedan donde estaban (20-dic)', async () => {
+  // Medido en móvil el 20-dic: la cabecera crecía 230 px al llegar los datos
+  // (la entradilla y el arco del sol) y empujaba los días y el mapa: CLS 0,11.
+  for (const ancho of [1440, 390]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      let soltar;
+      const llega = new Promise((r) => (soltar = r));
+      await pagina.route('**/api/tiempo/levante.json', async (r) => {
+        await llega;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(levanteInventado()) });
+      });
+      const donde = () => pagina.evaluate(() => ['.dias-t', 'figure.mapa-t', '.dia-t'].map((s) => {
+        const c = document.querySelector(s)?.getBoundingClientRect();
+        return c ? [Math.round(c.top + scrollY), Math.round(c.height)] : null;
+      }));
+      await pagina.goto(`${base}/tiempo`);
+      await pagina.locator('.dias-t').waitFor();
+      await pagina.waitForFunction(() => document.querySelector('.titular-t')?.textContent?.includes('Consultando'));
+      const antes = await donde();
+      soltar();
+      await pagina.locator('.portada-t .arco-t:not(.arco-hueco)').waitFor();
+      await pagina.waitForFunction(() => document.querySelectorAll('.dia-t').length === 5);
+      const despues = await donde();
+      assert.ok(antes.every(Boolean), `a ${ancho} px están los días y el mapa`);
+      assert.deepEqual(despues, antes, `a ${ancho} px los días y el mapa no se mueven`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
 /** La radio se queda «conectando»: puesta, sin sonar y sin rendirse mientras dura la prueba. */
 const conRadioColgada = async (pagina) => {
   await pagina.route('**/radio/stream**', () => {});

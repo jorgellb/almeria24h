@@ -104,6 +104,12 @@
   line-height: 1.08;
   text-wrap: balance;
 }
+/* En el móvil el titular cabe en una línea o en dos según el cielo («Sol en toda
+   la comarca», «Nubes en buena parte de la comarca»): dos reservadas, para que
+   el de carga y el de verdad ocupen lo mismo. */
+@media (max-width: 639px) {
+  .titular-t { min-height: 2.16em; }
+}
 .entradilla-t {
   margin-top: 0.6rem;
   font-family: var(--font-news-body);
@@ -112,6 +118,9 @@
   color: var(--levante);
 }
 .entradilla-t strong { color: var(--tinta); font-weight: 700; }
+/* Dos líneas reservadas siempre, también mientras se consulta la predicción:
+   el párrafo llega con los datos y, sin hueco, empujaba los días y el mapa. */
+.entradilla-t { min-height: 3.2em; }
 
 /* ------------------------------------------------------------------ */
 /* El selector de días                                                  */
@@ -148,6 +157,9 @@
   box-shadow: inset 0 -3px 0 var(--ocre);
 }
 .dia-t svg { grid-row: span 2; width: 2.25rem; height: 2.25rem; }
+/* El hueco del icono mientras no hay datos ocupa lo mismo que el icono: si no, el
+   botón crecía una fila al consultar y encogía al llegar la predicción. */
+.dia-t > :first-child { grid-row: span 2; }
 .dia-t .nombre-dia {
   font-family: var(--font-util);
   font-size: 0.6875rem;
@@ -170,6 +182,13 @@
   border-radius: 1rem;
   background: var(--mar);
   box-shadow: 0 1px 0 var(--filete), 0 12px 32px -20px rgb(16 20 28 / 0.35);
+  /* La proporción, fijada aquí: el servidor no sabe si es un móvil y pinta el
+     encuadre de escritorio; al arrancar, el móvil pasa al suyo (MapaTiempo.tsx,
+     `encuadre`) y el mapa crecía 35 px de golpe. Los mismos números que allí. */
+  aspect-ratio: 1000 / 1214;
+}
+@media (max-width: 639px) {
+  .mapa-t > svg { aspect-ratio: 910 / 1190; }
 }
 .mapa-t .vecinos { fill: var(--esparto); }
 .mapa-t .vecinos-velo { fill: var(--esparto); fill-opacity: 0.6; pointer-events: none; }
@@ -348,6 +367,8 @@
 
 /* El arco del sol */
 .arco-t { display: block; width: 100%; height: auto; max-width: 320px; margin-inline: auto; overflow: visible; }
+/* Lo que ocupa el arco (320 × 150) hasta que se sabe la hora. */
+.arco-hueco { aspect-ratio: 320 / 150; }
 .arco-t .horizonte { stroke: var(--linde); stroke-width: 1.2; }
 .arco-t .camino { fill: none; stroke: var(--linde); stroke-width: 1.6; stroke-dasharray: 3 6; stroke-linecap: round; }
 .arco-t .recorrido { fill: none; stroke: var(--ocre); stroke-width: 3; stroke-linecap: round; animation: trazar 1.6s cubic-bezier(0.65, 0, 0.35, 1) backwards; }

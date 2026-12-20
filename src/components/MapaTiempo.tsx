@@ -335,9 +335,11 @@ const Portada: React.FC<{
         <h2 className="titular-t">
           {filas === null ? 'Consultando el cielo de la comarca…' : resumen ? resumen.cielo : 'Sin predicción por ahora'}
         </h2>
-        {resumen && (
-          <p className="entradilla-t">
-            {modo === 'ahora' ? (
+        {/* El párrafo está siempre, también mientras se consulta: con su alto
+            reservado en tiempo.css, al llegar los datos no empuja hacia abajo
+            los días y el mapa (CLS de 0,11 en móvil, 20-dic). */}
+        <p className="entradilla-t" aria-hidden={resumen ? undefined : true}>
+          {resumen && (<>{modo === 'ahora' ? (
               resumen.frio.temperatura === resumen.calor.temperatura ? (
                 <>
                   Ahora hay <strong>{resumen.calor.temperatura}°</strong> en toda la comarca.
@@ -364,11 +366,14 @@ const Portada: React.FC<{
               : viento
                 ? 'Viento en calma.'
                 : ''}
-          </p>
-        )}
+          </>)}
+        </p>
       </div>
-      {reloj !== null && (
+      {/* Y el hueco del arco del sol, del mismo tamaño, hasta que se sabe la hora. */}
+      {reloj !== null ? (
         <ArcoSolar ahora={reloj} lat={37.2435} lon={-1.8591} quieto={quieto} />
+      ) : (
+        <div className="arco-t arco-hueco" aria-hidden="true" />
       )}
     </section>
   );

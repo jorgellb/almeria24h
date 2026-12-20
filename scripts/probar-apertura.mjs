@@ -71,3 +71,24 @@ test('«Contraste»: el margen grande del texto, sólo con panel ancho', () => {
   assert.doesNotMatch(texto, /\bmd:p-10\b/);
   assert.match(texto, /@5xl:p-10/);
 });
+
+test('la foto de la apertura baja la primera en todos los estilos, y solo ella (velocidad en móvil, 20-dic)', () => {
+  // Medido el 20-dic en móvil con 4G lenta: la foto de apertura, que es lo que
+  // mide el LCP, salía con prioridad baja y compartía la línea con las letras y
+  // las fotos de más abajo: 5 s. Con prioridad alta, React además precarga la
+  // foto con la misma prioridad desde la cabecera.
+  for (const estilo of ['clasico', 'cartel', 'mosaico', 'tipografico', 'revista', 'cinta', 'contraste']) {
+    const pagina = renderToStaticMarkup(
+      React.createElement(PortadaApertura, {
+        lead: { ...pieza(0), imageUrl: '/apertura.jpg' },
+        support: [1, 2, 3, 4, 5, 6].map(pieza),
+        estilo,
+        contrasteColor: '#0a0a0a',
+      }),
+    );
+    const altas = pagina.match(/<img [^>]*fetchPriority="high"[^>]*>/g) ?? [];
+    assert.equal(altas.length, 1, `${estilo}: ${altas.length} fotos con prioridad alta`);
+    assert.match(altas[0], /src="\/apertura\.jpg"/, `${estilo}: la prioritaria no es la de apertura`);
+    assert.doesNotMatch(altas[0], /loading="lazy"/, estilo);
+  }
+});

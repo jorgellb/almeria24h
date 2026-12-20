@@ -244,11 +244,17 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(portada, /Apertura manual · Últimas noticias/);
   assert.match(portada, /Dirección local/);
   assert.match(portada, /pruebaLocal/);
+  // Velocidad en móvil (20-dic): lo que mide el LCP baja con prioridad alta desde la cabecera.
+  const precargas = (pagina) => [...pagina.matchAll(/<link rel="preload" as="image"[^>]*>/g)].map(([e]) => e);
+  assert.ok(precargas(portada).some((e) => /fetchPriority="high"/i.test(e) && !/\/img\/logo\//.test(e)),
+    'la foto de apertura no se precarga con prioridad alta:\n' + precargas(portada).join('\n'));
+  assert.ok(precargas(await html('/tiempo')).some((e) => /href="\/mapas\/levante-relieve\.webp"/.test(e) && /fetchpriority="high"/i.test(e)),
+    'el relieve del mapa del tiempo no se precarga con prioridad alta');
   assert.match(await html('/legal/aviso-legal'), /B99999999/);
   assert.match(await html('/api/estilos.css'), /--logo-alto-escritorio:80px/);
   assert.doesNotMatch(portada, /La entradilla … Leer más/);
   // Comercial Vera va justo debajo de la fila de trenes, informativos y radio, como en la web original (16-dic).
-  const [radio, escaparate, fiestasEn] = ['data-radio-maqueta', 'aria-label="Publicidad: Comercial Vera"', 'Reportajes fotográficos'].map((t) => portada.indexOf(t));
+  const [radio, escaparate, fiestasEn] = ['data-radio-maqueta', 'aria-label="Publicidad: Comercial Vera"', 'Reportajes fotográficos'].map((texto) => portada.indexOf(texto));
   assert.ok(radio > -1 && escaparate > radio, 'Comercial Vera, después de la radio');
   assert.ok(fiestasEn > escaparate, 'y antes de los bloques de sección');
   // «Fiestas & Celebraciones» enseña solo los cuadernillos del gestor, en su orden y con su portada (15-dic).
