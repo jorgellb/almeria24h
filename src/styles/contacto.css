@@ -545,6 +545,10 @@ a.canal:focus-visible {
   text-transform: uppercase;
   color: #71717a;
 }
+/* En noche, el gris del rótulo un escalón más claro: el de día se quedaba en 3,8:1 sobre la ficha (20-dic). */
+.dark .canal-rotulo {
+  color: #a1a1aa;
+}
 .canal-dato {
   display: block;
   margin-top: 0.15rem;

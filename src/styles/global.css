@@ -210,6 +210,12 @@
     text-underline-offset: 2px;
   }
 
+  /* Los enlaces del texto, en noche con el azul claro de la casa: el brand-600 daba 3:1 sobre el fondo (20-dic). Va detrás: misma especificidad. */
+  :where(html.dark) .cuerpo-entrada a,
+  :where(html.dark) .prose-editor a {
+    color: var(--color-brand-500);
+  }
+
   .cuerpo-entrada ul,
   .prose-editor ul { list-style: disc; padding-left: 1.4em; }
 

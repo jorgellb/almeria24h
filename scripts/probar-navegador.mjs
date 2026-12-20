@@ -655,9 +655,20 @@ const REGLAS_AXE = ['button-name', 'link-name', 'label-content-name-mismatch', '
 prueba('axe: ninguna plantilla falla en nombres, regiones ni contraste, en escritorio y en móvil (20-dic)', async () => {
   const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/seccion/mancomunidad', '/tiempo', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
   const fallos = [];
-  for (const ancho of [1440, 390]) {
+  // Y una pasada en el modo noche de la web (el que guarda su botón), en escritorio.
+  for (const [ancho, noche] of [[1440, false], [390, false], [1440, true]]) {
     const { pagina, errores, cerrar } = await abrir({ ancho, movimiento: 'reduce' });
     try {
+      if (noche) {
+        await pagina.addInitScript(() => {
+          // También corre en los marcos sin almacenamiento (about:blank, incrustados): ahí no hay nada que guardar.
+          try {
+            localStorage.setItem('a24h-theme', 'dark');
+          } catch {
+            /* sin almacenamiento */
+          }
+        });
+      }
       await conTiempo(pagina);
       for (const ruta of rutas) {
         await pagina.goto(base + ruta, { waitUntil: 'load' });
@@ -675,7 +686,7 @@ prueba('axe: ninguna plantilla falla en nombres, regiones ni contraste, en escri
           for (const n of v.nodes.slice(0, 3)) {
             const motivo = (n.any?.[0]?.message ?? n.failureSummary ?? '').split('\n')[0].slice(0, 160);
             // El principio del HTML: con los selectores de Tailwind solo, no se sabe qué elemento es.
-            fallos.push(`${ruta} @${ancho}: ${v.id} → ${n.target.join(' ')} ${motivo} ‹${n.html.replace(/\s+/g, ' ').slice(0, 140)}›`);
+            fallos.push(`${ruta} @${ancho}${noche ? ' noche' : ''}: ${v.id} → ${n.target.join(' ')} ${motivo} ‹${n.html.replace(/\s+/g, ' ').slice(0, 140)}›`);
           }
         }
       }
