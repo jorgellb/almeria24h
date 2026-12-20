@@ -653,7 +653,7 @@ const REGLAS_AXE = ['button-name', 'link-name', 'label-content-name-mismatch', '
   'landmark-unique', 'region', 'bypass', 'color-contrast', 'image-alt', 'aria-allowed-attr', 'aria-valid-attr-value'];
 
 prueba('axe: ninguna plantilla falla en nombres, regiones ni contraste, en escritorio y en móvil (20-dic)', async () => {
-  const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/tiempo', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
+  const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/seccion/mancomunidad', '/tiempo', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
   const fallos = [];
   for (const ancho of [1440, 390]) {
     const { pagina, errores, cerrar } = await abrir({ ancho, movimiento: 'reduce' });

@@ -438,14 +438,6 @@
       --margen-bandas: 1.5rem;
     }
   }
-  /*
-    La etiqueta «Publicidad» va en gris medio, que se lee en todos los fondos claros
-    de sección (crema, gris, salmón…). En la de Mancomunidad el fondo es azul oscuro
-    y ahí el gris no llegaba a 3:1: se aclara (revisión de accesibilidad, 20-dic).
-  */
-  .rotulos-claros [data-rotulo-anuncio] {
-    color: rgb(255 255 255 / 0.78);
-  }
   /* Con reserva: una banda fuera de .con-bandas mide lo de siempre en vez de quedarse sin ancho. */
   .banda-anuncios {
     width: var(--banda, 300px);
@@ -1918,4 +1910,15 @@ body[data-sin-banda-derecha] [data-ad-rail='right'] {
   .menu-movil *::after {
     animation: none !important;
   }
+}
+
+/*
+  La etiqueta «Publicidad» va en gris medio, que se lee en todos los fondos claros
+  de sección (crema, gris, salmón…). En la de Mancomunidad el fondo es azul oscuro
+  y ahí el gris se quedaba en 1,4:1: se aclara (revisión de accesibilidad, 20-dic).
+  Fuera de toda @layer a propósito: dentro, la utilidad `text-zinc-600` de la
+  etiqueta (capa utilities) le ganaba siempre.
+*/
+.rotulos-claros [data-rotulo-anuncio] {
+  color: rgb(255 255 255 / 0.78);
 }

@@ -16,7 +16,7 @@ import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDF
 // oxlint-disable-next-line import/default
 import trabajador from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PageFlip } from 'page-flip/dist/js/page-flip.module.js';
-import { enlacesCompartir, paginasCercanas, ultimaPosicion } from './logica';
+import { enlacesCompartir, paginasCercanas, rotulosAmpliar, ultimaPosicion } from './logica';
 
 GlobalWorkerOptions.workerSrc = trabajador;
 
@@ -560,10 +560,10 @@ class Libro {
   private botonAmpliar(): void {
     const activa = this.enPantallaCompleta();
     this.ampliar.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${activa ? ICONOS.reducir : ICONOS.ampliar}"></path></svg>`;
-    this.ampliar.append(crear('span', 'aalfb-fs-label', activa ? 'Salir' : 'Ampliar'));
-    const nombre = activa ? 'Salir de pantalla completa' : 'Entrar en pantalla completa';
+    const { texto, nombre, titulo } = rotulosAmpliar(activa);
+    this.ampliar.append(crear('span', 'aalfb-fs-label', texto));
     this.ampliar.setAttribute('aria-label', nombre);
-    this.ampliar.title = activa ? 'Salir de pantalla completa' : 'Pantalla completa';
+    this.ampliar.title = titulo;
   }
 
   /** En pantalla completa el libro ocupa lo que quepa sin salirse por abajo. */

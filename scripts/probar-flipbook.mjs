@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { librosConPdf, rutaDePdf, subidaDePdf, tieneLibro } from '../src/lib/flipbook/libros.ts';
-import { enlacesCompartir, paginasCercanas, ultimaPosicion } from '../src/lib/flipbook/logica.ts';
+import { enlacesCompartir, paginasCercanas, rotulosAmpliar, ultimaPosicion } from '../src/lib/flipbook/logica.ts';
 import { sanitizePagina } from '../src/lib/cms/sanitize.ts';
 
 const CMS = 'https://cms.actualidadalmanzora.es';
@@ -96,4 +96,15 @@ test('compartir lleva a la página de la feria', () => {
   assert.equal(e.facebook, 'https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.actualidadalmanzora.es%2Fferia-de-cuevas%2F');
   assert.equal(e.x, 'https://twitter.com/intent/tweet?url=https%3A%2F%2Fwww.actualidadalmanzora.es%2Fferia-de-cuevas%2F&text=Feria%20%26%20m%C3%A1s%20%E2%80%94%20%C2%A1No%20te%20lo%20pierdas!');
   assert.equal(e.whatsapp, 'https://wa.me/?text=Feria%20%26%20m%C3%A1s%20%E2%80%94%20%C2%A1No%20te%20lo%20pierdas!%20https%3A%2F%2Fwww.actualidadalmanzora.es%2Fferia-de-cuevas%2F');
+});
+
+test('el botón de pantalla completa se llama empezando por lo que pone (accesibilidad, 20-dic)', () => {
+  for (const activa of [false, true]) {
+    const { texto, nombre } = rotulosAmpliar(activa);
+    // Quien maneja la web con la voz dice lo que ve: «Ampliar», «Salir».
+    assert.ok(nombre.startsWith(texto), `«${nombre}» empieza por «${texto}»`);
+    assert.match(nombre, /pantalla completa/);
+  }
+  assert.equal(rotulosAmpliar(false).texto, 'Ampliar');
+  assert.equal(rotulosAmpliar(true).texto, 'Salir');
 });

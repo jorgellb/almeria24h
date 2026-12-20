@@ -44,3 +44,15 @@ export function enlacesCompartir(url: string, titulo: string): { facebook: strin
     whatsapp: 'https://wa.me/?text=' + t + '%20' + u,
   };
 }
+
+/**
+ * Lo que pone el botón de pantalla completa, su nombre accesible y su globo. El
+ * nombre empieza por lo que se ve («Ampliar…», «Salir…»): quien maneja la web con
+ * la voz dice lo que lee (revisión de accesibilidad, 20-dic; antes, «Entrar en
+ * pantalla completa» con el rótulo «Ampliar»).
+ */
+export function rotulosAmpliar(activa: boolean): { texto: string; nombre: string; titulo: string } {
+  return activa
+    ? { texto: 'Salir', nombre: 'Salir de pantalla completa', titulo: 'Salir de pantalla completa' }
+    : { texto: 'Ampliar', nombre: 'Ampliar a pantalla completa', titulo: 'Pantalla completa' };
+}
