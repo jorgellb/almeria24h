@@ -237,3 +237,28 @@ test('al compartir una página sin foto sale una tarjeta de 1.200×630, no el lo
   assert.match(layout, /<meta property="og:image:width" content="1200" \/>/);
   assert.match(layout, /<meta property="og:image:height" content="630" \/>/);
 });
+
+/*
+  20-dic: la sección de un pueblo se llamaba solo «Pulpí»; quien busca
+  «noticias de Pulpí» no encontraba esa palabra en ninguna parte.
+*/
+test('la sección de un pueblo se titula «Pulpí: noticias y última hora» y se encabeza «Noticias de Pulpí»', async () => {
+  const { tituloDeSeccion, encabezadoDeSeccion } = await import('../src/lib/seo/descripcionSeccion.ts');
+  assert.equal(tituloDeSeccion({ nombre: 'Pulpí', municipio: true }), 'Pulpí: noticias y última hora | Actualidad Almanzora');
+  assert.equal(encabezadoDeSeccion({ nombre: 'Pulpí', municipio: true }), 'Noticias de Pulpí');
+  // Si con la marca no cabe en un resultado de escritorio (600 px), sin la marca.
+  assert.equal(tituloDeSeccion({ nombre: 'Cuevas del Almanzora', municipio: true }), 'Cuevas del Almanzora: noticias y última hora');
+  // Las páginas del archivo, cada una con su número.
+  assert.equal(tituloDeSeccion({ nombre: 'Pulpí', municipio: true, pagina: 2 }), 'Noticias de Pulpí · página 2 | Actualidad Almanzora');
+  // Las de tema, como estaban.
+  assert.equal(tituloDeSeccion({ nombre: 'Turismo', municipio: false }), 'Turismo | Actualidad Almanzora');
+  assert.equal(tituloDeSeccion({ nombre: 'Turismo', municipio: false, pagina: 3 }), 'Turismo · página 3 | Actualidad Almanzora');
+  assert.equal(encabezadoDeSeccion({ nombre: 'Turismo', municipio: false }), 'Turismo');
+});
+
+test('la página de sección usa ese título y ese encabezado (lo escrito en Rank Math sigue mandando)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const pagina = readFileSync(new URL('../src/pages/seccion/[slug].astro', import.meta.url), 'utf8');
+  assert.match(pagina, /categoria\?\.metaTitulo \?\? tituloDeSeccion\(/);
+  assert.match(pagina, /\{encabezadoDeSeccion\(\{ nombre: nombreSeccion, municipio: esPueblo \}\)\}/);
+});

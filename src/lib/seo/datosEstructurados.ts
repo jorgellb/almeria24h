@@ -16,20 +16,18 @@
  */
 import { fechaConZona, type Evento } from '../eventos';
 import { fotoReducida } from '../fotos';
-import { direccionDeAutor, nombreLegible } from './autores';
+import { SLUGS_MUNICIPIO } from '../../data/categorias';
+import { direccionDeAutor, esDeLaRedaccion, nombreLegible, REDACCION } from './autores';
 
 const NOMBRE = 'Actualidad Almanzora';
-const REDACCION = 'Redacción de Actualidad Almanzora';
 const LOGO = '/img/Actualidad-Almanzora_Logo2.jpg';
-/** Firmas que no son de una persona: la cuenta de la redacción y sus variantes. */
-const FIRMA_GENERICA = /actualidad\s+almanzora|^redacci[oó]n\b|^editor\b/i;
 
 type Objeto = Record<string, unknown>;
 
 /** `paginaDeAutor`: la dirección buena ya resuelta con el índice (direccionBuenaDeAutor). */
 export function autorDeNoticia(firma: string | null | undefined, base: string, paginaDeAutor?: string | null): Objeto {
   const nombre = firma?.trim();
-  if (!nombre || FIRMA_GENERICA.test(nombre)) return { '@type': 'Organization', name: REDACCION, url: base };
+  if (!nombre || esDeLaRedaccion(nombre)) return { '@type': 'Organization', name: REDACCION, url: base };
   // Con su página de autor (fase 8), si la tiene.
   const pagina = paginaDeAutor === undefined ? direccionDeAutor(nombre) : paginaDeAutor;
   const persona = { '@type': 'Person', name: nombreLegible(nombre) };
@@ -72,6 +70,43 @@ export function datosDelSitio(base: string): Objeto {
   };
 }
 
+/*
+  EL ORDEN DE LA MIGA (20-dic). Google enseñaba noticias sueltas o la portada
+  para «noticias vera» (posición 14,1), «noticias mojacar» (37,6)… y ninguna
+  sección de pueblo, porque la miga de cada noticia llevaba a «Noticias», el
+  cajón que llevan casi todas. Ahora va primero la casa propia de la pieza
+  (Opinión, Entrevistas, Fiestas, Mancomunidad), después su pueblo, el tema y,
+  al final, los cajones.
+*/
+const CASAS = new Set(['mancomunidad', 'opinion', 'entrevistas', 'fiestas']);
+const CAJONES = new Set(['noticias', 'actualidad', 'comarca', 'pueblos']);
+
+/** Sin tildes, en minúsculas y con los guiones como espacios: «HUERCAL-OVERA» = «Huércal Overa». */
+const llano = (texto: string) =>
+  texto.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** ¿Nombra el titular este pueblo, como palabra entera? «Veraplayazul» no es Vera. */
+const loNombra = (titular: string, nombre: string) => ` ${llano(titular)} `.includes(` ${llano(nombre)} `);
+
+/** Las secciones de una noticia en el orden de su miga: casa propia, pueblo (el del titular antes), tema y cajones. */
+export function ordenDeLaMiga<T extends { slug: string; nombre: string }>(secciones: readonly T[], titular: string): T[] {
+  const tipo = (s: T) => (CASAS.has(s.slug) ? 0 : SLUGS_MUNICIPIO.has(s.slug) ? 1 : CAJONES.has(s.slug) ? 3 : 2);
+  const nombrado = (s: T) => (tipo(s) === 1 && loNombra(titular, s.nombre) ? 0 : 1);
+  return secciones
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => tipo(a.s) - tipo(b.s) || nombrado(a.s) - nombrado(b.s) || a.i - b.i)
+    .map(({ s }) => s);
+}
+
+/** La sección del artículo (articleSection): el tema; el pueblo si no hay tema; el cajón si no hay otra. */
+export function seccionDelArticulo<T extends { slug: string }>(secciones: readonly T[]): T | undefined {
+  return (
+    secciones.find((s) => !SLUGS_MUNICIPIO.has(s.slug) && !CAJONES.has(s.slug)) ??
+    secciones.find((s) => SLUGS_MUNICIPIO.has(s.slug)) ??
+    secciones[0]
+  );
+}
+
 export interface DatosDeNoticia {
   /** La raíz del sitio, con barra final. */
   base: string;
@@ -85,7 +120,7 @@ export interface DatosDeNoticia {
   firma?: string | null;
   /** La página buena de quien firma, ya resuelta; sin ella, la que sale de la firma. */
   paginaDeAutor?: string | null;
-  /** Las secciones que se ven en la miga de pan, la principal primero. */
+  /** Las secciones que se ven en la miga de pan, en su orden (ordenDeLaMiga): la primera es la de la miga de Google. */
   secciones: Array<{ nombre: string; slug: string }>;
 }
 
@@ -103,7 +138,7 @@ export function datosDeNoticia(d: DatosDeNoticia): [Objeto, Objeto] {
     inLanguage: 'es-ES',
     url: d.url,
     mainEntityOfPage: d.url,
-    articleSection: seccion?.nombre,
+    articleSection: seccionDelArticulo(d.secciones)?.nombre,
     author: autorDeNoticia(d.firma, d.base, d.paginaDeAutor),
     publisher: editorDelMedio(d.base),
   };

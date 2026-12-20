@@ -23,7 +23,7 @@ const leer = (ruta) => readFile(new URL(`../${ruta}`, import.meta.url), 'utf8');
 const { fechaLarga, anioMesDe } = await compilar('lib/format.ts', 'format');
 const { leerPagina, rutaDePagina, paginasVisibles, ultimaPagina } = await compilar('lib/seo/paginacion.ts', 'paginacion');
 const { elegirRelacionadas, categoriasParaRelacionadas } = await compilar('lib/seo/relacionadas.ts', 'relacionadas');
-const { autorDeNoticia, datosDeNoticia, datosDeEvento, migaDePan, datosDelSitio } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
+const { autorDeNoticia, datosDeNoticia, datosDeEvento, migaDePan, datosDelSitio, ordenDeLaMiga, seccionDelArticulo } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
 const { sinBarraFinal } = await compilar('lib/seo/barraFinal.ts', 'barra');
 const { esFichaDeMunicipio } = await compilar('lib/seo/mapa.ts', 'mapa');
 const { redireccionSeo, COPIAS } = await compilar('lib/seo/redirecciones.ts', 'redirecciones');
@@ -307,4 +307,68 @@ test('un evento de la agenda lleva su resumen, su dirección y que es presencial
   assert.equal('endDate' in pelado || 'description' in pelado || 'image' in pelado, false);
   assert.equal(pelado.location.name, 'Huércal-Overa');
   assert.equal('streetAddress' in pelado.location.address, false);
+});
+
+/*
+  20-dic: Google enseñaba noticias sueltas o la portada para «noticias vera»
+  (14,1), «noticias mojacar» (37,6)… y ninguna sección de pueblo. La miga de la
+  noticia llevaba a «Noticias», el cajón: ahora lleva al pueblo.
+*/
+const S = (slug, nombre) => ({ slug, nombre });
+
+test('la miga de una noticia va primero a su pueblo, luego al tema y al final a los cajones', () => {
+  const orden = ordenDeLaMiga([S('noticias', 'Noticias'), S('pulpi', 'Pulpí'), S('sociedad', 'Sociedad')], 'El Centro de Juventud de Pulpí');
+  assert.deepEqual(orden.map((s) => s.slug), ['pulpi', 'sociedad', 'noticias']);
+  assert.deepEqual(ordenDeLaMiga([S('sucesos', 'Sucesos'), S('los-gallardos', 'Los Gallardos')], 'Un incendio').map((s) => s.slug), ['los-gallardos', 'sucesos']);
+  // Sin pueblo, el tema antes que el cajón.
+  assert.deepEqual(ordenDeLaMiga([S('noticias', 'Noticias'), S('comarca', 'Comarca'), S('cultura', 'Cultura')], 'X').map((s) => s.slug), ['cultura', 'noticias', 'comarca']);
+  // Solo cajones: como venían.
+  assert.deepEqual(ordenDeLaMiga([S('noticias', 'Noticias'), S('actualidad', 'Actualidad')], 'X').map((s) => s.slug), ['noticias', 'actualidad']);
+  assert.deepEqual(ordenDeLaMiga([], 'X'), []);
+});
+
+test('con dos pueblos, primero el que nombra el titular, con o sin tildes', () => {
+  const dos = [S('garrucha', 'Garrucha'), S('vera', 'Vera')];
+  assert.deepEqual(ordenDeLaMiga(dos, 'El cuartel de la Guardia Civil de Vera').map((s) => s.slug), ['vera', 'garrucha']);
+  assert.deepEqual(ordenDeLaMiga([S('vera', 'Vera'), S('huercal-overa', 'Huércal Overa')], 'Incendio en HUERCAL-OVERA').map((s) => s.slug), ['huercal-overa', 'vera']);
+  // «Vera» dentro de «Veraplayazul» no cuenta como nombrarla.
+  assert.deepEqual(ordenDeLaMiga(dos, 'Veraplayazul abre').map((s) => s.slug), ['garrucha', 'vera']);
+  // Si no nombra ninguno, el orden del gestor.
+  assert.deepEqual(ordenDeLaMiga(dos, 'Obras en la comarca').map((s) => s.slug), ['garrucha', 'vera']);
+});
+
+test('Opinión, Entrevistas y Fiestas siguen delante del pueblo: son su casa en el periódico', () => {
+  for (const casa of ['opinion', 'entrevistas', 'fiestas', 'mancomunidad']) {
+    assert.equal(ordenDeLaMiga([S('vera', 'Vera'), S(casa, casa)], 'Vera').at(0).slug, casa);
+  }
+});
+
+test('la sección del artículo (articleSection) es el tema; el pueblo solo si no hay tema', () => {
+  assert.equal(seccionDelArticulo([S('los-gallardos', 'Los Gallardos'), S('sucesos', 'Sucesos')])?.nombre, 'Sucesos');
+  assert.equal(seccionDelArticulo([S('pulpi', 'Pulpí'), S('noticias', 'Noticias')])?.nombre, 'Pulpí');
+  assert.equal(seccionDelArticulo([S('noticias', 'Noticias')])?.nombre, 'Noticias');
+  assert.equal(seccionDelArticulo([]), undefined);
+  const [noticia, miga] = datosDeNoticia({
+    base: BASE, url: `${BASE}x/`, titular: 'Un incendio en Los Gallardos',
+    secciones: [S('los-gallardos', 'Los Gallardos'), S('sucesos', 'Sucesos')],
+  });
+  assert.equal(noticia.articleSection, 'Sucesos');
+  assert.equal(miga.itemListElement[1].item, `${BASE}seccion/los-gallardos`);
+});
+
+test('la página de la noticia ordena la miga visible y la de Google igual', async () => {
+  const pagina = await leer('src/pages/entrada/[slug].astro');
+  assert.match(pagina, /const enLaMiga = ordenDeLaMiga\(aLaVista, tituloVisible\)/);
+  assert.match(pagina, /\{enLaMiga\.map\(\(c\) =>/);
+  assert.match(pagina, /secciones: enLaMiga,/);
+  assert.match(pagina, /seccionDelArticulo\(enLaMiga\)/);
+});
+
+test('la lista de pueblos del pie y del menú: los catorce municipios, por orden alfabético', async () => {
+  const { PUEBLOS, SLUGS_MUNICIPIO } = await compilar('data/categorias.ts', 'categorias');
+  assert.equal(PUEBLOS.length, 14);
+  assert.deepEqual(new Set(PUEBLOS.map((p) => p.slug)), SLUGS_MUNICIPIO);
+  const nombres = PUEBLOS.map((p) => p.nombre);
+  assert.deepEqual(nombres, [...nombres].sort((a, b) => a.localeCompare(b, 'es')));
+  assert.deepEqual(PUEBLOS[0], { slug: 'antas', nombre: 'Antas' });
 });

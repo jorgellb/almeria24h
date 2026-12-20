@@ -13,7 +13,7 @@ await build({
   platform: 'node',
   logLevel: 'silent',
 });
-const { esPersona, nombreLegible, direccionDeAutor, direccionBuenaDeAutor, indiceDeAutores, resolverAutor, slugDeAutor } = await import(
+const { esPersona, nombreLegible, direccionDeAutor, direccionBuenaDeAutor, indiceDeAutores, resolverAutor, slugDeAutor, firmaALaVista } = await import(
   `${salida.href}?${Date.now()}`
 );
 
@@ -70,4 +70,22 @@ test('agrupa las formas de un nombre y ordena lo firmado', () => {
   assert.deepEqual(resolverAutor(indice, 'clemente-flores'), { redirigir: '/autor/clemente-flores-montoya' });
   assert.equal(resolverAutor(indice, 'editoractualidad'), null);
   assert.equal(resolverAutor(indice, 'clemente-flores-montoya').autor.slug, 'clemente-flores-montoya');
+});
+
+/*
+  20-dic: 1.530 noticias se leían firmadas «Editor Actualidad Almanzora», que
+  parece el nombre de una cuenta. Se lee lo mismo que ve Google en sus datos.
+*/
+test('la firma de la cuenta de la redacción se lee «Redacción de Actualidad Almanzora»', async () => {
+  assert.equal(firmaALaVista('Editor Actualidad Almanzora'), 'Redacción de Actualidad Almanzora');
+  assert.equal(firmaALaVista('  Actualidad Almanzora '), 'Redacción de Actualidad Almanzora');
+  assert.equal(firmaALaVista('Redacción'), 'Redacción de Actualidad Almanzora');
+  // Una persona, tal cual; sin firma, nada.
+  assert.equal(firmaALaVista('Juan Parra Fortes'), 'Juan Parra Fortes');
+  assert.equal(firmaALaVista(''), null);
+  assert.equal(firmaALaVista(null), null);
+  const { readFile } = await import('node:fs/promises');
+  const pagina = await readFile(new URL('../src/pages/entrada/[slug].astro', import.meta.url), 'utf8');
+  assert.match(pagina, /const firmaDeLaNoticia = firmaALaVista\(entrada\.autor\)/);
+  assert.doesNotMatch(pagina, /\}>\{entrada\.autor\}<\//, 'la firma de la cabecera no pinta la cuenta tal cual');
 });

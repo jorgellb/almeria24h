@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   CalendarDays,
+  ChevronDown,
   ChevronRight,
   Cloud,
   CloudFog,
   CloudLightning,
   CloudRain,
   Headphones,
+  MapPin,
   Pause,
   Play,
   Search,
@@ -19,6 +21,7 @@ import { Logo } from './Logo';
 import { OndasMaqueta } from './OndasMaqueta';
 import type { TiempoCabecera } from './Tiempo';
 import { MAQUETA } from '../data/maqueta';
+import { PUEBLOS } from '../data/categorias';
 import { toggleRadio, useRadio } from '../lib/radioStore';
 import {
   capitalizar,
@@ -38,6 +41,9 @@ import {
  * Abajo, al alcance del pulgar, el buscador, las secciones en botones grandes y
  * tres casillas con el dato del día: el próximo acto de la agenda, los grados de
  * ahora y el último informativo. En un móvil corriente cabe entero sin deslizar.
+ *
+ * Al final, plegados, los catorce pueblos (20-dic): sus secciones no las
+ * enlazaba nada fijo; plegados, el menú sigue cabiendo sin deslizar.
  *
  * Es un diálogo de verdad: el foco entra en la cruz, el tabulador no se escapa a
  * la página de detrás, Escape cierra y la página de detrás no se desliza.
@@ -124,7 +130,8 @@ export const MenuMovil: React.FC<MenuMovilProps> = ({ entradas, esActiva, tiempo
         return;
       }
       if (e.key !== 'Tab' || !dialogo.current) return;
-      const enfocables = [...dialogo.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')].filter(
+      // El botón de los pueblos es un <summary>; lo de dentro de un plegable cerrado no tiene caja y se salta.
+      const enfocables = [...dialogo.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), summary')].filter(
         (el) => el.getClientRects().length > 0
       );
       if (!enfocables.length) return;
@@ -249,6 +256,30 @@ export const MenuMovil: React.FC<MenuMovilProps> = ({ entradas, esActiva, tiempo
             })}
           </div>
         )}
+
+        <details
+          data-pueblos
+          className="menu-movil__pueblos"
+          style={{ '--i': secciones.length + servicios.length } as React.CSSProperties}
+        >
+          <summary>
+            <MapPin className="h-[18px] w-[18px]" aria-hidden="true" />
+            <span>Noticias por pueblo</span>
+            <ChevronDown className="menu-movil__pliegue" aria-hidden="true" />
+          </summary>
+          <ul className="menu-movil__pueblos-lista">
+            {PUEBLOS.map((pueblo) => {
+              const href = `/seccion/${pueblo.slug}`;
+              return (
+                <li key={pueblo.slug}>
+                  <a href={href} aria-current={esActiva({ id: pueblo.slug, label: pueblo.nombre, href }) ? 'page' : undefined}>
+                    {pueblo.nombre}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       </nav>
     </div>
   );

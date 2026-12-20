@@ -12,6 +12,8 @@
 import { unificarFirmas } from '../tribuna';
 
 const DE_LA_REDACCION = /actualidad\s+almanzora|^redacci[oó]n\b|^editor\b/i;
+/** Lo que firma la redacción: así se lee en la noticia y así lo ve Google (datosEstructurados.ts). */
+export const REDACCION = 'Redacción de Actualidad Almanzora';
 const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);
 
 export interface Pieza {
@@ -54,6 +56,23 @@ export const slugDeAutor = (nombre: string): string =>
 export function esPersona(firma: string | null | undefined): firma is string {
   const texto = firma?.trim() ?? '';
   return texto.length > 0 && texto.length <= 60 && !DE_LA_REDACCION.test(texto) && texto.split(/\s+/).length >= 2;
+}
+
+/** ¿Es la firma de la redacción («Editor Actualidad Almanzora», «Redacción…»)? */
+export function esDeLaRedaccion(firma: string | null | undefined): boolean {
+  return DE_LA_REDACCION.test(firma?.trim() ?? '');
+}
+
+/**
+ * La firma que se lee encima de la noticia. La cuenta de la redacción
+ * («Editor Actualidad Almanzora», en 1.530 noticias) parecía el nombre de un
+ * usuario: se lee «Redacción de Actualidad Almanzora», lo mismo que ve Google
+ * en sus datos (20-dic). Una persona, tal cual.
+ */
+export function firmaALaVista(firma: string | null | undefined): string | null {
+  const texto = firma?.trim();
+  if (!texto) return null;
+  return esDeLaRedaccion(texto) ? REDACCION : texto;
 }
 
 /**

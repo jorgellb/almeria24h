@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { aJsonLd } from '../../lib/jsonLd';
-import { datosDeNoticia } from '../../lib/seo/datosEstructurados';
+import { datosDeNoticia, ordenDeLaMiga, seccionDelArticulo } from '../../lib/seo/datosEstructurados';
 import { categoriasParaRelacionadas, elegirRelacionadas } from '../../lib/seo/relacionadas';
 import { candidatasDeCategoriaWP } from '../../lib/wordpress/noticias';
 import { fechaLarga } from '../../lib/format';
@@ -19,7 +19,7 @@ import { rutaDeEntrada } from '../../lib/cms/aArticulo';
 import { wordpress } from '../../lib/wordpress/cliente';
 import { descripcionDeNoticia, tituloDeNoticia } from '../../lib/seo/metadatos';
 import { altDeFotoPrincipal } from '../../lib/seo/alt';
-import { direccionBuenaDeAutor } from '../../lib/seo/autores';
+import { direccionBuenaDeAutor, firmaALaVista } from '../../lib/seo/autores';
 import { indiceDeAutoresSinEsperar } from '../../lib/cms/autores';
 import { temasConPagina } from '../../lib/wordpress/temas';
 import { getNews } from '../../lib/news';
@@ -250,6 +250,16 @@ const canonica = esVistaPrevia
     ? new URL(rutaDeEntrada(entrada.slug), base).href
     : entrada.canonical ?? undefined;
 
+/*
+  La miga, la que se ve y la de Google en el mismo orden: su casa propia
+  (Opinión, Entrevistas…), su pueblo, el tema y los cajones al final. Llevaba a
+  «Noticias», el cajón de casi todas, y ninguna sección de pueblo salía en
+  Google para «noticias de Vera» (20-dic, lib/seo/datosEstructurados.ts).
+*/
+const enLaMiga = ordenDeLaMiga(aLaVista, tituloVisible);
+/* La cuenta de la redacción se lee «Redacción de Actualidad Almanzora» (lib/seo/autores.ts). */
+const firmaDeLaNoticia = firmaALaVista(entrada.autor);
+
 /* NewsArticle y miga de pan (lib/seo/datosEstructurados.ts). */
 const [jsonLd, migaJsonLd] = datosDeNoticia({
   base,
@@ -261,7 +271,7 @@ const [jsonLd, migaJsonLd] = datosDeNoticia({
   editada: entrada.editadaEn,
   firma: firmaVisible,
   paginaDeAutor: paginaDeLaFirma,
-  secciones: aLaVista,
+  secciones: enLaMiga,
 });
 
 // Las páginas de servidor no las cachea el CDN por defecto: 60 segundos evitan
@@ -286,7 +296,7 @@ if (!esVistaPrevia) {
 >
   <Fragment slot="head">
     {!esVistaPrevia && <meta property="article:published_time" content={entrada.publicadaEn ?? ''} />}
-    {!esVistaPrevia && aLaVista[0] && <meta property="article:section" content={aLaVista[0].nombre} />}
+    {!esVistaPrevia && enLaMiga[0] && <meta property="article:section" content={seccionDelArticulo(enLaMiga)?.nombre} />}
     <script is:inline type="application/ld+json" set:html={aJsonLd(jsonLd)} />
     <script is:inline type="application/ld+json" set:html={aJsonLd(migaJsonLd)} />
   </Fragment>
@@ -314,7 +324,7 @@ if (!esVistaPrevia) {
     <div class="min-w-0 flex-1 max-w-7xl px-4 py-8">
       <nav aria-label="Miga de pan" class="text-xs font-sans text-zinc-500 mb-6 flex flex-wrap items-center gap-2">
         <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
-        {aLaVista.map((c) => (
+        {enLaMiga.map((c) => (
           <>
             <span>›</span>
             <a href={`/seccion/${c.slug}`} class="text-brand-600 dark:text-brand-500 font-bold hover:underline">
@@ -363,10 +373,10 @@ if (!esVistaPrevia) {
             */}
 
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
-              {entrada.autor && (
+              {firmaDeLaNoticia && (
                 paginaDelAutor
-                  ? <a href={paginaDelAutor} rel="author" class="font-bold text-zinc-900 hover:text-brand-600 dark:text-zinc-100">{entrada.autor}</a>
-                  : <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>
+                  ? <a href={paginaDelAutor} rel="author" class="font-bold text-zinc-900 hover:text-brand-600 dark:text-zinc-100">{firmaDeLaNoticia}</a>
+                  : <span class="font-bold text-zinc-900 dark:text-zinc-100">{firmaDeLaNoticia}</span>
               )}
               {fecha && <time datetime={entrada.publicadaEn}>{fechaLegible}</time>}
 

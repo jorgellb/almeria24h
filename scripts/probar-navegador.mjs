@@ -1409,6 +1409,56 @@ prueba('el menú del móvil con «reducir movimiento»: no se anima nada, tampoc
   }
 });
 
+/*
+  20-dic: Google no enseñaba ninguna sección de pueblo para «noticias de Vera» o
+  «última hora Mojácar», y ni la portada, ni la cabecera, ni el pie las
+  enlazaban. Ahora van en el pie de todas las páginas (desde el servidor, sin
+  JavaScript) y, plegadas para que el menú siga cabiendo, en el del móvil.
+*/
+const PUEBLOS_ESPERADOS = ['antas', 'arboleas', 'bedar', 'carboneras', 'cuevas-del-almanzora', 'garrucha', 'huercal-overa',
+  'los-gallardos', 'lubrin', 'mojacar', 'pulpi', 'turre', 'vera', 'zurgena'].map((s) => `/seccion/${s}`);
+
+prueba('los catorce pueblos van en el pie de todas las páginas, desde el servidor (20-dic)', async () => {
+  const { pagina, errores, cerrar } = await abrir({ javascript: false });
+  try {
+    for (const ruta of ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/podcast']) {
+      await pagina.goto(`${base}${ruta}`);
+      const pie = pagina.locator('footer nav[aria-labelledby="pie-pueblos"]');
+      assert.equal(await pagina.locator('#pie-pueblos').textContent(), 'Noticias por pueblo', ruta);
+      assert.deepEqual(await pie.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), PUEBLOS_ESPERADOS, ruta);
+      assert.deepEqual((await pie.locator('a').allTextContents()).slice(0, 3), ['Antas', 'Arboleas', 'Bédar'], ruta);
+    }
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('en el menú del móvil, los pueblos van plegados al final y se abren con su botón', async () => {
+  const { pagina, menu, errores, cerrar } = await abrirMenuMovil();
+  try {
+    await menuQuieto(pagina);
+    const plegable = menu.locator('details[data-pueblos]');
+    assert.equal(await plegable.evaluate((d) => d.open), false, 'empieza plegado: el menú sigue cabiendo');
+    const enlaces = plegable.locator('a');
+    assert.equal(await enlaces.first().isVisible(), false);
+    await plegable.locator('summary', { hasText: 'Noticias por pueblo' }).click();
+    assert.equal(await plegable.evaluate((d) => d.open), true);
+    assert.deepEqual(await enlaces.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), PUEBLOS_ESPERADOS);
+    await enlaces.last().scrollIntoViewIfNeeded();
+    assert.ok(await enlaces.last().isVisible(), 'deslizando se llega al último pueblo');
+    // Ningún nombre se corta ni se sale por la derecha.
+    const cortados = await enlaces.evaluateAll((as) => as.filter((a) => a.scrollWidth > a.clientWidth + 0.5 || a.getBoundingClientRect().right > innerWidth + 0.5).map((a) => a.textContent));
+    assert.deepEqual(cortados, []);
+    // Y el tabulador también pasa por el botón de los pueblos.
+    await plegable.locator('summary').focus();
+    assert.equal(await pagina.evaluate(() => document.activeElement?.tagName), 'SUMMARY');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
 prueba('la banda de anuncios reserva su alto desde el primer pintado: en una página corta el pie no salta al llegar los anuncios', async () => {
   for (const ancho of [1300, 1600]) {
     const { pagina, errores, cerrar } = await abrir({ ancho });

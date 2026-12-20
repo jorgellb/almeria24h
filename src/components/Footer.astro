@@ -11,6 +11,7 @@ import RedesSociales from './RedesSociales.astro';
 import { PAGINAS_LEGALES, DIRECTOR } from '../data/legal';
 import { leerAjustes } from '../lib/cms/ajustes';
 import { AJUSTES_POR_DEFECTO } from '../lib/cms/ajustesTipos';
+import { PUEBLOS } from '../data/categorias';
 
 /*
   Los datos de la casa salen de los ajustes del panel: el director, la
@@ -207,6 +208,25 @@ const telefono = ajustes.contactoTelefono;
       </div>
 
     </div>
+
+    {/*
+      Los catorce pueblos, en todas las páginas (20-dic). Sus secciones no las
+      enlazaba nada fijo —ni la portada, ni la cabecera, ni el pie— y Google
+      enseñaba una noticia suelta o la portada para «noticias de Vera» o
+      «última hora Mojácar», nunca la sección del pueblo.
+    */}
+    <nav aria-labelledby="pie-pueblos" class="pb-10 border-b border-zinc-800">
+      <h2 id="pie-pueblos" class="text-sm font-extrabold uppercase tracking-widest text-white">Noticias por pueblo</h2>
+      <ul class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {PUEBLOS.map((p) => (
+          <li>
+            <a href={`/seccion/${p.slug}`} class="inline-block py-1 font-semibold text-zinc-300 hover:text-brand-500 transition-colors">
+              {p.nombre}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
 
     <RedesSociales />
 

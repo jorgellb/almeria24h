@@ -11,6 +11,8 @@
  * Si la redacción escribe una descripción en WordPress (la de Rank Math o la
  * de la categoría), manda esa: esto es solo el respaldo.
  */
+import { ANCHO_MAXIMO, anchoDeTitulo, MARCA } from './metadatos.ts';
+
 const CASA = 'el periódico del Levante almeriense y el Almanzora, con Radio Actualidad en directo.';
 
 export function descripcionDeSeccion({
@@ -30,4 +32,35 @@ export function descripcionDeSeccion({
         : `${nombre} en Actualidad Almanzora: lo último de la sección en ${CASA}`;
   const ultimo = titular?.trim();
   return ultimo ? `${ultimo} · ${base}` : base;
+}
+
+/*
+  EL NOMBRE DE UNA SECCIÓN DE PUEBLO (20-dic). Se llamaba solo «Pulpí», en el
+  título y en el encabezado, y quien busca «noticias de Pulpí» o «última hora
+  Mojácar» no encontraba esas palabras en ninguna parte: Google enseñaba una
+  noticia suelta o la portada (posiciones 14 a 38) y ninguna sección de pueblo.
+  Las de tema siguen como estaban. Lo escrito en Rank Math manda siempre (lo
+  decide la página).
+*/
+
+/** El encabezado (h1): «Noticias de Pulpí»; una de tema, su nombre. */
+export function encabezadoDeSeccion({ nombre, municipio }: { nombre: string; municipio: boolean }): string {
+  return municipio ? `Noticias de ${nombre}` : nombre;
+}
+
+/** El título para buscadores. Si con la marca no cabe en un resultado de escritorio, sin la marca. */
+export function tituloDeSeccion({
+  nombre,
+  municipio,
+  pagina = 1,
+}: {
+  nombre: string;
+  municipio: boolean;
+  pagina?: number;
+}): string {
+  if (pagina > 1) return `${encabezadoDeSeccion({ nombre, municipio })} · página ${pagina} | ${MARCA}`;
+  if (!municipio) return `${nombre} | ${MARCA}`;
+  const propio = `${nombre}: noticias y última hora`;
+  const conMarca = `${propio} | ${MARCA}`;
+  return anchoDeTitulo(conMarca) <= ANCHO_MAXIMO ? conMarca : propio;
 }

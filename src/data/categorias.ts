@@ -153,6 +153,15 @@ export const SLUGS_MUNICIPIO = new Set(
   CATEGORIAS.filter((c) => c.padre === 'pueblos').map((c) => c.slug)
 );
 
+/**
+ * Los catorce pueblos, por orden alfabético, para el pie y el menú del móvil
+ * (20-dic): sus secciones no las enlazaba nada fijo y Google no enseñaba
+ * ninguna para «noticias de Vera».
+ */
+export const PUEBLOS: { slug: string; nombre: string }[] = CATEGORIAS.filter((c) => c.padre === 'pueblos')
+  .map(({ slug, nombre }) => ({ slug, nombre }))
+  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
 /** Secciones cuyo archivo muestra toda la actualidad. */
 export const SLUGS_GENERALES = new Set(
   CATEGORIAS.filter((c) => c.general).map((c) => c.slug)
