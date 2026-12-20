@@ -109,9 +109,10 @@ export async function categoriasWP() {
 }
 
 /**
- * La sección (de primer nivel) a la que lleva una dirección de categoría de
- * WordPress: por su slug en esta web si sale en el menú, o por el de WordPress.
- * La usan /<slug>/ y las direcciones antiguas (paginación, /category/…).
+ * La sección (de primer nivel) a la que lleva /<slug>/: por su slug en esta web si
+ * sale en el menú, o por el de WordPress. Solo las del menú porque en la raíz hay
+ * noticias con nombres de sección. Las direcciones antiguas (/category/…, /noticia/…,
+ * paginación) usan seccionDeCategoria (lib/direccionesAntiguas.ts), sin esa condición.
  */
 export async function seccionPorDireccion(slug: string) {
   return (await categoriasWP()).find((c) => !c.padreId && ((c.visible && c.slug === slug) || c.slugWP === slug));

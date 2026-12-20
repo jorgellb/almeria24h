@@ -1,9 +1,9 @@
 import { defineMiddleware } from 'astro:middleware';
 import { envSecreto } from './lib/env';
 import { GestorSaturado, wordpress } from './lib/wordpress/cliente';
-import { redireccionAntigua, type ConsultasAntiguas } from './lib/direccionesAntiguas';
+import { redireccionAntigua, seccionDeCategoria, type ConsultasAntiguas } from './lib/direccionesAntiguas';
 import { episodiosPublicos } from './lib/cms/episodios';
-import { entradasWP, seccionPorDireccion } from './lib/wordpress/noticias';
+import { categoriasWP, entradasWP } from './lib/wordpress/noticias';
 import { gestorActivo } from './lib/wordpress/gestor';
 import { sinBarraFinal } from './lib/seo/barraFinal';
 import { redireccionSeo } from './lib/seo/redirecciones';
@@ -98,7 +98,8 @@ function conPermiso(politica: string, directiva: string, permiso: string): strin
  */
 /** Lo que las direcciones antiguas preguntan al gestor (con la caché de siempre). */
 const CONSULTAS_ANTIGUAS: ConsultasAntiguas = {
-  seccionDe: async (slug) => (await seccionPorDireccion(slug))?.slug ?? null,
+  // Cualquier sección de primer nivel, salga o no en el menú (lib/direccionesAntiguas.ts).
+  seccionDe: async (slug) => seccionDeCategoria(await categoriasWP(), slug),
   direccionDeId: async (id) => {
     const [noticia] = await entradasWP({ ids: [id], limite: 1, sinCuerpo: true });
     if (noticia) return `/${noticia.slug}/`;

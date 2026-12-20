@@ -3,7 +3,7 @@
 // Uso: node --test scripts/probar-direcciones-antiguas.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { redireccionAntigua } from '../src/lib/direccionesAntiguas.ts';
+import { redireccionAntigua, seccionDeCategoria } from '../src/lib/direccionesAntiguas.ts';
 
 const GESTOR = 'https://cms.actualidadalmanzora.es';
 const SECCIONES = new Map([
@@ -155,7 +155,7 @@ test('nunca manda fuera de la web: lo copiado de la dirección es siempre un tro
 
 test('las direcciones de la web nueva no se tocan ni hacen consultas al gestor', async () => {
   const c = consultas();
-  for (const ruta of ['/', '/agenda', '/tiempo', '/seccion/opinion', '/podcast', '/podcast/informativo-27-10-2026/', '/podcasts/actualidad-almanzora/', '/foto/480/2026/12/a.png', '/foto/turismo/320/2026/08/a.jpg', '/rss.xml', '/15-fallecidos-incendio/', '/pagina/feria-de-vera-2026', '/legal/aviso-legal/', '/api/ads.json', '/medios/2025/a.jpg', '/pdf/1/a.pdf', '/radio', '/_astro/x.js', '/?s=vera', '/actualidad/']) {
+  for (const ruta of ['/', '/agenda', '/tiempo', '/seccion/opinion', '/podcast', '/podcast/informativo-27-10-2026/', '/foto/480/2026/12/a.png', '/foto/turismo/320/2026/08/a.jpg', '/rss.xml', '/15-fallecidos-incendio/', '/pagina/feria-de-vera-2026', '/legal/aviso-legal/', '/api/ads.json', '/medios/2025/a.jpg', '/pdf/1/a.pdf', '/radio', '/_astro/x.js', '/?s=vera', '/actualidad/']) {
     assert.equal(await a(ruta, c), null, ruta);
   }
   assert.deepEqual(c.llamadas, []);
@@ -169,3 +169,59 @@ test('el archivo de un municipio de la web de siempre, /pueblo/<pueblo>/, lleva 
   assert.equal(await a('/pueblo/'), null);
   assert.equal(await a('/pueblo/vera/otra-cosa/'), null);
 });
+
+// Las direcciones de cuando el periódico estaba en actualidadalmanzora.com (archivo de Internet,
+// 2021-2025), que ahora llegan aquí por la redirección del .com (20-dic).
+test('/noticia/<sección>/, la base antigua de las categorías, lleva a su sección como /category/', async () => {
+  assert.deepEqual(await a('/noticia/actualidad/'), { destino: '/seccion/actualidad', estado: 301 });
+  assert.deepEqual(await a('/noticia/entrevista-cat/'), { destino: '/seccion/entrevistas', estado: 301 });
+  assert.deepEqual(await a('/noticia/actualidad/page/3/'), { destino: '/seccion/actualidad', estado: 301 });
+  assert.deepEqual(await a('/noticia/pueblos-cat/vera/'), { destino: '/pueblos-cat/vera/', estado: 301 });
+});
+
+test('/noticia/<slug> de la web nueva (src/pages/noticia/[slug].ts) no se toca si no es una sección', async () => {
+  // El ticker, el RSS y el asistente enlazan así las noticias que no traen su dirección.
+  for (const ruta of ['/noticia/15-fallecidos-incendio', '/noticia/15-fallecidos-incendio/', '/noticia/no-existe/']) {
+    assert.equal(await a(ruta), null, ruta);
+  }
+});
+
+test('/noticias/<firma>/, la base antigua de los autores, lleva a su página de firma; /noticias/ sola no se toca', async () => {
+  assert.deepEqual(await a('/noticias/enrique-fernandez-bolea/'), { destino: '/autor/enrique-fernandez-bolea', estado: 301 });
+  assert.deepEqual(await a('/noticias/jose-ma-martinez-de-haro/page/2/'), { destino: '/autor/jose-ma-martinez-de-haro', estado: 301 });
+  // Es la sección Noticias, que resuelve /<slug>/.
+  assert.equal(await a('/noticias/'), null);
+});
+
+test('la página de una serie del podcast lleva al podcast; su feed sigue yendo al feed', async () => {
+  // La de la serie de siempre la manda antes el middleware al mismo sitio.
+  for (const ruta of ['/podcasts/actualidad-almanzora-2/', '/podcasts/actualidad-almanzora-2', '/podcasts/', '/podcasts/actualidad-almanzora/']) {
+    assert.deepEqual(await a(ruta), { destino: '/podcast', estado: 301 }, ruta);
+  }
+  assert.deepEqual(await a('/podcasts/actualidad-almanzora-2/feed/'), { destino: '/feed/podcast/actualidad-almanzora-2/', estado: 301 });
+});
+
+test('la página antigua para personalizar las cookies lleva a la política de cookies', async () => {
+  for (const ruta of ['/personalizar-cookies/', '/personalizar-cookies']) {
+    assert.deepEqual(await a(ruta), { destino: '/legal/politica-de-cookies/', estado: 301 }, ruta);
+  }
+});
+
+test('la sección de una categoría antigua: por su slug en la web, el de WordPress o este sin «-cat»; un municipio no', () => {
+  const categorias = [
+    { slug: 'politica', slugWP: 'politica-cat', padreId: null },
+    { slug: 'entrevistas', slugWP: 'entrevista-cat', padreId: null },
+    { slug: 'actualidad', slugWP: 'actualidad', padreId: null },
+    { slug: 'pueblos', slugWP: 'pueblos-cat', padreId: null },
+    { slug: 'vera', slugWP: 'vera', padreId: 7 },
+  ];
+  // Política no sale en el menú: antes /category/politica/ acababa en la portada.
+  assert.equal(seccionDeCategoria(categorias, 'politica'), 'politica');
+  assert.equal(seccionDeCategoria(categorias, 'politica-cat'), 'politica');
+  assert.equal(seccionDeCategoria(categorias, 'entrevista'), 'entrevistas');
+  assert.equal(seccionDeCategoria(categorias, 'Entrevista-Cat'), 'entrevistas');
+  assert.equal(seccionDeCategoria(categorias, 'actualidad'), 'actualidad');
+  assert.equal(seccionDeCategoria(categorias, 'vera'), null);
+  assert.equal(seccionDeCategoria(categorias, 'no-existe'), null);
+});
+
