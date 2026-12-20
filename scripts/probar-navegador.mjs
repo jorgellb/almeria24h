@@ -682,6 +682,13 @@ prueba('axe: ninguna plantilla falla en nombres, regiones ni contraste, en escri
           ([reglas, ctx]) => window.axe.run(ctx, { runOnly: { type: 'rule', values: reglas }, resultTypes: ['violations'] }),
           [REGLAS_AXE, { include: [['html']], ...contexto }],
         );
+        // Cada región complementaria con nombre: en la lista de regiones del lector de
+        // pantalla, «Noticias relacionadas» y no «complementario» a secas (validador, 20-dic).
+        for (const sinNombre of await pagina.evaluate(() =>
+          [...document.querySelectorAll('aside:not([aria-label]):not([aria-labelledby])')].map((a) => a.outerHTML.slice(0, 120)),
+        )) {
+          fallos.push(`${ruta} @${ancho}${noche ? ' noche' : ''}: <aside> sin nombre ‹${sinNombre}›`);
+        }
         for (const v of violations) {
           for (const n of v.nodes.slice(0, 3)) {
             const motivo = (n.any?.[0]?.message ?? n.failureSummary ?? '').split('\n')[0].slice(0, 160);

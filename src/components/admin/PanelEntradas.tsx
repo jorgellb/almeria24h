@@ -639,7 +639,7 @@ const Editor: React.FC<{
           />
         </div>
 
-        <aside className="space-y-5">
+        <aside className="space-y-5" aria-label="Datos de la entrada">
           <Bloque titulo="Categorías">
             {categorias.length === 0 ? (
               <p className="text-xs text-zinc-500">Crea antes alguna categoría.</p>

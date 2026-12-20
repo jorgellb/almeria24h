@@ -185,6 +185,7 @@ export const AdminPanel: React.FC = () => {
     */
     <div className="lg:flex lg:items-start">
       <aside
+        aria-label="Menú del gestor"
         className="
           lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto
           flex flex-col bg-zinc-950 text-zinc-300 border-b lg:border-b-0 lg:border-r border-zinc-800

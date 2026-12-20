@@ -117,8 +117,8 @@ const { ULTIMA_REVISION: revision } = await datosLegales();
       <article class="lg:col-span-8 xl:col-span-9 texto-legal">
         <slot />
 
-        <aside class="mt-14 pt-8 border-t border-zinc-200 dark:border-zinc-800">
-          <p class="text-[11px] font-bold uppercase tracking-widest text-zinc-500 mb-4">
+        <aside class="mt-14 pt-8 border-t border-zinc-200 dark:border-zinc-800" aria-labelledby="otros-documentos">
+          <p id="otros-documentos" class="text-[11px] font-bold uppercase tracking-widest text-zinc-500 mb-4">
             Los otros documentos
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

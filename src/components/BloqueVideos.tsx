@@ -168,25 +168,31 @@ const Flecha: React.FC<{
   </button>
 );
 
+/*
+  Dentro de un <button> solo vale contenido de frase: por eso todo son <span> con
+  `block`, que se ven igual que un <div> (validador de HTML, 20-dic). Sin título,
+  el botón se nombra con `aria-label`; con él, el propio texto lo nombra.
+*/
 const Tarjeta: React.FC<{ video: Video; onAbrir: () => void }> = ({ video, onAbrir }) => (
   <button
     type="button"
     onClick={onAbrir}
+    aria-label={video.titulo ? undefined : 'Ver el vídeo'}
     className="group relative w-[9.5rem] shrink-0 snap-start overflow-hidden rounded-xl bg-zinc-900 text-left sm:w-44"
   >
     {/* 9/16: la proporción del short. La miniatura que da YouTube es apaisada
         —encaja el fotograma vertical con franjas negras—, así que se recorta al
         centro en vez de enseñarla entera. */}
-    <div className="aspect-9/16 w-full">
+    <span className="block aspect-9/16 w-full">
       <img
         src={miniaturaDe(video.youtube_id)}
         alt=""
         loading="lazy"
         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
       />
-    </div>
+    </span>
 
-    <div className="absolute inset-0 bg-linear-to-t from-black via-black/30 to-transparent" />
+    <span className="absolute inset-0 block bg-linear-to-t from-black via-black/30 to-transparent" />
 
     <span className="absolute left-1/2 top-1/2 grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/15 backdrop-blur transition-transform duration-300 group-hover:scale-110">
       <Play className="h-5 w-5 translate-x-px fill-white text-white" />
