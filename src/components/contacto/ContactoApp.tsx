@@ -223,13 +223,13 @@ const TarjetaServicio: React.FC<{ servicio: Servicio; onInteresa: () => void }> 
       <dl className="mt-3.5 space-y-1.5 border-t border-dashed border-zinc-200 pt-3 text-[12px] leading-snug dark:border-zinc-700">
         {servicio.donde && (
           <div className="flex gap-2">
-            <dt className="shrink-0 font-bold uppercase tracking-wide text-zinc-400">Dónde</dt>
+            <dt className="shrink-0 font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Dónde</dt>
             <dd className="text-zinc-600 dark:text-zinc-400">{servicio.donde}</dd>
           </div>
         )}
         {servicio.medidas && (
           <div className="flex gap-2">
-            <dt className="shrink-0 font-bold uppercase tracking-wide text-zinc-400">Medida</dt>
+            <dt className="shrink-0 font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Medida</dt>
             <dd className="font-mono text-zinc-600 dark:text-zinc-400">{servicio.medidas}</dd>
           </div>
         )}

@@ -412,7 +412,7 @@ export const SeccionNoticias: React.FC<Props> = ({
           El índice del diario. Los números son los de la base entera y cada
           uno lleva a su archivo completo; no filtran aquí a propósito.
         */}
-        <nav className="grid gap-6 border-b border-zinc-400/25 py-6 lg:grid-cols-[1.3fr_1fr] dark:border-zinc-600/30">
+        <nav aria-label="Índice del diario" className="grid gap-6 border-b border-zinc-400/25 py-6 lg:grid-cols-[1.3fr_1fr] dark:border-zinc-600/30">
           <Indice titulo="Secciones" entradas={secciones} />
           <Indice titulo="Pueblos" entradas={pueblos} />
         </nav>

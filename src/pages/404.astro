@@ -38,7 +38,7 @@ const secciones = (await armarMenu())?.slice(0, 8) ?? [];
 >
   <SiteHeader />
 
-  <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-16 md:py-24">
+  <main id="contenido" class="mx-auto w-full max-w-3xl flex-1 px-4 py-16 md:py-24">
     <p class="font-util text-xs uppercase tracking-[0.3em] text-brand-600 dark:text-brand-500">
       Error 404
     </p>
@@ -70,7 +70,7 @@ const secciones = (await armarMenu())?.slice(0, 8) ?? [];
 
     {
       secciones.length > 0 && (
-        <nav class="mt-12 border-t border-zinc-200 pt-6 dark:border-zinc-800" aria-label="Secciones">
+        <nav class="mt-12 border-t border-zinc-200 pt-6 dark:border-zinc-800" aria-label="Secciones del periódico">
           <h2 class="font-util text-xs uppercase tracking-[0.2em] text-zinc-500">
             O entra por una sección
           </h2>

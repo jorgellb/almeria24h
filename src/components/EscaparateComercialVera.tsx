@@ -75,7 +75,8 @@ export function urlDelDocumental(youtubeId: string): string {
 const TONOS = ['#9C928F', '#796E69', '#AAA19C', '#5E5752', '#8A827E', '#9F9289', '#47413D', '#95867E'];
 const tonoDe = (i: number) => TONOS[(i * 5 + (i >> 2)) % TONOS.length];
 
-const ETIQUETA_VER = `Ver el documental «${DOCUMENTAL.titulo}», ${DOCUMENTAL.minutos} minutos`;
+// Empieza por lo que se ve en el cartel («Ver el documental, 36 min»), para quien maneja la web con la voz (20-dic).
+const ETIQUETA_VER = `Ver el documental, ${DOCUMENTAL.minutos} min: «${DOCUMENTAL.titulo}»`;
 
 type EstadoTira = 'colocada' | 'pendiente' | 'colocando';
 
@@ -179,7 +180,7 @@ export const EscaparateComercialVera: React.FC = () => {
                 {/* En el móvil el cartel es pequeño y el rótulo taparía a los
                     dos protagonistas: ahí basta el botón redondo. */}
                 <span className="hidden flex-col text-white @md:flex">
-                  <span className="text-base font-bold">Ver el documental</span>
+                  <span className="text-base font-bold">Ver el documental</span>{' '}
                   <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/70">
                     {DOCUMENTAL.minutos} min
                   </span>

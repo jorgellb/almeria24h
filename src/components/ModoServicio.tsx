@@ -321,7 +321,9 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
         onClick={() => setAbierto(true)}
         style={{ bottom: SOBRE_LA_RADIO }}
         className="dial-ia llamada-ia fixed right-4 z-40"
-        aria-label="Abrir el redactor de guardia: escuchar la noticia, explicarla en fácil, traducirla o preguntar"
+        // Empieza por lo que se ve («Redactor de guardia. Pregunta, escucha o traduce»), para quien maneja la web con la voz (20-dic).
+        // Leyendo, el texto que se ve ya dice lo que hace el botón: sin etiqueta.
+        aria-label={leyendoNoticia ? undefined : 'Redactor de guardia. Pregunta, escucha o traduce: abre el asistente para escuchar la noticia, explicarla en fácil, traducirla o preguntar'}
       >
         <span className="relative block shrink-0">
           <img src="/img/logo-actualidad-peque.png" alt="" width="34" height="34" className="block rounded-lg" />
@@ -331,7 +333,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
         <span className="hidden sm:block text-left leading-tight">
           <span className="block text-[13.5px] font-semibold">
             {leyendoNoticia ? 'Leyendo la noticia…' : 'Redactor de guardia'}
-          </span>
+          </span>{' '}
           <span className="block text-[12px] text-[color:var(--levante)]">
             {leyendoNoticia ? 'Pulsa para pausar o detener' : 'Pregunta, escucha o traduce'}
           </span>

@@ -46,7 +46,7 @@ const telefono = ajustes.contactoTelefono;
 >
   <SiteHeader />
 
-  <div class="mx-auto max-w-5xl px-4 py-12">
+  <main id="contenido" class="mx-auto max-w-5xl px-4 py-12">
     {/*
       La cabecera va sobre una trama de semitono: el punto de la impresión en
       hueco. Es el guiño de imprenta que ancla la página al oficio —un degradado
@@ -146,7 +146,7 @@ const telefono = ajustes.contactoTelefono;
       es un contacto menos.
     */}
     <ContactoApp correo={wordpress && !gestorActivo() ? correo : undefined} client:load />
-  </div>
+  </main>
 
   <Footer />
 </Layout>

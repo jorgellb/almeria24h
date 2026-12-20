@@ -501,17 +501,18 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
         quiere quedarse en silencio.
       */}
       {recogida && (
-        <div
+        <section
           ref={barra}
+          aria-label="Radio Actualidad"
           className="fixed bottom-0 left-0 right-0 z-40 flex justify-start px-3 pb-3 pointer-events-none"
         >
           <button
             onClick={alternarRecogida}
             className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-zinc-950/95 text-white pl-3 pr-2.5 py-2 shadow-xl ring-1 ring-white/15 backdrop-blur-md hover:ring-brand-600/60 transition-all"
             aria-expanded={false}
-            aria-label="Mostrar el reproductor de radio"
+            aria-label={`Radio${isPlaying ? ', directo' : ''}: mostrar el reproductor`}
           >
-            <Radio className="w-4 h-4 text-brand-500" />
+            <Radio className="w-4 h-4 text-brand-500" aria-hidden="true" />
             <span className="text-[11px] font-bold uppercase tracking-wider">Radio</span>
             {isPlaying && (
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider">
@@ -521,12 +522,13 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
             )}
             <ChevronUp className="w-4 h-4 text-zinc-400" />
           </button>
-        </div>
+        </section>
       )}
 
-      <div
+      <section
         ref={recogida ? undefined : barra}
         hidden={recogida}
+        aria-label="Radio Actualidad"
         className="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/97 text-white border-t-2 border-brand-600 shadow-2xl backdrop-blur-md"
       >
         {/*
@@ -692,7 +694,8 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
                 ) : (
                   <Radio className="w-4 h-4" />
                 )}
-                <span className="hidden md:inline">
+                {/* En el móvil solo se ve el icono: el texto queda para los lectores de pantalla (20-dic). */}
+                <span className="sr-only md:not-sr-only">
                   {fuente === 'directo' ? 'Informativos' : 'En directo'}
                 </span>
               </button>
@@ -701,8 +704,8 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
               onClick={onOpenStudio}
               className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-bold px-3 py-2.5 rounded-lg transition-colors"
             >
-              <Info className="w-4 h-4" />
-              <span className="hidden md:inline">La emisora</span>
+              <Info className="w-4 h-4" aria-hidden="true" />
+              <span className="sr-only md:not-sr-only">La emisora</span>
             </button>
 
             <button
@@ -734,7 +737,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
             </button>
           </div>
         </div>
-      </div>
+      </section>
     </>
   );
 };

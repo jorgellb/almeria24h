@@ -71,10 +71,11 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
       /* Sin aria-hidden: lleva los enlaces de los anunciantes, que el tabulador
          alcanza, y ocultos al lector de pantalla se quedaban mudos. Que no salga
          dos veces lo decide el CSS: la banda y su intercalado no se ven a la vez. */
-      aria-label="Publicidad"
+      // Dos bandas, dos nombres: con el mismo, el lector de pantalla no las distinguía (axe, 20-dic).
+      aria-label={side === 'left' ? 'Publicidad, banda izquierda' : 'Publicidad, banda derecha'}
       data-ad-rail={side}
     >
-      <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600 text-center">
+      <p data-rotulo-anuncio className="mb-2 text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400 text-center">
         Publicidad
       </p>
       {/* Alto reservado desde el principio según la cuenta del servidor (global.css). */}
@@ -102,7 +103,7 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
   return (
     <div className={`${INLINE_VISIBILITY} my-8 flex flex-col items-center`}>
       {/* El alto de renglón va fijo: con él calcula global.css lo que reserva cada intercalado. */}
-      <p className="mb-2 text-[10px] leading-[15px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600">
+      <p data-rotulo-anuncio className="mb-2 text-[10px] leading-[15px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
         Publicidad
       </p>
       <AdUnit slot={slot} />
@@ -142,11 +143,12 @@ export const AdInlineTodos: React.FC = () => {
     intercalado.
   */
   return (
-    <div className={`${INLINE_VISIBILITY} anuncios-intercalados`} data-anuncios-intercalados>
+    /* Un aside con nombre: va después de la región principal y, sin él, axe lo daba por contenido suelto. Solo se ve sin bandas, así que no coincide con las dos «Publicidad, banda…». */
+    <aside aria-label="Publicidad" className={`${INLINE_VISIBILITY} anuncios-intercalados`} data-anuncios-intercalados>
       {enOrden.map((slot) => (
         <AdInline key={slot.id} slot={slot} />
       ))}
-    </div>
+    </aside>
   );
 };
 

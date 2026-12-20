@@ -127,7 +127,7 @@ export const AdCentralUnidad: React.FC<{ indice: number; girar?: boolean }> = ({
 };
 
 const Etiqueta = () => (
-  <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600 text-center">
+  <p data-rotulo-anuncio className="mb-2 text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400 text-center">
     Publicidad
   </p>
 );

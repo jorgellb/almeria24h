@@ -10,7 +10,7 @@ import { once } from 'node:events';
 import { build } from 'esbuild';
 
 const estado = { roto: false, pedidas: 0 };
-const servidor = createServer((req, res) => {
+const servidor = createServer((_req, res) => {
   estado.pedidas += 1;
   if (estado.roto) return res.writeHead(502).end();
   res.setHeader('content-type', 'application/json');

@@ -34,12 +34,12 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, sta
 >
   <SiteHeader />
 
-  <div class="con-bandas">
+  <main id="contenido" class="con-bandas">
     <AdRail side="left" client:load />
     <AdRail side="right" client:load />
 
     <div class="min-w-0 flex-1 max-w-7xl px-4 py-8">
-      <nav class="text-xs font-sans text-zinc-500 mb-6 flex flex-wrap items-center gap-2">
+      <nav aria-label="Miga de pan" class="text-xs font-sans text-zinc-500 mb-6 flex flex-wrap items-center gap-2">
         <a href="/" class="hover:text-brand-600 font-semibold">PORTADA</a>
       </nav>
 
@@ -64,7 +64,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, sta
         <div class="cuerpo-entrada cuerpo-pagina font-news-body mt-8" set:html={pagina.html} />
       </article>
     </div>
-  </div>
+  </main>
 
   <div class="max-w-7xl mx-auto px-4">
     <AdInlineTodos client:idle />

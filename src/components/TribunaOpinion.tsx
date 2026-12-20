@@ -122,7 +122,7 @@ const Credito: React.FC<{ c: Columna }> = ({ c }) => (
         {c.retrato ? (
           <img src={c.retrato} {...propsDeFoto(c.retrato, '56px')} alt="" loading="lazy" className="h-full w-full object-cover object-[center_30%]" />
         ) : (
-          <span className="font-serif-title text-base font-black italic text-amber-900/70 dark:text-amber-500/80">
+          <span className="font-serif-title text-base font-black italic text-amber-900 dark:text-amber-500/80">
             {iniciales(c.firma) || '“'}
           </span>
         )}

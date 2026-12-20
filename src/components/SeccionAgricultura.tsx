@@ -382,7 +382,7 @@ export const SeccionAgricultura: React.FC<Props> = ({
 
         {/* Índice de municipios */}
         {pueblos.length > 1 && (
-          <nav className="border-b border-[#3d5a22]/15 py-5 dark:border-lime-200/10">
+          <nav aria-label="Pueblos" className="border-b border-[#3d5a22]/15 py-5 dark:border-lime-200/10">
             <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#3d5a22]/70 dark:text-lime-400/70">
               Pueblos
             </p>

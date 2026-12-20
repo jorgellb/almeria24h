@@ -28,6 +28,8 @@ interface Props {
    * título ni foto de una pieza sin publicar (auditoría del 18-dic, hallazgo 19).
    */
   sinRedes?: boolean;
+  /** El enlace «Saltar al contenido» (a `#contenido`). Fuera solo donde no hay región principal: el panel antiguo. */
+  saltoAlContenido?: boolean;
 }
 
 const {
@@ -39,6 +41,7 @@ const {
   noindex = false,
   anuncios = false,
   sinRedes = false,
+  saltoAlContenido = true,
 } = Astro.props;
 
 /*
@@ -248,6 +251,17 @@ const datosDelMedio = {
     data-sin-banda-derecha={sinBanda.includes('right') ? '' : undefined}
     style={porBanda ? `--anuncios-izquierda:${porBanda.left};--anuncios-derecha:${porBanda.right}` : undefined}
   >
+    {/*
+      Para quien navega con el teclado: el primer Tab salta la cabecera, el tiempo y
+      las nueve secciones y lleva a la región principal (`main#contenido`, en cada
+      plantilla). Invisible hasta que recibe el foco (revisión de accesibilidad, 20-dic).
+    */}
+    {saltoAlContenido && (
+      <a
+        href="#contenido"
+        class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-zinc-950 focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-500"
+      >Saltar al contenido</a>
+    )}
     <slot />
 
     {/*

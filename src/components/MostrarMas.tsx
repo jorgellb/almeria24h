@@ -185,7 +185,7 @@ export const MostrarMas: React.FC<Props> = ({
       >
         {cargando ? 'Cargando…' : 'Mostrar más noticias'}
         {!cargando && conCifra && (
-          <span className="font-normal tabular-nums opacity-60">{restantes}</span>
+          <span className="font-normal tabular-nums opacity-80">{restantes}</span>
         )}
       </button>
     </div>

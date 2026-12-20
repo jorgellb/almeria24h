@@ -37,7 +37,7 @@ test('el documental: su título, su duración y su cartel', () => {
   assert.match(html, /36 min/);
   assert.match(html, /<img[^>]+src="\/img\/comercial-vera\/documental\.jpg"/);
   // El cartel y el botón del texto arrancan el mismo vídeo y lo dicen igual.
-  assert.equal(html.match(/aria-label="Ver el documental «Dos generaciones, un mismo camino», 36 minutos"/g)?.length, 2);
+  assert.equal(html.match(/aria-label="Ver el documental, 36 min: «Dos generaciones, un mismo camino»"/g)?.length, 2);
 });
 
 test('se reparte según su propio ancho, no el de la pantalla', () => {

@@ -359,7 +359,7 @@ export const TodasLasNoticias: React.FC<Props> = ({ piezas, siguienteAnuncio }) 
             className="inline-flex items-center gap-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 px-6 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.18em] hover:bg-zinc-900 hover:text-white hover:border-zinc-900 dark:hover:bg-white dark:hover:text-zinc-900 transition-colors"
           >
             Mostrar más noticias
-            <span className="font-normal tabular-nums opacity-60">{quedan}</span>
+            <span className="font-normal tabular-nums opacity-80">{quedan}</span>
           </button>
         </div>
       )}

@@ -270,7 +270,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      <nav className="bg-zinc-950 text-white sticky top-0 z-30 border-y border-zinc-800">
+      <nav aria-label="Secciones" className="bg-zinc-950 text-white sticky top-0 z-30 border-y border-zinc-800">
         <div className="max-w-7xl mx-auto px-4 flex items-center gap-2">
 
           {/*
@@ -283,10 +283,12 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setMenuOpen(true)}
             className="md:hidden flex min-w-0 items-center gap-2 py-3 pr-3 font-bold uppercase tracking-wider text-sm"
             aria-expanded={menuOpen}
-            aria-label="Abrir el menú de secciones"
+            aria-haspopup="dialog"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-5 h-5" aria-hidden="true" />
+            {/* El nombre empieza por la sección que se ve («Portada: abrir el menú…»), para quien maneja la web con la voz. */}
             <span className="truncate max-w-[9rem]">{etiquetaActiva}</span>
+            <span className="sr-only">: abrir el menú de secciones</span>
           </button>
 
           {/*

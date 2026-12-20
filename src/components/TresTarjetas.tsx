@@ -221,14 +221,15 @@ const PortadaSonora: React.FC<{ dias: DiaReciente[] | null }> = ({ dias }) => {
         <a
           data-escuchar
           href={`/podcast/${principal.slug}`}
-          aria-label={`Escuchar ${articulo(principal, nombre)} del ${fechaDeEmisionLarga(ultimo.dia)}${duracion ? `, ${duracion}` : ''}`}
+          // Empieza por lo que se ve («Escuchar, 2 h 06: …»), para quien maneja la web con la voz (20-dic).
+          aria-label={`Escuchar${duracion ? `, ${duracion}` : ''}: ${articulo(principal, nombre)} del ${fechaDeEmisionLarga(ultimo.dia)}`}
           className={`group mt-4 flex items-center gap-3 self-start rounded-full pr-2 ${FOCO}`}
         >
           <span className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-[#c4261d] text-white shadow-[0_6px_16px_rgb(196_38_29/0.28)] transition-transform group-hover:scale-105 dark:bg-[#ff5a4c] dark:text-[#16140f]">
             <Play className="ml-0.5 h-[18px] w-[18px] fill-current" />
           </span>
           <span className="flex flex-col">
-            <span className="font-sans text-sm font-extrabold uppercase tracking-[0.08em]">Escuchar</span>
+            <span className="font-sans text-sm font-extrabold uppercase tracking-[0.08em]">Escuchar</span>{' '}
             <span className={`font-util text-[11px] ${APAGADO}`}>{duracion || '\u00a0'}</span>
           </span>
         </a>
@@ -306,7 +307,7 @@ const PortadaSonora: React.FC<{ dias: DiaReciente[] | null }> = ({ dias }) => {
                   aria-label={`${f.diaCorto} ${f.numero}: ${fechaDeEmisionLarga(d.dia)}, en el archivo sonoro`}
                   className={`${CAJA_ANTES} transition-colors hover:border-[#c4261d] dark:hover:border-[#ff5a4c] ${FOCO}`}
                 >
-                  <small className="text-[8px] tracking-[0.1em]">{f.diaCorto}</small>
+                  <small className="text-[8px] tracking-[0.1em]">{f.diaCorto}</small>{' '}
                   <b className="font-serif-title text-[15px] leading-none tracking-normal text-[#141414] dark:text-[#f3efe7]">
                     {f.numero}
                   </b>

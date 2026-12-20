@@ -44,7 +44,8 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
       Antes era una banda roja a todo lo ancho que competía con la mancheta y
       con el antetítulo de la apertura. Ahora el rojo se limita a la etiqueta.
     */
-    <div className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
+    // Una región con nombre: entre la cabecera y la portada, el lector de pantalla la anuncia como «Última hora».
+    <section aria-label="Última hora" className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
       <div
         className="max-w-7xl mx-auto px-4 flex items-center gap-3 text-xs h-9"
         onMouseEnter={() => setConRaton(true)}
@@ -69,7 +70,7 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
         */}
         <a href={current.href ?? `/noticia/${current.slug}`} className="flex-1 min-w-0 text-left group">
           <span className="block truncate text-zinc-800 dark:text-zinc-200 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-            <span className="font-semibold uppercase text-zinc-400 dark:text-zinc-500 mr-2 hidden md:inline">
+            <span className="font-semibold uppercase text-zinc-500 dark:text-zinc-400 mr-2 hidden md:inline">
               {current.categoryLabel}
             </span>
             {current.title}
@@ -77,7 +78,7 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
         </a>
 
         <div className="hidden sm:flex items-center gap-0.5 shrink-0 text-zinc-400">
-          <span className="font-mono text-[10px] tabular-nums mr-1">
+          <span className="font-mono text-[10px] tabular-nums mr-1 text-zinc-500 dark:text-zinc-400">
             {currentIndex + 1}/{articles.length}
           </span>
           <button
@@ -96,6 +97,6 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

@@ -17,6 +17,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(
   (ruta) => ruta && existsSync(ruta)
@@ -511,8 +513,9 @@ prueba('el tiempo de la cabecera se ve, se entiende y lleva a /tiempo en escrito
       const texto = (await enlace.innerText()).replace(/\s+/g, ' ');
       assert.match(texto, /21°/, `a ${ancho} px se ve la temperatura de ahora`);
       assert.match(texto, /vera/i, `a ${ancho} px se ve el municipio`);
-      // Lo que oye un lector de pantalla: qué es cada número.
-      assert.match(await enlace.getAttribute('aria-label'), /Vera.*21 grados.*mínima 15.*máxima 22/i);
+      // Lo que oye un lector de pantalla: qué es cada número. Sin aria-label (20-dic): el nombre es el propio texto, más «mínima» y «máxima».
+      const nombre = (await enlace.ariaSnapshot()).split('\n')[0];
+      for (const parte of [/vera/i, /21°/, /mínima 15°/, /máxima 22°/]) assert.match(nombre, parte, `a ${ancho} px el lector de pantalla oye ${parte}`);
       if (ancho >= 768) assert.match(texto, /15°.*22°/, 'la mínima y la máxima, en orden');
       assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `a ${ancho} px nada se sale`);
       assert.deepEqual(errores, []);
@@ -638,6 +641,74 @@ prueba('en /tiempo, cuando llega la predicción nada salta: los días y el mapa 
   }
 });
 
+/*
+  Accesibilidad con axe (revisión del 20-dic). En producción salían: un botón de la
+  radio sin nombre en el móvil, nombres accesibles que no empezaban por el texto que
+  se ve, páginas sin región principal (y con dos «banner») y rótulos grises pequeños
+  que no llegaban al contraste AA. Estas reglas no deben volver a fallar en ninguna
+  plantilla.
+*/
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const REGLAS_AXE = ['button-name', 'link-name', 'label-content-name-mismatch', 'landmark-one-main', 'landmark-no-duplicate-banner',
+  'landmark-unique', 'region', 'bypass', 'color-contrast', 'image-alt', 'aria-allowed-attr', 'aria-valid-attr-value'];
+
+prueba('axe: ninguna plantilla falla en nombres, regiones ni contraste, en escritorio y en móvil (20-dic)', async () => {
+  const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/tiempo', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
+  const fallos = [];
+  for (const ancho of [1440, 390]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho, movimiento: 'reduce' });
+    try {
+      await conTiempo(pagina);
+      for (const ruta of rutas) {
+        await pagina.goto(base + ruta, { waitUntil: 'load' });
+        await pagina.waitForTimeout(600);
+        await pagina.evaluate(AXE);
+        // Fuera: el piloto «En el aire» apagado y las teclas planas de la botonera son
+        // componentes inactivos, que la pauta de contraste (WCAG 1.4.3) exime; el
+        // diseño los quiere apagados. Encendidos sí se comprueban (no lo están aquí).
+        const contexto = { exclude: [['.cabina:not([data-estado="sonando"]) .piloto'], ['.tecla[data-estado="plana"]']] };
+        const { violations } = await pagina.evaluate(
+          ([reglas, ctx]) => window.axe.run(ctx, { runOnly: { type: 'rule', values: reglas }, resultTypes: ['violations'] }),
+          [REGLAS_AXE, { include: [['html']], ...contexto }],
+        );
+        for (const v of violations) {
+          for (const n of v.nodes.slice(0, 3)) {
+            const motivo = (n.any?.[0]?.message ?? n.failureSummary ?? '').split('\n')[0].slice(0, 160);
+            // El principio del HTML: con los selectores de Tailwind solo, no se sabe qué elemento es.
+            fallos.push(`${ruta} @${ancho}: ${v.id} → ${n.target.join(' ')} ${motivo} ‹${n.html.replace(/\s+/g, ' ').slice(0, 140)}›`);
+          }
+        }
+      }
+      assert.deepEqual(errores.filter((e) => !/Failed to load resource/.test(e)), []);
+    } finally {
+      await cerrar();
+    }
+  }
+  assert.deepEqual(fallos, [], '\n' + fallos.join('\n'));
+});
+
+prueba('con el teclado, el primer Tab es «Saltar al contenido»: se ve al recibir el foco y lleva a la región principal (20-dic)', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    for (const ruta of ['/', `/${NOTICIA.slug}/`, '/contacto']) {
+      await pagina.goto(base + ruta, { waitUntil: 'load' });
+      await pagina.keyboard.press('Tab');
+      const enfocado = await pagina.evaluate(() => {
+        const el = document.activeElement;
+        const caja = el?.getBoundingClientRect();
+        return { texto: el?.textContent?.trim(), destino: el?.getAttribute('href'), ancho: caja?.width ?? 0, alto: caja?.height ?? 0 };
+      });
+      assert.equal(enfocado.texto, 'Saltar al contenido', `${ruta}: el primer Tab`);
+      assert.equal(enfocado.destino, '#contenido');
+      assert.ok(enfocado.ancho > 40 && enfocado.alto > 16, `${ruta}: con el foco se ve`);
+      assert.equal(await pagina.locator('main#contenido').count(), 1, `${ruta}: hay una región principal y lleva ese id`);
+    }
+    assert.deepEqual(errores.filter((e) => !/Failed to load resource/.test(e)), []);
+  } finally {
+    await cerrar();
+  }
+});
+
 /** La radio se queda «conectando»: puesta, sin sonar y sin rendirse mientras dura la prueba. */
 const conRadioColgada = async (pagina) => {
   await pagina.route('**/radio/stream**', () => {});
@@ -707,7 +778,7 @@ prueba('en un móvil estrecho la píldora del tiempo no le quita sitio al nombre
       await pildora.waitFor({ state: 'visible' });
       assert.ok(await dentro(pagina, pildora), `a ${ancho} px la píldora cabe`);
       assert.match(await pildora.innerText(), /21°/);
-      const etiqueta = pagina.locator('nav button[aria-label="Abrir el menú de secciones"] span');
+      const etiqueta = pagina.locator('nav button[aria-haspopup="dialog"] span.truncate');
       assert.ok(await etiqueta.evaluate((e) => e.scrollWidth <= e.clientWidth), `a ${ancho} px la sección se lee entera`);
       const fuera = await pagina.evaluate(() =>
         [...document.querySelectorAll('body *')]
@@ -1151,7 +1222,7 @@ prueba('el redactor de guardia cabe en la pantalla del móvil, también en horiz
       const panel = pagina.locator('section[role="dialog"]');
       // El botón se hidrata cuando el navegador está libre (client:idle): se insiste hasta que abra.
       for (let i = 0; i < 20 && !(await panel.count()); i++) {
-        await pagina.locator('button[aria-label^="Abrir el redactor"]').click().catch(() => {});
+        await pagina.locator('button.dial-ia').click().catch(() => {});
         await pagina.waitForTimeout(300);
       }
       await panel.waitFor();
@@ -1197,7 +1268,7 @@ async function abrirMenuMovil({ ancho = 390, alto = 844, tema = 'light', movimie
   const menu = pagina.locator(MENU_MOVIL);
   // La cabecera se hidrata al cargar (client:load); se insiste hasta que abra.
   for (let i = 0; i < 20 && !(await menu.count()); i++) {
-    await pagina.locator('button[aria-label="Abrir el menú de secciones"]').click().catch(() => {});
+    await pagina.getByRole('button', { name: /abrir el menú de secciones/ }).click().catch(() => {});
     await pagina.waitForTimeout(250);
   }
   await menu.waitFor();
@@ -1282,7 +1353,7 @@ prueba('el menú del móvil en pantallas pequeñas y en oscuro: la cruz se ve, l
 prueba('el menú del móvil se cierra con la cruz y con Escape, no deja el foco salir, lo devuelve al botón y desde dentro se busca', async () => {
   const { pagina, menu, errores, cerrar } = await abrirMenuMovil();
   try {
-    const boton = pagina.locator('button[aria-label="Abrir el menú de secciones"]');
+    const boton = pagina.getByRole('button', { name: /abrir el menú de secciones/ });
     await pagina.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Cerrar el menú');
     assert.equal(await boton.getAttribute('aria-expanded'), 'true');
     assert.equal(await pagina.evaluate(() => document.body.style.overflow), 'hidden', 'la página de detrás no se desliza');
@@ -1291,7 +1362,7 @@ prueba('el menú del móvil se cierra con la cruz y con Escape, no deja el foco 
 
     await pagina.keyboard.press('Escape');
     await menu.waitFor({ state: 'detached' });
-    assert.equal(await pagina.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Abrir el menú de secciones');
+    assert.match(await pagina.evaluate(() => document.activeElement?.textContent ?? ''), /: abrir el menú de secciones$/);
     assert.equal(await pagina.evaluate(() => document.body.style.overflow), '');
 
     await boton.click();

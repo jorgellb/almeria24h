@@ -86,7 +86,7 @@ function barra(indice: number, dia: string) {
   <header class="mb-5">
     <p class="font-serif-title text-xl font-black capitalize text-white leading-none">
       {nombreMes(mes)}
-      <span class="ml-1.5 font-normal text-sky-300/45">{anio}</span>
+      <span class="ml-1.5 font-normal text-sky-300/75">{anio}</span>
     </p>
   </header>
 
@@ -95,7 +95,7 @@ function barra(indice: number, dia: string) {
       <span
         class:list={[
           'text-center text-[10px] font-semibold uppercase tracking-[0.14em]',
-          i > 4 ? 'text-sky-300/25' : 'text-sky-300/45',
+          i > 4 ? 'text-sky-300/65' : 'text-sky-300/80',
         ]}
       >
         {letra}
@@ -153,11 +153,16 @@ function barra(indice: number, dia: string) {
         );
       }
 
+      /*
+        Días sin estreno: más tenues que los que llevan a sus actos (blancos, en
+        negrita y con punto), pero legibles. Antes, al 20-35 %, se quedaban en
+        1,8-2,8:1; ahora todos pasan de 4,5:1 (revisión de accesibilidad, 20-dic).
+      */
       return (
         <span
           class:list={[
             'relative aspect-square flex items-center justify-center text-sm',
-            esHoy ? 'text-amber-200 font-semibold' : linea ? 'text-sky-100/55' : finde ? 'text-sky-100/20' : 'text-sky-100/35',
+            esHoy ? 'text-amber-200 font-semibold' : linea ? 'text-sky-100/80' : finde ? 'text-sky-100/55' : 'text-sky-100/62',
           ]}
         >
           {contenido}

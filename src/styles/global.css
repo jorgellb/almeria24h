@@ -50,6 +50,10 @@
 }
 
 @layer base {
+  /* Al saltar a la región principal, que la barra de secciones (fija arriba) no tape su principio. */
+  #contenido {
+    scroll-margin-top: 3.5rem;
+  }
   /*
     En modo noche el gris secundario va más claro: el zinc-500 daba 4,1:1 sobre
     el fondo (#09090b) y 3,8 sobre las tarjetas. Al 63 % pasa de 5:1 en las dos
@@ -433,6 +437,14 @@
       --hueco-bandas: 1.5rem;
       --margen-bandas: 1.5rem;
     }
+  }
+  /*
+    La etiqueta «Publicidad» va en gris medio, que se lee en todos los fondos claros
+    de sección (crema, gris, salmón…). En la de Mancomunidad el fondo es azul oscuro
+    y ahí el gris no llegaba a 3:1: se aclara (revisión de accesibilidad, 20-dic).
+  */
+  .rotulos-claros [data-rotulo-anuncio] {
+    color: rgb(255 255 255 / 0.78);
   }
   /* Con reserva: una banda fuera de .con-bandas mide lo de siempre en vez de quedarse sin ancho. */
   .banda-anuncios {

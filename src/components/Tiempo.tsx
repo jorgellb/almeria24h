@@ -140,18 +140,11 @@ function lectura(tiempo: TiempoCabecera, reloj: number) {
   const grande = ahora ?? tiempo.maxima;
   // El cielo, de la misma hora que los grados; sin hora en curso, el del día.
   const cielo = hora ? (hora.simbolo ? traducirSimbolo(hora.simbolo).cielo : null) : tiempo.cielo;
-  const partes = [
-    `El tiempo en ${tiempo.municipio}`,
-    ahora !== null ? `ahora ${ahora} grados${cielo ? `, ${cielo.toLowerCase()}` : ''}` : cielo,
-    tiempo.minima !== null ? `mínima ${tiempo.minima}` : null,
-    tiempo.maxima !== null ? `máxima ${tiempo.maxima}` : null,
-  ].filter(Boolean);
   return {
     ahora,
     grande,
     cielo,
     enlace: enlaceTiempo(tiempo.codigo),
-    etiqueta: `${partes.join('; ')}. Abrir la página del tiempo.`,
     ...cieloDe(tiempo, hora),
   };
 }
@@ -174,20 +167,27 @@ export const OrejaTiempo: React.FC<{ tiempo: TiempoCabecera; recien: boolean; re
   recien,
   reloj,
 }) => {
-  const { ahora, grande, cielo, enlace, etiqueta, Icono, tono } = lectura(tiempo, reloj);
+  const { ahora, grande, cielo, enlace, Icono, tono } = lectura(tiempo, reloj);
   if (grande === null) return null;
   const { minima, maxima } = tiempo;
   const regla = minima !== null && maxima !== null;
 
   return (
+    /*
+      Sin aria-label (revisión de accesibilidad del 20-dic): lo que se ve cambia con el
+      ancho y una etiqueta fija no podía empezar siempre por ello, así que quien maneja
+      la web con la voz no podía decir lo que lee. El nombre es el propio texto, con lo
+      que solo se entiende viéndolo (que los dos números son la mínima y la máxima) en
+      texto para lectores de pantalla («mínima», «máxima»).
+    */
     <a
       href={enlace}
-      aria-label={etiqueta}
       data-animar={recien || undefined}
       className={`oreja-tiempo group -mx-2 -my-1 block rounded-lg px-2 py-1 transition-colors hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.05] ${foco}`}
     >
       <span className="flex items-center gap-0.5 font-util text-[10px] font-medium uppercase leading-none tracking-[0.14em] text-zinc-500 transition-colors group-hover:text-brand-600 dark:text-zinc-400 dark:group-hover:text-brand-400">
         <span className="hidden lg:inline">El tiempo en&nbsp;</span>
+        <span className="sr-only lg:hidden">El tiempo en </span>
         <span className="truncate">{tiempo.municipio}</span>
         <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
       </span>
@@ -208,7 +208,10 @@ export const OrejaTiempo: React.FC<{ tiempo: TiempoCabecera; recien: boolean; re
 
       {regla && (
         <span className="mt-2 flex items-center gap-1.5 font-util text-[10px] leading-none tabular-nums text-zinc-500 dark:text-zinc-400">
-          <span>{minima}°</span>
+          <span>
+            <span className="sr-only">mínima </span>
+            {minima}°
+          </span>
           <span
             className="regla-tiempo relative h-[5px] w-20 rounded-full lg:w-28"
             style={{ backgroundImage: degradadoTemperatura(minima, maxima) }}
@@ -224,7 +227,10 @@ export const OrejaTiempo: React.FC<{ tiempo: TiempoCabecera; recien: boolean; re
               />
             )}
           </span>
-          <span>{maxima}°</span>
+          <span>
+            <span className="sr-only">máxima </span>
+            {maxima}°
+          </span>
         </span>
       )}
     </a>
@@ -237,15 +243,16 @@ export const OrejaTiempo: React.FC<{ tiempo: TiempoCabecera; recien: boolean; re
  * nombre de la sección que se está leyendo, a su izquierda, va antes.
  */
 export const PildoraTiempo: React.FC<{ tiempo: TiempoCabecera; reloj: number }> = ({ tiempo, reloj }) => {
-  const { grande, enlace, etiqueta, Icono, tonoOscuro } = lectura(tiempo, reloj);
+  const { grande, enlace, Icono, tonoOscuro } = lectura(tiempo, reloj);
   if (grande === null) return null;
+  // Como la oreja, sin aria-label: el nombre es «El tiempo: 15° Vera, mínima 13°, máxima 17°», que empieza por lo que se ve.
   return (
     <a
       href={enlace}
-      aria-label={etiqueta}
       className={`flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] py-1 pl-2 pr-2 text-white transition-colors hover:bg-white/[0.12] min-[375px]:pr-1.5 md:hidden ${focoEnNegro}`}
     >
       <Icono className={`h-4 w-4 shrink-0 ${tonoOscuro}`} strokeWidth={2} aria-hidden="true" />
+      <span className="sr-only">El tiempo: </span>
       <span className="font-serif-title text-[17px] font-bold leading-none tabular-nums lining-nums">
         {grande}
         <Grado />
@@ -253,6 +260,12 @@ export const PildoraTiempo: React.FC<{ tiempo: TiempoCabecera; reloj: number }> 
       <span className="hidden max-w-[5.5rem] truncate font-util text-[10px] uppercase leading-none tracking-[0.12em] text-zinc-400 min-[375px]:inline">
         {tiempo.municipio}
       </span>
+      <span className="sr-only min-[375px]:hidden">{tiempo.municipio}</span>
+      {tiempo.minima !== null && tiempo.maxima !== null && (
+        <span className="sr-only">
+          , mínima {tiempo.minima}°, máxima {tiempo.maxima}°
+        </span>
+      )}
       <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-zinc-500 min-[375px]:block" aria-hidden="true" />
     </a>
   );

@@ -357,7 +357,7 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
   */}
   <div class:list={['grow flex flex-col', paleta?.fondo]}>
   <div class="grow">
-  <div class="con-bandas">
+  <main id="contenido" class="con-bandas">
     <AdRail side="left" client:load />
     <AdRail side="right" client:load />
 
@@ -365,12 +365,13 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         con ese ancho para repartir la apertura y el apoyo a mitades. */}
     <div class="min-w-0 flex-1 max-w-7xl">
       <div class="max-w-7xl mx-auto px-4 pt-6">
-        <nav class="text-xs font-sans mb-5 flex items-center gap-2">
+        <nav aria-label="Miga de pan" class="text-xs font-sans mb-5 flex items-center gap-2">
           <a
             href="/"
             class:list={['font-semibold', paleta?.miga ?? 'text-zinc-500 hover:text-brand-600']}
           >PORTADA</a>
-          <span class:list={[paleta?.separador ?? 'text-zinc-500']}>›</span>
+          {/* El separador es adorno: lo pinta el CSS, así no cuenta como texto (ni se lee ni se le exige contraste). */}
+          <span aria-hidden="true" class:list={[paleta?.separador ?? 'text-zinc-500', "before:content-['›']"]}></span>
           {esArchivo ? (
             <a
               href={rutaBase}
@@ -383,8 +384,8 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
           )}
           {esArchivo && (
             <>
-              <span class:list={[paleta?.separador ?? 'text-zinc-500']}>›</span>
-              <span class="font-bold text-zinc-500">PÁGINA {pagina}</span>
+              <span aria-hidden="true" class:list={[paleta?.separador ?? 'text-zinc-500', "before:content-['›']"]}></span>
+              <span class:list={['font-bold', paleta?.miga ?? 'text-zinc-500']}>PÁGINA {pagina}</span>
             </>
           )}
         </nav>
@@ -646,7 +647,7 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         </div>
       )}
     </div>
-  </div>
+  </main>
   </div>
 
   <Footer />

@@ -131,7 +131,7 @@ Astro.response.headers.set(
     aquí los anuncios de otros anunciantes al lado sería vender dos veces el
     mismo sitio. El resto del periódico sigue igual.
   */}
-  <div class="bg-[#04202c] text-white">
+  <main id="contenido" class="bg-[#04202c] text-white">
     {/* ---------- portada del aniversario ---------- */}
     <header class="relative overflow-hidden">
       {portada && (
@@ -172,7 +172,7 @@ Astro.response.headers.set(
             {reportaje.title}
           </p>
         )}
-        <p class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-wider text-white/45">
+        <p class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-wider text-white/55">
           {reportaje && <span>{fecha(reportaje.publishedAt)}</span>}
           {voces.length > 0 && (
             <>
@@ -201,7 +201,7 @@ Astro.response.headers.set(
           { q: 'Voces', n: String(voces.length) },
         ].map((c) => (
           <div class="px-4 py-5 text-center">
-            <dt class="font-mono text-[10px] uppercase tracking-[0.22em] text-white/35">{c.q}</dt>
+            <dt class="font-mono text-[10px] uppercase tracking-[0.22em] text-white/55">{c.q}</dt>
             <dd class="mt-1 font-serif-title text-3xl font-black tabular-nums text-[#5fd4d8]">{c.n}</dd>
           </div>
         ))}
@@ -280,7 +280,7 @@ Astro.response.headers.set(
                   {voces.map((v) => v.nombre).join(' · ')}
                 </p>
               </div>
-              <span class="font-mono text-[10px] uppercase tracking-wider text-white/40 transition-colors group-hover:text-[#5fd4d8]">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-white/55 transition-colors group-hover:text-[#5fd4d8]">
                 Bajar a las voces ↓
               </span>
             </a>
@@ -309,7 +309,7 @@ Astro.response.headers.set(
             <span class="font-serif-title text-2xl font-black sm:text-3xl">
               {voces.length === 4 ? 'Cuatro voces' : `${voces.length} voces`}
             </span>
-            <span class="font-mono text-[11px] uppercase tracking-[0.22em] text-white/35">
+            <span class="font-mono text-[11px] uppercase tracking-[0.22em] text-white/55">
               sobre el club y sobre Vera
             </span>
           </h2>
@@ -346,7 +346,7 @@ Astro.response.headers.set(
                         {v.nombre}
                       </p>
                       {v.entradilla && (
-                        <p class="mt-1 line-clamp-2 font-news-body text-xs leading-snug text-white/45">
+                        <p class="mt-1 line-clamp-2 font-news-body text-xs leading-snug text-white/55">
                           {primeraFrase(v.entradilla, 110)}
                         </p>
                       )}
@@ -363,7 +363,7 @@ Astro.response.headers.set(
                     {v.cita}
                   </blockquote>
 
-                  <span class="mt-5 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-white/40 transition-colors group-hover:text-[#5fd4d8]">
+                  <span class="mt-5 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-white/55 transition-colors group-hover:text-[#5fd4d8]">
                     Leer la entrevista →
                   </span>
                 </a>
@@ -424,13 +424,13 @@ Astro.response.headers.set(
 
         <a
           href="/"
-          class="mt-6 inline-block font-mono text-[10px] uppercase tracking-wider text-white/35 transition-colors hover:text-white"
+          class="mt-6 inline-block font-mono text-[10px] uppercase tracking-wider text-white/55 transition-colors hover:text-white"
         >
           ← Volver a portada
         </a>
       </div>
     </section>
-  </div>
+  </main>
 
   <Footer />
 </Layout>

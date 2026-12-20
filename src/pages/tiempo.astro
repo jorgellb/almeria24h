@@ -37,13 +37,13 @@ Astro.response.headers.set(
   <link slot="head" rel="preload" as="image" href={RELIEVE} fetchpriority="high" />
   <SiteHeader />
 
-  <div class="con-bandas">
+  <main id="contenido" class="con-bandas">
     <AdRail side="left" client:load />
     <AdRail side="right" client:load />
 
     <div class="min-w-0 flex-1 max-w-7xl">
       <div class="max-w-7xl mx-auto px-4 py-6 sm:py-8">
-        <nav class="mb-5 flex items-center gap-2 font-sans text-xs text-zinc-500">
+        <nav aria-label="Miga de pan" class="mb-5 flex items-center gap-2 font-sans text-xs text-zinc-500">
           <a href="/" class="font-semibold hover:text-brand-600">PORTADA</a>
           <span>›</span>
           <span class="font-bold text-brand-600 dark:text-brand-500">TIEMPO</span>
@@ -63,7 +63,7 @@ Astro.response.headers.set(
         </div>
       </div>
     </div>
-  </div>
+  </main>
 
   {/*
     Repliegue para pantallas estrechas.

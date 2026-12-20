@@ -40,7 +40,7 @@ export interface PaletaSeccion {
 export const PALETA_SECCION: Record<string, PaletaSeccion> = {
   opinion: {
     fondo: 'bg-[#f4ecdd] dark:bg-[#1b1813]',
-    miga: 'text-amber-900/70 hover:text-amber-900 dark:text-amber-100/60 dark:hover:text-amber-400',
+    miga: 'text-amber-900/85 hover:text-amber-900 dark:text-amber-100/60 dark:hover:text-amber-400',
     migaActiva: 'text-amber-800 dark:text-amber-500',
     separador: 'text-amber-900/35 dark:text-amber-100/25',
     tinta: 'text-amber-800 dark:text-amber-500',
@@ -48,7 +48,8 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
   mancomunidad: {
     /* El único fondo oscuro de los cuatro: aquí las migas van en claro o no
        se ven. */
-    fondo: 'bg-[#003c86] dark:bg-[#00224d]',
+    // rotulos-claros: la etiqueta «Publicidad» en claro sobre el azul (global.css).
+    fondo: 'bg-[#003c86] dark:bg-[#00224d] rotulos-claros',
     miga: 'text-sky-100/70 hover:text-white',
     migaActiva: 'text-sky-300',
     separador: 'text-sky-200/40',
@@ -56,7 +57,7 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
   },
   agricultura: {
     fondo: 'bg-[#eaf0dc] dark:bg-[#151b0f]',
-    miga: 'text-[#3d5a22]/75 hover:text-[#3d5a22] dark:text-lime-200/60 dark:hover:text-lime-400',
+    miga: 'text-[#3d5a22]/90 hover:text-[#3d5a22] dark:text-lime-200/60 dark:hover:text-lime-400',
     migaActiva: 'text-[#3d5a22] dark:text-lime-400',
     separador: 'text-[#3d5a22]/35 dark:text-lime-200/25',
     tinta: 'text-[#3d5a22] dark:text-lime-400',
@@ -65,7 +66,7 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
     /* Barro argárico: más rosado que el crema de Opinión, para que las dos
        secciones cálidas no se confundan de un vistazo. */
     fondo: 'bg-[#f4e6e0] dark:bg-[#1c1310]',
-    miga: 'text-[#8a3d2a]/75 hover:text-[#8a3d2a] dark:text-orange-200/60 dark:hover:text-orange-300',
+    miga: 'text-[#8a3d2a]/90 hover:text-[#8a3d2a] dark:text-orange-200/60 dark:hover:text-orange-300',
     migaActiva: 'text-[#8a3d2a] dark:text-orange-300',
     separador: 'text-[#8a3d2a]/35 dark:text-orange-200/25',
     tinta: 'text-[#8a3d2a] dark:text-orange-300',
@@ -134,7 +135,7 @@ export const PALETA_SECCION: Record<string, PaletaSeccion> = {
   },
   turismo: {
     fondo: 'bg-[#e3eeec] dark:bg-[#0d1a18]',
-    miga: 'text-[#0f5a54]/75 hover:text-[#0f5a54] dark:text-teal-200/60 dark:hover:text-teal-300',
+    miga: 'text-[#0f5a54]/90 hover:text-[#0f5a54] dark:text-teal-200/60 dark:hover:text-teal-300',
     migaActiva: 'text-[#0f5a54] dark:text-teal-300',
     separador: 'text-[#0f5a54]/35 dark:text-teal-200/25',
     tinta: 'text-[#0f5a54] dark:text-teal-300',

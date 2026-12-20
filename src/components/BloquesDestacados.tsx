@@ -93,7 +93,7 @@ const SoloRotulo: React.FC<{ bloque: BloqueDestacado }> = ({ bloque }) => (
   <Banda className="bg-brand-600 dark:bg-brand-700 text-white">
     <a href={bloque.enlace ?? `/seccion/${bloque.slug}`} className="group block text-center py-6 sm:py-10">
       {bloque.antetitulo && (
-        <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-white/70">
+        <p className="text-[11px] font-bold uppercase tracking-[0.35em] text-white/85">
           {bloque.antetitulo}
         </p>
       )}
@@ -101,7 +101,7 @@ const SoloRotulo: React.FC<{ bloque: BloqueDestacado }> = ({ bloque }) => (
         {bloque.titulo}
       </h2>
       {bloque.subtitulo && (
-        <p className="mt-3 text-sm sm:text-base font-medium tracking-wide text-white/75">
+        <p className="mt-3 text-sm sm:text-base font-medium tracking-wide text-white/85">
           {bloque.subtitulo}
         </p>
       )}

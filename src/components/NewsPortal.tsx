@@ -463,15 +463,15 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
 
   if (filteredArticles.length === 0) {
     return (
-      <main className="max-w-7xl mx-auto px-4 py-20 text-center">
+      <div className="max-w-7xl mx-auto px-4 py-20 text-center">
         <p className="font-serif-title text-2xl font-bold">No hay noticias que coincidan</p>
         <p className="mt-2 text-sm text-zinc-500">Prueba con otra sección.</p>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="max-w-7xl mx-auto px-4 py-5 md:py-6">
+    <div className="max-w-7xl mx-auto px-4 py-5 md:py-6">
       {/*
         LA APERTURA, en la maqueta que diga el panel.
 
@@ -619,7 +619,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         secciones. Sin él, el cuerpo gana un tercio de ancho y las bandas
         destacadas pasan a ocupar la página entera.
       */}
-    </main>
+    </div>
   );
 };
 

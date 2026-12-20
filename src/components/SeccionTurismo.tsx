@@ -251,7 +251,7 @@ export const SeccionTurismo: React.FC<Props> = ({
           Una guía no funciona así: están todos los sitios, siempre, y el
           índice sólo te ahorra el desplazamiento hasta el que te interesa.
         */}
-        <nav className="border-b border-[#0f5a54]/15 py-5 dark:border-teal-200/10">
+        <nav aria-label="Destinos" className="border-b border-[#0f5a54]/15 py-5 dark:border-teal-200/10">
           <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#0f5a54]/70 dark:text-teal-300/70">
             Destinos
           </p>

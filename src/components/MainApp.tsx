@@ -68,7 +68,8 @@ export const MainApp: React.FC<MainAppProps> = ({
         Los dos van antes de la columna en el HTML; el derecho se coloca a la
         derecha con CSS (ver AdRail), para que la columna no salte al llegar.
       */}
-      <div className="flex-1 con-bandas">
+      {/* La región principal va aquí y no dentro de NewsPortal: la página de sección monta NewsPortal dentro de la suya. */}
+      <main id="contenido" className="flex-1 con-bandas">
         <AdRail side="left" />
         <AdRail side="right" />
 
@@ -96,7 +97,7 @@ export const MainApp: React.FC<MainAppProps> = ({
             selectedCategory="todas"
           />
         </div>
-      </div>
+      </main>
     </div>
   );
 };
