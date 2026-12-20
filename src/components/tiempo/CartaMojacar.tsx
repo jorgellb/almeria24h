@@ -1,10 +1,18 @@
 /**
  * La carta de Mojácar del bloque de las cámaras: el dibujo de
- * src/data/mapaMojacar.ts con sus dos cámaras, en CartaCamaras. Se carga
+ * src/data/mapaMojacar.ts con sus tres cámaras, en CartaCamaras. Se carga
  * aparte (React.lazy desde CamarasMojacar) porque pesa.
  */
 import CartaCamaras, { type Carta, type Rotulo } from './CartaCamaras';
-import { CAMARAS_MOJACAR, chincheta, RECORTE_MOVIL, rutaDeCamara, VISTA } from '../../data/camarasMojacar';
+import {
+  CAMARAS_MOJACAR,
+  chincheta,
+  ESCALA,
+  RECORTE_MOVIL,
+  ROSA,
+  rutaDeCamara,
+  VISTA,
+} from '../../data/camarasMojacar';
 import { PROYECCION } from '../../data/mapaMojacarMarco';
 import * as dibujo from '../../data/mapaMojacar';
 
@@ -19,12 +27,11 @@ const ROTULOS: Rotulo[] = [
   { x: 530, y: 62, texto: 'Garrucha', clase: 'pueblo-c', ancla: 'middle', solo: 'ancha' },
   { x: 236, y: 262, texto: 'Turre', clase: 'pueblo-c', ancla: 'middle', solo: 'ancha' },
   { x: 300, y: 540, texto: 'Sierra Cabrera', clase: 'termino-c', ancla: 'middle', solo: 'ancha' },
-  { x: 536, y: 163, texto: 'Río Aguas', clase: 'agua-c', ancla: 'middle', giro: 8, solo: 'ancha' },
+  // Río arriba, encima de la curva del cauce: en la desembocadura está la cámara de Marina de la Torre.
+  { x: 368, y: 134, texto: 'Río Aguas', clase: 'agua-c', ancla: 'middle', solo: 'ancha' },
   { x: 972, y: 330, texto: 'Mar Mediterráneo', clase: 'mar-c', ancla: 'middle', giro: -90, solo: 'ancha' },
   { x: 640, y: 420, texto: 'Mediterráneo', clase: 'mar-c', ancla: 'middle', giro: -72, solo: 'movil' },
 ];
-
-const KM = 1000 / PROYECCION.metrosPorUnidad;
 
 const CARTA: Carta = {
   dibujo,
@@ -33,8 +40,8 @@ const CARTA: Carta = {
   metrosPorUnidad: PROYECCION.metrosPorUnidad,
   rotulos: ROTULOS,
   camaras: CAMARAS_MOJACAR.map((c) => ({ id: c.id, punto: chincheta(c), ruta: rutaDeCamara(c), numero: c.numero })),
-  rosa: [955, 64],
-  escala: [905 - KM * 2, 70],
+  rosa: [ROSA[0], ROSA[1]],
+  escala: [ESCALA.x, ESCALA.y],
   etiqueta: 'Carta de Mojácar y su playa, con el sitio de cada cámara',
 };
 

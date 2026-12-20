@@ -1,7 +1,7 @@
 /**
- * «Mojácar, ahora mismo»: las dos cámaras que enlaza el Ayuntamiento de
- * Mojácar sobre una carta de su término, en /tiempo cuando el municipio
- * elegido es Mojácar.
+ * «Mojácar, ahora mismo»: las tres cámaras de SkylineWebcams en Mojácar
+ * sobre una carta de su término, en /tiempo cuando el municipio elegido es
+ * Mojácar.
  *
  * Son de SkylineWebcams y van con el código de su botón «Embed», sin tocarlo:
  * su imagen, servida por ellos, enlazada a su página con el directo (ver
@@ -19,7 +19,6 @@ import {
   ANCHO_TARJETA,
   CAMARAS_MOJACAR,
   imagenSkyline,
-  PAGINA_CAMARAS_MOJACAR,
   VISTA,
   type CamaraMojacar,
 } from '../../data/camarasMojacar';
@@ -47,8 +46,8 @@ export function CamarasMojacar({ quieto }: { quieto: boolean }) {
         </p>
         <h2 id={titulo}>Mojácar, ahora mismo</h2>
         <p className="entradilla-v">
-          El mirador de la Plaza Nueva y la playa de Venta del Bancal, las dos cámaras que enlaza el Ayuntamiento. Son de
-          SkylineWebcams: pulsa una para ver el directo en su web.
+          La playa en Marina de la Torre, el mirador de la Plaza Nueva y la playa de Venta del Bancal. Las cámaras son
+          de SkylineWebcams: pulsa una para ver el directo en su web.
         </p>
       </header>
 
@@ -75,11 +74,8 @@ export function CamarasMojacar({ quieto }: { quieto: boolean }) {
           </ol>
         </div>
         <figcaption className="creditos-v">
-          Imágenes en directo de SkylineWebcams: las cámaras que enlaza la{' '}
-          <a href={PAGINA_CAMARAS_MOJACAR} target="_blank" rel="noopener">
-            página del Ayuntamiento de Mojácar
-          </a>
-          . Carta: © colaboradores de OpenStreetMap (ODbL); curvas de nivel, Copernicus.
+          Imágenes en directo de SkylineWebcams. Carta: © colaboradores de OpenStreetMap (ODbL); curvas de nivel,
+          Copernicus.
         </figcaption>
       </figure>
     </section>
@@ -136,7 +132,7 @@ function Tarjeta({
           </span>
           <span className="nombre-m">{c.nombre}</span>
           <span className="fuente-m" aria-hidden="true">
-            En directo en SkylineWebcams ↗
+            <span className="largo-m">En directo en </span>SkylineWebcams ↗
           </span>
         </p>
       </div>

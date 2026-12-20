@@ -331,6 +331,8 @@ li.realzada .tarjeta-v { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
   border-radius: 3px;
   background: var(--marco-tarjeta);
   box-shadow: var(--sombra-v);
+  /* El pie se mide por el ancho de la tarjeta (ver .nombre-m y .fuente-m). */
+  container-type: inline-size;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .tarjeta-m:hover { transform: translateY(-2px); }
@@ -382,6 +384,21 @@ li.realzada .tarjeta-m { box-shadow: 0 0 0 2px var(--ocre), var(--sombra-v); }
 .fuente-m {
   font: 0.66rem/1.2 var(--font-util);
   color: var(--levante);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/*
+  Encima de la carta la tarjeta se encoge con ella (unos 205 px con la
+  publicidad a los lados) y el pie no puede crecer: no cabría en su hueco.
+  Que «Mirador de la Plaza Nueva» quepa entero, y la fuente se quede en
+  «SkylineWebcams ↗».
+*/
+@supports (font-size: 1cqi) {
+  .nombre-m { font-size: clamp(0.62rem, 5.4cqi, 0.85rem); }
+}
+@container (max-width: 250px) {
+  .largo-m { display: none; }
 }
 
 /* ------------------------------------------------------------------ */
