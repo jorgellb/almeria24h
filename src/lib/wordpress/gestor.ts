@@ -37,11 +37,11 @@ export const LARGO_MINIMO_CLAVE = 32;
  * La clave con la que el gestor llama a la web (texto alternativo y transcripción).
  * Cada sentido tiene la suya: ALMANZORA_CLAVE es la de la web hacia el gestor y
  * ALMANZORA_CLAVE_GESTOR la del gestor hacia la web, así que si cae un lado no se
- * abusa del otro (auditoría del 18-dic, hallazgo 16). Mientras la nueva no esté puesta
- * vale la de siempre; en cuanto lo está, solo ella.
+ * abusa del otro (auditoría del 18-dic, hallazgo 16). Sin respaldo desde el 20-dic:
+ * la propia ya está puesta, y sin ella el gestor no entra (mejor eso que con la otra).
  */
 export function claveDelGestor(): string | undefined {
-  return envSecreto('ALMANZORA_CLAVE_GESTOR') || envSecreto('ALMANZORA_CLAVE');
+  return envSecreto('ALMANZORA_CLAVE_GESTOR');
 }
 
 /** Para las rutas que llama el gestor: la clave que trae es la suya. Compara huellas de igual largo. */

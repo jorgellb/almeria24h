@@ -13,6 +13,8 @@ import { join } from 'node:path';
 
 // De 32 caracteres o más: una clave más corta no se acepta (LARGO_MINIMO_CLAVE, auditoría del 18-dic).
 const CLAVE = 'clave-de-prueba-con-32-caracteres-o-mas';
+// La del gestor hacia la web: cada sentido tiene la suya, sin respaldo (20-dic).
+const CLAVE_GESTOR = 'clave-del-gestor-hacia-la-web-de-32-o-mas';
 const carpetaRescate = mkdtempSync(join(tmpdir(), 'probar-contacto-'));
 const rescate = () => readFileSync(join(carpetaRescate, 'contactos-sin-guardar.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
@@ -148,6 +150,7 @@ before(async () => {
   process.env.OPENROUTER_URL = openrouter + '/v1/chat/completions';
   process.env.WORDPRESS_PORTAL = '1';
   process.env.ALMANZORA_CLAVE = CLAVE;
+  process.env.ALMANZORA_CLAVE_GESTOR = CLAVE_GESTOR;
   // El fichero de rescate de los contactos, en una carpeta propia de la prueba.
   process.env.FOTOS_DIR = carpetaRescate;
   process.env.ASTRO_NODE_AUTOSTART = 'disabled';
@@ -273,11 +276,12 @@ test('podcast del día: el de su día en Madrid, con Informativo primero', async
   assert.ok(parametrosPodcast.every((q) => q.has('after') && q.has('before')), 'se pidieron todos los episodios');
 });
 
-test('gestor: texto alternativo solo con la clave', async () => {
+test('gestor: texto alternativo solo con su clave (la de la web hacia el gestor no abre)', async () => {
   const pedirAlt = (cuerpo, cabeceras = {}) => enviarJSON('/api/gestor/alt', cuerpo, cabeceras);
   const foto = 'data:image/jpeg;base64,' + Buffer.from('foto pequeña').toString('base64');
-  const clave = { 'x-almanzora-clave': CLAVE };
+  const clave = { 'x-almanzora-clave': CLAVE_GESTOR };
   assert.equal((await pedirAlt({ imagen: foto })).status, 401);
+  assert.equal((await pedirAlt({ imagen: foto }, { 'x-almanzora-clave': CLAVE })).status, 401);
   assert.equal((await pedirAlt({ imagen: foto }, { 'x-almanzora-clave': 'otra' })).status, 401);
   assert.equal((await pedirAlt({ imagen: 'https://example.org/a.jpg' }, clave)).status, 400);
   const antes = modelo.cuerpos.length;

@@ -322,7 +322,7 @@ test('los sucesos de publicidad llevan la huella del lector y topes por suceso',
   assert.equal(otro.huella, suceso.huella, 'la huella la pone el servidor, no el navegador');
 });
 
-test('la clave del gestor: la propia si está, la de siempre si no, y nunca una corta', async () => {
+test('la clave del gestor: solo la suya (sin ella no abre nada, tampoco la de la web) y nunca una corta', async () => {
   const { claveDeAstroValida } = await cargar('claveDeAstroValida', './src/lib/wordpress/gestor', 'gestor1');
   const antes = { c: process.env.ALMANZORA_CLAVE, g: process.env.ALMANZORA_CLAVE_GESTOR };
   const vieja = 'v'.repeat(64);
@@ -330,7 +330,8 @@ test('la clave del gestor: la propia si está, la de siempre si no, y nunca una 
   try {
     process.env.ALMANZORA_CLAVE = vieja;
     delete process.env.ALMANZORA_CLAVE_GESTOR;
-    assert.equal(claveDeAstroValida(vieja), true, 'sin la nueva, vale la de siempre');
+    // Desde el 20-dic ya no hay respaldo: la propia está puesta en producción.
+    assert.equal(claveDeAstroValida(vieja), false, 'sin la suya, la de la web hacia el gestor no abre');
     process.env.ALMANZORA_CLAVE_GESTOR = nueva;
     assert.equal(claveDeAstroValida(nueva), true);
     assert.equal(claveDeAstroValida(vieja), false, 'con la nueva puesta, la de la web hacia el gestor ya no abre');

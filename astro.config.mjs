@@ -294,11 +294,12 @@ export default defineConfig({
 
         /*
           Vídeo incrustado. Es la misma lista blanca que ya aplica el saneador
-          del cuerpo, repetida aquí para que valga también en los anuncios.
-          Y el marco de Cloudflare Turnstile, la comprobación anti-robots de
-          los formularios (ver src/lib/turnstile-navegador.ts).
+          del cuerpo y de los anuncios: solo youtube-nocookie (www.youtube.com
+          sobraba, ningún marco lo usa; revisión del 20-dic). Y el marco de
+          Cloudflare Turnstile, la comprobación anti-robots de los formularios
+          (ver src/lib/turnstile-navegador.ts).
         */
-        'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://challenges.cloudflare.com',
+        'frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com',
 
         // El diario no usa Flash, Java ni <object>: se cierra del todo.
         "object-src 'none'",

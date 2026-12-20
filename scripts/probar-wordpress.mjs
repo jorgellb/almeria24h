@@ -184,6 +184,11 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
         const firma = createHash('sha256').update(codigo.replace(/\r\n?/g, '\n')).digest('base64');
         assert.ok(politica?.includes(firma), 'Falta la firma de un script en ' + ruta);
       }
+      // Marcos de vídeo solo sin seguimiento: el saneado del cuerpo y de los anuncios ya quita
+      // cualquier otro marco de YouTube, así que la política tampoco lo abre (revisión del 20-dic).
+      const marcos = /frame-src([^;]*)/.exec(politica ?? '')?.[1] ?? '';
+      assert.match(marcos, /https:\/\/www\.youtube-nocookie\.com/, 'frame-src sin youtube-nocookie en ' + ruta);
+      assert.doesNotMatch(marcos, /https:\/\/www\.youtube\.com/, 'frame-src abre www.youtube.com en ' + ruta);
     }
     return cuerpo;
   };
