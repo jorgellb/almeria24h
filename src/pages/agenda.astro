@@ -11,8 +11,8 @@ import CabeceraAgenda from '../components/agenda/CabeceraAgenda.astro';
 import RejillaMes from '../components/agenda/RejillaMes.astro';
 import TarjetaEvento from '../components/agenda/TarjetaEvento.astro';
 import FileteSol from '../components/agenda/FileteSol.astro';
+import { datosDeEvento } from '../lib/seo/datosEstructurados';
 import {
-  fechaConZona,
   hoyEnEspana,
   nombreMes,
   numeroDia,
@@ -98,26 +98,8 @@ const posicionesCentrales = calcularPosiciones(meses.length, {
   maximo: unidadesCentrales,
 });
 
-const jsonLd = filtrados.slice(0, 20).map((e) => ({
-  '@context': 'https://schema.org',
-  '@type': 'Event',
-  name: e.titulo,
-  startDate: fechaConZona(e.dia, e.hora),
-  endDate: e.diaFin ?? undefined,
-  eventStatus: 'https://schema.org/EventScheduled',
-  image: e.imagen ? [e.imagen] : undefined,
-  url: e.url,
-  location: {
-    '@type': 'Place',
-    name: e.lugar ?? e.municipio ?? 'Levante Almeriense',
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: e.municipio ?? 'Levante Almeriense',
-      addressRegion: 'Almería',
-      addressCountry: 'ES',
-    },
-  },
-}));
+// Los datos para buscadores de cada evento: lib/seo/datosEstructurados.ts (probados en probar-seo.mjs).
+const jsonLd = filtrados.slice(0, 20).map(datosDeEvento);
 ---
 
 <Layout

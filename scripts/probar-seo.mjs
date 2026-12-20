@@ -23,7 +23,7 @@ const leer = (ruta) => readFile(new URL(`../${ruta}`, import.meta.url), 'utf8');
 const { fechaLarga, anioMesDe } = await compilar('lib/format.ts', 'format');
 const { leerPagina, rutaDePagina, paginasVisibles, ultimaPagina } = await compilar('lib/seo/paginacion.ts', 'paginacion');
 const { elegirRelacionadas, categoriasParaRelacionadas } = await compilar('lib/seo/relacionadas.ts', 'relacionadas');
-const { autorDeNoticia, datosDeNoticia, migaDePan, datosDelSitio } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
+const { autorDeNoticia, datosDeNoticia, datosDeEvento, migaDePan, datosDelSitio } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
 const { sinBarraFinal } = await compilar('lib/seo/barraFinal.ts', 'barra');
 const { esFichaDeMunicipio } = await compilar('lib/seo/mapa.ts', 'mapa');
 const { redireccionSeo, COPIAS } = await compilar('lib/seo/redirecciones.ts', 'redirecciones');
@@ -275,4 +275,29 @@ test('un enlace copiado del escritorio de WordPress lleva a la noticia', () => {
   assert.match(sanitizeBody('<a href="https://cms.actualidadalmanzora.es/wp-admin/post.php?action=edit&amp;post=12">x</a>'), /href="\/\?p=12"/);
   // Lo demás del escritorio no se toca.
   assert.match(sanitizeBody('<a href="https://www.actualidadalmanzora.es/wp-admin/">x</a>'), /href="https:\/\/www\.actualidadalmanzora\.es\/wp-admin\/"/);
+});
+
+test('un evento de la agenda lleva su resumen, su dirección y que es presencial; nada que la fuente no diga (20-dic)', () => {
+  const base = { id: '1', titulo: 'Teatro de otoño', url: 'https://fuente.example/evento/teatro', imagen: 'https://fuente.example/f.jpg', copias: [],
+    dia: '2026-12-18', hora: '20:30', diaFin: '2026-12-20', todoElDia: false, municipio: 'Huércal-Overa', lugar: 'Teatro Villa',
+    direccion: 'Calle Mayor 1', coste: '10 €', resumen: 'Tres funciones de la compañía local.' };
+  const e = datosDeEvento(base);
+  assert.equal(e['@type'], 'Event');
+  assert.equal(e.name, 'Teatro de otoño');
+  assert.equal(e.startDate, '2026-12-18T20:30:00+01:00');
+  assert.equal(e.endDate, '2026-12-20');
+  assert.equal(e.description, 'Tres funciones de la compañía local.');
+  assert.equal(e.eventAttendanceMode, 'https://schema.org/OfflineEventAttendanceMode');
+  assert.equal(e.eventStatus, 'https://schema.org/EventScheduled');
+  assert.deepEqual(e.location, { '@type': 'Place', name: 'Teatro Villa',
+    address: { '@type': 'PostalAddress', streetAddress: 'Calle Mayor 1', addressLocality: 'Huércal-Overa', addressRegion: 'Almería', addressCountry: 'ES' } });
+  assert.deepEqual(e.image, ['https://fuente.example/f.jpg']);
+  // El precio llega como texto libre («10 €», «Consultar»…): no se convierte en una oferta inventada.
+  assert.equal(e.offers, undefined);
+
+  const pelado = JSON.parse(JSON.stringify(datosDeEvento({ ...base, hora: null, diaFin: null, lugar: null, direccion: null, resumen: null, imagen: null })));
+  assert.equal(pelado.startDate, '2026-12-18');
+  assert.equal('endDate' in pelado || 'description' in pelado || 'image' in pelado, false);
+  assert.equal(pelado.location.name, 'Huércal-Overa');
+  assert.equal('streetAddress' in pelado.location.address, false);
 });

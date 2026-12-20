@@ -14,6 +14,7 @@
  *
  * Sin dependencias de servidor: se prueba suelto (scripts/probar-seo.mjs).
  */
+import { fechaConZona, type Evento } from '../eventos';
 import { fotoReducida } from '../fotos';
 import { direccionDeAutor, nombreLegible } from './autores';
 
@@ -109,4 +110,36 @@ export function datosDeNoticia(d: DatosDeNoticia): [Objeto, Objeto] {
     { nombre: d.titular, url: d.url },
   ]);
   return [noticia, miga];
+}
+
+/**
+ * Un evento de la agenda (Event). Con lo que da la fuente y la página ya enseña:
+ * su resumen, su dirección, y que es presencial (todos son en un lugar de la
+ * comarca). El precio llega como texto libre («10 €», «Consultar») y no se
+ * convierte en una oferta: sería inventar el dato (20-dic).
+ */
+export function datosDeEvento(e: Evento): Objeto {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: e.titulo,
+    startDate: fechaConZona(e.dia, e.hora),
+    endDate: e.diaFin ?? undefined,
+    description: e.resumen || undefined,
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    image: e.imagen ? [e.imagen] : undefined,
+    url: e.url,
+    location: {
+      '@type': 'Place',
+      name: e.lugar ?? e.municipio ?? 'Levante Almeriense',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: e.direccion || undefined,
+        addressLocality: e.municipio ?? 'Levante Almeriense',
+        addressRegion: 'Almería',
+        addressCountry: 'ES',
+      },
+    },
+  };
 }
