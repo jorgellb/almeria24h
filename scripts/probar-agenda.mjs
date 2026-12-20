@@ -11,6 +11,7 @@ import {
   limpiar,
   obtenerAgenda,
   repartirAgenda,
+  vaciaPorFallo,
 } from '../src/lib/eventos.ts';
 
 test('los textos de la fuente salen con sus símbolos, no con «&#8211;» a la vista', () => {
@@ -109,6 +110,39 @@ test('a la fuente se le piden también las citas que siguen en marcha, y todas s
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('con la fuente caída no se la vuelve a llamar en cada visita: se espera un minuto', async () => {
+  // La prueba anterior dejó una agenda en memoria; se hace caducar adelantando el reloj.
+  const real = Date.now;
+  Date.now = () => real() + 16 * 60_000;
+  const original = globalThis.fetch;
+  let llamadas = 0;
+  globalThis.fetch = async () => {
+    llamadas += 1;
+    throw new Error('fuente caída');
+  };
+  const avisos = console.error;
+  console.error = () => {};
+  try {
+    const primera = await obtenerAgenda();
+    assert.ok(primera.eventos.length > 0, 'se sirve la copia que había');
+    await new Promise((r) => setTimeout(r, 20));
+    for (let i = 0; i < 5; i++) await obtenerAgenda();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(llamadas, 1, 'una sola llamada a la fuente caída, no una por visita');
+  } finally {
+    globalThis.fetch = original;
+    console.error = avisos;
+    Date.now = real;
+  }
+});
+
+test('una agenda vacía por un fallo de la fuente se reconoce (para no guardarla en caché); una vieja con eventos, no', () => {
+  const base = { municipios: [], actualizado: '2026-12-20T10:00:00.000Z' };
+  assert.equal(vaciaPorFallo({ ...base, eventos: [], falloOrigen: true }), true);
+  assert.equal(vaciaPorFallo({ ...base, eventos: [{ id: '1' }], falloOrigen: true }), false);
+  assert.equal(vaciaPorFallo({ ...base, eventos: [], falloOrigen: false }), false);
 });
 
 test('una cita a las 00:00 que no es «todo el día» es que la fuente no puso hora', () => {

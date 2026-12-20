@@ -18,6 +18,7 @@ import {
   urlPublica,
   type Video,
 } from '../lib/video/youtube';
+import { useFocoAtrapado, useFocoDeVentana } from '../lib/focoModal';
 
 /**
  * «En vídeo»: la fila de shorts del canal, y su visor.
@@ -222,6 +223,8 @@ const Visor: React.FC<{
   onCerrar: () => void;
 }> = ({ videos, indice, onIndice, onCerrar }) => {
   const marco = useRef<HTMLIFrameElement | null>(null);
+  const ventana = useRef<HTMLDivElement | null>(null);
+  const botonCerrar = useRef<HTMLButtonElement | null>(null);
   const [sonando, setSonando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const video = videos[indice];
@@ -274,6 +277,12 @@ const Visor: React.FC<{
     return () => window.removeEventListener('keydown', alPulsar);
   }, [ir, onCerrar]);
 
+  /* Es una ventana modal: al abrir el foco entra por «Cerrar», con el
+     tabulador no se sale a la página de debajo y al cerrar vuelve a la tarjeta
+     del vídeo, que es de donde venía. */
+  useFocoDeVentana(true, botonCerrar);
+  useFocoAtrapado(ventana, true);
+
   /* La página de debajo no se desplaza mientras el visor está abierto. */
   useEffect(() => {
     const antes = document.body.style.overflow;
@@ -305,9 +314,18 @@ const Visor: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-3 backdrop-blur-sm sm:p-6">
+    <div
+      ref={ventana}
+      role="dialog"
+      aria-modal="true"
+      aria-label={video.titulo || 'Vídeo de Actualidad Almanzora'}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-3 backdrop-blur-sm sm:p-6"
+    >
       {/* Pulsar el fondo cierra. Va como hermano y no envolviendo al vídeo:
-          envolviéndolo, cualquier clic dentro del visor lo cerraría. */}
+          envolviéndolo, cualquier clic dentro del visor lo cerraría. Se queda
+          en el orden del tabulador: es lo único del visor antes del vídeo, y
+          sin él, volver atrás desde el reproductor (otro dominio, la trampa
+          de foco no lo ve) sacaría el foco a la página de debajo. */}
       <button
         type="button"
         aria-label="Cerrar"
@@ -336,7 +354,7 @@ const Visor: React.FC<{
 
         {/* ── Los mandos, fuera ── */}
         <div className="flex shrink-0 flex-col gap-2.5">
-          <Mando etiqueta="Cerrar" onPulsar={onCerrar}>
+          <Mando etiqueta="Cerrar" onPulsar={onCerrar} referencia={botonCerrar}>
             <X className="h-5 w-5" />
           </Mando>
 
@@ -390,9 +408,12 @@ const Mando: React.FC<{
   etiqueta: string;
   onPulsar: () => void;
   destacado?: boolean;
+  /** Para darle el foco al abrir el visor (el de «Cerrar»). */
+  referencia?: React.Ref<HTMLButtonElement>;
   children: React.ReactNode;
-}> = ({ etiqueta, onPulsar, destacado, children }) => (
+}> = ({ etiqueta, onPulsar, destacado, referencia, children }) => (
   <button
+    ref={referencia}
     type="button"
     onClick={onPulsar}
     title={etiqueta}

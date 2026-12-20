@@ -42,3 +42,23 @@ test('el canal se nombra a sí mismo y escapa lo que llega del gestor', () => {
   assert.match(xml, /<description>Entradilla &lt;con&gt; &quot;comillas&quot;<\/description>/);
   assert.match(xml, /<lastBuildDate>Sat, 19 Dec 2026 19:00:00 GMT<\/lastBuildDate>/);
 });
+
+test('un carácter de control pegado desde Word no rompe el feed: XML 1.0 no lo admite y se quita', async () => {
+  const xml = feedRss([{ ...pieza('una', '2026-12-18T15:35:19Z'), title: 'Pleno\u000B de\u0001 Vera\uFFFE', subtitle: 'Entra\u001Fdilla' }], BASE, AHORA);
+  // oxlint-disable-next-line no-control-regex -- se comprueba que no quede ninguno
+  assert.doesNotMatch(xml, /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/);
+  assert.match(xml, /<title>Pleno de Vera<\/title>/);
+  // El mismo saneado para el CDATA del feed del podcast.
+  const salidaXml = new URL('../node_modules/.cache/probar-rss/xml.mjs', import.meta.url);
+  await build({ entryPoints: [new URL('../src/lib/xml.ts', import.meta.url).pathname], outfile: salidaXml.pathname, bundle: true, format: 'esm', platform: 'node', logLevel: 'silent' });
+  const { cdata, escaparXml } = await import(salidaXml.href);
+  assert.equal(cdata('Agenda\u000B cultural ]]> fin'), '<![CDATA[Agenda cultural ]]]]><![CDATA[> fin]]>');
+  assert.equal(escaparXml('A\u0008 & <b>'), 'A &amp; &lt;b&gt;');
+});
+
+test('la portada del podcast se pide directa al gestor, sin pasar por una redirección de la web', async () => {
+  const salidaFeed = new URL('../node_modules/.cache/probar-rss/podcastFeed.mjs', import.meta.url);
+  await build({ entryPoints: [new URL('../src/lib/podcastFeed.ts', import.meta.url).pathname], outfile: salidaFeed.pathname, bundle: true, format: 'esm', platform: 'node', packages: 'external', logLevel: 'silent' });
+  const { CANAL } = await import(salidaFeed.href);
+  assert.match(CANAL.imagen, /^https:\/\/cms\.actualidadalmanzora\.es\/wp-content\/uploads\//);
+});

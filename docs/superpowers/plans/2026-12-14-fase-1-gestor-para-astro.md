@@ -24,7 +24,7 @@
 - **Estilo:** comentarios y textos de interfaz en español, como el resto del repo. El PHP va en `namespace Almanzora\Astro`, salvo el tema.
 - **Antes de compilar Astro** (`npm run build`), comprobar que no corre la CI de la tienda en este PC: `cd ~/Documentos/oveja-bohemia && gh run list --branch main --status in_progress` tiene que salir vacío. Si no, esperar.
 - **Pruebas de Astro:** `npm run build && npm run test:wordpress`.
-- **Pruebas de cms:** `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`. `CMS_IP` hace falta mientras el DNS de este PC devuelva la IP antigua de IONOS para cms; `CMS_SSH` activa las pruebas que necesitan wp-cli.
+- **Pruebas de cms:** `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`. `CMS_IP` hace falta mientras el DNS de este PC devuelva la IP antigua de IONOS para cms; `CMS_SSH` activa las pruebas que necesitan wp-cli.
 - **Frente:** durante esta fase, `ALMANZORA_FRENTE=https://almerianoticias24h.es` (D8 del spec).
 - **Hace falta el OK explícito de Jorge** para subir la rama a GitHub, cambiar la app de almerianoticias24h.es en Coolify o desplegarla (tarea 9).
 

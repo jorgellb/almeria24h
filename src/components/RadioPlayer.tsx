@@ -3,7 +3,8 @@ import { Play, Pause, Volume2, VolumeX, Radio, Share2, AlertCircle, RefreshCw, E
 import { RADIO_STATION_INFO } from '../data/newsData';
 import { DIRECT_STREAM_URL, resolveStreamUrl } from '../lib/radioStream';
 import { ESPERA_MAXIMA_S, debeReconectar, esperaReintento, retrasoS, urlDirecto } from '../lib/directo';
-import { setRadioState } from '../lib/radioStore';
+import { crearVigiaDePausas } from '../lib/pausaRadio';
+import { radioSuena, setRadioState } from '../lib/radioStore';
 
 interface RadioPlayerProps {
   isPlaying: boolean;
@@ -13,6 +14,16 @@ interface RadioPlayerProps {
 
 /** Preferencia de barra recogida. Sobrevive a la recarga y al cambio de página. */
 const CLAVE_OCULTA = 'a24h:radio-recogida';
+
+/*
+  Avisos con el reproductor de los audios de las noticias (ReproductorAudio.astro).
+  Es un script en línea y no puede importar el almacén de la radio, así que se
+  hablan con eventos de `window`: nunca suenan los dos a la vez.
+*/
+/** Un audio de la noticia ha empezado a sonar: la radio se calla. */
+const AUDIO_DE_LA_NOTICIA = 'almanzora:audio-suena';
+/** La radio ha empezado a sonar: el audio de la noticia se pausa. */
+const RADIO_SUENA = 'almanzora:radio-suena';
 
 export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   isPlaying,
@@ -25,6 +36,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
   const [copiedToast, setCopiedToast] = useState<boolean>(false);
+  const avisoCopiado = useRef<number | null>(null);
   const [recogida, setRecogida] = useState<boolean>(false);
   const barra = useRef<HTMLDivElement | null>(null);
 
@@ -133,6 +145,8 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   const intentos = useRef(0);
   /** Si el oyente quiere el directo sonando ahora; lo leen los temporizadores. */
   const directoPedido = useRef(false);
+  /** Distingue las pausas que hace este reproductor de las que llegan de fuera (lib/pausaRadio.ts). */
+  const [vigiaPausas] = useState(crearVigiaDePausas);
 
   const [directo] = useState(() => {
     let reintento: number | null = null;
@@ -149,6 +163,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       soltar();
       const audio = audioRef.current;
       if (!audio) return;
+      vigiaPausas.antesDePausar(!audio.paused);
       audio.pause();
       if (audio.hasAttribute('src') || audio.currentSrc) {
         audio.removeAttribute('src');
@@ -288,10 +303,11 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
         });
       }
     } else {
+      vigiaPausas.antesDePausar(!audioRef.current.paused);
       audioRef.current.pause();
       setIsLoading(false);
     }
-  }, [isPlaying, fuente, episodio, directo]);
+  }, [isPlaying, fuente, episodio, directo, vigiaPausas]);
 
   /*
     El vigilante del directo, cada dos segundos y sólo mientras suena: si la
@@ -320,27 +336,98 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
     return () => window.clearInterval(vigilante);
   }, [isPlaying, fuente, directo]);
 
+  /*
+    MANDOS DEL SISTEMA (pantalla de bloqueo, notificación, auriculares).
+
+    Sin ellos, el play de la pantalla de bloqueo le daba al <audio> por su
+    cuenta: con el directo ya colgado no tiene dirección y no sonaba nada. Con
+    ellos, play y pausa pasan por el mismo sitio que el botón de la barra.
+
+    Mientras suena la radio son suyos. Si empieza a sonar otro audio de la
+    página (el de una noticia, un informativo), se le devuelven al navegador,
+    que los lleva a ese audio: con los de la radio puestos, la pausa de la
+    pantalla de bloqueo no pararía el audio que de verdad suena. Los vídeos
+    silenciados de los anuncios no cuentan.
+  */
+  useEffect(() => {
+    if (!isPlaying || !('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.setActionHandler('play', () => setRadioState({ isPlaying: true }));
+      navigator.mediaSession.setActionHandler('pause', () => setRadioState({ isPlaying: false }));
+    } catch {
+      /* Un navegador que no admite estas acciones sigue con las suyas. */
+    }
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
+    const alSonarOtro = (e: Event) => {
+      const medio = e.target;
+      if (!(medio instanceof HTMLMediaElement) || medio === audioRef.current || medio.muted) return;
+      try {
+        navigator.mediaSession.setActionHandler('play', null);
+        navigator.mediaSession.setActionHandler('pause', null);
+      } catch {
+        /* nada que devolver */
+      }
+    };
+    // `play` no sube por el árbol: se escucha en la fase de captura.
+    document.addEventListener('play', alSonarOtro, true);
+    return () => document.removeEventListener('play', alSonarOtro, true);
+  }, []);
+
+  /* Nunca dos a la vez con el reproductor de las noticias (ver AUDIO_DE_LA_NOTICIA). */
+  useEffect(() => {
+    const callar = () => {
+      if (radioSuena()) setRadioState({ isPlaying: false });
+    };
+    window.addEventListener(AUDIO_DE_LA_NOTICIA, callar);
+    return () => window.removeEventListener(AUDIO_DE_LA_NOTICIA, callar);
+  }, []);
+
+  useEffect(() => {
+    if (isPlaying) window.dispatchEvent(new CustomEvent(RADIO_SUENA));
+  }, [isPlaying]);
+
+  /*
+    El volumen de la barra manda desde el principio. El control salía en 85 %
+    pero el audio sonaba al 100 % hasta que alguien lo tocaba.
+  */
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = isMuted ? 0 : volume;
+  }, [volume, isMuted]);
+
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVol = parseFloat(e.target.value);
     setVolume(newVol);
-    if (audioRef.current) audioRef.current.volume = newVol;
     if (newVol > 0) setIsMuted(false);
   };
 
   const toggleMute = () => {
-    if (!audioRef.current) return;
     const next = !isMuted;
-    audioRef.current.volume = next ? 0 : volume || 0.8;
+    // Quitar el silencio con el control a cero dejaría la barra sin sonido: vuelve a 80 %.
+    if (!next && volume === 0) setVolume(0.8);
     setIsMuted(next);
   };
 
-  const handleShareRadio = () => {
+  useEffect(
+    () => () => {
+      if (avisoCopiado.current !== null) window.clearTimeout(avisoCopiado.current);
+    },
+    []
+  );
+
+  /* «Enlace copiado» solo si se ha copiado: el portapapeles puede negarse (sin permiso, sin foco). */
+  const handleShareRadio = async () => {
     if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(
-      `Escucha Radio Actualidad en directo: ${window.location.origin}`
-    );
+    try {
+      await navigator.clipboard.writeText(`Escucha Radio Actualidad en directo: ${window.location.origin}`);
+    } catch {
+      return;
+    }
     setCopiedToast(true);
-    setTimeout(() => setCopiedToast(false), 3000);
+    if (avisoCopiado.current !== null) window.clearTimeout(avisoCopiado.current);
+    avisoCopiado.current = window.setTimeout(() => setCopiedToast(false), 3000);
   };
 
   return (
@@ -359,6 +446,22 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
           setHasError(true);
           setIsLoading(false);
         }}
+        /*
+          Pausado desde fuera de la página —pantalla de bloqueo, auriculares,
+          Bluetooth, una llamada—, la barra lo refleja y deja de pedir: si
+          seguía creyendo que sonaba, el vigilante del directo volvía a conectar
+          a los 20 s y la radio arrancaba sola. Las pausas propias (colgar,
+          parar el informativo) y la del final de un audio no cuentan.
+        */
+        onPause={(e) => {
+          const audio = e.currentTarget;
+          const deFuera = vigiaPausas.alPausar({
+            pausado: audio.paused,
+            terminado: audio.ended,
+            conError: audio.error !== null,
+          });
+          if (deFuera && isPlaying) setRadioState({ isPlaying: false });
+        }}
         onWaiting={() => {
           setIsLoading(true);
           if (conexion.current && conexion.current.esperandoDesde === null) {
@@ -366,6 +469,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
           }
         }}
         onPlaying={(e) => {
+          vigiaPausas.alSonar();
           setIsLoading(false);
           setHasError(false);
           const c = conexion.current;

@@ -34,7 +34,14 @@ export interface PaginaWP {
   modificada: string;
 }
 
-/** Las páginas de bloques del gestor, guardadas 300 s. Si el gestor falla, ninguna. */
+/*
+  Cuánto se sigue sirviendo la última lista o página buena si el gestor falla.
+  Antes un fallo dejaba la lista vacía y las ferias y cuadernillos daban 404
+  mientras durara (revisión del 20-dic).
+*/
+const RESPALDO_S = 24 * 3600;
+
+/** Las páginas de bloques del gestor, guardadas 300 s. Si el gestor falla, la última lista buena. */
 export async function listaPaginasWP(): Promise<PaginaListada[]> {
   if (!wordpress) return [];
   try {
@@ -42,7 +49,7 @@ export async function listaPaginasWP(): Promise<PaginaListada[]> {
       const { datos } = await leerWP<PaginaListada[]>('almanzora/v1/paginas');
       if (!Array.isArray(datos)) throw new Error('Respuesta inesperada de WordPress en paginas');
       return datos.filter((p) => Number.isInteger(p.id) && typeof p.slug === 'string' && p.slug !== '');
-    });
+    }, RESPALDO_S);
   } catch (error) {
     console.error('[wordpress] páginas', (error as Error).message);
     return [];
@@ -76,8 +83,13 @@ async function portadaDe(slug: string): Promise<string | null> {
   }
 }
 
+/** Una página, guardada un minuto (y servible un día si el gestor falla). */
 export async function paginaWP(slug: string): Promise<PaginaWP | null> {
   if (!wordpress) return null;
+  return recordar('pagina:' + slug, 60, () => leerPagina(slug), RESPALDO_S);
+}
+
+async function leerPagina(slug: string): Promise<PaginaWP | null> {
   const { datos } = await leerWP<PaginaREST[]>('wp/v2/pages', {
     slug,
     status: 'publish',

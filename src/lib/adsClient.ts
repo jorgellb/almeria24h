@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LEFT_RAIL, RIGHT_RAIL, isFilled, type AdSlot } from '../data/ads';
+import { cargaFresca } from './cargaFresca';
 
 /**
  * Carga de anuncios en el navegador.
@@ -10,10 +11,13 @@ import { LEFT_RAIL, RIGHT_RAIL, isFilled, type AdSlot } from '../data/ads';
  *
  * La petición se memoiza a nivel de módulo porque hay varias instancias en
  * pantalla (raíl izquierdo, derecho y los intercalados de móvil) y no tiene
- * sentido que cada una pida lo mismo.
+ * sentido que cada una pida lo mismo. Pero solo durante un minuto: con el
+ * ClientRouter la pestaña no se recarga en toda la visita, y guardada para
+ * siempre una campaña retirada seguía saliendo —y contando— hasta cerrarla.
  */
 
-let cache: Promise<AdSlot[]> | null = null;
+/** Lo que vale la lista pedida antes de volver a pedirla al cambiar de página. */
+const FRESCURA_MS = 60_000;
 
 async function fetchSlots(): Promise<AdSlot[]> {
   const response = await fetch('/api/ads.json');
@@ -22,14 +26,17 @@ async function fetchSlots(): Promise<AdSlot[]> {
   return Array.isArray(data.slots) ? data.slots : [];
 }
 
-export function loadSlots(): Promise<AdSlot[]> {
-  cache ??= fetchSlots().catch((error) => {
-    console.warn('[ads] No se pudieron cargar los anuncios:', error.message);
+/** Una sola petición a la vez; si falla se olvida y la siguiente vuelve a intentarlo. */
+const pedirSlots = cargaFresca(fetchSlots, FRESCURA_MS);
+
+export async function loadSlots(): Promise<AdSlot[]> {
+  try {
+    return await pedirSlots();
+  } catch (error) {
+    console.warn('[ads] No se pudieron cargar los anuncios:', (error as Error).message);
     // Que falle la publicidad no debe romper la web: se sigue sin anuncios.
-    cache = null;
     return [];
-  });
-  return cache;
+  }
 }
 
 /** Los huecos configurados, o los vacíos por defecto mientras llegan. */

@@ -29,6 +29,7 @@ export interface BloqueSkyline {
   camaras: readonly CamaraSkyline[];
   /** El viewBox de la carta grande, en el que van las tarjetas. */
   vista: { readonly ancho: number; readonly alto: number };
+  /** Con lazySinFallo, no con lazy a secas: si el trozo no llega, sin él se queda en blanco toda la isla. */
   Carta: CartaDeCamaras;
 }
 

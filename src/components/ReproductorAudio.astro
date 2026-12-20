@@ -326,6 +326,18 @@
 
 <script is:inline>
   (() => {
+    /*
+      Una sola instancia por pestaña.
+
+      El ClientRouter vuelve a ejecutar los scripts en línea en cada página que
+      los trae, así que sin esta guarda cada noticia visitada añadía otro juego
+      de escuchas en `document` y otro contexto de audio que nadie cerraba. La
+      primera ejecución deja puesta la escucha de `astro:page-load`, que viste
+      los audios de cada página nueva.
+    */
+    if (window.__almanzoraReproductor) return;
+    window.__almanzoraReproductor = true;
+
     const RELOJ = (s) => {
       if (!Number.isFinite(s) || s < 0) return '--:--';
       const m = Math.floor(s / 60);
@@ -614,6 +626,9 @@
         botón.innerHTML = ICONO.pausa;
         botón.setAttribute('aria-label', 'Pausar');
         if (!sinMovimiento.matches && !animando) animando = requestAnimationFrame(pintarEspectro);
+        /* Nunca dos a la vez: la radio de la barra se calla (la escucha está en
+           RadioPlayer.tsx; este script no puede importar su almacén). */
+        window.dispatchEvent(new CustomEvent('almanzora:audio-suena'));
       });
 
       const parar = () => {
@@ -729,5 +744,25 @@
        sin recarga, que es exactamente cuando hay que repasar. */
     document.addEventListener('astro:page-load', repasar);
     if (document.readyState !== 'loading') repasar();
+
+    /* Y al revés: si el oyente pone la radio, el audio de la noticia se pausa
+       (lo avisa RadioPlayer.tsx al empezar a sonar). */
+    window.addEventListener('almanzora:radio-suena', () => {
+      document.querySelectorAll('#cuerpo-lectura audio').forEach((medio) => {
+        if (!medio.paused) medio.pause();
+      });
+    });
+
+    /*
+      Al dejar la página, el contexto de audio se cierra. Los audios de la
+      página vieja se van con ella, pero el contexto seguía abierto —y el
+      navegador limita cuántos puede haber—. El de la página siguiente se crea
+      al pulsar su play, como el primero.
+    */
+    document.addEventListener('astro:before-swap', () => {
+      if (contexto) contexto.close().catch(() => undefined);
+      contexto = undefined;
+      contextoImposible = false;
+    });
   })();
 </script>

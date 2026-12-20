@@ -30,7 +30,8 @@ export interface Redireccion {
 
 const SLUG = '[a-z0-9_%-]+';
 const esSlug = (texto: string | null | undefined): texto is string => !!texto && new RegExp(`^${SLUG}$`, 'i').test(texto);
-const DE_NOTICIA_O_EPISODIO = new RegExp(`^/(?:podcast/)?${SLUG}/$`, 'i');
+/** Las noticias llevan barra final; los episodios (/podcast/<slug>), con o sin ella. */
+const DE_NOTICIA_O_EPISODIO = new RegExp(`^/(?:podcast/${SLUG}/?|${SLUG}/)$`, 'i');
 
 const MAPA_DE_RANK_MATH = /^\/(?:sitemap_index|(?:post|page|podcast|category|series|author|post_tag|local|attachment)-sitemap\d*)\.xml$/;
 const FEED_DE_SERIE = new RegExp(`^/podcasts/(${SLUG})/feed/?$`, 'i');
@@ -43,6 +44,8 @@ const POR_FECHA = /^\/\d{4}(?:\/\d{2}(?:\/\d{2})?)?\/?$/;
 const AMP = new RegExp(`^/(${SLUG})/amp/?$`, 'i');
 const PUEBLO = new RegExp(`^/pueblo/(${SLUG})/?$`);
 const CATEGORIA = new RegExp(`^/category/(?:${SLUG}/)*(${SLUG})/?$`, 'i');
+/** Un municipio en WordPress era una subcategoría: /category/pueblos-cat/<pueblo>/. */
+const CATEGORIA_DE_PUEBLO = new RegExp(`^/category/pueblos-cat/(${SLUG})/?$`, 'i');
 
 const portada: Redireccion = { destino: '/', estado: 301 };
 /** Páginas del original que en esta web son una sección propia (Jorge, 17-dic: la de
@@ -77,6 +80,10 @@ export async function redireccionAntigua(url: URL, gestor: string, consultas: Co
   const amp = AMP.exec(ruta);
   if (amp) return { destino: `/${amp[1]}/`, estado: 301 };
 
+  // Antes que la categoría general: «vera» no es una sección de primer nivel y acababa en la portada.
+  const categoriaDePueblo = CATEGORIA_DE_PUEBLO.exec(ruta);
+  if (categoriaDePueblo) return alPueblo(categoriaDePueblo[1].toLowerCase());
+
   const categoria = CATEGORIA.exec(ruta);
   if (categoria) return deSeccion(await consultas.seccionDe(categoria[1])) ?? portada;
 
@@ -102,6 +109,8 @@ async function destinoDeLoPaginado(base: string, consultas: ConsultasAntiguas): 
   const autor = AUTOR.exec(base + '/');
   if (autor) return { destino: `/autor/${autor[1].toLowerCase()}`, estado: 301 };
   if (base === '' || SIN_EQUIVALENTE.test(base)) return portada;
+  const categoriaDePueblo = CATEGORIA_DE_PUEBLO.exec(base);
+  if (categoriaDePueblo) return alPueblo(categoriaDePueblo[1].toLowerCase());
   const categoria = CATEGORIA.exec(base);
   if (categoria) return deSeccion(await consultas.seccionDe(categoria[1])) ?? portada;
   const trozos = base.split('/').slice(1);

@@ -442,12 +442,12 @@ test('la pantalla carga su JS y su CSS', ...);
   `'informe: se guarda diez minutos…'` al periodo que acaba ayer (llamar con `$hoy = '2030-06-16'`) y a la
   forma nueva (`resumen.segundosSesion`, `paginas` solo con sección).
 - [ ] **Paso 2:** `wordpress/cms/desplegar.sh` (despliega lo de hoy) y
-  `CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern="informe 2|API del informe|la pantalla carga" scripts/probar-cms.mjs`
+  `CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern="informe 2|API del informe|la pantalla carga" scripts/probar-cms.mjs`
   → FALLAN.
 - [ ] **Paso 3: implementar** el informe, la API y la carcasa. Repartos por dimensión con
   `GROUP BY` sin `LIMIT` y corte en PHP (para `total`); `sinDato` = `NULL` o `''`.
 - [ ] **Paso 4:** desplegar y la misma orden → PASA; después la batería entera en segundo plano
-  (`CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`) → todo PASA.
+  (`CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`) → todo PASA.
 - [ ] **Paso 5: commit** `feat(estadísticas): informe ampliado, API y pantalla nueva en el gestor`.
 
 ### Task 6 (Tarea 6): medir con la escala del periódico
@@ -477,8 +477,8 @@ solo si la medida lo pide.
 - [ ] **Paso 1:** subir la rama a GitHub (`wordpress-sin-cabeza` y `main`, avance rápido), redesplegar la
   web de prueba con `coolify_deploy.py` (túnel al 8000 y parado después) y `wordpress/cms/desplegar.sh`.
 - [ ] **Paso 2:** comprobar en vivo, cada una con su salida leída:
-  `FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon node --test scripts/probar-frente.mjs`,
-  `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`, `npm run -s test:unidades`, `npm run -s test:wordpress`,
+  `FRENTE=https://almerianoticias24h.es CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test scripts/probar-frente.mjs`,
+  `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`, `npm run -s test:unidades`, `npm run -s test:wordpress`,
   `TMPDIR=… FRENTE=https://almerianoticias24h.es npm run -s test:radio`. Todo PASA.
 - [ ] **Paso 3:** actualizar la memoria (`migracion-wordpress-almanzora.md` y su línea de `MEMORY.md`).
 - [ ] **Paso 4:** revisión final de toda la rama por un revisor nuevo (habilidad de ejecución); arreglar

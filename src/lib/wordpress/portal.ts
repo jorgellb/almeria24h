@@ -35,23 +35,33 @@ const APERTURAS: readonly string[] = ['auto', 'misma', 'nueva'] satisfies Destin
 
 // El complemento opcional sólo aporta datos de portada y campañas. Ni siquiera
 // se consulta en el WordPress actual hasta que el administrador lo habilite.
+//
+// Un fallo del gestor no se guarda como si fuera la configuración: se sigue
+// sirviendo la última buena hasta una hora (`MARGEN_PORTAL_S`) mientras se
+// reintenta. Antes se guardaba `{}` medio minuto y la web se quedaba sin
+// publicidad, y Cloudflare guardaba así las páginas (revisión del 20-dic).
+const MARGEN_PORTAL_S = 3600;
+
 async function portal(): Promise<Configuracion> {
   if (envSecreto('WORDPRESS_PORTAL') !== '1') return {};
-  return recordar('configuracion', 30, async () => {
-    try {
-      return (await leerWP<Configuracion>('almanzora/v1/portal')).datos;
-    } catch (error) {
-      console.warn('[portal] No se pudieron leer los ajustes de WordPress', error);
-      return {};
-    }
-  });
+  return recordar('configuracion', 30, async () => (await leerWP<Configuracion>('almanzora/v1/portal')).datos, MARGEN_PORTAL_S);
+}
+
+/** Para ajustes y vídeos: sin gestor ni copia, los valores de fábrica (la página sale igual). */
+async function portalOVacio(): Promise<Configuracion> {
+  try {
+    return await portal();
+  } catch (error) {
+    console.warn('[portal] No se pudieron leer los ajustes de WordPress', error);
+    return {};
+  }
 }
 
 // Las 16 claves de `AjustesSitio`, con las mismas reglas que en Postgres: lo
 // que no valga se queda en el valor de fábrica. `portadaSlug` no viene del
 // gestor: allí la apertura la decide la entrada fijada.
 export async function ajustesWP() {
-  const { ajustes } = await portal();
+  const { ajustes } = await portalOVacio();
   const resultado = { ...AJUSTES_POR_DEFECTO, contactoEmail: 'redaccion@grupoactualidadalmanzora.com' };
   for (const nombre of Object.keys(LIMITES_AJUSTES) as (keyof typeof LIMITES_AJUSTES)[]) {
     const bruto = ajustes?.[nombre];
@@ -68,7 +78,7 @@ export async function ajustesWP() {
 }
 
 export async function videosWP(): Promise<Video[]> {
-  const { videos = [] } = await portal();
+  const { videos = [] } = await portalOVacio();
   return videos.slice(0, 40).flatMap(({ titulo, url }, orden) => {
     const youtube_id = idDeYoutube(url);
     return youtube_id ? [{ id: orden + 1, titulo, youtube_id, orden, activo: true }] : [];
@@ -127,6 +137,7 @@ function htmlDeAnuncio(html: unknown): string | undefined {
   return sanitizeBody(html) || undefined;
 }
 
+/** Sin gestor ni copia, lanza: /api/ads.json responde «degradado» y sin caché, no huecos vacíos guardados. */
 export async function anunciosWP(): Promise<AdSlot[]> {
   const { anuncios } = await portal();
   return ALL_SLOTS.map(slot => {

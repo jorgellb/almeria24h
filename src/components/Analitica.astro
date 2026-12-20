@@ -158,8 +158,16 @@
       Página nueva para la publicidad: justo tras cambiar el contenido, antes de
       que los anuncios nuevos anoten nada. En «astro:page-load» sería tarde: un
       anuncio de la página nueva puede haberse anotado ya y se perdería.
+
+      Antes de olvidar, se manda lo pendiente. Lo de la página vieja ya salió
+      en «astro:before-preparation», pero mientras llega la nueva la vieja sigue
+      en pantalla y sus anuncios pueden anotar vistas: reiniciar sin mandarlas
+      las tiraba. Van con `rutaActual`, que aún es la de la página vieja.
     */
-    document.addEventListener('astro:after-swap', () => window.almanzoraAnuncios?.reiniciar());
+    document.addEventListener('astro:after-swap', () => {
+      enviarAnuncios();
+      window.almanzoraAnuncios?.reiniciar();
+    });
     document.addEventListener('astro:page-load', () => {
       if (location.pathname === rutaActual && enviadaSalida === false) return;
       marcarVista();

@@ -157,6 +157,117 @@ test('al gestor no van más de 16 lecturas a la vez; las demás esperan y la col
   otra.forEach((s) => s());
 });
 
+test('la memoria de respuestas guarda lo más usado: una clave que se sigue pidiendo no sale al llenarse', async () => {
+  const { recordar } = await cargar('recordar', './src/lib/wordpress/cliente', 'recordar-lru');
+  let cargas = 0;
+  const portada = () => recordar('portada', 60, async () => ++cargas);
+  assert.equal(await portada(), 1);
+  // Un rastreador abre 300 noticias distintas; entre una y otra, alguien vuelve a la portada.
+  for (let i = 0; i < 300; i++) {
+    await recordar('noticia-' + i, 60, async () => i);
+    if (i % 50 === 0) await portada();
+  }
+  assert.equal(await portada(), 1, 'la portada sigue en memoria: no se vuelve a pedir al gestor');
+  assert.equal(cargas, 1);
+});
+
+test('mientras se recarga una lista caducada, todos los lectores reciben la copia anterior, no solo el primero', { timeout: 3000 }, async () => {
+  const { recordar } = await cargar('recordar', './src/lib/wordpress/cliente', 'recordar-respaldo');
+  assert.equal(await recordar('lista', 30, async () => 'buena', 3600), 'buena');
+  const real = Date.now;
+  Date.now = () => real() + 31_000;
+  try {
+    let fallar;
+    const recarga = () => new Promise((_, f) => { fallar = f; });
+    assert.equal(await recordar('lista', 30, recarga, 3600), 'buena', 'el primero, la anterior');
+    assert.equal(await recordar('lista', 30, recarga, 3600), 'buena', 'el segundo también, sin esperar a la recarga');
+    fallar(new Error('gestor caído'));
+    await new Promise((r) => setImmediate(r));
+    assert.equal(await recordar('lista', 30, recarga, 3600), 'buena', 'y tras el fallo, la anterior sigue');
+  } finally {
+    Date.now = real;
+  }
+});
+
+test('quien espera turno para leer del gestor se rinde a tiempo (503) y deja la cola como estaba', { timeout: 3000 }, async () => {
+  const { turnoDeLectura, GestorSaturado, LECTURAS_A_LA_VEZ } = await cargar(
+    'turnoDeLectura, GestorSaturado, LECTURAS_A_LA_VEZ',
+    './src/lib/wordpress/cliente',
+    'turnos-espera'
+  );
+  const dentro = [];
+  for (let i = 0; i < LECTURAS_A_LA_VEZ; i++) dentro.push(await turnoDeLectura());
+  const antes = Date.now();
+  await assert.rejects(turnoDeLectura(40), GestorSaturado);
+  assert.ok(Date.now() - antes < 1000, 'no se queda esperando más de la cuenta');
+  // El que se rindió ya no está en la cola: al soltar uno, entra otro sin esperar.
+  dentro[0]();
+  const otro = await Promise.race([turnoDeLectura(40), new Promise((r) => setTimeout(() => r(null), 20))]);
+  assert.ok(otro, 'el sitio liberado no se le dio a quien ya se había ido');
+  otro();
+  for (const s of dentro.slice(1)) s();
+});
+
+test('una página pintada sin datos del gestor no se guarda en Cloudflare; con datos, un minuto', async () => {
+  const { cacheDePagina } = await cargar('cacheDePagina', './src/lib/cachePaginas', 'cache-paginas');
+  assert.equal(cacheDePagina(false), 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+  assert.equal(cacheDePagina(true), 'no-store');
+});
+
+/** Una respuesta que apunta si su cuerpo se leyó entero o se canceló (si no, Node retiene la conexión). */
+function respuestaVigilada(status) {
+  const vigia = { soltada: false };
+  const cuerpo = new ReadableStream({
+    start(c) { c.enqueue(new TextEncoder().encode('{"error":"x"}')); },
+    pull(c) { c.close(); vigia.soltada = true; },
+    cancel() { vigia.soltada = true; },
+  });
+  return { vigia, respuesta: new Response(cuerpo, { status, headers: { 'content-type': 'application/json' } }) };
+}
+
+test('si el gestor responde con error, su respuesta se suelta (no queda la conexión retenida)', async () => {
+  const antes = { url: process.env.WORDPRESS_URL, fetch: globalThis.fetch };
+  process.env.WORDPRESS_URL = 'http://127.0.0.1:9';
+  const { vigia, respuesta } = respuestaVigilada(502);
+  globalThis.fetch = async () => respuesta;
+  try {
+    const { leerWP } = await cargar('leerWP', './src/lib/wordpress/cliente', 'leer-wp-error');
+    await assert.rejects(leerWP('wp/v2/posts'), /HTTP 502/);
+    assert.equal(vigia.soltada, true);
+  } finally {
+    globalThis.fetch = antes.fetch;
+    if (antes.url === undefined) delete process.env.WORDPRESS_URL; else process.env.WORDPRESS_URL = antes.url;
+  }
+});
+
+test('la respuesta del gestor a un lote de estadísticas se suelta, vaya bien o mal', async () => {
+  const antes = { url: process.env.WORDPRESS_URL, portal: process.env.WORDPRESS_PORTAL, clave: process.env.ALMANZORA_CLAVE, fetch: globalThis.fetch };
+  process.env.WORDPRESS_URL = 'http://127.0.0.1:9';
+  const vigias = [];
+  globalThis.fetch = async () => {
+    const { vigia, respuesta } = respuestaVigilada(vigias.length === 0 ? 200 : 503);
+    vigias.push(vigia);
+    return respuesta;
+  };
+  const avisos = console.warn;
+  console.warn = () => {};
+  try {
+    const { encolarSuceso, LOTE_MAXIMO } = await cargar('encolarSuceso, LOTE_MAXIMO', './src/lib/wordpress/estadisticas', 'estadisticas-soltar');
+    for (let i = 0; i < LOTE_MAXIMO; i++) encolarSuceso({ tipo: 'vista', ruta: '/' + i });
+    const hasta = Date.now() + 2000;
+    while (vigias.length < 1 && Date.now() < hasta) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(vigias.length, 1, 'salió un lote');
+    assert.equal(vigias[0].soltada, true, 'la respuesta buena también se suelta');
+  } finally {
+    console.warn = avisos;
+    globalThis.fetch = antes.fetch;
+    for (const [k, v] of [['WORDPRESS_URL', antes.url], ['WORDPRESS_PORTAL', antes.portal], ['ALMANZORA_CLAVE', antes.clave]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+});
+
 test('prefijos IPv6 de 48 y 56 bits', async () => {
   const { prefijoDeOrigen } = await cargar('prefijoDeOrigen', './src/lib/limitador', 'limitador4');
   assert.equal(prefijoDeOrigen('2a02:9130:8001:12ab:abcd::1', 56), '2a02:9130:8001:1200::/56');

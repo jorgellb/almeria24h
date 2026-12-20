@@ -50,8 +50,8 @@ Los lectores siguen hablando solo con Astro. `/api/stats/registro` guarda sus de
 - **Antes de compilar Astro**, la CI de la tienda tiene que estar parada: `cd ~/Documentos/oveja-bohemia && gh run list --branch main --status in_progress` tiene que salir vacío.
 - **Pruebas:**
   - Astro: `npm run build && npm run test:wordpress`.
-  - cms: `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`.
-  - Frente: `FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon node --test scripts/probar-frente.mjs`.
+  - cms: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`.
+  - Frente: `FRENTE=https://almerianoticias24h.es CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test scripts/probar-frente.mjs`.
 - **Hace falta el OK de Jorge** para subir la rama a GitHub, añadir `ALMANZORA_CLAVE` a la app de almerianoticias24h.es en Coolify y redesplegarla (tarea 7).
 
 ## Review Focus

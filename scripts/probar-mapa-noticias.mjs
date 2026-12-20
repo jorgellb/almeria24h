@@ -55,3 +55,10 @@ test('sin noticias recientes sale un mapa vacío pero válido', () => {
   const xml = xmlMapaNoticias([], 'https://www.actualidadalmanzora.es/');
   assert.match(xml, /<urlset[^>]*>\s*<\/urlset>$/);
 });
+
+test('un carácter de control en un titular no rompe el mapa de Google News', () => {
+  const xml = xmlMapaNoticias([noticia('/pleno/', '2026-12-16T10:00:00Z', { titulo: 'Pleno\u000B en Vera\u0001' })], 'https://www.actualidadalmanzora.es/');
+  // oxlint-disable-next-line no-control-regex -- se comprueba que no quede ninguno
+  assert.doesNotMatch(xml, /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/);
+  assert.match(xml, /Pleno en Vera/);
+});

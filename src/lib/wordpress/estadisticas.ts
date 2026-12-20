@@ -124,6 +124,8 @@ async function enviar(): Promise<void> {
       signal: AbortSignal.timeout(10_000),
     });
     bien = respuesta.ok;
+    // La respuesta no se usa, pero sin soltarla Node retiene la conexión (un lote cada dos segundos).
+    await respuesta.body?.cancel().catch(() => {});
     if (!respuesta.ok) {
       console.warn(`[estadisticas] El gestor respondió ${respuesta.status}: se pierden ${sucesos.length} sucesos`);
     }

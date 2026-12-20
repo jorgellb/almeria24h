@@ -53,7 +53,10 @@ export const GET: APIRoute = async () => {
        por ella: esto es un adorno informativo, no contenido. */
     const corta = AbortSignal.timeout(1500);
     const r = await fetch(`${BASE_AZURACAST}/status.xsl`, { signal: corta });
-    if (!r.ok) return vacio();
+    if (!r.ok) {
+      await r.body?.cancel().catch(() => {});
+      return vacio();
+    }
 
     const html = await r.text();
     const texto = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

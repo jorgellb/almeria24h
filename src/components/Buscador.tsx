@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { useFocoAtrapado } from '../lib/focoModal';
 import { propsDeFoto } from '../lib/fotos';
 
 /**
@@ -22,7 +23,8 @@ import { propsDeFoto } from '../lib/fotos';
  *     «moja» podía llegar DESPUÉS de la de «mojacar» y pisar los resultados
  *     buenos con los viejos.
  *   · Esc cierra, y al cerrar se devuelve el foco a la lupa, que es de donde
- *     venía.
+ *     venía (lo hace la cabecera). Mientras está abierta, el tabulador da la
+ *     vuelta dentro de la ventana y no se escapa a la página de detrás.
  *   · Mientras está abierta, la página de detrás no se desplaza.
  */
 
@@ -51,7 +53,10 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
   const [resultados, setResultados] = useState<Resultado[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
+  const ventana = useRef<HTMLDivElement>(null);
   const peticion = useRef<AbortController | null>(null);
+
+  useFocoAtrapado(ventana, abierto);
 
   /* Al abrir: el foco al campo. Al cerrar: se limpia, para que la próxima vez
      no aparezca la búsqueda de la vez anterior. */
@@ -119,6 +124,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
 
   return (
     <div
+      ref={ventana}
       className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[8vh] sm:pt-[12vh]"
       role="dialog"
       aria-modal="true"

@@ -168,7 +168,8 @@ tiene HTTPS**. En una web servida por HTTPS el navegador bloquea el audio por
 mixed content, así que el reproductor no sonará hasta resolverlo. Opciones:
 
 1. **Poner TLS en el Icecast** — lo mejor si controlas el servidor.
-2. **Proxy en Cloudflare Workers** — `proxy-radio/worker.js`, ya escrito.
+2. **Un proxy delante con HTTPS** (el Worker de la época de Vercel se retiró el
+   20-dic sin haberse usado).
 
 Mientras no haya ninguna de las dos, el portal hace de puente él mismo en
 `src/pages/radio/stream.ts`: pide el audio por HTTP y lo reenvía por HTTPS, así

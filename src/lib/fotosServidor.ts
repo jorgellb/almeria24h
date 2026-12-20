@@ -83,6 +83,17 @@ export async function traerDelGestor(ruta: string, fuente: FuenteDeFoto = 'cms')
   return Buffer.concat(trozos);
 }
 
+/** Si una redirección lleva a la portada de la web de la foto. */
+function llevaALaPortada(location: string | null, deLaFoto: string): boolean {
+  if (!location) return false;
+  try {
+    const destino = new URL(location, deLaFoto);
+    return destino.origin === new URL(deLaFoto).origin && destino.pathname === '/';
+  } catch {
+    return false;
+  }
+}
+
 /** Lo que dice cms de una original: sigue, la quitaron, o no contestó. */
 export type EstadoEnGestor = 'vale' | 'retirada' | 'no se sabe';
 
@@ -96,13 +107,18 @@ export async function comprobarEnGestor(ruta: string, fuente: FuenteDeFoto = 'cm
     });
     const { status } = respuesta;
     if (status === 200) return 'vale';
+    if (status === 404 || status === 410) return 'retirada';
     /*
-      Una foto que está la sirve Apache tal cual y nunca redirige. Si hay
-      redirección es que respondió WordPress, o sea, que el fichero ya no
-      existe: Rank Math manda a la portada (301) toda dirección perdida. La
-      web de turismo también es un WordPress: vale lo mismo.
+      Una foto que está la sirve Apache tal cual y nunca redirige. Una
+      redirección a la portada de la misma web es WordPress diciendo que el
+      fichero ya no existe (Rank Math manda ahí toda dirección perdida; la web
+      de turismo también es un WordPress). Cualquier otra (una página de
+      acceso, un aviso del servidor) no lo dice: antes contaba como retirada y
+      habría borrado las copias de todas las fotos (revisión del 20-dic).
     */
-    if (status === 404 || status === 410 || (status >= 300 && status < 400)) return 'retirada';
+    if (status >= 300 && status < 400 && llevaALaPortada(respuesta.headers.get('location'), origenDeFoto(ruta, fuente))) {
+      return 'retirada';
+    }
     return 'no se sabe';
   } catch {
     return 'no se sabe';

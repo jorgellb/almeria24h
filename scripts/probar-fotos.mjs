@@ -292,14 +292,30 @@ test('al comprobar, una foto que cms redirige o da por perdida cuenta como retir
     respuestas.push([String(url), opciones?.method]);
     const siguiente = estados.shift();
     if (siguiente === 'cae') throw new TypeError('fetch failed');
-    return new Response(null, { status: siguiente });
+    const [status, location] = Array.isArray(siguiente) ? siguiente : [siguiente];
+    return new Response(null, { status, headers: location ? { location } : {} });
   };
-  const estados = [200, 301, 302, 404, 410, 503, 403, 'cae'];
+  const estados = [
+    200,
+    [301, 'https://cms.actualidadalmanzora.es/'],
+    [302, '/'],
+    404,
+    410,
+    503,
+    403,
+    'cae',
+    // Una redirección a otro sitio (una página de acceso, un aviso del servidor) no dice que la foto ya no esté.
+    [302, 'https://almanzora.cloudflareaccess.com/cdn-cgi/access/login'],
+    [301, 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/a.jpeg'],
+    301,
+  ];
   try {
     const vistos = [];
-    for (let i = 0; i < 8; i++) vistos.push(await comprobarEnGestor('2026/12/a.jpg'));
-    // 301: Rank Math manda a la portada cualquier dirección que no existe; una foto que está nunca redirige.
-    assert.deepEqual(vistos, ['vale', 'retirada', 'retirada', 'retirada', 'retirada', 'no se sabe', 'no se sabe', 'no se sabe']);
+    const total = estados.length;
+    for (let i = 0; i < total; i++) vistos.push(await comprobarEnGestor('2026/12/a.jpg'));
+    // 301 a la portada: Rank Math manda ahí cualquier dirección que no existe; una foto que está nunca redirige.
+    assert.deepEqual(vistos, ['vale', 'retirada', 'retirada', 'retirada', 'retirada', 'no se sabe', 'no se sabe', 'no se sabe',
+      'no se sabe', 'no se sabe', 'no se sabe']);
     assert.deepEqual(respuestas[0], ['https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/a.jpg', 'HEAD']);
   } finally {
     globalThis.fetch = fetchDeVerdad;

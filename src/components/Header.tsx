@@ -7,6 +7,7 @@ import { MenuMovil } from './MenuMovil';
 import { OrejaTiempo, PildoraTiempo, useTiempoCabecera } from './Tiempo';
 import { IndicativoRadio } from './IndicativoRadio';
 import { toggleRadio, useRadio } from '../lib/radioStore';
+import { esSeccionActiva } from '../lib/seccionActiva';
 
 /**
  * Cabecera del diario. La misma en todas las páginas.
@@ -192,10 +193,7 @@ export const Header: React.FC<HeaderProps> = ({
   }));
 
   /** La sección activa es la de la dirección: ya no hay filtrado en memoria. */
-  const esActiva = (seccion: { href: string }) =>
-    seccion.href === '/'
-      ? rutaActual === '/'
-      : rutaActual.startsWith(seccion.href);
+  const esActiva = (seccion: { href: string }) => esSeccionActiva(rutaActual, seccion.href);
 
   const seccionActiva = secciones.find(esActiva);
   const etiquetaActiva = seccionActiva?.label ?? 'Portada';

@@ -52,7 +52,39 @@ export interface Post {
   temas?: number[];
   authors?: { display_name: string }[];
   almanzora?: DatosAlmanzora;
+  /** La foto principal (campo del plugin, 20-dic). Falta (undefined) en un plugin anterior. */
+  almanzora_foto?: FotoWP | null;
+  /** La foto incrustada con `_embed`: solo la vista previa y un plugin anterior la traen. */
   _embedded?: { 'wp:featuredmedia'?: Imagen[] };
+}
+
+/** La foto principal de una noticia tal como la da el campo `almanzora_foto` del plugin. */
+interface FotoWP {
+  url: string;
+  /** El tamaño «large» de WordPress, si la original es mayor; si no, null. */
+  grande: string | null;
+  ancho: number | null;
+  alto: number | null;
+  alt: string | null;
+  pie: string | null;
+}
+
+/**
+ * La foto principal en una sola forma: la del campo del plugin o, con un plugin
+ * anterior, la incrustada de siempre (`_embed`).
+ */
+function fotoDe(p: Post): FotoWP | null {
+  if (p.almanzora_foto !== undefined) return p.almanzora_foto;
+  const imagen = p._embedded?.['wp:featuredmedia']?.[0];
+  if (!imagen?.source_url) return null;
+  return {
+    url: imagen.source_url,
+    grande: imagen.media_details?.sizes?.large?.source_url ?? null,
+    ancho: imagen.media_details?.width ?? null,
+    alto: imagen.media_details?.height ?? null,
+    alt: imagen.alt_text ?? null,
+    pie: imagen.caption?.rendered ?? null,
+  };
 }
 
 export const textoWP = (html?: string) => decodeHTML(toPlainText(html || '')).trim();
@@ -108,9 +140,8 @@ interface Consulta {
 
 /** Una noticia de la API de WordPress tal como la pinta Astro. */
 export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boolean): Entrada {
-  const imagen = p._embedded?.['wp:featuredmedia']?.[0];
-  const tamanos = imagen?.media_details?.sizes;
-  const foto = sinCuerpo ? tamanos?.large?.source_url : imagen?.source_url;
+  const imagen = fotoDe(p);
+  const foto = (sinCuerpo ? imagen?.grande : imagen?.url) ?? undefined;
   const autores = p.authors?.map((a) => textoWP(a.display_name)).filter(Boolean).join(', ');
   const cuerpo = p.content?.rendered || '';
   const datos = p.almanzora;
@@ -127,12 +158,12 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     cuerpoHtml: cuerpo ? audiosConPermiso(conAltDesdeElPie(sanitizeBody(cuerpo.replace(
       /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
     ), { fotosReducidas: true })), wordpress ? [new URL(wordpress).origin] : []) : '',
-    imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.source_url),
-    imagenAlt: textoWP(imagen?.alt_text) || null,
+    imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.url),
+    imagenAlt: textoWP(imagen?.alt ?? '') || null,
     altDestacada: datos?.altDestacada || null,
-    imagenPie: textoWP(imagen?.caption?.rendered) || null,
-    imagenAncho: imagen?.media_details?.width ?? null,
-    imagenAlto: imagen?.media_details?.height ?? null,
+    imagenPie: textoWP(imagen?.pie ?? '') || null,
+    imagenAncho: imagen?.ancho ?? null,
+    imagenAlto: imagen?.alto ?? null,
     imagenCredito: textoWP(datos?.fotoCredito ?? '') || null,
     // La firma escrita en la noticia manda sobre el autor de PublishPress.
     autor: datos?.firma || autores || null,
@@ -168,21 +199,21 @@ export async function candidatasDeCategoriaWP(categoriaId: number): Promise<Cand
     {
       status: 'publish',
       categories: categoriaId,
-      _embed: 'wp:featuredmedia',
-      _fields: 'id,slug,title,status,date_gmt,categories,_links,_embedded',
+      // La foto llega en un campo del plugin: con `_embed`, cada página tardaba un segundo (revisión del 20-dic).
+      _fields: 'id,slug,title,status,date_gmt,categories,almanzora_foto',
     },
     /* Las 200 últimas de la sección: dos lecturas a WordPress cuando caduca, no cuatro. */
     200,
     (p) => {
       if (!esPublico(p) || !p.slug) return null;
-      const imagen = p._embedded?.['wp:featuredmedia']?.[0];
+      const imagen = fotoDe(p);
       return {
         id: p.id,
         slug: p.slug,
         titulo: textoWP(p.title.rendered),
         fecha: fechaUTC(p.date_gmt) ?? null,
         categorias: p.categories ?? [],
-        imagen: urlHttp(imagen?.media_details?.sizes?.large?.source_url) ?? urlHttp(imagen?.source_url) ?? null,
+        imagen: urlHttp(imagen?.grande ?? undefined) ?? urlHttp(imagen?.url) ?? null,
       };
     },
     900,
@@ -217,11 +248,12 @@ async function prioridadDeCategorias(): Promise<Map<number, number>> {
 
 export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
   const prioridad = await prioridadDeCategorias();
-  const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,temas,authors,almanzora,_links,_embedded';
+  // La foto, en su campo del plugin y no con `_embed`: WordPress hacía una petición interna
+  // por noticia y cada página de 100 tardaba un segundo (revisión del 20-dic).
+  // Los usuarios no se leen: la API del gestor no los da a quien no tiene sesión.
+  const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,temas,authors,almanzora,almanzora_foto';
   const params: Record<string, string | number> = {
     status: 'publish',
-    // Los usuarios no se leen: la API del gestor no los da a quien no tiene sesión.
-    _embed: 'wp:featuredmedia',
     _fields: campos + (opciones.sinCuerpo ? '' : ',content'),
   };
   if (opciones.categoriaId) {

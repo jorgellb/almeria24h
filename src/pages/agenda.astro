@@ -19,6 +19,7 @@ import {
   obtenerAgenda,
   porMeses,
   repartirAgenda,
+  vaciaPorFallo,
   type Evento,
 } from '../lib/eventos';
 
@@ -73,7 +74,8 @@ const descripcion =
 
 Astro.response.headers.set(
   'Cache-Control',
-  'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
+  // Vacía porque la fuente falló: medio minuto, no cinco (revisión del 20-dic).
+  vaciaPorFallo(agenda) ? 'public, max-age=0, s-maxage=30' : 'public, max-age=0, s-maxage=300, stale-while-revalidate=1800'
 );
 
 /** Ficha de evento para el buscador: puede salir en los resultados de Google. */

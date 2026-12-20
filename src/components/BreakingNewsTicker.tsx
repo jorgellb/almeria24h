@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Zap, ChevronRight, ChevronLeft } from 'lucide-react';
 import type { ArticuloEnPortada } from '../data/newsData';
+import { useMedia } from './tiempo/useMedia';
 
 interface BreakingNewsTickerProps {
   articles: ArticuloEnPortada[];
@@ -8,14 +9,23 @@ interface BreakingNewsTickerProps {
 
 export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
+  /*
+    El titular no cambia solo mientras se está leyendo o se va a pulsar: con el
+    ratón encima o el foco dentro, cambiarlo a los 6 s llevaba a otra noticia
+    distinta de la que se quería abrir. Y con «reducir movimiento» no pasa solo
+    nunca: se cambia con las flechas.
+  */
+  const [conRaton, setConRaton] = useState(false);
+  const [conFoco, setConFoco] = useState(false);
+  const quieto = useMedia('(prefers-reduced-motion: reduce)');
 
   useEffect(() => {
-    if (articles.length <= 1) return;
+    if (articles.length <= 1 || conRaton || conFoco || quieto) return;
     const interval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % articles.length);
     }, 6000);
     return () => clearInterval(interval);
-  }, [articles.length]);
+  }, [articles.length, conRaton, conFoco, quieto]);
 
   if (articles.length === 0) return null;
 
@@ -35,7 +45,16 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
       con el antetítulo de la apertura. Ahora el rojo se limita a la etiqueta.
     */
     <div className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
-      <div className="max-w-7xl mx-auto px-4 flex items-center gap-3 text-xs h-9">
+      <div
+        className="max-w-7xl mx-auto px-4 flex items-center gap-3 text-xs h-9"
+        onMouseEnter={() => setConRaton(true)}
+        onMouseLeave={() => setConRaton(false)}
+        onFocus={() => setConFoco(true)}
+        onBlur={(e) => {
+          // Solo cuando el foco sale de la banda, no al pasar del enlace a una flecha.
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setConFoco(false);
+        }}
+      >
         <div className="flex items-center gap-1.5 shrink-0 font-extrabold uppercase tracking-wider text-brand-600 dark:text-brand-500">
           <Zap className="w-3.5 h-3.5 fill-current" />
           <span className="hidden sm:inline">Última hora</span>

@@ -23,7 +23,7 @@ before(async () => {
       JSON.stringify(
         plan.estado === 200
           ? { model: peticion.model, choices: [{ message: { content: plan.contenido }, finish_reason: plan.fin ?? 'stop' }] }
-          : { error: { message: `fallo ${plan.estado}`, code: plan.estado } }
+          : { error: { message: `fallo ${plan.estado}`, code: plan.estado, ...(plan.tipo ? { metadata: { error_type: plan.tipo } } : {}) } }
       )
     );
   });
@@ -104,6 +104,20 @@ test('con la clave mal o sin saldo no se prueba otro modelo: el problema es la c
   const preguntar = await puertaNueva();
   guion['z-ai/glm-5.3:free'] = { estado: 401 };
   await assert.rejects(preguntar(PREGUNTA), /401/);
+  assert.equal(llamadas.length, 1);
+});
+
+test('un 403 porque el filtro de un modelo bloqueó el texto (una noticia de sucesos) no es la cuenta: se prueba el siguiente', async () => {
+  const preguntar = await puertaNueva();
+  guion['z-ai/glm-5.3:free'] = { estado: 403, tipo: 'content_policy_violation' };
+  guion['nvidia/nemotron-3-ultra-550b-a55b:free'] = { estado: 403, tipo: 'refusal' };
+  assert.equal(await preguntar(PREGUNTA), 'respuesta de google/gemma-4-31b-it:free');
+});
+
+test('un 403 de permisos de la clave sí es la cuenta: no se prueba otro modelo', async () => {
+  const preguntar = await puertaNueva();
+  guion['z-ai/glm-5.3:free'] = { estado: 403 };
+  await assert.rejects(preguntar(PREGUNTA), /403/);
   assert.equal(llamadas.length, 1);
 });
 

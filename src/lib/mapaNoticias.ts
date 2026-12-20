@@ -9,6 +9,8 @@
  * Sin dependencias a propósito: lo prueba scripts/probar-mapa-noticias.mjs.
  */
 
+import { limpiarXml } from './xml.ts';
+
 export interface NoticiaReciente {
   /** Ruta en la web, empezando por «/». */
   ruta: string;
@@ -33,8 +35,9 @@ export function recientes(noticias: NoticiaReciente[], ahora: number): NoticiaRe
     .map(({ noticia }) => noticia);
 }
 
+// Fuera lo que XML 1.0 no admite: un U+000B pegado desde Word rompía el mapa (revisión del 20-dic).
 const escapar = (texto: string) =>
-  texto
+  limpiarXml(texto)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

@@ -16,7 +16,7 @@
  * medio minuto y la vista grande, casi en directo, cada segundo. Con la
  * pestaña oculta o la tarjeta fuera de la pantalla no se pide nada.
  */
-import React, { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/camaras.css';
 import {
   ANCHO_TARJETA,
@@ -25,10 +25,12 @@ import {
   VISTA,
   type CamaraVera,
 } from '../../data/camarasVera';
+import { lazySinFallo } from './lazySinFallo';
 import { useALaVista } from './useALaVista';
 import { useMedia } from './useMedia';
 
-const CartaVera = lazy(() => import('./CartaVera'));
+// Si el trozo no llega (una pestaña de antes de un despliegue), falta la carta y nada más.
+const CartaVera = lazySinFallo(() => import('./CartaVera'));
 
 export const MUNICIPIO_VERA = '04100';
 

@@ -3,9 +3,9 @@
  * Cocedores sobre una carta de la costa de Pulpí, en /tiempo cuando el
  * municipio elegido es Pulpí. El bloque es CamarasSkyline; aquí, sus datos.
  */
-import { lazy } from 'react';
 import { CAMARAS_PULPI, VISTA } from '../../data/camarasPulpi';
 import { type BloqueSkyline, CamarasSkyline } from './CamarasSkyline';
+import { lazySinFallo } from './lazySinFallo';
 
 export const MUNICIPIO_PULPI = '04075';
 
@@ -16,7 +16,8 @@ const BLOQUE: BloqueSkyline = {
     'La playa de los Cocedores, en la costa de Pulpí, junto a la raya con Murcia. La cámara es de SkylineWebcams: púlsala para ver el directo en su web.',
   camaras: CAMARAS_PULPI,
   vista: VISTA,
-  Carta: lazy(() => import('./CartaPulpi')),
+  // Si el trozo no llega (una pestaña de antes de un despliegue), falta la carta y nada más.
+  Carta: lazySinFallo(() => import('./CartaPulpi')),
 };
 
 export function CamarasPulpi({ quieto }: { quieto: boolean }) {

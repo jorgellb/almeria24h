@@ -121,6 +121,7 @@ export const GET: APIRoute = async ({ request }) => {
       clearTimeout(reloj);
 
       if (!arriba.ok || !arriba.body) {
+        await arriba.body?.cancel().catch(() => {});
         fallos.push(`${origen} → ${arriba.status}`);
         continue;
       }

@@ -1,4 +1,5 @@
 import { episodiosPublicos, type EpisodioCompleto } from './cms/episodios';
+import { cdata, escaparXml } from './xml';
 
 /**
  * El feed del podcast, reproduciendo el que ya consumen las plataformas.
@@ -50,18 +51,11 @@ export const CANAL = {
   idioma: 'es',
   categoria: 'News',
   /** La misma portada de 1400×1400 que ya está dada de alta en las plataformas. */
-  imagen: 'https://www.actualidadalmanzora.es/wp-content/uploads/2025/04/ICONO-RADIO-1400.jpg',
+  // Directa al gestor: por la web daba una redirección (revisión del 20-dic).
+  imagen: 'https://cms.actualidadalmanzora.es/wp-content/uploads/2025/04/ICONO-RADIO-1400.jpg',
 };
 
-const escapar = (v: string) =>
-  v
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-/** Dentro de CDATA sólo hay que partir el cierre, no escapar nada más. */
-const cdata = (v: string) => `<![CDATA[${v.replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
+const escapar = escaparXml;
 
 /**
  * La duración, en el MISMO formato que el feed publicado.

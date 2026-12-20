@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X, Radio, Mail, Volume2, ExternalLink, Antenna } from 'lucide-react';
 import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
+import { useFocoAtrapado, useFocoDeVentana } from '../lib/focoModal';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 
 interface RadioStudioModalProps {
@@ -21,6 +22,9 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
   isPlaying,
   onTogglePlay
 }) => {
+  const ventana = useRef<HTMLDivElement | null>(null);
+  const botonCerrar = useRef<HTMLButtonElement | null>(null);
+
   /* Esc cierra, como en el buscador. Va antes del return de ventana cerrada:
      un enganche de React no puede quedar detrás de un `return`. */
   useEffect(() => {
@@ -32,10 +36,26 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
     return () => document.removeEventListener('keydown', alPulsar);
   }, [isOpen, onClose]);
 
+  /*
+    Al cambiar de página, la ficha se cierra. Vive en la isla de la radio, que
+    no se desmonta al navegar (transition:persist), y su estado está en el
+    almacén de la radio: abierta, se quedaba encima de la página nueva.
+  */
+  useEffect(() => {
+    if (!isOpen) return;
+    document.addEventListener('astro:before-preparation', onClose);
+    return () => document.removeEventListener('astro:before-preparation', onClose);
+  }, [isOpen, onClose]);
+
+  // Al abrir, el foco entra por la X; dentro da la vuelta; al cerrar, vuelve al botón que la abrió.
+  useFocoDeVentana(isOpen, botonCerrar);
+  useFocoAtrapado(ventana, isOpen);
+
   if (!isOpen) return null;
 
   return (
     <div
+      ref={ventana}
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
@@ -67,6 +87,7 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
             </div>
           </div>
           <button
+            ref={botonCerrar}
             onClick={onClose}
             className="p-2 text-zinc-400 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors shrink-0"
             aria-label="Cerrar"
@@ -103,8 +124,10 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
             </button>
           </div>
 
+          {/* Lleva a otra página: la ficha se cierra ya, sin esperar a que llegue. */}
           <a
             href={CONTACT_PATH}
+            onClick={onClose}
             className="flex items-center gap-3 bg-zinc-800/60 border border-zinc-700 hover:bg-zinc-800 p-4 rounded-xl transition-colors"
           >
             <div className="p-2.5 bg-brand-600 rounded-lg shrink-0">

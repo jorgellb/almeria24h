@@ -68,8 +68,10 @@ export const AdRail: React.FC<AdRailProps> = ({ side }) => {
   return (
     <aside
       className={`${VISIBILITY[side]} banda-anuncios shrink-0 self-start pt-6`}
-      /* Duplica inventario publicitario: no aporta nada por lector de pantalla. */
-      aria-hidden="true"
+      /* Sin aria-hidden: lleva los enlaces de los anunciantes, que el tabulador
+         alcanza, y ocultos al lector de pantalla se quedaban mudos. Que no salga
+         dos veces lo decide el CSS: la banda y su intercalado no se ven a la vez. */
+      aria-label="Publicidad"
       data-ad-rail={side}
     >
       <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600 text-center">
@@ -98,10 +100,7 @@ export const AdInline: React.FC<{ slot?: AdSlot }> = ({ slot }) => {
   if (!slot || !isFilled(slot)) return null;
 
   return (
-    <div
-      className={`${INLINE_VISIBILITY} my-8 flex flex-col items-center`}
-      aria-hidden="true"
-    >
+    <div className={`${INLINE_VISIBILITY} my-8 flex flex-col items-center`}>
       {/* El alto de renglón va fijo: con él calcula global.css lo que reserva cada intercalado. */}
       <p className="mb-2 text-[10px] leading-[15px] uppercase tracking-widest text-zinc-400 dark:text-zinc-600">
         Publicidad
@@ -143,7 +142,7 @@ export const AdInlineTodos: React.FC = () => {
     intercalado.
   */
   return (
-    <div className={`${INLINE_VISIBILITY} anuncios-intercalados`} data-anuncios-intercalados aria-hidden="true">
+    <div className={`${INLINE_VISIBILITY} anuncios-intercalados`} data-anuncios-intercalados>
       {enOrden.map((slot) => (
         <AdInline key={slot.id} slot={slot} />
       ))}

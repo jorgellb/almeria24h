@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { armarPiezas, POR_TANDA } from '../../../lib/cms/piezasDeSeccion';
 import { paraLaPortada } from '../../../data/newsData';
 import { wordpress } from '../../../lib/wordpress/cliente';
+import { obtenerCategoriaPorSlug } from '../../../lib/cms/categorias';
 
 export const prerender = false;
 
@@ -49,9 +50,22 @@ export const GET: APIRoute = async ({ params, url }) => {
       OFFSET de base de datos no cae donde uno cree.
     */
     const hasta = Math.min(MAXIMO, desde + cuantas);
+    /* La categoría se busca aquí, sin tragarse el error: si el gestor no
+       contesta, `armarPiezas` la daba por inexistente y una sección de verdad
+       respondía 404 (revisión del 20-dic). */
+    let laCategoria;
+    try {
+      laCategoria = await obtenerCategoriaPorSlug(slug);
+    } catch (error) {
+      console.error('[api/seccion] El gestor no dio las secciones:', (error as Error).message);
+      return new Response(JSON.stringify({ piezas: [], hayMas: false }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '10' },
+      });
+    }
     const { categoria, piezas } = wordpress
-      ? await armarPiezas(slug, cuantas + 1, undefined, desde)
-      : await armarPiezas(slug, hasta);
+      ? await armarPiezas(slug, cuantas + 1, laCategoria, desde)
+      : await armarPiezas(slug, hasta, laCategoria);
 
     if (!categoria) return new Response('Sección no encontrada', { status: 404 });
 
@@ -75,8 +89,8 @@ export const GET: APIRoute = async ({ params, url }) => {
   } catch (error) {
     console.error('[api/seccion] No se pudo servir la tanda:', (error as Error).message);
     return new Response(JSON.stringify({ piezas: [], hayMas: false }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      status: 503,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '10' },
     });
   }
 };

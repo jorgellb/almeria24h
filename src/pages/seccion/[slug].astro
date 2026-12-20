@@ -1,4 +1,5 @@
 ---
+import { cacheDePagina } from '../../lib/cachePaginas';
 import Layout from '../../layouts/Layout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import Footer from '../../components/Footer.astro';
@@ -315,10 +316,7 @@ const miga = migaDePan([
   { nombre: nombreSeccion, url: new URL(rutaBase, base).href },
 ]);
 
-Astro.response.headers.set(
-  'Cache-Control',
-  'public, max-age=0, s-maxage=60, stale-while-revalidate=600'
-);
+Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
 ---
 
 <Layout

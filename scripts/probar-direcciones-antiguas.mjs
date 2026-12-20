@@ -13,6 +13,8 @@ const SECCIONES = new Map([
 const DIRECCIONES = new Map([
   [22476, '/sotomayor/'],
   [23660, '/podcast/informativo-14-11-2026/'],
+  // Como la da de verdad el middleware: los episodios, sin barra final.
+  [23661, '/podcast/agenda-cultural-10-04-2026'],
   [666, '//otra-web.example/'],
 ]);
 
@@ -114,9 +116,17 @@ test('la página de los trenes del original lleva a su sección de Astro (Jorge,
   assert.equal(await a('/accidentes-de-trenes-y-responsabilidades-2/'), null);
 });
 
+test('/category/pueblos-cat/<pueblo>/ lleva al archivo de ese municipio, no a la portada', async () => {
+  assert.deepEqual(await a('/category/pueblos-cat/vera/'), { destino: '/pueblos-cat/vera/', estado: 301 });
+  assert.deepEqual(await a('/category/pueblos-cat/cuevas-del-almanzora/page/3/'), { destino: '/pueblos-cat/cuevas-del-almanzora/', estado: 301 });
+  // Una sección de primer nivel sigue yendo a su sección.
+  assert.deepEqual(await a('/category/actualidad/'), { destino: '/seccion/actualidad', estado: 301 });
+});
+
 test('el enlace corto ?p=<número> lleva a la noticia o al episodio; si no existe, no se toca', async () => {
   assert.deepEqual(await a('/?p=22476'), { destino: '/sotomayor/', estado: 301 });
   assert.deepEqual(await a('/?p=23660'), { destino: '/podcast/informativo-14-11-2026/', estado: 301 });
+  assert.deepEqual(await a('/?p=23661'), { destino: '/podcast/agenda-cultural-10-04-2026', estado: 301 }, 'un episodio, sin barra final');
   assert.equal(await a('/?p=666'), null, 'una dirección que no es de esta web se descarta');
   assert.equal(await a('/?p=999'), null);
   assert.equal(await a('/?p=abc'), null);

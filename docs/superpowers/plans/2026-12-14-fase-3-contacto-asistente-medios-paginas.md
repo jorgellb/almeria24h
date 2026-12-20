@@ -94,8 +94,8 @@ Esto corrige o concreta el diseño, y las tareas ya lo tienen en cuenta:
   tiene que imprimir 0.
 - **Pruebas:**
   - Astro: `env -u DATABASE_URL -u WORDPRESS_URL npm run build && npm run test:wordpress`. Desde la tarea 2, `test:wordpress` ejecuta los dos ficheros `scripts/probar-wordpress.mjs` y `scripts/probar-wordpress-servicios.mjs`.
-  - cms: `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`.
-  - Frente: `FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon node --test scripts/probar-frente.mjs`.
+  - cms: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`.
+  - Frente: `FRENTE=https://almerianoticias24h.es CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test scripts/probar-frente.mjs`.
 - **Hace falta el OK de Jorge** (tarea 10) para:
   - subir la rama;
   - añadir `ALMANZORA_TRANSCRIPCION_CLAVE` al servicio de cms en Coolify y reiniciarlo;
@@ -152,7 +152,7 @@ test('seguridad: la página de acceso no pide un captcha que en cms no funciona'
 });
 ```
 
-- [ ] **Step 2: Ejecutar** `CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern="seguridad" scripts/probar-cms.mjs`. Expected: FAIL, porque el plugin no está activo y el cargador de Cerber existe.
+- [ ] **Step 2: Ejecutar** `CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern="seguridad" scripts/probar-cms.mjs`. Expected: FAIL, porque el plugin no está activo y el cargador de Cerber existe.
 
 - [ ] **Step 3: Implementar.**
   - **`desplegar.sh`:** en la parte remota, antes de `configurar.php`:

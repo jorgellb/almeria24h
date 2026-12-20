@@ -11,7 +11,7 @@
  * libros del gestor. Cómo trabaja: dibuja solo las páginas cercanas a la que se
  * ve (y libera las lejanas) y pide el PDF a trozos, sin bajarlo entero.
  */
-import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
+import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 // `?url` es de Vite: la exportación por defecto la pone el empaquetador, no el módulo.
 // oxlint-disable-next-line import/default
 import trabajador from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -84,7 +84,12 @@ class Libro {
   private ampliar: HTMLButtonElement;
   private pista: HTMLParagraphElement;
   private pdf: PDFDocumentProxy | null = null;
+  private tarea: PDFDocumentLoadingTask | null = null;
   private hojear: PageFlip | null = null;
+  private observador: ResizeObserver | null = null;
+  /** Corta de una vez las escuchas en `document` y `window` al desmontar. */
+  private parar = new AbortController();
+  private desmontado = false;
   private paginas: Pagina[] = [];
   private cola: number[] = [];
   private colaEnMarcha = false;
@@ -189,10 +194,37 @@ class Libro {
     this.tarjeta.replaceWith(this.raiz);
     try {
       await this.cargar();
+      if (this.desmontado) return;
       this.raiz.dataset.aalfbState = 'ready';
     } catch (e) {
-      this.fallo(e);
+      // Desmontado a media carga, la promesa de PDF.js se rechaza: no es un fallo que enseñar.
+      if (!this.desmontado) this.fallo(e);
     }
+  }
+
+  /*
+    Al cambiar de página con el ClientRouter, el documento no se recarga: lo
+    que el libro deja colgado de `document` y `window` (escuchas, el
+    ResizeObserver, el hojeador con las suyas) y el PDF abierto en PDF.js, con
+    su trabajador y sus trozos en memoria, seguían vivos por cada cuadernillo
+    visitado. Esto lo suelta todo.
+  */
+  desmontar(): void {
+    if (this.desmontado) return;
+    this.desmontado = true;
+    this.parar.abort();
+    this.observador?.disconnect();
+    this.observador = null;
+    if (this.relojMedida) clearTimeout(this.relojMedida);
+    if (this.relojCambio) clearTimeout(this.relojCambio);
+    this.cola = [];
+    try { this.hojear?.destroy(); } catch { /* ya no estaba */ }
+    this.hojear = null;
+    // Destruir la tarea cierra también el documento y su trabajador, cargado o a medias.
+    void this.tarea?.destroy().catch(() => undefined);
+    this.tarea = null;
+    this.pdf = null;
+    if (this.enPantallaCompleta()) this.soltarDesplazamiento();
   }
 
   private escuchar(): void {
@@ -209,16 +241,17 @@ class Libro {
       }
     });
     this.raiz.addEventListener('pointerdown', () => this.raiz.focus({ preventScroll: true }));
+    const { signal } = this.parar;
     for (const evento of ['fullscreenchange', 'webkitfullscreenchange']) {
       document.addEventListener(evento, () => {
         if (!this.enPantallaCompleta() && !pantallaCompletaNativa()) this.soltarDesplazamiento();
         this.botonAmpliar();
         this.alCambiarTamano(true);
         setTimeout(() => this.alCambiarTamano(true), 280);
-      });
+      }, { signal });
     }
-    window.addEventListener('resize', () => this.alCambiarTamano(false), { passive: true });
-    window.addEventListener('orientationchange', () => setTimeout(() => this.alCambiarTamano(true), 260), { passive: true });
+    window.addEventListener('resize', () => this.alCambiarTamano(false), { passive: true, signal });
+    window.addEventListener('orientationchange', () => setTimeout(() => this.alCambiarTamano(true), 260), { passive: true, signal });
   }
 
   private progreso(pct: number, texto?: string): void {
@@ -245,15 +278,18 @@ class Libro {
       disableStream: true,
       enableXfa: false,
     });
+    this.tarea = tarea;
     tarea.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
       if (!total) return;
       const mb = (n: number) => (n / 1048576).toFixed(1);
       this.progreso(Math.min(72, Math.round((loaded / total) * 72)), `Descargando… ${mb(loaded)} MB / ${mb(total)} MB`);
     };
     this.pdf = await tarea.promise;
+    if (this.desmontado) return;
     if (!this.pdf.numPages) throw new Error('El PDF no tiene páginas');
 
     const primera = (await this.pdf.getPage(1)).getViewport({ scale: 1 });
+    if (this.desmontado) return;
     this.anchoBase = Math.round(primera.width);
     this.altoBase = Math.round(primera.height);
 
@@ -264,8 +300,10 @@ class Libro {
     this.crearLibro();
 
     await esperar(120);
+    if (this.desmontado) return;
     this.progreso(92, 'Preparando portada y primeras páginas…');
     for (let i = 0; i < Math.min(this.paginas.length, AJUSTES.paginasIniciales); i++) await this.dibujar(i, true);
+    if (this.desmontado) return;
 
     this.progreso(100, 'Listo');
     this.carga.hidden = true;
@@ -275,7 +313,10 @@ class Libro {
     this.encolar(this.cercanas(AJUSTES.radioDibujo), true);
     for (const ms of [40, 180, 360]) this.medirLuego(ms);
     this.flechas();
-    if ('ResizeObserver' in window) new ResizeObserver(() => this.alCambiarTamano(false)).observe(this.libro);
+    if ('ResizeObserver' in window) {
+      this.observador = new ResizeObserver(() => this.alCambiarTamano(false));
+      this.observador.observe(this.libro);
+    }
   }
 
   private crearPaginas(total: number): void {
@@ -541,10 +582,27 @@ class Libro {
   }
 }
 
+/** Los libros montados en la página que se ve, para soltarlos al salir de ella. */
+const MONTADOS = new Set<Libro>();
+
+/*
+  Una sola escucha para todos, puesta al cargarse este módulo (lo carga
+  montar.ts la primera vez que hay un libro cerca, y se evalúa una vez por
+  pestaña). `astro:before-swap` es justo antes de quitar la página vieja: los
+  libros de la nueva se montan después, en su `astro:page-load`.
+*/
+document.addEventListener('astro:before-swap', () => {
+  for (const libro of MONTADOS) libro.desmontar();
+  MONTADOS.clear();
+});
+
 /** Monta el libro de una tarjeta `.almanzora-flipbook[data-pdf]`. */
 export function montarLibro(tarjeta: HTMLElement): Promise<void> {
   const enlace = tarjeta.querySelector<HTMLAnchorElement>('a[href]');
   const ruta = tarjeta.dataset.pdf;
-  if (!enlace || !ruta) return Promise.resolve();
-  return new Libro(tarjeta, ruta, enlace.href, enlace.textContent?.trim() || document.title).montar();
+  // Si este módulo llega cuando ya se ha cambiado de página, la tarjeta es de la vieja.
+  if (!enlace || !ruta || !tarjeta.isConnected) return Promise.resolve();
+  const libro = new Libro(tarjeta, ruta, enlace.href, enlace.textContent?.trim() || document.title);
+  MONTADOS.add(libro);
+  return libro.montar();
 }

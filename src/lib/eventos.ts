@@ -14,6 +14,7 @@ const API = `${ORIGEN}/wp-json/tribe/events/v1/events`;
 
 /** Cuánto se reutiliza la respuesta antes de volver a preguntar. */
 const FRESCURA_MS = 15 * 60 * 1000;
+const PAUSA_TRAS_FALLO_MS = 60 * 1000;
 
 /** Páginas de 50 que se leen como mucho: 250 citas vivas en una comarca sobran. */
 const MAX_PAGINAS = 5;
@@ -248,6 +249,14 @@ export function hoyEnEspana(): string {
  * Y las peticiones que coinciden comparten la misma llamada, en vez de salir
  * todas a la fuente a la vez.
  */
+/**
+ * Una agenda sin nada porque la fuente falló y no había copia. Así no se guarda
+ * en Cloudflare ni en el menú del móvil como si la semana viniera vacía.
+ */
+export function vaciaPorFallo(agenda: Agenda): boolean {
+  return agenda.falloOrigen && agenda.eventos.length === 0;
+}
+
 export async function obtenerAgenda(): Promise<Agenda> {
   if (memoria && memoria.caduca > Date.now()) return memoria.agenda;
 
@@ -292,7 +301,10 @@ async function pedirALaFuente(): Promise<Agenda> {
         signal: AbortSignal.timeout(12_000),
       });
 
-      if (!respuesta.ok) throw new Error(`la fuente respondió ${respuesta.status}`);
+      if (!respuesta.ok) {
+        await respuesta.body?.cancel().catch(() => {});
+        throw new Error(`la fuente respondió ${respuesta.status}`);
+      }
 
       const datos = await respuesta.json();
       if (Array.isArray(datos.events)) crudos.push(...datos.events);
@@ -331,7 +343,11 @@ async function pedirALaFuente(): Promise<Agenda> {
       agenda de ayer es infinitamente mejor que una página de error: los
       eventos de la semana que viene siguen siendo los mismos.
     */
-    if (memoria) return { ...memoria.agenda, falloOrigen: true };
+    if (memoria) {
+      // Un minuto sin volver a llamar a la fuente caída: antes cada visita lo intentaba otra vez.
+      memoria.caduca = Date.now() + PAUSA_TRAS_FALLO_MS;
+      return { ...memoria.agenda, falloOrigen: true };
+    }
 
     return {
       eventos: [],

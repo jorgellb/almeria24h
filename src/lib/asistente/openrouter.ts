@@ -72,6 +72,24 @@ const apartados = new Map<string, number>();
 /** La clave o la cuenta: ningún otro modelo lo va a arreglar. */
 const DE_LA_CUENTA = new Set([401, 402, 403]);
 
+/*
+  Un 403 también es el filtro de contenido de un modelo o su negativa
+  (`content_policy_violation`, `refusal`): eso depende del modelo y otro sí
+  puede contestar. Con noticias de sucesos pasa (revisión del 20-dic,
+  contrastado con la documentación de errores de OpenRouter).
+*/
+const DEL_MODELO = new Set(['content_policy_violation', 'refusal']);
+
+function esDeLaCuenta(status: number, detalle: string): boolean {
+  if (!DE_LA_CUENTA.has(status)) return false;
+  if (status !== 403) return true;
+  try {
+    return !DEL_MODELO.has(JSON.parse(detalle)?.error?.metadata?.error_type);
+  } catch {
+    return true;
+  }
+}
+
 /** Tope de cada intento, para que aún quede tiempo para la reserva. */
 const POR_INTENTO_MS = 18_000;
 
@@ -256,7 +274,7 @@ async function preguntarA(
   if (!respuesta.ok) {
     const detalle = await respuesta.text().catch(() => '');
     const mensaje = `OpenRouter respondió ${respuesta.status}: ${detalle.slice(0, 300)}`;
-    throw DE_LA_CUENTA.has(respuesta.status) ? new FalloDeCuenta(mensaje) : new Error(mensaje);
+    throw esDeLaCuenta(respuesta.status, detalle) ? new FalloDeCuenta(mensaje) : new Error(mensaje);
   }
 
   const datos = await respuesta.json();

@@ -1,5 +1,6 @@
 import type { Article } from '../data/newsData';
 import { fotoReducida } from './fotos';
+import { escaparXml } from './xml';
 
 /**
  * El feed RSS del periódico.
@@ -13,8 +14,7 @@ import { fotoReducida } from './fotos';
  * leen los lectores de feeds), reducida a 1.024 px por la propia web. Sin ella
  * las noticias salían sin imagen.
  */
-const escapeXml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escapeXml = escaparXml;
 
 const ANCHO_DE_FOTO = 1024;
 

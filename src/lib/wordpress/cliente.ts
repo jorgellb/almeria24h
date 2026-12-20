@@ -7,30 +7,57 @@ export const wordpress = (envSecreto('WORDPRESS_URL') ||
 
 type Parametros = Record<string, string | number>;
 type Pagina<T> = { filas: T[]; paginas: number };
-type Cache = { datos: Promise<unknown>; hasta: number; caducidad: number };
+type Cache = {
+  datos: Promise<unknown>;
+  hasta: number;
+  caducidad: number;
+  /** Ya contestó el gestor (bien o mal). */
+  listo: boolean;
+  /** Mientras se recarga, la copia anterior todavía servible. */
+  respaldo?: Cache;
+};
 const respuestas = new Map<string, Cache>();
 
 // Compartir las peticiones simultáneas evita que cada lector consulte PHP.
 // Límite también para consultas distintas del buscador y URL inexistentes.
+// Al llenarse sale la que lleva más tiempo sin pedirse, no la más antigua: cada
+// acierto la pasa al final. Antes, un rastreador que abría 250 noticias echaba
+// la portada, las categorías y las listas caras aunque se pidieran a cada rato,
+// y la siguiente visita las volvía a pedir enteras al gestor (revisión del 20-dic).
 export function recordar<T>(clave: string, segundos: number, cargar: () => Promise<T>, margen = 0): Promise<T> {
   const ahora = Date.now();
   const previo = respuestas.get(clave);
-  if (previo && previo.hasta > ahora) return previo.datos as Promise<T>;
+  if (previo && previo.hasta > ahora) {
+    respuestas.delete(clave);
+    respuestas.set(clave, previo);
+    // Mientras se recarga, la anterior para todos, no solo para el primero:
+    // los demás se quedaban esperando al gestor (y con su error si fallaba).
+    if (!previo.listo && previo.respaldo && previo.respaldo.caducidad > ahora) return previo.respaldo.datos as Promise<T>;
+    return previo.datos as Promise<T>;
+  }
   if (previo) respuestas.delete(clave);
   if (respuestas.size >= 250) respuestas.delete(respuestas.keys().next().value!);
   const hasta = ahora + segundos * 1000;
   const datos = cargar();
-  const entrada = { datos, hasta, caducidad: hasta + margen * 1000 };
+  const respaldo = previo && previo.caducidad > ahora ? previo : undefined;
+  const entrada: Cache = { datos, hasta, caducidad: hasta + margen * 1000, listo: false, respaldo };
   respuestas.set(clave, entrada);
-  datos.catch(() => {
-    if (respuestas.get(clave) !== entrada) return;
-    if (previo && previo.caducidad > Date.now()) {
-      respuestas.set(clave, { ...previo, hasta: Math.min(previo.caducidad, Date.now() + 5000) });
-    } else respuestas.delete(clave);
-  });
-  // En listados ya visitados, el primer lector tras el vencimiento recibe
-  // la última edición mientras se prepara la nueva. Las fichas esperan al CMS.
-  if (previo && previo.caducidad > ahora) return previo.datos as Promise<T>;
+  datos.then(
+    () => {
+      entrada.listo = true;
+      entrada.respaldo = undefined;
+    },
+    () => {
+      entrada.listo = true;
+      if (respuestas.get(clave) !== entrada) return;
+      if (respaldo && respaldo.caducidad > Date.now()) {
+        respuestas.set(clave, { ...respaldo, hasta: Math.min(respaldo.caducidad, Date.now() + 5000) });
+      } else respuestas.delete(clave);
+    },
+  );
+  // En listados ya visitados, quien llega tras el vencimiento recibe la
+  // última edición mientras se prepara la nueva. Las fichas esperan al CMS.
+  if (respaldo) return respaldo.datos as Promise<T>;
   return datos;
 }
 
@@ -44,6 +71,12 @@ export function recordar<T>(clave: string, segundos: number, cargar: () => Promi
 */
 export const LECTURAS_A_LA_VEZ = 16;
 export const LECTURAS_EN_ESPERA = 150;
+/*
+  Lo más que se espera turno. Sin tope, el último de una cola llena podía esperar
+  más de 100 s: Cloudflare ya le había dado al lector un 524 y la web seguía
+  trabajando para nadie. Pasado el tope, GestorSaturado (503 en el middleware).
+*/
+export const ESPERA_MAXIMA_MS = 10_000;
 let enCurso = 0;
 const enEspera: Array<() => void> = [];
 
@@ -55,13 +88,25 @@ export class GestorSaturado extends Error {
 }
 
 /** Un turno para leer del gestor; devuelve con qué soltarlo. */
-export async function turnoDeLectura(): Promise<() => void> {
+export async function turnoDeLectura(esperaMaxima = ESPERA_MAXIMA_MS): Promise<() => void> {
   if (enCurso < LECTURAS_A_LA_VEZ) {
     enCurso += 1;
   } else {
     if (enEspera.length >= LECTURAS_EN_ESPERA) throw new GestorSaturado();
     // Quien suelta le pasa su sitio al primero de la cola: `enCurso` no cambia.
-    await new Promise<void>((pasa) => enEspera.push(pasa));
+    await new Promise<void>((pasa, falla) => {
+      const turno = () => {
+        clearTimeout(reloj);
+        pasa();
+      };
+      // Quien se cansa sale de la cola: su sitio no se le puede dar a nadie que ya se fue.
+      const reloj = setTimeout(() => {
+        const sitio = enEspera.indexOf(turno);
+        if (sitio >= 0) enEspera.splice(sitio, 1);
+        falla(new GestorSaturado());
+      }, esperaMaxima);
+      enEspera.push(turno);
+    });
   }
   let suelto = false;
   return () => {
@@ -93,7 +138,11 @@ export async function leerWP<T>(ruta: string, params: Parametros = {}) {
       headers: cabecerasDeLectura(),
       signal: AbortSignal.timeout(12_000),
     });
-    if (!respuesta.ok) throw new Error('WordPress ' + ruta + ' HTTP ' + respuesta.status);
+    if (!respuesta.ok) {
+      // Sin leer, Node retiene la conexión hasta que pasa el recolector (revisión del 20-dic).
+      await respuesta.body?.cancel().catch(() => {});
+      throw new Error('WordPress ' + ruta + ' HTTP ' + respuesta.status);
+    }
     const datos = (await respuesta.json()) as T;
     return { datos, paginas: Number(respuesta.headers.get('x-wp-totalpages')) || 1 };
   } finally {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, MessageCircle, Send, Sparkles, X } from 'lucide-react';
 import { PREGUNTAS_DE_ARRANQUE } from '../../lib/comercial/prompts';
 import { nombreDeServicio } from '../../lib/comercial/servicios';
@@ -41,6 +41,13 @@ interface Turno {
   texto: string;
 }
 
+/**
+ * Justo encima de la barra de la radio, como el Modo Servicio: su alto lo
+ * publica el reproductor en --alto-radio, y cambia al recogerla o con el aviso
+ * de error. Con la separación escrita a mano, la ventana tapaba la barra.
+ */
+const SOBRE_LA_RADIO = 'calc(var(--alto-radio, 5.5rem) + 1rem)';
+
 export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
   const [abierto, setAbierto] = useState(false);
   const [turnos, setTurnos] = useState<Turno[]>([]);
@@ -51,6 +58,9 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
   const [servicio, setServicio] = useState<string | null>(null);
   const fondo = useRef<HTMLDivElement | null>(null);
   const entrada = useRef<HTMLInputElement | null>(null);
+  const lanzador = useRef<HTMLButtonElement | null>(null);
+  /** Si al cerrarse el foco vuelve al botón de abrir (con la X o con Esc). */
+  const devolverFoco = useRef(false);
   const antirrobots = useTurnstile('comercial');
 
   /* Al llegar una respuesta se baja del todo, o el cliente se queda mirando el
@@ -59,19 +69,37 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
     fondo.current?.scrollTo({ top: fondo.current.scrollHeight, behavior: 'smooth' });
   }, [turnos, pensando]);
 
+  /*
+    Cerrar con la X o con Esc devuelve el foco al botón de abrir: sin eso, quien
+    va con teclado se quedaba con el foco en un botón que ya no existe y volvía
+    al principio de la página. Con «Te interesa» no, que lleva al formulario.
+  */
+  const cerrar = useCallback(() => {
+    devolverFoco.current = true;
+    setAbierto(false);
+  }, []);
+
   useEffect(() => {
-    if (abierto) entrada.current?.focus();
-    // Quien abre el chat va a escribir: el guion anti-robots se trae ya.
-    if (abierto) void precargarTurnstile().catch(() => {});
+    if (abierto) {
+      entrada.current?.focus();
+      // Quien abre el chat va a escribir: el guion anti-robots se trae ya.
+      void precargarTurnstile().catch(() => {});
+      return;
+    }
+    if (devolverFoco.current) {
+      devolverFoco.current = false;
+      lanzador.current?.focus();
+    }
   }, [abierto]);
 
   useEffect(() => {
+    if (!abierto) return;
     const alPulsar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAbierto(false);
+      if (e.key === 'Escape') cerrar();
     };
     window.addEventListener('keydown', alPulsar);
     return () => window.removeEventListener('keydown', alPulsar);
-  }, []);
+  }, [abierto, cerrar]);
 
   const preguntar = async (texto: string) => {
     const pregunta = texto.trim();
@@ -113,9 +141,11 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
   if (!abierto) {
     return (
       <button
+        ref={lanzador}
         type="button"
         onClick={() => setAbierto(true)}
-        className="fixed bottom-24 right-4 z-40 inline-flex items-center gap-2.5 rounded-full bg-brand-600 py-3 pl-4 pr-5 text-white shadow-xl shadow-brand-600/25 transition-transform hover:scale-105 sm:bottom-28 sm:right-6"
+        style={{ bottom: SOBRE_LA_RADIO }}
+        className="fixed right-4 z-40 inline-flex items-center gap-2.5 rounded-full bg-brand-600 py-3 pl-4 pr-5 text-white shadow-xl shadow-brand-600/25 transition-transform hover:scale-105 sm:right-6"
       >
         <MessageCircle className="h-5 w-5" />
         <span className="text-sm font-extrabold uppercase tracking-wide">Consúltanos</span>
@@ -127,12 +157,21 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
 
   return (
     /*
-      `bottom-24` en móvil: abajo del todo vive la barra fija de la radio, y una
-      ventana pegada al borde inferior le taparía el botón de reproducir. Esta
-      página no puede romper el reproductor del diario por atender una consulta
-      comercial.
+      Encima de la barra de la radio (SOBRE_LA_RADIO): abajo del todo vive el
+      reproductor del diario, y una ventana pegada al borde inferior le taparía
+      el botón de reproducir. Esta página no puede romper la radio por atender
+      una consulta comercial.
+
+      El alto máximo es lo que queda a la vista entre la barra y el borde de
+      arriba. Con `vh` a secas, en el móvil se salía por arriba (mide la
+      pantalla con las barras del navegador escondidas); `dvh` es lo visible de
+      verdad, y va en @supports (la variante `supports-`) porque, con var()
+      dentro, un navegador que no lo entienda se quedaría sin ningún tope.
     */
-    <div className="fixed bottom-24 right-2 left-2 z-40 flex max-h-[70vh] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl sm:bottom-28 sm:left-auto sm:right-6 sm:w-[26rem] dark:border-zinc-700 dark:bg-zinc-900">
+    <div
+      style={{ bottom: SOBRE_LA_RADIO }}
+      className="fixed right-2 left-2 z-40 flex max-h-[min(70vh,calc(100vh_-_var(--alto-radio,5.5rem)_-_2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl supports-[height:100dvh]:max-h-[min(70dvh,calc(100dvh_-_var(--alto-radio,5.5rem)_-_2rem))] sm:left-auto sm:right-6 sm:w-[26rem] dark:border-zinc-700 dark:bg-zinc-900"
+    >
       {/* ── Cabecera ── */}
       <header className="flex shrink-0 items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-white">
@@ -146,7 +185,7 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
         </div>
         <button
           type="button"
-          onClick={() => setAbierto(false)}
+          onClick={cerrar}
           aria-label="Cerrar"
           className="shrink-0 rounded-full p-1.5 text-zinc-400 transition-colors hover:text-zinc-900 dark:hover:text-white"
         >
@@ -246,6 +285,7 @@ export const AgenteComercial: React.FC<Props> = ({ onLlevarAlFormulario }) => {
             onChange={(e) => setEscrito(e.target.value)}
             maxLength={500}
             placeholder="Escribe tu consulta…"
+            aria-label="Tu consulta"
             className="min-w-0 flex-1 rounded-full border border-zinc-300 bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-950"
           />
           <button

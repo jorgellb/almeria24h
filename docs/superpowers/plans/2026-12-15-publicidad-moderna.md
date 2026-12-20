@@ -53,7 +53,7 @@
   - Desplegar el plugin en cms (la copia de pruebas) con `wordpress/cms/desplegar.sh` está permitido, como en las fases anteriores.
   - Subir la rama, redesplegar almerianoticias24h.es y fusionar en main solo con el OK de Jorge.
 - **Pruebas:**
-  - cms: `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`
+  - cms: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`
   - Astro: `env -u DATABASE_URL -u WORDPRESS_URL npm run build && npm run test:wordpress`, más `npx tsc --noEmit` y `npx astro check`
   - unidades: `npm run test:unidades`
 - **Commits:**
@@ -175,7 +175,7 @@ test('publicidad: el portal publica las fichas y lo que entiende la web de antes
 
 - [ ] **Step 2: Verlas fallar**
 
-Run: `CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern='publicidad' scripts/probar-cms.mjs`
+Run: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern='publicidad' scripts/probar-cms.mjs`
 Expected: FAIL. Las tres nuevas fallan con «Call to undefined function»; la de cookies pasa.
 
 - [ ] **Step 3: Reescribir el modelo en `inc/publicidad.php`**
@@ -244,7 +244,7 @@ Expected: un número (el 15-dic, 13). Anótalo: la copia tiene que tener los mis
 
 Run:
 - `wordpress/cms/desplegar.sh`
-- `CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern='publicidad' scripts/probar-cms.mjs`
+- `CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern='publicidad' scripts/probar-cms.mjs`
 
 Expected:
 - `desplegado <commit>+cambios`. El primer `wp.sh` hace el paso en `init`.
@@ -252,12 +252,12 @@ Expected:
 
 - [ ] **Step 6: Comprobar que la web de ahora sigue pintando los huecos**
 
-Run: `FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern='publicidad del gestor' scripts/probar-frente.mjs`
+Run: `FRENTE=https://almerianoticias24h.es CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern='publicidad del gestor' scripts/probar-frente.mjs`
 Expected: PASS (al menos 10 huecos llenos). Hay que esperar los 30 s de caché del portal.
 
 - [ ] **Step 7: Batería de cms completa y commit**
 
-Run: `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`
+Run: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`
 Expected: todas en PASS.
 
 ```bash
@@ -331,7 +331,7 @@ Las pruebas que ya había («informe y CSV de estadísticas» y «el anunciante 
 
 - [ ] **Step 2: Verlas fallar**
 
-Run: `CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern='estadísticas' scripts/probar-cms.mjs`
+Run: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern='estadísticas' scripts/probar-cms.mjs`
 Expected:
 - FAIL en las tres nuevas: falta la tabla `anuncios_piezas`, falta `cifras_de_hueco` y la clave tiene dos columnas;
 - las demás de estadísticas, en PASS.
@@ -361,7 +361,7 @@ Expected:
 
 - [ ] **Step 5: Pruebas en verde, batería completa y commit**
 
-Run: `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`
+Run: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`
 Expected: todas en PASS.
 
 ```bash
@@ -417,7 +417,7 @@ test('publicidad: guardar un hueco valida, conserva los ids y no pisa a otro', {
 
 - [ ] **Step 2: Verlas fallar**
 
-Run: `CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern='la API da|guardar un hueco' scripts/probar-cms.mjs`
+Run: `CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern='la API da|guardar un hueco' scripts/probar-cms.mjs`
 Expected: FAIL con estado 404 (`rest_no_route`).
 
 - [ ] **Step 3: Implementar `inc/publicidad-api.php` e incluirlo**
@@ -431,7 +431,7 @@ El guardado llama a `validar_hueco(…, $estricto = true)`. Con errores, respond
 
 Run:
 - `wordpress/cms/desplegar.sh`
-- `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`
+- `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`
 
 Expected: `desplegado …` y todas en PASS.
 
@@ -536,7 +536,7 @@ Run:
 - `env -u DATABASE_URL -u WORDPRESS_URL npm run build && npm run test:wordpress`
 - `npx tsc --noEmit`
 - `npx astro check`
-- `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`
+- `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`
 
 Expected: todo en verde; 0 errores en las comprobaciones de tipos.
 
@@ -634,7 +634,7 @@ Run:
 - comprobación de la CI (tiene que dar 0);
 - `npm run test:unidades`
 - `wordpress/cms/desplegar.sh`
-- `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`
+- `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`
 
 Expected: todo en PASS.
 
@@ -884,7 +884,7 @@ test('cada imagen de la publicidad lleva su ficha', async () => {
 
 - [ ] **Step 2: Verla fallar contra la web de ahora**
 
-Run: `FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon node --test --test-name-pattern='su ficha' scripts/probar-frente.mjs`
+Run: `FRENTE=https://almerianoticias24h.es CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test --test-name-pattern='su ficha' scripts/probar-frente.mjs`
 Expected: FAIL con «alguna imagen sin id». La web aún no está redesplegada.
 
 - [ ] **Step 3: Actualizar `WORDPRESS.md`, pasar las baterías completas y hacer commit**
@@ -894,7 +894,7 @@ Run:
 - `env -u DATABASE_URL -u WORDPRESS_URL npm run build && npm run test:wordpress`
 - `npx tsc --noEmit`
 - `npx astro check`
-- `CMS_IP=93.93.117.206 CMS_SSH=galeon npm run test:cms`
+- `CMS_IP=<IP-de-galeon> CMS_SSH=galeon npm run test:cms`
 
 Expected: todo en verde.
 
@@ -912,7 +912,7 @@ Antes de subir la rama `wordpress-sin-cabeza` a GitHub y de redesplegar almerian
 Run:
 - `git push origin wordpress-sin-cabeza`
 - Con el túnel a Coolify, `python3 /tmp/claude-1000/s/472315456110/scratchpad/coolify_deploy.py` (POST `/deploy`).
-- `FRENTE=https://almerianoticias24h.es CMS_IP=93.93.117.206 CMS_SSH=galeon node --test scripts/probar-frente.mjs`
+- `FRENTE=https://almerianoticias24h.es CMS_IP=<IP-de-galeon> CMS_SSH=galeon node --test scripts/probar-frente.mjs`
 - El registro de la aplicación de los últimos 10 minutos, buscando errores.
 
 Si el guion del túnel ya no está en el borrador, rehazlo como en la fase 3: token desde `~/Documentos/servidores/vps-galeon/coolify.token`, sin imprimirlo nunca.

@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { episodiosPublicos } from '../../lib/cms/episodios';
-import { hoyEnEspana, obtenerAgenda } from '../../lib/eventos';
+import { hoyEnEspana, obtenerAgenda, vaciaPorFallo } from '../../lib/eventos';
 import { resumenParaMenu, type ResumenMenu } from '../../lib/menuMovil';
 
 export const prerender = false;
@@ -26,7 +26,8 @@ const aTiempo = <T>(promesa: Promise<T>, ms: number): Promise<T | null> =>
 
 export const GET: APIRoute = async () => {
   const [agenda, episodios] = await Promise.allSettled([aTiempo(obtenerAgenda(), ESPERA_AGENDA_MS), episodiosPublicos()]);
-  const eventos = agenda.status === 'fulfilled' && agenda.value ? agenda.value.eventos : null;
+  // Vacía por un fallo de la fuente cuenta como que faltó: si no, se guardaba cinco minutos «sin agenda».
+  const eventos = agenda.status === 'fulfilled' && agenda.value && !vaciaPorFallo(agenda.value) ? agenda.value.eventos : null;
   const emisiones = episodios.status === 'fulfilled' ? episodios.value : null;
   if (episodios.status === 'rejected') console.error('[menu-movil] Sin emisiones:', (episodios.reason as Error)?.message);
 

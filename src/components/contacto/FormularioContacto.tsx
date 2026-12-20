@@ -46,6 +46,10 @@ export const FormularioContacto: React.FC<Props> = ({
   const [error, setError] = useState<string | null>(null);
   const [presupuesto, setPresupuesto] = useState('');
   const caja = useRef<HTMLFormElement | null>(null);
+  /* El freno del doble envío va en una referencia y no en `estado`: el estado
+     que ve esta función es el del último pintado, y dos pulsaciones seguidas
+     —antes de que React vuelva a pintar— leían las dos «escribiendo». */
+  const enviando = useRef(false);
   const antirrobots = useTurnstile('contacto');
 
   const comercial = intencion === 'anunciarse';
@@ -61,7 +65,7 @@ export const FormularioContacto: React.FC<Props> = ({
 
   const enviar = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (estado === 'enviando') return;
+    if (enviando.current) return;
 
     const datos = new FormData(e.currentTarget);
     if (correo) {
@@ -73,6 +77,7 @@ export const FormularioContacto: React.FC<Props> = ({
         encodeURIComponent(mensaje.join('\n'));
       return;
     }
+    enviando.current = true;
     setEstado('enviando');
     setError(null);
 
@@ -106,6 +111,8 @@ export const FormularioContacto: React.FC<Props> = ({
     } catch (err) {
       setError((err as Error).message);
       setEstado('error');
+    } finally {
+      enviando.current = false;
     }
   };
 

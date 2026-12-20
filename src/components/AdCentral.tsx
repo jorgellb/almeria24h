@@ -113,7 +113,10 @@ export const AdCentralUnidad: React.FC<{ indice: number; girar?: boolean }> = ({
   const unidad = unidades[unidadDelHueco(indice, unidades.length, girar ? giroDeLaVisita() : 0)];
 
   return (
-    <div className="my-8" aria-hidden="true">
+    /* Sin aria-hidden: dentro van los enlaces del anunciante, que se alcanzan con
+       el tabulador, y un enlace con foco dentro de algo oculto al lector de
+       pantalla se queda mudo. Cada pieza ya dice «Publicidad: …» en su etiqueta. */
+    <div className="my-8">
       {unidad.tipo === 'ancho' ? (
         <BannerAncho slot={unidad.slot} />
       ) : (
@@ -216,7 +219,9 @@ export const Marquesina: React.FC<{ slot: AdSlot }> = ({ slot }) => {
           style={{ ['--marquesina-duracion' as string]: `${duracion}s` }}
         >
           {[0, 1].map((copia) => (
-            <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1}>
+            /* La copia es solo para el bucle: ni el lector de pantalla ni el tabulador
+               la recorren (sin `inert`, sus enlaces recibían el foco estando ocultos). */
+            <div className="marquesina__grupo" key={copia} aria-hidden={copia === 1} inert={copia === 1}>
               {piezas.map((pieza, i) => (
                 // oxlint-disable-next-line react/no-array-index-key -- las piezas del gestor de antes no traen id y la tira no se reordena
                 <div key={`${copia}-${i}-${pieza.url}`} className="marquesina__pieza shrink-0 overflow-hidden rounded-lg">
