@@ -83,6 +83,8 @@ COPY --from=dependencias /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 # El servidor propio, que pone las cabeceras de seguridad delante de todo.
 COPY --from=build /app/servidor.mjs ./servidor.mjs
+# Y lo que carga: los ficheros de /_astro/ de versiones anteriores (servidor/astroAnteriores.mjs).
+COPY --from=build /app/servidor ./servidor
 # Aquí se copiaba certs/, con la CA de la base gestionada que había antes. La
 # base es ahora propia y va en la misma red, sin TLS: la conexión se pide en
 # claro con `?sslmode=disable` en DATABASE_URL y no se lee ningún certificado.

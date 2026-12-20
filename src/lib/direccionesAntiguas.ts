@@ -34,6 +34,10 @@ const esSlug = (texto: string | null | undefined): texto is string => !!texto &&
 const DE_NOTICIA_O_EPISODIO = new RegExp(`^/(?:podcast/${SLUG}/?|${SLUG}/)$`, 'i');
 
 const MAPA_DE_RANK_MATH = /^\/(?:sitemap_index|(?:post|page|podcast|category|series|author|post_tag|local|attachment)-sitemap\d*)\.xml$/;
+/** Los del propio WordPress, que Google y otros siguen pidiendo (Cloudflare, 20-dic). */
+const MAPA_DE_WORDPRESS = /^\/wp-sitemap(?:-[a-z0-9-]+)?\.xml$/;
+/** /rss a secas, sin el /feed/ de WordPress. */
+const RSS_SUELTO = /^\/rss\/?$/;
 const FEED_DE_SERIE = new RegExp(`^/podcasts/(${SLUG})/feed/?$`, 'i');
 const FEED = /^(?:\/.*)?\/feed(?:\/(?:atom|rss2?|rdf))?\/?$/;
 const PAGINADA = /^(.*?)\/page\/\d+\/?$/;
@@ -63,7 +67,10 @@ export async function redireccionAntigua(url: URL, gestor: string, consultas: Co
   // 308 conserva el método: quien envíe datos a la API los sigue enviando.
   if (ruta === '/wp-json' || ruta.startsWith('/wp-json/')) return alGestor(308);
 
-  if (MAPA_DE_RANK_MATH.test(ruta)) return { destino: '/sitemap.xml', estado: 301 };
+  if (MAPA_DE_RANK_MATH.test(ruta) || MAPA_DE_WORDPRESS.test(ruta)) return { destino: '/sitemap.xml', estado: 301 };
+  if (RSS_SUELTO.test(ruta)) return { destino: '/rss.xml', estado: 301 };
+  // El icono del iPhone con el nombre antiguo: el navegador lo pide aunque la página diga cuál es.
+  if (ruta === '/apple-touch-icon-precomposed.png') return { destino: '/apple-touch-icon.png', estado: 301 };
 
   const serie = FEED_DE_SERIE.exec(ruta);
   if (serie) return { destino: `/feed/podcast/${serie[1]}/`, estado: 301 };

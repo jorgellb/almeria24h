@@ -11,8 +11,9 @@
 
 import http from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
-import { normalize, resolve, sep, extname } from 'node:path';
+import { normalize, resolve, sep, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guardarAstroDeEstaVersion, servirAstroAnterior } from './servidor/astroAnteriores.mjs';
 
 // El módulo de Astro arranca su propio servidor al importarlo si no se le dice
 // lo contrario, y entonces sobraría este.
@@ -301,6 +302,24 @@ function esFicheroFijo(ruta) {
   }
 }
 
+/*
+  Los ficheros de /_astro/ de las versiones anteriores, unos días más (revisión del 20-dic):
+  los piden Googlebot con el HTML que guardó, las pestañas abiertas durante un despliegue y,
+  en el relevo, el contenedor viejo los del nuevo. Se copian al volumen de las fotos
+  reducidas ANTES de escuchar, así que ya están cuando llega la primera visita.
+  Ver servidor/astroAnteriores.mjs.
+*/
+const ASTRO_ACTUAL = join(CLIENTE, '_astro');
+const ASTRO_ARCHIVO = process.env.FOTOS_DIR ? resolve(process.env.FOTOS_DIR, 'astro-anteriores') : null;
+if (ASTRO_ARCHIVO) {
+  try {
+    const { copiados, podados } = guardarAstroDeEstaVersion(ASTRO_ACTUAL, ASTRO_ARCHIVO);
+    console.log(`[portal] ficheros de /_astro/ guardados para después: ${copiados} nuevos, ${podados} podados`);
+  } catch (error) {
+    console.warn('[portal] no se pudieron guardar los ficheros de /_astro/:', error.message);
+  }
+}
+
 const servidor = http.createServer((peticion, respuesta) => {
   for (const [clave, valor] of Object.entries(CABECERAS)) {
     respuesta.setHeader(clave, valor);
@@ -326,6 +345,7 @@ const servidor = http.createServer((peticion, respuesta) => {
   // El archivo de imágenes va antes que Astro: vive fuera del proyecto, en un
   // volumen, así que el servidor de Astro no sabe nada de él.
   if (servirMedio(peticion, respuesta, ruta)) return;
+  if (ASTRO_ARCHIVO && servirAstroAnterior(peticion, respuesta, ruta, { actual: ASTRO_ACTUAL, archivo: ASTRO_ARCHIVO })) return;
 
   if (esFicheroFijo(ruta)) {
     respuesta.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');

@@ -64,6 +64,17 @@ test('los mapas del sitio de Rank Math llevan al mapa de la web; el de Google Ne
   assert.equal(await a('/sitemap.xml'), null);
 });
 
+test('los mapas del propio WordPress (wp-sitemap) también, y /rss al feed general (Cloudflare, 20-dic)', async () => {
+  for (const ruta of ['/wp-sitemap.xml', '/wp-sitemap-posts-post-1.xml', '/wp-sitemap-taxonomies-category-1.xml']) {
+    assert.deepEqual(await a(ruta), { destino: '/sitemap.xml', estado: 301 }, ruta);
+  }
+  for (const ruta of ['/rss', '/rss/']) assert.deepEqual(await a(ruta), { destino: '/rss.xml', estado: 301 }, ruta);
+  // El icono del iPhone con el nombre antiguo, al que hay.
+  assert.deepEqual(await a('/apple-touch-icon-precomposed.png'), { destino: '/apple-touch-icon.png', estado: 301 });
+  assert.equal(await a('/rss.xml'), null);
+  assert.equal(await a('/apple-touch-icon.png'), null);
+});
+
 test('el feed de la serie del podcast lleva al feed del podcast; los demás feeds, al general', async () => {
   assert.deepEqual(await a('/podcasts/actualidad-almanzora/feed/'), {
     destino: '/feed/podcast/actualidad-almanzora/',
