@@ -1,9 +1,9 @@
 /**
- * La carta de un municipio con cámaras (Vera, Mojácar): su dibujo
+ * La carta de un municipio con cámaras (Vera, Mojácar, Pulpí): su dibujo
  * (src/data/mapa<Municipio>.ts, que sale de scripts/dibujar-carta-camaras.mjs)
  * con las cámaras encima. Cada municipio la llama desde su envoltorio
- * (CartaVera, CartaMojacar), que se carga aparte con React.lazy porque el
- * dibujo pesa.
+ * (CartaVera, CartaMojacar, CartaPulpi), que se carga aparte con
+ * React.lazy porque el dibujo pesa.
  *
  * Va grabada como una carta náutica: el mar con líneas de agua paralelas a la
  * costa, la tierra en cal y esparto, el casco rayado en ocre, las curvas de

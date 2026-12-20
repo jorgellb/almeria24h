@@ -1388,6 +1388,7 @@ prueba('el titular de un programa lleva espacio entre el nombre y la fecha (lo l
 
 const CAMARAS = '#camaras-vera';
 const MOJACAR = '#camaras-mojacar';
+const PULPI = '#camaras-pulpi';
 /** Las cajas de las tarjetas, en el orden en que salen. */
 const cajasDeTarjetas = (pagina) =>
   pagina.$$eval(`${CAMARAS} .tarjeta-v`, (ts) => ts.map((t) => {
@@ -1550,6 +1551,7 @@ prueba('cada municipio con sus cámaras: con otro elegido no salen', async () =>
     await pagina.waitForFunction(() => document.querySelector('#ficha-tiempo-titulo')?.textContent?.trim() === 'Garrucha');
     assert.equal(await pagina.locator(CAMARAS).count(), 0);
     assert.equal(await pagina.locator(MOJACAR).count(), 0);
+    assert.equal(await pagina.locator(PULPI).count(), 0);
     assert.deepEqual(errores, []);
   } finally {
     await cerrar();
@@ -1557,17 +1559,34 @@ prueba('cada municipio con sus cámaras: con otro elegido no salen', async () =>
 });
 
 /* ------------------------------------------------------------------ */
-/* Las cámaras de Mojácar en /tiempo                                    */
+/* Las cámaras de SkylineWebcams en /tiempo: Mojácar y Pulpí            */
 /* ------------------------------------------------------------------ */
 
 /*
   El código del botón «Embed» de SkylineWebcams, letra por letra: sus
   condiciones solo dejan poner sus cámaras así, sin tocarlo.
 */
-const CODIGO_SKYLINE = [
-  '<a href="https://www.skylinewebcams.com/es/webcam/espana/andalucia/almeria/mojacar.html" target="_blank"><img src="https://embed.skylinewebcams.com/img/2904.jpg" alt="【EN VIVO】 Cámara web en Mojácar | SkylineWebcams"></a>',
-  '<a href="https://www.skylinewebcams.com/es/webcam/espana/andalucia/almeria/mojacar-plaza-nueva.html" target="_blank"><img src="https://embed.skylinewebcams.com/img/4868.jpg" alt="【LIVE】 Cámara web en directo Mojácar - Plaza Nueva | SkylineWebcams"></a>',
-  '<a href="https://www.skylinewebcams.com/es/webcam/espana/andalucia/almeria/playa-de-mojacar.html" target="_blank"><img src="https://embed.skylinewebcams.com/img/4837.jpg" alt="【LIVE】 Cámara web en directo Playa de Mojácar - Andalucía | SkylineWebcams"></a>',
+const BLOQUES_SKYLINE = [
+  {
+    pueblo: 'Mojácar',
+    municipio: '04064',
+    sel: MOJACAR,
+    codigos: [
+      '<a href="https://www.skylinewebcams.com/es/webcam/espana/andalucia/almeria/mojacar.html" target="_blank"><img src="https://embed.skylinewebcams.com/img/2904.jpg" alt="【EN VIVO】 Cámara web en Mojácar | SkylineWebcams"></a>',
+      '<a href="https://www.skylinewebcams.com/es/webcam/espana/andalucia/almeria/mojacar-plaza-nueva.html" target="_blank"><img src="https://embed.skylinewebcams.com/img/4868.jpg" alt="【LIVE】 Cámara web en directo Mojácar - Plaza Nueva | SkylineWebcams"></a>',
+      '<a href="https://www.skylinewebcams.com/es/webcam/espana/andalucia/almeria/playa-de-mojacar.html" target="_blank"><img src="https://embed.skylinewebcams.com/img/4837.jpg" alt="【LIVE】 Cámara web en directo Playa de Mojácar - Andalucía | SkylineWebcams"></a>',
+    ],
+    nombres: ['Marina de la Torre', 'Mirador de la Plaza Nueva', 'Playa Venta del Bancal'],
+  },
+  {
+    pueblo: 'Pulpí',
+    municipio: '04075',
+    sel: PULPI,
+    codigos: [
+      '<a href="https://www.skylinewebcams.com/es/webcam/espana/andalucia/almeria/pulpi-playa-de-los-cocedores.html" target="_blank"><img src="https://embed.skylinewebcams.com/img/5987.jpg" alt="【LIVE】 Cámara web en directo Pulpí - Playa de los Cocedores | SkylineWebcams"></a>',
+    ],
+    nombres: ['Playa de los Cocedores'],
+  },
 ];
 /** Sirve la imagen de Skyline de mentira y apunta lo que se le pide. */
 async function conSkyline(pagina) {
@@ -1578,15 +1597,15 @@ async function conSkyline(pagina) {
   });
   return pedidas;
 }
-const imagenesDeSkyline = (pagina) =>
+const imagenesDeSkyline = (pagina, b) =>
   pagina.waitForFunction(
     ([sel, n]) => [...document.querySelectorAll(`${sel} .ventana-m img`)].filter((i) => i.complete && i.naturalWidth > 0).length === n,
-    [MOJACAR, CODIGO_SKYLINE.length],
+    [b.sel, b.codigos.length],
     { timeout: 20_000 }
   );
 /** Los puntos de cada imagen en los que lo de encima no es la imagen ni su enlace. */
-const imagenesTapadas = (pagina) =>
-  pagina.locator(`${MOJACAR} .ventana-m img`).evaluateAll((imgs) =>
+const imagenesTapadas = (pagina, b) =>
+  pagina.locator(`${b.sel} .ventana-m img`).evaluateAll((imgs) =>
     imgs.flatMap((img) => {
       // Al instante: la web desplaza con suavidad y se sondearía a medio camino.
       img.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -1601,149 +1620,160 @@ const imagenesTapadas = (pagina) =>
       return mal;
     })
   );
+const NUMEROS = ['', 'una', 'dos', 'tres', 'cuatro'];
+/** «sale su cámara» o «salen sus tres cámaras». */
+const salen = (n) => (n === 1 ? 'sale su cámara' : `salen sus ${NUMEROS[n] ?? n} cámaras`);
+/** «la cámara de Pulpí va … entera» o «las tres cámaras de Mojácar van … enteras». */
+const vanDebajo = (n, pueblo) =>
+  n === 1 ? `la cámara de ${pueblo} va debajo de la carta, entera` : `las ${NUMEROS[n] ?? n} cámaras de ${pueblo} van debajo de la carta, enteras`;
 
-prueba('en el tiempo de Mojácar salen sus tres cámaras sobre su carta, con el código de SkylineWebcams tal cual', async () => {
-  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
-  const deSkyline = await conSkyline(pagina);
-  const pedidas = [];
-  pagina.on('request', (q) => pedidas.push(q.url()));
-  try {
-    await pagina.goto(`${base}/tiempo?municipio=04064`);
-    const bloque = pagina.locator(MOJACAR);
-    await bloque.scrollIntoViewIfNeeded();
-    assert.match(await bloque.locator('h2').innerText(), /Mojácar/);
-    assert.equal(await pagina.locator(CAMARAS).count(), 0, 'las de Vera no salen');
-    await pagina.waitForFunction((sel) => document.querySelectorAll(`${sel} .lienzo-v svg path`).length > 20, MOJACAR);
-    await imagenesDeSkyline(pagina);
+for (const b of BLOQUES_SKYLINE) {
+  const otros = [CAMARAS, ...BLOQUES_SKYLINE.filter((o) => o !== b).map((o) => o.sel)];
 
-    // El código de Skyline, sin tocar: las mismas etiquetas con los mismos
-    // atributos y valores, ni una clase ni un atributo de más (el orden de los
-    // atributos no cuenta en HTML, y React pone el alt antes que el src).
-    const codigos = await pagina.evaluate(
-      ([sel, oficiales]) => {
-        const leer = (e) => ({
-          etiqueta: e.tagName,
-          atributos: Object.fromEntries([...e.attributes].map((a) => [a.name, a.value]).sort()),
-          texto: [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''),
-          hijos: [...e.children].map(leer),
+  prueba(`en el tiempo de ${b.pueblo} ${salen(b.codigos.length)} sobre su carta, con el código de SkylineWebcams tal cual`, async () => {
+    const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+    const deSkyline = await conSkyline(pagina);
+    // Lo que se pide que no es código de la web: ahí saldría una imagen pasada por nuestro servidor.
+    const pedidas = [];
+    pagina.on('request', (q) => !['script', 'stylesheet', 'font'].includes(q.resourceType()) && pedidas.push(q.url()));
+    try {
+      await pagina.goto(`${base}/tiempo?municipio=${b.municipio}`);
+      const bloque = pagina.locator(b.sel);
+      await bloque.scrollIntoViewIfNeeded();
+      assert.match(await bloque.locator('h2').innerText(), new RegExp(b.pueblo));
+      for (const otro of otros) assert.equal(await pagina.locator(otro).count(), 0, `${otro} no sale`);
+      await pagina.waitForFunction((sel) => document.querySelectorAll(`${sel} .lienzo-v svg path`).length > 20, b.sel);
+      await imagenesDeSkyline(pagina, b);
+
+      // El código de Skyline, sin tocar: las mismas etiquetas con los mismos
+      // atributos y valores, ni una clase ni un atributo de más (el orden de los
+      // atributos no cuenta en HTML, y React pone el alt antes que el src).
+      const codigos = await pagina.evaluate(
+        ([sel, oficiales]) => {
+          const leer = (e) => ({
+            etiqueta: e.tagName,
+            atributos: Object.fromEntries([...e.attributes].map((a) => [a.name, a.value]).sort()),
+            texto: [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''),
+            hijos: [...e.children].map(leer),
+          });
+          const molde = document.createElement('template');
+          return {
+            puestos: [...document.querySelectorAll(`${sel} .ventana-m`)].map(leer),
+            oficiales: oficiales.map((html) => {
+              const ventana = document.createElement('div');
+              molde.innerHTML = html;
+              ventana.append(molde.content.cloneNode(true));
+              return { ...leer(ventana), etiqueta: 'DIV', atributos: { class: 'ventana-m' } };
+            }),
+          };
+        },
+        [b.sel, b.codigos]
+      );
+      assert.deepEqual(codigos.puestos, codigos.oficiales);
+      // La imagen la sirve Skyline: no pasa por nuestro servidor.
+      const oficiales = b.codigos.map((c) => c.match(/src="([^"]+)"/)[1]).sort();
+      assert.deepEqual([...new Set(deSkyline)].sort(), oficiales);
+      assert.deepEqual(pedidas.filter((u) => u.startsWith(base) && /skyline|webcams\/(mojacar|pulpi)/i.test(u)), []);
+      // Y nada encima: ni el número, ni el nombre, ni la hora.
+      assert.deepEqual(await imagenesTapadas(pagina, b), []);
+
+      // Ningún rótulo de la carta tapa una cámara.
+      const tapadas = await bloque.locator('.lienzo-v svg').evaluate((svg) => {
+        const caja = (e) => e.getBoundingClientRect();
+        const ondas = [...svg.querySelectorAll('.camaras-c .onda-c')].map(caja);
+        return [...svg.querySelectorAll('text.rotulo-c')].flatMap((t) => {
+          const r = caja(t);
+          return ondas.filter((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom).map(() => t.textContent);
         });
-        const molde = document.createElement('template');
-        return {
-          puestos: [...document.querySelectorAll(`${sel} .ventana-m`)].map(leer),
-          oficiales: oficiales.map((html) => {
-            const ventana = document.createElement('div');
-            molde.innerHTML = html;
-            ventana.append(molde.content.cloneNode(true));
-            return { ...leer(ventana), etiqueta: 'DIV', atributos: { class: 'ventana-m' } };
-          }),
-        };
-      },
-      [MOJACAR, CODIGO_SKYLINE]
-    );
-    assert.deepEqual(codigos.puestos, codigos.oficiales);
-    // La imagen la sirve Skyline: no pasa por nuestro servidor.
-    assert.deepEqual([...new Set(deSkyline)].sort(), [
-      'https://embed.skylinewebcams.com/img/2904.jpg',
-      'https://embed.skylinewebcams.com/img/4837.jpg',
-      'https://embed.skylinewebcams.com/img/4868.jpg',
-    ]);
-    assert.deepEqual(pedidas.filter((u) => u.startsWith(base) && /skyline|webcams\/mojacar/i.test(u)), []);
-    // Y nada encima: ni el número, ni el nombre, ni la hora.
-    assert.deepEqual(await imagenesTapadas(pagina), []);
-
-    // Ningún rótulo de la carta tapa una cámara.
-    const tapadas = await bloque.locator('.lienzo-v svg').evaluate((svg) => {
-      const caja = (e) => e.getBoundingClientRect();
-      const ondas = [...svg.querySelectorAll('.camaras-c .onda-c')].map(caja);
-      return [...svg.querySelectorAll('text.rotulo-c')].flatMap((t) => {
-        const r = caja(t);
-        return ondas.filter((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom).map(() => t.textContent);
       });
-    });
-    assert.deepEqual(tapadas, [], 'ningún rótulo encima de una cámara');
+      assert.deepEqual(tapadas, [], 'ningún rótulo encima de una cámara');
 
-    // En la pantalla ancha, cada tarjeta encima de la carta, entera y sin pisar a la otra.
-    await bloque.scrollIntoViewIfNeeded();
-    const carta = await bloque.locator('.lienzo-v').boundingBox();
-    const cajas = await bloque.locator('.tarjeta-m').evaluateAll((ts) => ts.map((t) => {
-      const c = t.getBoundingClientRect();
-      return { x: c.x, y: c.y, ancho: c.width, alto: c.height };
-    }));
-    assert.equal(cajas.length, 3);
-    for (const [i, c] of cajas.entries()) {
-      assert.ok(c.x >= carta.x - 1 && c.y >= carta.y - 1 && c.x + c.ancho <= carta.x + carta.width + 1 && c.y + c.alto <= carta.y + carta.height + 1, `la tarjeta ${i + 1} está dentro de la carta`);
-      // 240 de las 1.000 unidades de la carta: lo que dejan tres en columna en el mar.
-      assert.ok(c.ancho > 250, `la tarjeta ${i + 1} se ve (${Math.round(c.ancho)} px)`);
+      // En la pantalla ancha, cada tarjeta encima de la carta, entera y sin pisar a otra.
+      await bloque.scrollIntoViewIfNeeded();
+      const carta = await bloque.locator('.lienzo-v').boundingBox();
+      const cajas = await bloque.locator('.tarjeta-m').evaluateAll((ts) => ts.map((t) => {
+        const c = t.getBoundingClientRect();
+        return { x: c.x, y: c.y, ancho: c.width, alto: c.height };
+      }));
+      assert.equal(cajas.length, b.codigos.length);
+      for (const [i, c] of cajas.entries()) {
+        assert.ok(c.x >= carta.x - 1 && c.y >= carta.y - 1 && c.x + c.ancho <= carta.x + carta.width + 1 && c.y + c.alto <= carta.y + carta.height + 1, `la tarjeta ${i + 1} está dentro de la carta`);
+        // 240 de las 1.000 unidades de la carta: lo que dejan tres en columna en el mar de Mojácar.
+        assert.ok(c.ancho > 250, `la tarjeta ${i + 1} se ve (${Math.round(c.ancho)} px)`);
+      }
+      for (const [i, c] of cajas.slice(0, -1).entries()) assert.ok(c.y + c.alto <= cajas[i + 1].y, `la ${i + 1} y la ${i + 2} no se pisan`);
+      assert.deepEqual(await bloque.locator('.nombre-m').allInnerTexts(), b.nombres);
+      assert.match(await bloque.locator('.creditos-v').innerText(), /SkylineWebcams/);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
     }
-    for (const [i, c] of cajas.slice(0, -1).entries()) assert.ok(c.y + c.alto <= cajas[i + 1].y, `la ${i + 1} y la ${i + 2} no se pisan`);
-    assert.deepEqual(await bloque.locator('.nombre-m').allInnerTexts(), ['Marina de la Torre', 'Mirador de la Plaza Nueva', 'Playa Venta del Bancal']);
-    assert.match(await bloque.locator('.creditos-v').innerText(), /SkylineWebcams/);
-    assert.deepEqual(errores, []);
-  } finally {
-    await cerrar();
-  }
-});
+  });
 
-/*
-  Entre 1.280 y 1.600 px la publicidad de los lados deja la carta en unos
-  860 px: las tarjetas se encogen con ella, pero el pie es texto y no.
-*/
-prueba('con la carta estrecha, como con la publicidad a los lados, las tres tarjetas de Mojácar caben sin pisarse y con el nombre entero', async () => {
-  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
-  await conSkyline(pagina);
-  try {
-    await pagina.goto(`${base}/tiempo?municipio=04064`);
-    const bloque = pagina.locator(MOJACAR);
-    await bloque.evaluate((el) => (el.style.maxWidth = '860px'));
-    await bloque.scrollIntoViewIfNeeded();
-    await imagenesDeSkyline(pagina);
-    const carta = await bloque.locator('.lienzo-v').boundingBox();
-    assert.ok(carta.width < 870, `la carta está estrecha (${Math.round(carta.width)} px)`);
-    const tarjetas = await bloque.locator('.tarjeta-m').evaluateAll((ts) => ts.map((t) => {
-      const c = t.getBoundingClientRect();
-      // Entero (sin «…») y en una sola línea: en la rejilla es un bloque, así que se mide su alto.
-      const cabe = (e) => {
-        const estilo = getComputedStyle(e);
-        const linea = estilo.lineHeight.endsWith('px') ? parseFloat(estilo.lineHeight) : Number(estilo.lineHeight) * parseFloat(estilo.fontSize);
-        return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height < linea * 1.5;
-      };
-      return { x: c.x, y: c.y, ancho: c.width, alto: c.height, nombre: cabe(t.querySelector('.nombre-m')), fuente: cabe(t.querySelector('.fuente-m')) };
-    }));
-    for (const [i, c] of tarjetas.entries()) {
-      assert.ok(c.y >= carta.y - 1 && c.y + c.alto <= carta.y + carta.height + 1, `la tarjeta ${i + 1} no se sale de la carta`);
-      assert.ok(c.nombre, `el nombre de la tarjeta ${i + 1} cabe entero`);
-      assert.ok(c.fuente, `la fuente de la tarjeta ${i + 1} va en una línea`);
+  /*
+    Entre 1.280 y 1.600 px la publicidad de los lados deja la carta en unos
+    860 px: las tarjetas se encogen con ella, pero el pie es texto y no.
+  */
+  prueba(`con la carta estrecha, como con la publicidad a los lados, las tarjetas de ${b.pueblo} caben sin pisarse y con el nombre entero`, async () => {
+    const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+    await conSkyline(pagina);
+    try {
+      await pagina.goto(`${base}/tiempo?municipio=${b.municipio}`);
+      const bloque = pagina.locator(b.sel);
+      await bloque.evaluate((el) => (el.style.maxWidth = '860px'));
+      await bloque.scrollIntoViewIfNeeded();
+      await imagenesDeSkyline(pagina, b);
+      const carta = await bloque.locator('.lienzo-v').boundingBox();
+      assert.ok(carta.width < 870, `la carta está estrecha (${Math.round(carta.width)} px)`);
+      const tarjetas = await bloque.locator('.tarjeta-m').evaluateAll((ts) => ts.map((t) => {
+        const c = t.getBoundingClientRect();
+        // Entero (sin «…») y en una sola línea: en la rejilla es un bloque, así que se mide su alto.
+        const cabe = (e) => {
+          const estilo = getComputedStyle(e);
+          const linea = estilo.lineHeight.endsWith('px') ? parseFloat(estilo.lineHeight) : Number(estilo.lineHeight) * parseFloat(estilo.fontSize);
+          return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height < linea * 1.5;
+        };
+        return { x: c.x, y: c.y, ancho: c.width, alto: c.height, nombre: cabe(t.querySelector('.nombre-m')), fuente: cabe(t.querySelector('.fuente-m')) };
+      }));
+      assert.equal(tarjetas.length, b.codigos.length);
+      for (const [i, c] of tarjetas.entries()) {
+        assert.ok(c.x >= carta.x - 1 && c.x + c.ancho <= carta.x + carta.width + 1, `la tarjeta ${i + 1} no se sale de la carta por los lados`);
+        assert.ok(c.y >= carta.y - 1 && c.y + c.alto <= carta.y + carta.height + 1, `la tarjeta ${i + 1} no se sale de la carta`);
+        assert.ok(c.nombre, `el nombre de la tarjeta ${i + 1} cabe entero`);
+        assert.ok(c.fuente, `la fuente de la tarjeta ${i + 1} va en una línea`);
+      }
+      for (const [i, c] of tarjetas.slice(0, -1).entries()) assert.ok(c.y + c.alto + 4 <= tarjetas[i + 1].y, `la ${i + 1} y la ${i + 2} no se pisan`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
     }
-    for (const [i, c] of tarjetas.slice(0, -1).entries()) assert.ok(c.y + c.alto + 4 <= tarjetas[i + 1].y, `la ${i + 1} y la ${i + 2} no se pisan`);
-    assert.deepEqual(errores, []);
-  } finally {
-    await cerrar();
-  }
-});
+  });
 
-prueba('en el móvil las tres cámaras de Mojácar van debajo de la carta, enteras y sin nada encima', async () => {
-  const { pagina, errores, cerrar } = await abrir({ ancho: 390 });
-  await conSkyline(pagina);
-  try {
-    await pagina.goto(`${base}/tiempo?municipio=04064`);
-    const bloque = pagina.locator(MOJACAR);
-    await bloque.scrollIntoViewIfNeeded();
-    await pagina.waitForFunction((sel) => document.querySelectorAll(`${sel} .lienzo-v svg path`).length > 20, MOJACAR);
-    await imagenesDeSkyline(pagina);
-    const carta = await bloque.locator('.lienzo-v').boundingBox();
-    const imagenes = await bloque.locator('.ventana-m img').evaluateAll((is) => is.map((i) => {
-      const c = i.getBoundingClientRect();
-      return { y: c.y, ancho: c.width, alto: c.height };
-    }));
-    for (const i of imagenes) {
-      assert.ok(i.y >= carta.y + carta.height - 1, 'debajo de la carta');
-      assert.ok(i.ancho > 300, `la imagen se ve grande (${Math.round(i.ancho)} px)`);
-      assert.ok(Math.abs(i.ancho / i.alto - 450 / 264) < 0.02, 'entera, sin recortar');
+  prueba(`en el móvil ${vanDebajo(b.codigos.length, b.pueblo)} y sin nada encima`, async () => {
+    const { pagina, errores, cerrar } = await abrir({ ancho: 390 });
+    await conSkyline(pagina);
+    try {
+      await pagina.goto(`${base}/tiempo?municipio=${b.municipio}`);
+      const bloque = pagina.locator(b.sel);
+      await bloque.scrollIntoViewIfNeeded();
+      await pagina.waitForFunction((sel) => document.querySelectorAll(`${sel} .lienzo-v svg path`).length > 20, b.sel);
+      await imagenesDeSkyline(pagina, b);
+      const carta = await bloque.locator('.lienzo-v').boundingBox();
+      const imagenes = await bloque.locator('.ventana-m img').evaluateAll((is) => is.map((i) => {
+        const c = i.getBoundingClientRect();
+        return { y: c.y, ancho: c.width, alto: c.height };
+      }));
+      assert.equal(imagenes.length, b.codigos.length);
+      for (const i of imagenes) {
+        assert.ok(i.y >= carta.y + carta.height - 1, 'debajo de la carta');
+        assert.ok(i.ancho > 300, `la imagen se ve grande (${Math.round(i.ancho)} px)`);
+        assert.ok(Math.abs(i.ancho / i.alto - 450 / 264) < 0.02, 'entera, sin recortar');
+      }
+      assert.deepEqual(await imagenesTapadas(pagina, b), []);
+      assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nada se sale por la derecha');
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
     }
-    assert.deepEqual(await imagenesTapadas(pagina), []);
-    assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nada se sale por la derecha');
-    assert.deepEqual(errores, []);
-  } finally {
-    await cerrar();
-  }
-});
+  });
+}

@@ -5,47 +5,18 @@
  * Marina de la Torre está en el hotel Marina Playa, entre las playas de
  * Marina de la Torre y Rumina, junto a la desembocadura del río Aguas.
  *
- * No van como las de Vera. Las condiciones de SkylineWebcams solo
- * dejan ponerlas en otra web con el código de su botón «Embed» y sin tocarlo:
- *
- *   <a href="PAGINA" target="_blank"><img src="IMAGEN" alt="TITULO"></a>
- *
- * Su imagen, servida por ellos y renovada cada minuto, enlazada a su página
- * con el directo. Prohíben copiarla, pasarla por otro servidor y tapar sus
- * marcas o textos: aquí la imagen se pone tal cual y lo nuestro (el número y
- * el nombre) va debajo, nunca encima.
+ * Van con el código de su botón «Embed», sin tocarlo (ver
+ * src/data/camarasSkyline.ts, con lo que comparten con la de Pulpí).
  *
  * Van de norte a sur, y ese es su número en la carta.
  */
 import { PROYECCION, proyectar, VISTA } from './mapaMojacarMarco';
+import { type CamaraSkyline, rutaHastaTarjeta } from './camarasSkyline';
 
 export { VISTA };
+export { ALTO_IMAGEN, ALTO_PIE, ANCHO_TARJETA, imagenSkyline, rectanguloDeTarjeta } from './camarasSkyline';
 
-export interface CamaraMojacar {
-  id: string;
-  nombre: string;
-  lat: number;
-  lon: number;
-  zona: 'pueblo' | 'playa';
-  /** Su número en SkylineWebcams: el de su imagen. */
-  skyline: number;
-  /** Su página en SkylineWebcams, con el directo: adonde lleva la imagen. */
-  pagina: string;
-  /** El título de esa página, que el código «Embed» pone de texto alternativo. */
-  titulo: string;
-  /** La esquina de arriba a la izquierda de su tarjeta en la carta grande, en unidades del viewBox. */
-  tarjeta: readonly [number, number];
-  /** Hacia dónde se aparta el número de la chincheta en el móvil. */
-  numero: readonly [number, number];
-}
-
-/**
- * La tarjeta de la carta grande: la imagen de Skyline (450×264) y, debajo, el
- * pie con el nombre. Con 240 caben las tres en columna en el mar.
- */
-export const ANCHO_TARJETA = 240;
-export const ALTO_IMAGEN = (ANCHO_TARJETA * 264) / 450;
-export const ALTO_PIE = 48;
+export type CamaraMojacar = CamaraSkyline;
 
 /*
   Las tres tarjetas, una encima de otra en el mar, a lo alto de toda la carta.
@@ -94,29 +65,14 @@ export const CAMARAS_MOJACAR: readonly CamaraMojacar[] = [
   },
 ];
 
-/** La imagen del código «Embed»: la sirve SkylineWebcams y la renueva cada minuto. */
-export function imagenSkyline(c: CamaraMojacar): string {
-  return `https://embed.skylinewebcams.com/img/${c.skyline}.jpg`;
-}
-
 /** Dónde está la cámara en la carta, en unidades del viewBox. */
 export function chincheta(c: CamaraMojacar): [number, number] {
   return proyectar([c.lon, c.lat]);
 }
 
-/** La tarjeta entera en la carta grande: la imagen y su pie. */
-export function rectanguloDeTarjeta(c: CamaraMojacar) {
-  return { x: c.tarjeta[0], y: c.tarjeta[1], ancho: ANCHO_TARJETA, alto: ALTO_IMAGEN + ALTO_PIE };
-}
-
-/**
- * La línea de la cámara a su tarjeta: recta, hasta el borde izquierdo de la
- * imagen, a la altura de la cámara si la imagen llega y, si no, por su borde.
- */
+/** La línea de la cámara a su tarjeta (ver rutaHastaTarjeta). */
 export function rutaDeCamara(c: CamaraMojacar): [number, number][] {
-  const inicio = chincheta(c);
-  const [x, y] = c.tarjeta;
-  return [inicio, [x, Math.min(y + ALTO_IMAGEN - 14, Math.max(y + 14, inicio[1]))]];
+  return rutaHastaTarjeta(chincheta(c), c);
 }
 
 /** En el móvil la carta se recorta al pueblo y la playa, de Marina de la Torre a Venta del Bancal. */

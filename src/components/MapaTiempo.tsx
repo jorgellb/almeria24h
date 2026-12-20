@@ -19,6 +19,7 @@ import { Glifo, GlifoG } from './tiempo/Glifo';
 import { BrujulaMini, RosaVientos } from './tiempo/RosaVientos';
 import { useMedia } from './tiempo/useMedia';
 import { CamarasMojacar, MUNICIPIO_MOJACAR } from './tiempo/CamarasMojacar';
+import { CamarasPulpi, MUNICIPIO_PULPI } from './tiempo/CamarasPulpi';
 import { CamarasVera, MUNICIPIO_VERA } from './tiempo/CamarasVera';
 
 /**
@@ -265,6 +266,7 @@ export const MapaTiempo: React.FC = () => {
 
       {elegido === MUNICIPIO_VERA && <CamarasVera quieto={quieto} />}
       {elegido === MUNICIPIO_MOJACAR && <CamarasMojacar quieto={quieto} />}
+      {elegido === MUNICIPIO_PULPI && <CamarasPulpi quieto={quieto} />}
 
       <section aria-labelledby="catorce-titulo">
         <h2 id="catorce-titulo" className="antetitulo-t mb-3">

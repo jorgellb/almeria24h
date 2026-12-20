@@ -1,11 +1,11 @@
 /**
  * Dibuja la carta de un municipio con cámaras para su bloque en /tiempo:
- * Vera o Mojácar (ver ZONAS).
+ * Vera, Mojácar o Pulpí (ver ZONAS).
  *
  *   node scripts/dibujar-carta-camaras.mjs ZONA CARPETA [vista-previa.svg]
  *
  * Como el mapa de la comarca (dibujar-levante.mjs), no corre al compilar: se
- * corre a mano y lo que sale (src/data/mapaVera.ts, src/data/mapaMojacar.ts)
+ * corre a mano y lo que sale (src/data/mapaVera.ts, mapaMojacar.ts, mapaPulpi.ts)
  * se guarda en el repositorio. CARPETA es la de los datos bajados una vez
  * (~/Documentos/datos-mapa-levante en el PC de la redacción, con su LEEME):
  *
@@ -39,6 +39,11 @@ import { cargarCotas } from './lib/cotas-copernicus.mjs';
   Mojácar: el pueblo en su cerro y la playa, con la desembocadura del río
   Aguas y el sur de Garrucha arriba y Turre al oeste; el mar, otra vez a la
   derecha, para las tarjetas.
+
+  Pulpí: el pueblo arriba a la izquierda, tierra adentro, y su costa de San
+  Juan de los Terreros a la cala de los Cocedores, en la raya con Murcia; a
+  la derecha asoma Águilas. El mar queda abajo a la derecha: ahí va la
+  tarjeta de la cámara.
 */
 const ZONAS = {
   vera: {
@@ -59,6 +64,15 @@ const ZONAS = {
     /* La sierra Cabrera pasa de 900 m: cada 20 m sería un borrón. */
     equidistancia: 40,
     salida: 'mapaMojacar',
+  },
+  pulpi: {
+    nombre: 'Pulpí',
+    recuadro: { lonMin: -1.8, lonMax: -1.555, latMin: 37.31, latMax: 37.43 },
+    osm: 'pulpi/osm-pulpi.json',
+    calles: 'pulpi/osm-pulpi-calles.json',
+    rios: [],
+    equidistancia: 20,
+    salida: 'mapaPulpi',
   },
 };
 
