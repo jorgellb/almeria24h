@@ -42,6 +42,31 @@ add_filter('rest_prepare_post', function ($respuesta) {
     return $respuesta;
 }, 20);
 
+/*
+ * Los usuarios de la web de WordPress con su nombre, para que /autor/<usuario> de entonces lleve a
+ * la página de su persona en la web (plan SEO T11; revisión del 20-dic: daban 404). Solo para
+ * Astro, con su clave: la parte pública de la API sigue sin dar nombres de usuario.
+ */
+add_action('rest_api_init', function (): void {
+    register_rest_route('almanzora/v1', '/autores-antiguos', [
+        'methods' => 'GET',
+        'permission_callback' => __NAMESPACE__ . '\\clave_de_astro',
+        'callback' => function () {
+            $terminos = get_terms(['taxonomy' => 'author', 'hide_empty' => false]);
+            if (is_wp_error($terminos)) {
+                return $terminos;
+            }
+            $lista = array_map(
+                fn (\WP_Term $t) => [(string) $t->slug, html_entity_decode((string) $t->name, ENT_QUOTES | ENT_HTML5, 'UTF-8')],
+                $terminos
+            );
+            $respuesta = new \WP_REST_Response(array_values($lista));
+            $respuesta->header('Cache-Control', 'no-store');
+            return $respuesta;
+        },
+    ]);
+});
+
 // El oEmbed enlaza al archivo del autor, cuya dirección lleva su nombre de usuario.
 add_filter('oembed_response_data', function (array $datos): array {
     unset($datos['author_url']);

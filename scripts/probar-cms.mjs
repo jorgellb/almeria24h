@@ -1622,6 +1622,18 @@ test('páginas: convertir guarda bloques, aparta a Elementor y no se repite', { 
   assert.deepEqual(JSON.parse(salida), ['convertida', 'ya', true, true, true, true, []]);
 });
 
+test('autores antiguos: usuario y nombre de la web de WordPress, solo con la clave de la web (20-dic)', { skip: !SSH }, async () => {
+  const r = await pedir('/wp-json/almanzora/v1/autores-antiguos');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['cache-control'], 'no-store');
+  const lista = JSON.parse(r.cuerpo);
+  assert.ok(lista.every((par) => Array.isArray(par) && par.length === 2 && par.every((x) => typeof x === 'string')));
+  assert.ok(lista.some(([usuario, nombre]) => usuario === 'joseignaciodom' && nombre === 'JOSÉ IGNACIO DOMÍNGUEZ'));
+  // Sin la clave, nada: la API pública no da nombres de usuario (seguridad.php).
+  const sin = wpcli('eval', "echo rest_do_request(new WP_REST_Request('GET', '/almanzora/v1/autores-antiguos'))->get_status();");
+  assert.equal(sin.trim().split('\n').at(-1), '401');
+});
+
 test('páginas: el listado público solo trae páginas de bloques', async () => {
   const r = await pedir('/wp-json/almanzora/v1/paginas');
   assert.equal(r.status, 200);
