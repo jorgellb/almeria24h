@@ -78,6 +78,16 @@ igual(purga_por_host('https://WWW.Actualidadalmanzora.es/'), ['hosts' => ['www.a
 igual(purga_por_host(''), null, 'sin frente no se purga');
 igual(purga_por_host('no es una dirección'), null, 'frente roto');
 
+// Una acción en bloque (20 noticias a la papelera) pide UNA purga al terminar, no 20 llamadas
+// a Cloudflare seguidas que hacen esperar al editor y gastan el cupo de purgas (20-dic).
+igual(apuntar_retirada(5), true, 'la primera retirada de la petición avisa para purgar al terminar');
+igual(apuntar_retirada(7), false, 'la segunda ya no');
+igual(apuntar_retirada(5), false, 'la misma dos veces tampoco');
+igual(retiradas_apuntadas(), [5, 7], 'se purga por las dos, sin repetir');
+igual(motivo_de_retiradas([5]), 'retirada de 5', 'motivo de una');
+igual(motivo_de_retiradas([5, 7]), 'retiradas de 2 (5, 7)', 'motivo de varias');
+igual(motivo_de_retiradas(range(1, 8)), 'retiradas de 8 (1, 2, 3, 4, 5…)', 'motivo de muchas, recortado');
+
 // La ubicación en texto.
 igual(sin_ubicacion('loc +37.2228-001.8170+005.123/ fin', $n), 'loc +00.0000-000.0000+000.000/ fin', 'ISO 6709 con altura');
 igual($n, 1, 'una ubicación');

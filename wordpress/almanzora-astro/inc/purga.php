@@ -7,8 +7,11 @@
  * seguir viéndose unos minutos. Cuando algo publicado deja de estarlo (borrador, privado,
  * pendiente, papelera…), el gestor pide a Cloudflare que olvide todo lo guardado de la web
  * (purga por nombre de host: la noticia, la portada, las secciones y los mapas del sitio).
- * Lo pide dos veces: al momento y a los 45 s, cuando ya ha caducado la copia de 30 s que la
- * web guarda en memoria; si no, Cloudflare podría volver a guardar la versión vieja.
+ * Lo pide dos veces: al terminar la petición y a los 45 s o algo más (el cron del gestor pasa
+ * cada 5 minutos), cuando ya ha caducado la copia de 30 s que la web guarda en memoria; si no,
+ * Cloudflare podría volver a guardar la versión vieja. Una acción en bloque (20 noticias a la
+ * papelera) pide una sola purga al terminar y deja una sola segunda vuelta: antes eran 20
+ * llamadas seguidas a Cloudflare con el editor esperando (revisión del 20-dic).
  *
  * Necesita en el entorno del gestor (Coolify, servicio de cms):
  *   - ALMANZORA_PURGA_TOKEN: un token de Cloudflare con solo «Zona · Purgar caché» de esta
@@ -20,18 +23,59 @@
 namespace Almanzora\Astro;
 
 const PURGA_SEGUNDA_VUELTA = 45;
+/** Siempre la misma, para que haya una sola segunda vuelta pendiente. */
+const PURGA_SEGUNDA_VUELTA_CLAVE = 'retiradas';
 const PURGA_TIPOS = ['post', 'page', 'podcast'];
 
 add_action('transition_post_status', function (string $nuevo, string $antes, \WP_Post $post): void {
-    if (!hay_que_purgar($nuevo, $antes, $post->post_type)) {
-        return;
-    }
-    $motivo = 'retirada de ' . $post->ID;
-    pedir_purga($motivo);
-    if (!wp_next_scheduled('almanzora_purga_cloudflare', [$motivo])) {
-        wp_schedule_single_event(time() + PURGA_SEGUNDA_VUELTA, 'almanzora_purga_cloudflare', [$motivo]);
+    if (hay_que_purgar($nuevo, $antes, $post->post_type) && apuntar_retirada($post->ID)) {
+        add_action('shutdown', __NAMESPACE__ . '\\purgar_retiradas');
     }
 }, 10, 3);
+
+/** @return array<int, true> las retiradas de esta petición, por id */
+function &retiradas_de_la_peticion(): array
+{
+    static $ids = [];
+    return $ids;
+}
+
+/** Apunta una retirada; true solo con la primera de la petición (la que deja la purga pedida). */
+function apuntar_retirada(int $id): bool
+{
+    $ids = &retiradas_de_la_peticion();
+    $primera = $ids === [];
+    $ids[$id] = true;
+    return $primera;
+}
+
+/** @return list<int> */
+function retiradas_apuntadas(): array
+{
+    return array_keys(retiradas_de_la_peticion());
+}
+
+/** @param list<int> $ids */
+function motivo_de_retiradas(array $ids): string
+{
+    if (count($ids) === 1) {
+        return 'retirada de ' . $ids[0];
+    }
+    return sprintf('retiradas de %d (%s%s)', count($ids), implode(', ', array_slice($ids, 0, 5)), count($ids) > 5 ? '…' : '');
+}
+
+/** Al terminar la petición: una purga ya y una segunda vuelta, que se aplaza si ya había otra. */
+function purgar_retiradas(): void
+{
+    $ids = retiradas_apuntadas();
+    if ($ids === []) {
+        return;
+    }
+    $motivo = motivo_de_retiradas($ids);
+    pedir_purga($motivo);
+    wp_clear_scheduled_hook('almanzora_purga_cloudflare', [PURGA_SEGUNDA_VUELTA_CLAVE]);
+    wp_schedule_single_event(time() + PURGA_SEGUNDA_VUELTA, 'almanzora_purga_cloudflare', [PURGA_SEGUNDA_VUELTA_CLAVE]);
+}
 
 add_action('almanzora_purga_cloudflare', function ($motivo): void {
     pedir_purga((string) $motivo . ' (segunda vuelta)');

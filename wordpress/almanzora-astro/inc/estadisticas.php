@@ -571,13 +571,12 @@ const LARGO_MINIMO_CLAVE = 32;
 /**
  * La clave con la que el gestor llama a la web (texto alternativo y transcripción).
  * Cada sentido tiene la suya (auditoría del 18-dic, hallazgo 16): ALMANZORA_CLAVE es la
- * de la web hacia aquí y ALMANZORA_CLAVE_GESTOR la de aquí hacia la web. Mientras la
- * nueva no esté puesta se usa la de siempre.
+ * de la web hacia aquí y ALMANZORA_CLAVE_GESTOR la de aquí hacia la web. Sin respaldo
+ * desde el 20-dic: la web ya solo acepta esta, y sin ella no se manda ninguna.
  */
 function clave_hacia_la_web(): string
 {
-    $propia = (string) getenv('ALMANZORA_CLAVE_GESTOR');
-    return $propia !== '' ? $propia : clave_compartida();
+    return (string) getenv('ALMANZORA_CLAVE_GESTOR');
 }
 
 /** Solo Astro, con la clave compartida. Sin clave en el gestor, nadie. */

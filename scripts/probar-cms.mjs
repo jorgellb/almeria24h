@@ -403,6 +403,16 @@ test('el botón Vista previa de un borrador lleva a la vista previa de Astro', {
   assert.equal(prioridad, 0, 'antes que la redirección del tema');
 });
 
+test('el gestor llama a la web solo con su clave: sin ella no manda la de la web (20-dic)', { skip: !SSH }, () => {
+  // Valores de mentira, puestos dentro del propio proceso de wp-cli: no se lee ninguna clave real.
+  const salida = wpcli('eval', `putenv('ALMANZORA_CLAVE=' . str_repeat('w', 64));
+    putenv('ALMANZORA_CLAVE_GESTOR');
+    $sin = \\Almanzora\\Astro\\clave_hacia_la_web();
+    putenv('ALMANZORA_CLAVE_GESTOR=' . str_repeat('g', 64));
+    echo wp_json_encode([$sin, \\Almanzora\\Astro\\clave_hacia_la_web()]);`);
+  assert.deepEqual(JSON.parse(salida.trim().split('\n').at(-1)), ['', 'g'.repeat(64)]);
+});
+
 test('la vista previa responde 403 a quien no puede editar la noticia, con o sin la clave de Astro', { skip: !SSH }, () => {
   const admin = wpcli('user', 'list', '--role=administrator', '--field=ID', '--number=1').trim();
   const salida = wpcli('eval', `
