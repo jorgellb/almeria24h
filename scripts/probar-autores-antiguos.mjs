@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { build } from 'esbuild';
 
-const estado = { antiguosRoto: false, claves: [] };
+const estado = { antiguosRoto: false, claves: [], lecturasDePosts: 0 };
 const servidor = createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://x');
   res.setHeader('content-type', 'application/json');
@@ -25,6 +25,7 @@ const servidor = createServer((req, res) => {
     ]));
   }
   if (pathname === '/wp-json/wp/v2/posts') {
+    estado.lecturasDePosts++;
     res.setHeader('x-wp-totalpages', '1');
     return res.end(JSON.stringify([
       { slug: 'una-noticia', title: { rendered: 'Una noticia' }, date_gmt: '2026-12-01T10:00:00', status: 'publish',
@@ -44,7 +45,7 @@ async function cargar(nombre) {
   const salida = new URL(`../node_modules/.cache/probar-autores-antiguos/${nombre}.mjs`, import.meta.url);
   await build({
     stdin: {
-      contents: "export { autoresDelPeriodico } from './src/lib/cms/autores'; export { resolverAutor } from './src/lib/seo/autores';",
+      contents: "export { autoresDelPeriodico, indiceDeAutoresSinEsperar } from './src/lib/cms/autores'; export { resolverAutor, direccionBuenaDeAutor } from './src/lib/seo/autores';",
       resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts',
     },
     outfile: salida.pathname, bundle: true, format: 'esm', platform: 'node', packages: 'external', logLevel: 'silent',
@@ -76,4 +77,17 @@ test('sin la lista de usuarios antiguos, las páginas de autor siguen saliendo',
   } finally {
     estado.antiguosRoto = false;
   }
+});
+
+test('la noticia no espera al índice de autores: la primera vez lo pide y enlaza como siempre; después, a la página buena', async () => {
+  const { autoresDelPeriodico, indiceDeAutoresSinEsperar, direccionBuenaDeAutor } = await cargar('sin-esperar');
+  const antes = estado.lecturasDePosts;
+  assert.equal(indiceDeAutoresSinEsperar(), null, 'recién arrancada no hay índice y no se espera');
+  // Otra visita en el mismo minuto no vuelve a pedirlo.
+  assert.equal(indiceDeAutoresSinEsperar(), null);
+  await autoresDelPeriodico();
+  assert.equal(estado.lecturasDePosts - antes, 1, 'una sola lectura de todas las noticias');
+  const indice = indiceDeAutoresSinEsperar();
+  assert.ok(indice?.autores.has('jose-ignacio-dominguez'));
+  assert.equal(direccionBuenaDeAutor(indice, 'JOSÉ IGNACIO DOMÍNGUEZ'), '/autor/jose-ignacio-dominguez');
 });

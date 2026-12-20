@@ -76,6 +76,22 @@ export function direccionDeAutor(firma: string | null | undefined): string | nul
 }
 
 /**
+ * La dirección de la página de quien firma, la buena: «Alfonso García» firma sus
+ * columnas así, pero su página es /autor/alfonso-garcia-ramos porque el índice
+ * junta las dos formas, y /autor/alfonso-garcia redirige allí. Sin índice (la web
+ * recién arrancada) o con una firma que aún no conoce, la de direccionDeAutor:
+ * un salto de más, pero llega (20-dic).
+ */
+export function direccionBuenaDeAutor(indice: IndiceDeAutores | null, firma: string | null | undefined): string | null {
+  const directa = direccionDeAutor(firma);
+  if (!directa || !indice) return directa;
+  const slug = directa.slice('/autor/'.length);
+  if (indice.autores.has(slug)) return directa;
+  const buena = indice.alias.get(slug);
+  return buena ? `/autor/${buena}` : directa;
+}
+
+/**
  * Agrupa lo firmado por persona. Las formas de un mismo nombre se juntan como
  * en la sección de Opinión («Clemente Flores» con «CLEMENTE FLORES MONTOYA»).
  * `antiguos` son los slugs de autor de la web de WordPress con su nombre, para

@@ -26,11 +26,12 @@ const FIRMA_GENERICA = /actualidad\s+almanzora|^redacci[oó]n\b|^editor\b/i;
 
 type Objeto = Record<string, unknown>;
 
-export function autorDeNoticia(firma: string | null | undefined, base: string): Objeto {
+/** `paginaDeAutor`: la dirección buena ya resuelta con el índice (direccionBuenaDeAutor). */
+export function autorDeNoticia(firma: string | null | undefined, base: string, paginaDeAutor?: string | null): Objeto {
   const nombre = firma?.trim();
   if (!nombre || FIRMA_GENERICA.test(nombre)) return { '@type': 'Organization', name: REDACCION, url: base };
   // Con su página de autor (fase 8), si la tiene.
-  const pagina = direccionDeAutor(nombre);
+  const pagina = paginaDeAutor === undefined ? direccionDeAutor(nombre) : paginaDeAutor;
   const persona = { '@type': 'Person', name: nombreLegible(nombre) };
   return pagina ? { ...persona, url: new URL(pagina, base).href } : persona;
 }
@@ -82,6 +83,8 @@ export interface DatosDeNoticia {
   publicada?: string | null;
   editada?: string | null;
   firma?: string | null;
+  /** La página buena de quien firma, ya resuelta; sin ella, la que sale de la firma. */
+  paginaDeAutor?: string | null;
   /** Las secciones que se ven en la miga de pan, la principal primero. */
   secciones: Array<{ nombre: string; slug: string }>;
 }
@@ -101,7 +104,7 @@ export function datosDeNoticia(d: DatosDeNoticia): [Objeto, Objeto] {
     url: d.url,
     mainEntityOfPage: d.url,
     articleSection: seccion?.nombre,
-    author: autorDeNoticia(d.firma, d.base),
+    author: autorDeNoticia(d.firma, d.base, d.paginaDeAutor),
     publisher: editorDelMedio(d.base),
   };
   const miga = migaDePan([

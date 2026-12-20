@@ -19,7 +19,8 @@ import { rutaDeEntrada } from '../../lib/cms/aArticulo';
 import { wordpress } from '../../lib/wordpress/cliente';
 import { descripcionDeNoticia, tituloDeNoticia } from '../../lib/seo/metadatos';
 import { altDeFotoPrincipal } from '../../lib/seo/alt';
-import { direccionDeAutor } from '../../lib/seo/autores';
+import { direccionBuenaDeAutor } from '../../lib/seo/autores';
+import { indiceDeAutoresSinEsperar } from '../../lib/cms/autores';
 import { temasConPagina } from '../../lib/wordpress/temas';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
@@ -114,6 +115,10 @@ const deLaSeccion = categoriaOpinion ? (await datosDeColumnas(categoriaOpinion.i
 const firmaDeColumna = deLaSeccion?.firma ?? columna?.firma ?? null;
 const retratoDelSello = retrato ?? deLaSeccion?.retrato ?? null;
 const firmaVisible = columna ? firmaDeColumna : entrada.autor;
+/* La página buena de quien firma: «Alfonso García» lleva a /autor/alfonso-garcia-ramos sin el salto (lib/seo/autores.ts). */
+const indiceDeAutores = indiceDeAutoresSinEsperar();
+const paginaDeLaFirma = direccionBuenaDeAutor(indiceDeAutores, firmaVisible);
+const paginaDelAutor = direccionBuenaDeAutor(indiceDeAutores, entrada.autor);
 /* Las columnas antiguas llevaban la firma pegada al título («Libres PEPE BALLESTA/»). */
 const tituloVisible = columna?.titulo || entrada.titulo;
 
@@ -255,6 +260,7 @@ const [jsonLd, migaJsonLd] = datosDeNoticia({
   publicada: entrada.publicadaEn,
   editada: entrada.editadaEn,
   firma: firmaVisible,
+  paginaDeAutor: paginaDeLaFirma,
   secciones: aLaVista,
 });
 
@@ -325,6 +331,7 @@ if (!esVistaPrevia) {
             <CabeceraTribuna
               titulo={columna.titulo}
               firma={firmaDeColumna}
+              pagina={paginaDeLaFirma}
               quienEs={columna.quienEs}
               retrato={retratoDelSello}
               fechaISO={entrada.publicadaEn}
@@ -357,8 +364,8 @@ if (!esVistaPrevia) {
 
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
               {entrada.autor && (
-                direccionDeAutor(entrada.autor)
-                  ? <a href={direccionDeAutor(entrada.autor)!} rel="author" class="font-bold text-zinc-900 hover:text-brand-600 dark:text-zinc-100">{entrada.autor}</a>
+                paginaDelAutor
+                  ? <a href={paginaDelAutor} rel="author" class="font-bold text-zinc-900 hover:text-brand-600 dark:text-zinc-100">{entrada.autor}</a>
                   : <span class="font-bold text-zinc-900 dark:text-zinc-100">{entrada.autor}</span>
               )}
               {fecha && <time datetime={entrada.publicadaEn}>{fechaLegible}</time>}
@@ -457,7 +464,7 @@ if (!esVistaPrevia) {
         </div>
 
         {columna && firmaDeColumna && (
-          <AutorTribuna firma={firmaDeColumna} nota={columna.nota} retrato={retratoDelSello} />
+          <AutorTribuna firma={firmaDeColumna} pagina={paginaDeLaFirma} nota={columna.nota} retrato={retratoDelSello} />
         )}
 
         {susTemas.length > 0 && (

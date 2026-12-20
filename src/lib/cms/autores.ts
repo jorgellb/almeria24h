@@ -32,14 +32,37 @@ interface PostLigero {
 
 const VACIO: IndiceDeAutores = { autores: new Map(), alias: new Map() };
 
+/** El último índice leído bien, para quien no puede esperar a leerlo. */
+let ultimoIndice: IndiceDeAutores | null = null;
+/** Cuándo se pidió por última vez sin esperar: con el gestor caído, una vez por minuto y no en cada visita. */
+let ultimoIntento = 0;
+
 export async function autoresDelPeriodico(): Promise<IndiceDeAutores> {
   if (!wordpress) return VACIO;
   try {
-    return await recordar('autores-del-periodico', 600, leerAutores, 86_400);
+    const indice = await recordar('autores-del-periodico', 600, leerAutores, 86_400);
+    ultimoIndice = indice;
+    return indice;
   } catch (error) {
     console.warn('[autores] No se pudo leer quién firma:', (error as Error).message);
     return VACIO;
   }
+}
+
+/**
+ * El índice para enlazar la firma de una noticia a la página buena de su autor
+ * (direccionBuenaDeAutor), sin esperar: leerlo pide TODAS las noticias al gestor
+ * y una noticia no puede quedarse esperando a eso. Si aún no se ha leído (la web
+ * recién arrancada), lo empieza a leer para las siguientes y devuelve null: esa
+ * vez la firma enlaza a la forma que redirige. Se renueva cuando lo piden el mapa
+ * del sitio o las páginas de autor, como siempre (20-dic).
+ */
+export function indiceDeAutoresSinEsperar(): IndiceDeAutores | null {
+  if (!ultimoIndice && Date.now() - ultimoIntento > 60_000) {
+    ultimoIntento = Date.now();
+    void autoresDelPeriodico();
+  }
+  return ultimoIndice;
 }
 
 async function leerAutores(): Promise<IndiceDeAutores> {

@@ -1,6 +1,5 @@
 ---
 import { atributosDeFoto } from '../../lib/fotos';
-import { direccionDeAutor } from '../../lib/seo/autores';
 /**
  * Quién firma, al pie de la columna: el retrato, el nombre y la nota del
  * asterisco entera («Alfonso García es alcalde de Vera.»), que en cms va como
@@ -8,11 +7,13 @@ import { direccionDeAutor } from '../../lib/seo/autores';
  */
 interface Props {
   firma: string;
+  /** La página de quien firma, la buena (direccionBuenaDeAutor); null si no la tiene. */
+  pagina: string | null;
   nota: string | null;
   retrato: string | null;
 }
 
-const { firma, nota, retrato } = Astro.props;
+const { firma, pagina, nota, retrato } = Astro.props;
 const iniciales = firma
   .split(/\s+/)
   .filter((p) => p && !/^(de|del|la|las|los|y)$/i.test(p))
@@ -33,8 +34,8 @@ const iniciales = firma
     <p class="autor-ante">Firma esta tribuna</p>
     <p class="autor-nombre">
       {
-        direccionDeAutor(firma) ? (
-          <a href={direccionDeAutor(firma)!} rel="author">
+        pagina ? (
+          <a href={pagina} rel="author">
             {firma}
           </a>
         ) : (

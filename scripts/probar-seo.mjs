@@ -140,6 +140,13 @@ test('el autor genérico de la redacción es la organización, no una persona', 
     '@type': 'Person', name: 'Pedro Perales Larios', url: new URL('/autor/pedro-perales-larios', BASE).href,
   });
   assert.deepEqual(autorDeNoticia('ramon', BASE), { '@type': 'Person', name: 'ramon' });
+  // Con la página buena ya resuelta (la forma corta del nombre redirige), esa.
+  assert.deepEqual(autorDeNoticia('Alfonso García', BASE, '/autor/alfonso-garcia-ramos'), {
+    '@type': 'Person', name: 'Alfonso García', url: new URL('/autor/alfonso-garcia-ramos', BASE).href,
+  });
+  // Y datosDeNoticia la pasa.
+  const [noticia] = datosDeNoticia({ base: BASE, url: `${BASE}vera-no-es-corinto/`, titular: 'Vera no es Corinto', firma: 'Alfonso García', paginaDeAutor: '/autor/alfonso-garcia-ramos', secciones: [] });
+  assert.equal(noticia.author.url, new URL('/autor/alfonso-garcia-ramos', BASE).href);
 });
 
 test('los datos de una noticia: imagen en la propia web, editor con logo y miga de pan', () => {

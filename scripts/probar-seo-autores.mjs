@@ -13,7 +13,7 @@ await build({
   platform: 'node',
   logLevel: 'silent',
 });
-const { esPersona, nombreLegible, direccionDeAutor, indiceDeAutores, resolverAutor, slugDeAutor } = await import(
+const { esPersona, nombreLegible, direccionDeAutor, direccionBuenaDeAutor, indiceDeAutores, resolverAutor, slugDeAutor } = await import(
   `${salida.href}?${Date.now()}`
 );
 
@@ -33,6 +33,22 @@ test('los nombres en mayúsculas se leen bien; los demás no se tocan', () => {
   assert.equal(nombreLegible('JESUS CAICEDO BERNABÉ*'), 'Jesus Caicedo Bernabé');
   assert.equal(direccionDeAutor('JESUS CAICEDO BERNABÉ*'), '/autor/jesus-caicedo-bernabe');
   assert.equal(slugDeAutor('Andrés Sánchez Bonillo'), 'andres-sanchez-bonillo');
+});
+
+test('la firma enlaza a la página buena, no a la forma corta que redirige (Alfonso García, 20-dic)', () => {
+  const indice = indiceDeAutores([
+    { slug: 'a', titulo: 'Columna', publicada: '2026-01-01T10:00:00Z', firma: 'Alfonso García', esColumna: true },
+    { slug: 'b', titulo: 'Otra', publicada: '2026-02-01T10:00:00Z', firma: 'Alfonso García Ramos', esColumna: true },
+  ]);
+  assert.deepEqual([...indice.autores.keys()], ['alfonso-garcia-ramos']);
+  assert.equal(direccionBuenaDeAutor(indice, 'Alfonso García'), '/autor/alfonso-garcia-ramos');
+  assert.equal(direccionBuenaDeAutor(indice, 'Alfonso García Ramos'), '/autor/alfonso-garcia-ramos');
+  // Sin índice todavía (recién arrancada), la de siempre: redirige, pero llega.
+  assert.equal(direccionBuenaDeAutor(null, 'Alfonso García'), '/autor/alfonso-garcia');
+  // Una firma que el índice no conoce (recién publicada) tampoco se pierde.
+  assert.equal(direccionBuenaDeAutor(indice, 'Ana Nueva Firma'), '/autor/ana-nueva-firma');
+  assert.equal(direccionBuenaDeAutor(indice, 'Editor Actualidad Almanzora'), null);
+  assert.equal(direccionBuenaDeAutor(indice, null), null);
 });
 
 test('agrupa las formas de un nombre y ordena lo firmado', () => {

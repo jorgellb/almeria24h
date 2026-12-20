@@ -1,6 +1,5 @@
 ---
 import { atributosDeFoto } from '../../lib/fotos';
-import { direccionDeAutor } from '../../lib/seo/autores';
 /**
  * La cabecera de una columna de Opinión.
  *
@@ -17,6 +16,8 @@ import { direccionDeAutor } from '../../lib/seo/autores';
 interface Props {
   titulo: string;
   firma: string | null;
+  /** La página de quien firma, la buena (direccionBuenaDeAutor); null si no la tiene. */
+  pagina: string | null;
   quienEs: string | null;
   /** El retrato de quien firma; sin él, el sello lleva sus iniciales. */
   retrato: string | null;
@@ -24,7 +25,7 @@ interface Props {
   fechaCorta: string;
 }
 
-const { titulo, firma, quienEs, retrato, fechaISO, fechaCorta } = Astro.props;
+const { titulo, firma, pagina, quienEs, retrato, fechaISO, fechaCorta } = Astro.props;
 
 /* El anillo: la leyenda da la vuelta justa (textLength) sea cual sea el nombre. */
 const R_TEXTO = 84;
@@ -76,8 +77,8 @@ const iniciales = (firma ?? '')
         <p class="tribuna-firma">
           <span class="tribuna-raya" aria-hidden="true" />
           {
-            direccionDeAutor(firma) ? (
-              <a class="tribuna-nombre" href={direccionDeAutor(firma)!} rel="author">{firma}</a>
+            pagina ? (
+              <a class="tribuna-nombre" href={pagina} rel="author">{firma}</a>
             ) : (
               <span class="tribuna-nombre">{firma}</span>
             )
