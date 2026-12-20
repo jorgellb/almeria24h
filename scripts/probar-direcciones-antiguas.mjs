@@ -155,7 +155,7 @@ test('nunca manda fuera de la web: lo copiado de la dirección es siempre un tro
 
 test('las direcciones de la web nueva no se tocan ni hacen consultas al gestor', async () => {
   const c = consultas();
-  for (const ruta of ['/', '/agenda', '/tiempo', '/seccion/opinion', '/podcast', '/podcast/informativo-27-10-2026/', '/foto/480/2026/12/a.png', '/foto/turismo/320/2026/08/a.jpg', '/rss.xml', '/15-fallecidos-incendio/', '/pagina/feria-de-vera-2026', '/legal/aviso-legal/', '/api/ads.json', '/medios/2025/a.jpg', '/pdf/1/a.pdf', '/radio', '/_astro/x.js', '/?s=vera', '/actualidad/']) {
+  for (const ruta of ['/', '/agenda', '/tiempo', '/seccion/opinion', '/podcast', '/podcast/informativo-27-10-2026/', '/foto/480/2026/12/a.png', '/foto/turismo/320/2026/08/a.jpg', '/rss.xml', '/15-fallecidos-incendio/', '/pagina/feria-de-vera-2026', '/legal/aviso-legal/', '/api/ads.json', '/medios/2025/a.jpg', '/pdf/1/a.pdf', '/audio/2026/12/a.mp3', '/radio', '/_astro/x.js', '/?s=vera', '/actualidad/']) {
     assert.equal(await a(ruta, c), null, ruta);
   }
   assert.deepEqual(c.llamadas, []);

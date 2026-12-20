@@ -3,6 +3,7 @@ import { CATEGORIAS, PRIORIDAD_CATEGORIAS, WORDPRESS_A_SLUG, normalizarNombre } 
 import { sanitizeBody, toPlainText } from '../cms/sanitize';
 import { conAltDesdeElPie } from '../seo/alt';
 import { audiosConPermiso } from '../audiosConPermiso';
+import { audiosDeLaWeb } from '../audiosDeLaWeb';
 import type { Categoria, Entrada, Relacionada } from '../cms/types';
 import type { Candidata } from '../seo/relacionadas';
 import { coleccion, esPublico, fechaUTC, leerWP, recordar, urlHttp, wordpress } from './cliente';
@@ -114,6 +115,15 @@ export async function categoriasWP() {
  * noticias con nombres de sección. Las direcciones antiguas (/category/…, /noticia/…,
  * paginación) usan seccionDeCategoria (lib/direccionesAntiguas.ts), sin esa condición.
  */
+/** El texto de una noticia tal y como se pinta: saneado, con ALT, audios propios y con permiso. */
+function cuerpoDeLaNoticia(cuerpo: string): string {
+  const saneado = conAltDesdeElPie(sanitizeBody(cuerpo.replace(
+    /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
+  ), { fotosReducidas: true }));
+  if (!wordpress) return audiosConPermiso(saneado, []);
+  return audiosConPermiso(audiosDeLaWeb(saneado, wordpress), [new URL(wordpress).origin]);
+}
+
 export async function seccionPorDireccion(slug: string) {
   return (await categoriasWP()).find((c) => !c.padreId && ((c.visible && c.slug === slug) || c.slugWP === slug));
 }
@@ -156,9 +166,8 @@ export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boo
     // Se admiten los bloques de Gutenberg, audios y vídeos con el filtro del diario.
     // Los audios de cms se piden con permiso: sin él, el reproductor no los oye (ver audiosConPermiso).
     // Las fotos del texto sin ALT que tienen pie reciben el pie sin el crédito (lib/seo/alt.ts).
-    cuerpoHtml: cuerpo ? audiosConPermiso(conAltDesdeElPie(sanitizeBody(cuerpo.replace(
-      /https:\/\/www\.youtube\.com\/embed\//g, 'https://www.youtube-nocookie.com/embed/',
-    ), { fotosReducidas: true })), wordpress ? [new URL(wordpress).origin] : []) : '',
+    // Y van por su dirección propia, /audio/…: suenan aunque cms no se alcance desde fuera (lib/audiosDeLaWeb.ts).
+    cuerpoHtml: cuerpo ? cuerpoDeLaNoticia(cuerpo) : '',
     imagenUrl: urlHttp(foto) ?? urlHttp(imagen?.url),
     imagenAlt: textoWP(imagen?.alt ?? '') || null,
     altDestacada: datos?.altDestacada || null,

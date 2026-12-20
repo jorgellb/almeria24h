@@ -54,6 +54,10 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     title: { rendered: 'Feria de ensayo 2026' }, excerpt: { rendered: '' }, content: { rendered: '' } };
   const LIBRO = Buffer.from('%PDF-1.4\n' + 'x'.repeat(5000) + '\n%%EOF\n');
   const pdfs = new Map([['/wp-content/uploads/2026/11/libro.pdf', LIBRO], ['/wp-content/uploads/2026/09/Hu%C3%A9rcal.pdf', LIBRO]]);
+  // Y un audio del texto de una noticia, que la web sirve por /audio/ (bloqueo de LaLiga, 20-dic).
+  const CORTE = Buffer.from('ID3' + 'a'.repeat(3000));
+  const tipos = new Map([['/wp-content/uploads/2025/01/corte.mp3', 'audio/mpeg'], ['/wp-content/uploads/2025/01/falso.mp3', 'text/html']]);
+  pdfs.set('/wp-content/uploads/2025/01/corte.mp3', CORTE).set('/wp-content/uploads/2025/01/falso.mp3', Buffer.from('<html>'));
   const pedidosPdf = []; // Lo que se le pide a la biblioteca de cms, con su rango.
   let menuRoto = true; // Al principio el menú del gestor falla: la cabecera usa el de categorías.
   const lotes = []; // Cada POST de estadísticas que recibe el gestor, aunque responda mal.
@@ -110,10 +114,11 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
       const pdf = pdfs.get(pathname);
       if (!pdf) return res.writeHead(404).end();
       const rango = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
-      if (!rango) return res.writeHead(200, { 'content-type': 'application/pdf', 'accept-ranges': 'bytes', 'content-length': pdf.length }).end(pdf);
+      const tipo = tipos.get(pathname) ?? 'application/pdf';
+      if (!rango) return res.writeHead(200, { 'content-type': tipo, 'accept-ranges': 'bytes', 'content-length': pdf.length }).end(pdf);
       const desde = Number(rango[1]);
       const hasta = Math.min(rango[2] ? Number(rango[2]) : pdf.length - 1, pdf.length - 1);
-      return res.writeHead(206, { 'content-type': 'application/pdf', 'accept-ranges': 'bytes', 'content-length': hasta - desde + 1,
+      return res.writeHead(206, { 'content-type': tipo, 'accept-ranges': 'bytes', 'content-length': hasta - desde + 1,
         'content-range': `bytes ${desde}-${hasta}/${pdf.length}` }).end(pdf.subarray(desde, hasta + 1));
     }
     if (pathname === '/wp-json/almanzora/v1/vista-previa/11') {
@@ -240,6 +245,27 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.deepEqual(pedidosPdf, [], 'una dirección que no es de un PDF de la biblioteca no llega a cms');
   assert.equal((await pedir('/pdf/2026/11/no-existe.pdf')).status, 404);
 
+  // Los audios del texto de las noticias, por la propia web y a trozos, como los PDF (20-dic):
+  // con cms inalcanzable desde fuera (bloqueo de LaLiga) siguen sonando.
+  const corte = await pedir('/audio/2025/01/corte.mp3');
+  assert.equal(corte.status, 200);
+  assert.equal(corte.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(corte.headers.get('accept-ranges'), 'bytes');
+  assert.equal(corte.headers.get('content-encoding'), 'identity');
+  assert.equal(corte.headers.get('cache-control'), 'public, max-age=3600, s-maxage=86400, no-transform');
+  assert.ok(Buffer.from(await corte.arrayBuffer()).equals(CORTE), 'el audio llega entero y sin tocar');
+  const trozoCorte = await fetch(origen + '/audio/2025/01/corte.mp3', { headers: { range: 'bytes=0-2' } });
+  assert.equal(trozoCorte.status, 206);
+  assert.equal(trozoCorte.headers.get('content-range'), `bytes 0-2/${CORTE.length}`);
+  assert.equal(await trozoCorte.text(), 'ID3');
+  pedidosPdf.length = 0;
+  for (const ruta of ['/audio/2025/01/x.php', '/audio/2025/01/..%2F..%2Fwp-config.mp3', '/audio/2025/01/a/corte.mp3', '/audio/', '/audio/2026/11/libro.pdf']) {
+    assert.equal((await pedir(ruta)).status, 404, ruta);
+  }
+  assert.deepEqual(pedidosPdf, [], 'una dirección que no es de un audio de la biblioteca no llega a cms');
+  assert.equal((await pedir('/audio/2025/01/falso.mp3')).status, 404, 'lo que cms no sirve como audio no se sirve');
+  assert.equal((await pedir('/audio/2025/01/no-existe.mp3')).status, 404);
+
   const portada = await html('/');
   assert.match(portada, /Apertura manual · Últimas noticias/);
   assert.match(portada, /Dirección local/);
@@ -331,7 +357,9 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   // Sin permiso, el reproductor no oye los audios de cms (otro dominio) y no suena nada (15-dic).
   const audios = [...articulo.matchAll(/<audio\b[^>]*>/g)].map((m) => m[0]);
   const conPermiso = (fragmento) => audios.find((a) => a.includes(fragmento))?.includes('crossorigin="anonymous"');
-  assert.equal(conPermiso(`${wp}/wp-content/uploads/2025/01/corte.mp3`), true, 'el audio de cms');
+  // El audio de cms, por la dirección propia: suena aunque cms no se alcance desde fuera (20-dic).
+  assert.equal(conPermiso('/audio/2025/01/corte.mp3'), true, 'el audio de cms, por /audio/');
+  assert.ok(!audios.some((a) => a.includes('/wp-content/uploads/')), 'ningún audio apunta a cms');
   assert.equal(conPermiso('/podcast-download/8/'), true, 'el informativo del día');
   assert.equal(conPermiso('https://example.org/corte.ogg'), false, 'un audio de otro sitio no se toca: sin su permiso no cargaría');
   assert.match(articulo, /rel="canonical" href="https?:\/\/[^/]+\/ensayo\/"/);
