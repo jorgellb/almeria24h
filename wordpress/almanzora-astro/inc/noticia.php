@@ -69,6 +69,59 @@ function datos_noticia(int $id): array
 }
 
 /**
+ * La foto principal de una noticia, con lo que la web pinta: la original, el
+ * tamaño «large» si existe, las medidas, el ALT y el pie. Es lo mismo que daba
+ * `_embed=wp:featuredmedia`, pero sin una petición interna por noticia: con
+ * `_embed`, cada página de 100 noticias tardaba un segundo (revisión del 20-dic).
+ * El pie pasa por los mismos filtros que en la API de medios (caption.rendered).
+ */
+function foto_destacada(int $id): ?array
+{
+    $adjunto = (int) get_post_thumbnail_id($id);
+    $foto = $adjunto ? get_post($adjunto) : null;
+    if (!$foto instanceof \WP_Post || $foto->post_type !== 'attachment') {
+        return null;
+    }
+    $url = wp_get_attachment_url($adjunto);
+    if (!$url) {
+        return null;
+    }
+    $meta = wp_get_attachment_metadata($adjunto);
+    $meta = is_array($meta) ? $meta : [];
+    // Solo si WordPress hizo ese tamaño: si no, wp_get_attachment_image_src daría otro.
+    $grande = isset($meta['sizes']['large']) ? wp_get_attachment_image_src($adjunto, 'large') : false;
+    $pie = apply_filters('the_excerpt', apply_filters('get_the_excerpt', $foto->post_excerpt, $foto));
+    return [
+        'url' => $url,
+        'grande' => is_array($grande) ? $grande[0] : null,
+        'ancho' => isset($meta['width']) ? (int) $meta['width'] : null,
+        'alto' => isset($meta['height']) ? (int) $meta['height'] : null,
+        'alt' => texto_limpio(get_post_meta($adjunto, '_wp_attachment_image_alt', true)),
+        'pie' => texto_limpio(is_string($pie) ? $pie : ''),
+    ];
+}
+
+/*
+  Las fotos de una página de la API se cargan de una vez (dos consultas) y no una
+  a una al pedir cada campo `almanzora_foto`.
+*/
+add_filter('the_posts', function (array $posts) {
+    if (!defined('REST_REQUEST') || !REST_REQUEST || count($posts) < 2) {
+        return $posts;
+    }
+    $ids = array_map(fn ($p) => (int) $p->ID, array_filter($posts, fn ($p) => $p instanceof \WP_Post && $p->post_type === 'post'));
+    if (!$ids) {
+        return $posts;
+    }
+    update_meta_cache('post', $ids);
+    $fotos = array_filter(array_map(fn (int $id) => (int) get_post_thumbnail_id($id), $ids));
+    if ($fotos) {
+        _prime_post_caches(array_values(array_unique($fotos)), false, true);
+    }
+    return $posts;
+});
+
+/**
  * Lo que se publica en la API. Con una noticia protegida por contraseña se
  * hace como WordPress con el contenido: los textos no salen hasta que se da
  * la contraseña.
@@ -110,6 +163,25 @@ add_action('rest_api_init', function () {
                     'type' => 'object',
                     'properties' => ['titulo' => $texto, 'descripcion' => $texto, 'noindex' => ['type' => 'boolean']],
                 ],
+            ],
+        ],
+    ]);
+    // Aparte del anterior: la web lo pide también en listas que no necesitan la ficha entera.
+    $numero = ['type' => ['integer', 'null']];
+    register_rest_field('post', 'almanzora_foto', [
+        'get_callback' => fn (array $datos) => foto_destacada((int) $datos['id']),
+        'schema' => [
+            'description' => 'La foto principal de la noticia, sin _embed.',
+            'type' => ['object', 'null'],
+            'context' => ['view', 'edit'],
+            'readonly' => true,
+            'properties' => [
+                'url' => ['type' => 'string'],
+                'grande' => $texto,
+                'ancho' => $numero,
+                'alto' => $numero,
+                'alt' => $texto,
+                'pie' => $texto,
             ],
         ],
     ]);

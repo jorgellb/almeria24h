@@ -6,15 +6,19 @@
  *   CMS_URL  dirección del gestor (por defecto https://cms.actualidadalmanzora.es)
  *   CMS_IP   fuerza la IP del gestor. Desde el 17-dic el escritorio y la API van detrás
  *   CMS_PUERTO  de Cloudflare Access, así que desde fuera hay que entrar por un túnel:
- *            ssh -N -L 8443:<ip del servidor>:443 almanzora
+ *            ssh -N -L 8443:127.0.0.1:443 almanzora   (por la IP pública llegaría «de fuera»: 403)
  *            CMS_IP=127.0.0.1 CMS_PUERTO=8443 CMS_SSH=almanzora npm run test:cms
  *   CMS_SSH  servidor por SSH donde está wp.sh; sin él se saltan las pruebas con wp-cli
+ *   CMS_CLAVE  la clave de la web (ALMANZORA_CLAVE): desde el 18-dic el candado la exige a lo
+ *            que entra por el túnel (llega de dentro). Se toma del contenedor sin mostrarla:
+ *            CMS_CLAVE="$(ssh almanzora 'docker exec $(docker ps -q -f name=^p3u1) printenv ALMANZORA_CLAVE')"
  *   POSTGRES_SSH  servidor con la base Postgres antigua (galeon, mientras exista)
  *   FRENTE   web de Astro a la que redirige la parte pública del gestor
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { decodeHTML } from 'entities';
 import { request } from 'node:https';
 import test from 'node:test';
 import { MUNICIPIOS_TIEMPO } from '../src/data/municipiosTiempo.ts';
@@ -25,6 +29,7 @@ const IP = process.env.CMS_IP;
 const PUERTO = process.env.CMS_PUERTO;
 const SSH = process.env.CMS_SSH;
 const SSH_POSTGRES = process.env.POSTGRES_SSH;
+const CLAVE = process.env.CMS_CLAVE;
 
 /** Una petición sin seguir redirecciones. */
 function pedir(ruta, { metodo = 'GET', cabeceras = {} } = {}) {
@@ -33,7 +38,7 @@ function pedir(ruta, { metodo = 'GET', cabeceras = {} } = {}) {
     const peticion = request(url, {
       method: metodo,
       ...(PUERTO ? { port: PUERTO } : {}),
-      headers: { host: url.hostname, 'user-agent': 'probar-cms', ...cabeceras },
+      headers: { host: url.hostname, 'user-agent': 'probar-cms', ...(CLAVE ? { 'x-almanzora-clave': CLAVE } : {}), ...cabeceras },
       timeout: 30_000,
       lookup: IP ? (_host, opciones, listo) => (opciones?.all
         ? listo(null, [{ address: IP, family: 4 }])
@@ -150,7 +155,7 @@ test('el editor deja poner imagen destacada en noticias, páginas, episodios y e
 test('cada noticia lleva el campo almanzora', async () => {
   const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=100&_fields=id,almanzora')).cuerpo);
   for (const { almanzora: a } of filas) {
-    assert.deepEqual(Object.keys(a).sort(), ['entradilla', 'entrevistado', 'entrevistadoCargo', 'firma', 'fotoCredito', 'orden', 'relacionadas', 'seo']);
+    assert.deepEqual(Object.keys(a).sort(), ['altDestacada', 'entradilla', 'entrevistado', 'entrevistadoCargo', 'firma', 'fotoCredito', 'orden', 'relacionadas', 'seo']);
     assert.ok(a.fotoCredito === null || typeof a.fotoCredito === 'string');
     assert.ok(Number.isInteger(a.orden));
     assert.ok(a.relacionadas.every(Number.isInteger) && a.relacionadas.length <= 12);
@@ -159,6 +164,29 @@ test('cada noticia lleva el campo almanzora', async () => {
   assert.ok(filas.some(f => f.almanzora.relacionadas.length > 0));
   // La API ya las da en el orden de «Entradas → Ordenar» (Post Types Order) y la web se fía de ese número (16-dic).
   assert.ok(filas.every((f, i) => i === 0 || filas[i - 1].almanzora.orden <= f.almanzora.orden), 'en el orden de la redacción');
+});
+
+test('cada noticia trae su foto principal en almanzora_foto, la misma que la incrustada con _embed (20-dic)', async () => {
+  const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=40&_fields=id,almanzora_foto,_links,_embedded&_embed=wp:featuredmedia')).cuerpo);
+  const plano = (html) => decodeHTML((html ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() || null;
+  let conFoto = 0;
+  for (const f of filas) {
+    assert.ok('almanzora_foto' in f, `la noticia ${f.id} no trae el campo`);
+    const incrustada = f._embedded?.['wp:featuredmedia']?.[0];
+    if (!incrustada?.source_url) {
+      assert.equal(f.almanzora_foto, null, `la noticia ${f.id} no tiene foto`);
+      continue;
+    }
+    conFoto++;
+    const foto = f.almanzora_foto;
+    assert.equal(foto.url, incrustada.source_url, `url de ${f.id}`);
+    assert.equal(foto.grande, incrustada.media_details?.sizes?.large?.source_url ?? null, `grande de ${f.id}`);
+    assert.equal(foto.ancho, incrustada.media_details?.width ?? null, `ancho de ${f.id}`);
+    assert.equal(foto.alto, incrustada.media_details?.height ?? null, `alto de ${f.id}`);
+    assert.equal(plano(foto.alt), plano(incrustada.alt_text), `alt de ${f.id}`);
+    assert.equal(plano(foto.pie), plano(incrustada.caption?.rendered), `pie de ${f.id}`);
+  }
+  assert.ok(conFoto > 10, 'casi todas las noticias llevan foto');
 });
 
 test('quién habla en una entrevista: el campo de cms manda y el de la web de siempre queda de respaldo', { skip: !SSH }, () => {
