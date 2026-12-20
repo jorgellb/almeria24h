@@ -23,7 +23,7 @@ const leer = (ruta) => readFile(new URL(`../${ruta}`, import.meta.url), 'utf8');
 const { fechaLarga, anioMesDe } = await compilar('lib/format.ts', 'format');
 const { leerPagina, rutaDePagina, paginasVisibles, ultimaPagina } = await compilar('lib/seo/paginacion.ts', 'paginacion');
 const { elegirRelacionadas, categoriasParaRelacionadas } = await compilar('lib/seo/relacionadas.ts', 'relacionadas');
-const { autorDeNoticia, datosDeNoticia, datosDeEvento, migaDePan, datosDelSitio, ordenDeLaMiga, seccionDelArticulo } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
+const { autorDeNoticia, datosDeNoticia, datosDeEvento, migaDePan, datosDelSitio, ordenDeLaMiga, seccionDelArticulo, pueblosDe } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
 const { sinBarraFinal } = await compilar('lib/seo/barraFinal.ts', 'barra');
 const { esFichaDeMunicipio } = await compilar('lib/seo/mapa.ts', 'mapa');
 const { redireccionSeo, COPIAS } = await compilar('lib/seo/redirecciones.ts', 'redirecciones');
@@ -371,4 +371,24 @@ test('la lista de pueblos del pie y del menú: los catorce municipios, por orden
   const nombres = PUEBLOS.map((p) => p.nombre);
   assert.deepEqual(nombres, [...nombres].sort((a, b) => a.localeCompare(b, 'es')));
   assert.deepEqual(PUEBLOS[0], { slug: 'antas', nombre: 'Antas' });
+});
+
+/*
+  20-dic: al final de cada noticia, «Más noticias de Pulpí», con las palabras
+  que se buscan («noticias de…»), hacia la sección de su pueblo.
+*/
+test('«Más noticias de…»: los pueblos de la noticia, en el orden de la miga; ninguno en una de la Mancomunidad', async () => {
+  const s = (slug, nombre) => ({ slug, nombre });
+  assert.deepEqual(pueblosDe([s('pulpi', 'Pulpí'), s('sociedad', 'Sociedad'), s('noticias', 'Noticias')]).map((p) => p.slug), ['pulpi']);
+  assert.deepEqual(pueblosDe([s('vera', 'Vera'), s('garrucha', 'Garrucha'), s('sucesos', 'Sucesos')]).map((p) => p.slug), ['vera', 'garrucha']);
+  assert.deepEqual(pueblosDe([s('cultura', 'Cultura'), s('noticias', 'Noticias')]), []);
+  assert.deepEqual(pueblosDe([]), []);
+
+  const pagina = await leer('src/pages/entrada/[slug].astro');
+  assert.match(pagina, /const susPueblos = pueblosDe\(enLaMiga\)/);
+  assert.match(pagina, /aria-label="Más noticias de su pueblo"/);
+  assert.match(pagina, /Más noticias de \{p\.nombre\}/);
+  // Las etiquetas del pie, con la misma regla que la miga: una de la Mancomunidad solo dice «Mancomunidad» (Jorge, 17-dic).
+  assert.doesNotMatch(pagina, /\{suyas\.map\(/);
+  assert.match(pagina, /\{enLaMiga\.length > 0 && \(\s*<footer/);
 });

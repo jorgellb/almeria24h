@@ -262,3 +262,30 @@ test('la página de sección usa ese título y ese encabezado (lo escrito en Ran
   assert.match(pagina, /categoria\?\.metaTitulo \?\? tituloDeSeccion\(/);
   assert.match(pagina, /\{encabezadoDeSeccion\(\{ nombre: nombreSeccion, municipio: esPueblo \}\)\}/);
 });
+
+/*
+  20-dic: «almeria sucesos» y «sucesos almeria» (260 impresiones, posición 8 a
+  10, un clic) llegaban a una sección titulada solo «Sucesos». Y el título de
+  la portada no cabía entero en el resultado (617 px) ni decía «noticias».
+*/
+test('Sucesos se titula «Sucesos en Almería y el Levante»; las demás de tema, como estaban', async () => {
+  const { tituloDeSeccion, encabezadoDeSeccion } = await import('../src/lib/seo/descripcionSeccion.ts');
+  assert.equal(tituloDeSeccion({ nombre: 'Sucesos', municipio: false, slug: 'sucesos' }), 'Sucesos en Almería y el Levante | Actualidad Almanzora');
+  // El archivo y el encabezado no cambian.
+  assert.equal(tituloDeSeccion({ nombre: 'Sucesos', municipio: false, slug: 'sucesos', pagina: 2 }), 'Sucesos · página 2 | Actualidad Almanzora');
+  assert.equal(encabezadoDeSeccion({ nombre: 'Sucesos', municipio: false }), 'Sucesos');
+  assert.equal(tituloDeSeccion({ nombre: 'Turismo', municipio: false, slug: 'turismo' }), 'Turismo | Actualidad Almanzora');
+  // La página le pasa su slug.
+  const { readFileSync } = await import('node:fs');
+  const pagina = readFileSync(new URL('../src/pages/seccion/[slug].astro', import.meta.url), 'utf8');
+  assert.match(pagina, /categoria\?\.metaTitulo \?\? tituloDeSeccion\(\{ nombre: nombreSeccion, municipio: esPueblo, slug: slugSeccion \}\)/);
+});
+
+test('el título de la portada dice «noticias del Almanzora y el Levante» y cabe entero en el resultado', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { ANCHO_MAXIMO } = await import('../src/lib/seo/metadatos.ts');
+  const portada = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+  const titulo = portada.match(/^\s*title="([^"]+)"/m)?.[1];
+  assert.equal(titulo, 'Actualidad Almanzora: noticias del Almanzora y el Levante');
+  assert.ok(anchoDeTitulo(titulo) <= ANCHO_MAXIMO, `${Math.round(anchoDeTitulo(titulo))} px`);
+});

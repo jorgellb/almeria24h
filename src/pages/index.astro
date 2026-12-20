@@ -58,9 +58,14 @@ const description = lead
   : 'Últimas noticias de Almería capital, el Almanzora y la costa, y Radio Actualidad en directo.';
 ---
 
+{/*
+  El título dice lo que se busca, «noticias del Almanzora» y «del Levante», y
+  cabe entero en el resultado (20-dic). El anterior, «… | El Periódico Digital
+  y Radio Online de Almería», medía 617 px y Google lo cortaba.
+*/}
 <Layout
   anuncios
-  title="Actualidad Almanzora | El Periódico Digital y Radio Online de Almería"
+  title="Actualidad Almanzora: noticias del Almanzora y el Levante"
   description={description}
 >
   {/*

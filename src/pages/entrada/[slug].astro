@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { aJsonLd } from '../../lib/jsonLd';
-import { datosDeNoticia, ordenDeLaMiga, seccionDelArticulo } from '../../lib/seo/datosEstructurados';
+import { datosDeNoticia, ordenDeLaMiga, pueblosDe, seccionDelArticulo } from '../../lib/seo/datosEstructurados';
 import { categoriasParaRelacionadas, elegirRelacionadas } from '../../lib/seo/relacionadas';
 import { candidatasDeCategoriaWP } from '../../lib/wordpress/noticias';
 import { fechaLarga } from '../../lib/format';
@@ -257,6 +257,8 @@ const canonica = esVistaPrevia
   Google para «noticias de Vera» (20-dic, lib/seo/datosEstructurados.ts).
 */
 const enLaMiga = ordenDeLaMiga(aLaVista, tituloVisible);
+/* Al final, «Más noticias de Pulpí»: las palabras que se buscan, hacia la sección de su pueblo (20-dic). */
+const susPueblos = pueblosDe(enLaMiga);
 /* La cuenta de la redacción se lee «Redacción de Actualidad Almanzora» (lib/seo/autores.ts). */
 const firmaDeLaNoticia = firmaALaVista(entrada.autor);
 
@@ -490,9 +492,24 @@ if (!esVistaPrevia) {
           </nav>
         )}
 
-        {suyas.length > 0 && (
+        {susPueblos.length > 0 && (
+          <nav class="mt-10 flex flex-col gap-2" aria-label="Más noticias de su pueblo">
+            {susPueblos.map((p) => (
+              <a
+                href={`/seccion/${p.slug}`}
+                class="group flex items-center justify-between gap-4 rounded-xl border border-zinc-300 px-5 py-4 font-serif-title text-lg font-bold text-zinc-900 transition-colors hover:border-brand-600 hover:text-brand-600 dark:border-zinc-700 dark:text-zinc-100 dark:hover:text-brand-500"
+              >
+                <span>Más noticias de {p.nombre}</span>
+                <span aria-hidden="true" class="text-brand-600 transition-transform group-hover:translate-x-1 dark:text-brand-500">→</span>
+              </a>
+            ))}
+          </nav>
+        )}
+
+        {/* Las etiquetas, como la miga: una de la Mancomunidad solo dice «Mancomunidad» (Jorge, 17-dic). */}
+        {enLaMiga.length > 0 && (
           <footer class="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 flex flex-wrap gap-2">
-            {suyas.map((c) => (
+            {enLaMiga.map((c) => (
               <a
                 href={`/seccion/${c.slug}`}
                 class="text-xs font-bold uppercase tracking-wide bg-zinc-200 dark:bg-zinc-800 px-3 py-1.5 rounded-full hover:bg-brand-600 hover:text-white transition-colors"

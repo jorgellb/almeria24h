@@ -48,18 +48,29 @@ export function encabezadoDeSeccion({ nombre, municipio }: { nombre: string; mun
   return municipio ? `Noticias de ${nombre}` : nombre;
 }
 
+/*
+  Las de tema con un título propio, por lo que se busca (20-dic): «almeria
+  sucesos» y «sucesos almeria» llegaban, en las posiciones 8 a 10 y casi sin
+  clics, a una sección titulada solo «Sucesos». Solo la primera página.
+*/
+const TITULOS_DE_TEMA: Readonly<Record<string, string>> = {
+  sucesos: 'Sucesos en Almería y el Levante',
+};
+
 /** El título para buscadores. Si con la marca no cabe en un resultado de escritorio, sin la marca. */
 export function tituloDeSeccion({
   nombre,
   municipio,
+  slug,
   pagina = 1,
 }: {
   nombre: string;
   municipio: boolean;
+  slug?: string;
   pagina?: number;
 }): string {
   if (pagina > 1) return `${encabezadoDeSeccion({ nombre, municipio })} · página ${pagina} | ${MARCA}`;
-  if (!municipio) return `${nombre} | ${MARCA}`;
+  if (!municipio) return `${(slug && TITULOS_DE_TEMA[slug]) || nombre} | ${MARCA}`;
   const propio = `${nombre}: noticias y última hora`;
   const conMarca = `${propio} | ${MARCA}`;
   return anchoDeTitulo(conMarca) <= ANCHO_MAXIMO ? conMarca : propio;

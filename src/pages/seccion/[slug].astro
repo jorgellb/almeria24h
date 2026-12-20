@@ -310,7 +310,7 @@ const descripcion = esArchivo
   : descripcionDeLaSeccion;
 const titulo = esArchivo
   ? tituloDeSeccion({ nombre: nombreSeccion, municipio: esPueblo, pagina })
-  : categoria?.metaTitulo ?? tituloDeSeccion({ nombre: nombreSeccion, municipio: esPueblo });
+  : categoria?.metaTitulo ?? tituloDeSeccion({ nombre: nombreSeccion, municipio: esPueblo, slug: slugSeccion });
 
 const base = new URL('/', Astro.site ?? Astro.url).href;
 const miga = migaDePan([

@@ -99,6 +99,11 @@ export function ordenDeLaMiga<T extends { slug: string; nombre: string }>(seccio
 }
 
 /** La sección del artículo (articleSection): el tema; el pueblo si no hay tema; el cajón si no hay otra. */
+/** Los pueblos de la noticia, en el orden en que llegan (el de la miga): para «Más noticias de Pulpí». */
+export function pueblosDe<T extends { slug: string }>(secciones: readonly T[]): T[] {
+  return secciones.filter((s) => SLUGS_MUNICIPIO.has(s.slug));
+}
+
 export function seccionDelArticulo<T extends { slug: string }>(secciones: readonly T[]): T | undefined {
   return (
     secciones.find((s) => !SLUGS_MUNICIPIO.has(s.slug) && !CAJONES.has(s.slug)) ??
