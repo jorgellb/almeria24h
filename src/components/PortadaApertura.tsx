@@ -175,7 +175,7 @@ const ApoyoCompacto: React.FC<{ article: ArticuloEnPortada; talla?: TallaApoyo }
       <span className="block text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-500">
         {article.categoryLabel}
       </span>
-      <h3 className="mt-0.5 font-serif-title text-[17px] font-bold leading-snug line-clamp-4 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+      <h3 className="mt-0.5 font-serif-title text-[17px] font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
         {article.title}
       </h3>
       <span className="mt-1 block text-[11px] font-mono uppercase text-zinc-500">
@@ -229,7 +229,7 @@ const ApoyoTarjeta: React.FC<{ article: ArticuloEnPortada; grande?: boolean }> =
       {article.categoryLabel}
     </span>
     <h3
-      className={`mt-0.5 font-serif-title font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors ${
+      className={`mt-0.5 font-serif-title font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors ${
         grande ? 'text-xl sm:text-2xl' : 'text-[16px]'
       }`}
     >
@@ -280,7 +280,7 @@ const ApoyoTexto: React.FC<{ article: ArticuloEnPortada; numero?: number }> = ({
         )}
         {article.categoryLabel}
       </span>
-      <h3 className="mt-0.5 font-serif-title text-[16px] font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+      <h3 className="mt-0.5 font-serif-title text-[16px] font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
         {article.title}
       </h3>
       <span className="mt-1 block text-[10px] font-mono uppercase text-zinc-500">
@@ -566,9 +566,7 @@ const Tesela: React.FC<{
         /* `font-bold` y no `font-black`: sobre foto, el peso máximo empasta
            las letras entre sí y el titular se lee como una mancha. La negrita
            simple aguanta igual el contraste y respira. */
-        className={`mt-1 font-serif-title font-bold leading-[1.12] text-white ${titulo} ${
-          grande ? 'line-clamp-4' : 'line-clamp-3'
-        }`}
+        className={`mt-1 font-serif-title font-bold leading-[1.12] text-white ${titulo}`}
       >
         {article.title}
       </h3>

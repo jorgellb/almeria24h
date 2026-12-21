@@ -231,7 +231,7 @@ const FOCO = 'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 
                   <time datetime={p.publishedAt} class="block font-mono text-[10px] uppercase tracking-wide text-zinc-500">
                     {fechaDeColumna(p.publishedAt)}
                   </time>
-                  <h3 class:list={['mt-1 font-serif-title text-base font-bold leading-snug line-clamp-4 transition-colors group-hover:text-[#5d2a4a] sm:text-[1.15rem] dark:group-hover:text-pink-300', cuelga(p.title) && '-ml-[0.4em] pl-[0.4em] -indent-[0.4em]']}>
+                  <h3 class:list={['mt-1 font-serif-title text-base font-bold leading-snug transition-colors group-hover:text-[#5d2a4a] sm:text-[1.15rem] dark:group-hover:text-pink-300', cuelga(p.title) && '-ml-[0.4em] pl-[0.4em] -indent-[0.4em]']}>
                     {sinPrefijoMancomunidad(p.title)}
                   </h3>
                   {voz && (

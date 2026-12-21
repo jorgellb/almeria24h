@@ -47,7 +47,7 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
     // Una región con nombre: entre la cabecera y la portada, el lector de pantalla la anuncia como «Última hora».
     <section aria-label="Última hora" className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
       <div
-        className="max-w-7xl mx-auto px-4 flex items-center gap-3 text-xs h-9"
+        className="max-w-7xl mx-auto px-4 flex items-center gap-3 text-xs min-h-9 py-1.5"
         onMouseEnter={() => setConRaton(true)}
         onMouseLeave={() => setConRaton(false)}
         onFocus={() => setConFoco(true)}
@@ -68,13 +68,28 @@ export const BreakingNewsTicker: React.FC<BreakingNewsTickerProps> = ({ articles
           entera. Además así funciona abrir en otra pestaña, y el buscador
           sigue el enlace.
         */}
-        <a href={current.href ?? `/noticia/${current.slug}`} className="flex-1 min-w-0 text-left group">
-          <span className="block truncate text-zinc-800 dark:text-zinc-200 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
-            <span className="font-semibold uppercase text-zinc-500 dark:text-zinc-400 mr-2 hidden md:inline">
-              {current.categoryLabel}
+        {/*
+          El titular va ENTERO, también en el móvil, donde ocupa dos o tres
+          líneas (21-dic, el director: «los titulares no pueden salir
+          cortados»). Para que la página no salte cada seis segundos al cambiar
+          de noticia, los cinco titulares se apilan en la misma celda y solo se
+          ve el actual: la barra mide lo que el más largo y no se mueve.
+        */}
+        <a href={current.href ?? `/noticia/${current.slug}`} className="flex-1 min-w-0 grid text-left group">
+          {articles.map((articulo, i) => (
+            <span
+              key={articulo.id}
+              aria-hidden={i !== currentIndex || undefined}
+              className={`[grid-area:1/1] leading-4 text-zinc-800 dark:text-zinc-200 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors ${
+                i === currentIndex ? '' : 'invisible'
+              }`}
+            >
+              <span className="font-semibold uppercase text-zinc-500 dark:text-zinc-400 mr-2 hidden md:inline">
+                {articulo.categoryLabel}
+              </span>
+              {articulo.title}
             </span>
-            {current.title}
-          </span>
+          ))}
         </a>
 
         <div className="hidden sm:flex items-center gap-0.5 shrink-0 text-zinc-400">

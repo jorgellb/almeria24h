@@ -49,7 +49,7 @@ test('ninguna entrada se fecha ya con tiempo relativo', async () => {
     'lib/destacados.ts',
     'lib/cms/aArticulo.ts',
     'components/PortadaApertura.tsx',
-    'components/TodasLasNoticias.tsx',
+    'components/BloqueNoticias.tsx',
     'components/NewsPortal.tsx',
   ]) {
     const fuente = await leer(ruta);

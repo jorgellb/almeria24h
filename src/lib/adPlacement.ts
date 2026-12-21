@@ -196,7 +196,18 @@ export function calcularPosiciones(
     candidatas.push(i);
   }
 
-  if (candidatas.length <= maximo) return candidatas;
+  return repartirCandidatas(candidatas, maximo);
+}
+
+/**
+ * De una lista de sitios posibles, en orden, los `maximo` que se usan.
+ *
+ * Aparte de `calcularPosiciones` para que la portada lo use con sus propios
+ * sitios (lib/portadaNoticias.ts), que no son «uno cada N bloques».
+ */
+export function repartirCandidatas<T>(candidatas: readonly T[], maximo: number): T[] {
+  if (maximo <= 0 || candidatas.length === 0) return [];
+  if (candidatas.length <= maximo) return [...candidatas];
 
   /*
     Hay más huecos posibles que campañas. En vez de coger los primeros —que
@@ -227,22 +238,11 @@ export function calcularPosiciones(
   return elegidas;
 }
 
-/**
- * Dónde va la publicidad central de la portada.
- *
- * Primero, entre bloques y con las reglas de siempre. Si hay más campañas que
- * sitios entre bloques, se usa también el de detrás del último: en la portada
- * no es el final de la página, porque debajo sigue «El cierre» con el resto
- * de noticias. Hace falta con los ocho huecos del centro llenos, como en la
- * web de siempre: la portada suele tener ocho bloques y, entre ellos, solo
- * siete sitios. Así no se quedaba fuera el octavo anuncio.
- */
-export function posicionesDePortada(totalBloques: number, campanas: number): number[] {
-  const reglas = { ...REGLAS_PORTADA, maximo: campanas };
-  const entreBloques = calcularPosiciones(totalBloques, reglas);
-  if (entreBloques.length >= campanas) return entreBloques;
-  return calcularPosiciones(totalBloques, { ...reglas, minimoDespues: 0 });
-}
+/*
+  La publicidad de la portada ya no se reparte aquí: desde el 21-dic la coloca
+  `planDeAnunciosDePortada` (lib/portadaNoticias.ts), que cuenta también los
+  tramos del bloque de noticias y garantiza que salgan todas las campañas.
+*/
 
 /**
  * Trocea el HTML de una entrada en sus bloques de primer nivel.

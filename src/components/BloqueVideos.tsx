@@ -199,7 +199,7 @@ const Tarjeta: React.FC<{ video: Video; onAbrir: () => void }> = ({ video, onAbr
     </span>
 
     {video.titulo && (
-      <span className="absolute inset-x-0 bottom-0 block p-2.5 font-serif-title text-[13px] font-bold leading-snug text-white line-clamp-3">
+      <span className="absolute inset-x-0 bottom-0 block p-2.5 font-serif-title text-[13px] font-bold leading-snug text-white">
         {video.titulo}
       </span>
     )}

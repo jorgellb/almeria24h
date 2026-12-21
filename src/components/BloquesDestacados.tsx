@@ -217,7 +217,7 @@ const PortadaCuadernillo: React.FC<{ pieza: PiezaDestacada }> = ({ pieza }) => (
         </span>
       )}
     </span>
-    <span className="mt-2 block font-serif-title text-[13px] sm:text-sm font-bold leading-snug line-clamp-2 group-hover:underline">
+    <span className="mt-2 block font-serif-title text-[13px] sm:text-sm font-bold leading-snug group-hover:underline">
       {pieza.titulo}
     </span>
     {pieza.etiqueta && (

@@ -5,12 +5,11 @@ import { rutaDe, type ArticuloEnPortada } from '../data/newsData';
 import { Plus } from 'lucide-react';
 import { AdInline } from './AdRail';
 import { AdCentralUnidad, useUnidadesCentrales } from './AdCentral';
-import { posicionesDePortada } from '../lib/adPlacement';
 import { mobileOrder, useAdSlots } from '../lib/adsClient';
 import type { SeccionPortada } from '../lib/cms/types';
 import { BloqueDestacadoPortada } from './BloquesDestacados';
 import { PortadaApertura } from './PortadaApertura';
-import { TodasLasNoticias } from './TodasLasNoticias';
+import { BloqueNoticias } from './BloqueNoticias';
 import { BloqueVideos } from './BloqueVideos';
 import type { Video } from '../lib/video/youtube';
 import { estiloValido } from '../lib/portadaEstilos';
@@ -28,6 +27,13 @@ import {
 import { porOrdenEditorial } from '../lib/ordenEditorial';
 import { claveDePieza, repartirPorSeccion } from '../lib/bloquesDeSeccion';
 import { propsDeFoto } from '../lib/fotos';
+import {
+  noticiasDelBloque,
+  planDeAnunciosDePortada,
+  TRAMO_DEL_ESCAPARATE,
+  TRAMO_NOTICIAS,
+  TRAMOS_INICIALES,
+} from '../lib/portadaNoticias';
 
 interface NewsPortalProps {
   articles: ArticuloEnPortada[];
@@ -161,7 +167,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   /*
     Aquí había un `mostrarTodas` que destapaba la portada entera de un golpe.
     Lo ha sustituido el contador por tramos que vive dentro de
-    TodasLasNoticias: es estado de ese bloque y de nadie más, y subirlo hasta
+    BloqueNoticias: es estado de ese bloque y de nadie más, y subirlo hasta
     aquí obligaba a la portada a rerenderizarse entera en cada pulsación.
   */
 
@@ -403,62 +409,71 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   /*
     Los anuncios de móvil son los MISMOS huecos que los raíles de escritorio,
     no un inventario aparte: la creatividad se sube una vez y se coloca según
-    el ancho. `nextAd` los va repartiendo por orden a lo largo del render.
+    el ancho. En portada los coloca el reparto de abajo; en una sección
+    filtrada van en orden, uno tras la apertura y otro tras cada fila.
   */
   const { slots: adSlots } = useAdSlots();
   const mobileAds = useMemo(() => mobileOrder(adSlots), [adSlots]);
 
   /*
-    El carril central se reparte ENTRE bloques de sección. Se decide de
-    antemano en qué huecos cae, para que no queden ni amontonados arriba ni
-    pegados al pie.
+    El reparto de TODA la publicidad de la portada, decidido de antemano
+    (lib/portadaNoticias.ts): cada campaña tiene su sitio y la que no cabe sale
+    igualmente al final. Antes los intercalados se gastaban según se pintaba,
+    con un contador, y con menos bloques en portada alguno no salía.
   */
-  const unidadesCentrales = useUnidadesCentrales();
-  let mobileAdIndex = 0;
-  const posicionesCentrales = useMemo(
-    () =>
-      // Se reparte sobre la lista COMPLETA, bandas incluidas: contando sólo las
-      // secciones corrientes, los anuncios se apelotonarían en la mitad alta.
-      posicionesDePortada(elementos.length, unidadesCentrales.length),
-    [elementos.length, unidadesCentrales.length]
-  );
-
-  const nextAd = () => mobileAds[mobileAdIndex++];
-
   /**
-   * Todo lo que queda por enseñar en portada, de más reciente a más antigua.
-   *
-   * Se descuenta lo que ya sale arriba —apertura, apoyo, bloques de sección y
-   * bandas destacadas— para no repetir nada, y se descartan las piezas con
-   * fecha futura: una noticia programada para mañana no puede aparecer hoy.
-   *
-   * El orden se fuerza aquí aunque la ingesta ya venga ordenada: esta lista es
-   * lo único que garantiza que una noticia se pueda alcanzar desde la portada,
-   * y no debe depender de que otro módulo mantenga su orden.
+   * El bloque de noticias: lo publicado por fecha, menos lo que ya sale arriba
+   * (lib/portadaNoticias.ts explica qué entra).
    */
-  const restantes = useMemo(() => {
+  const noticias = useMemo(() => {
     if (!isFrontPage) return [];
+    const arriba = new Set([lead?.id, ...support.map((a) => a.id)].filter((id): id is string => Boolean(id)));
+    return noticiasDelBloque(articles, arriba, Date.now());
+  }, [articles, isFrontPage, lead, support]);
 
-    const yaVistas = new Set<string>();
-    if (lead) yaVistas.add(lead.id);
-    support.forEach((a) => yaVistas.add(a.id));
-    sections.forEach((s) => s.items.forEach((a) => yaVistas.add(a.id)));
-    bandasDestacadas.forEach((b) => b.piezas.forEach((p) => yaVistas.add(p.id)));
+  /*
+    Tramos del bloque a la vista al cargar. Con pocas noticias puede haber
+    menos de tres, o ninguno: el reparto tiene que saberlo, o pondría
+    anuncios —y Comercial Vera— detrás de tramos que no se pintan.
+  */
+  const tramosALaVista = Math.min(TRAMOS_INICIALES, Math.ceil(noticias.length / TRAMO_NOTICIAS));
+  const escaparateEnElBloque = tramosALaVista >= TRAMO_DEL_ESCAPARATE;
 
-    const ahora = Date.now();
+  const unidadesCentrales = useUnidadesCentrales();
+  const plan = useMemo(
+    () =>
+      planDeAnunciosDePortada({
+        tramos: tramosALaVista,
+        tramoDelEscaparate: escaparateEnElBloque ? TRAMO_DEL_ESCAPARATE : null,
+        elementos: elementos.map((e) => e.tipo),
+        laterales: mobileAds.length,
+        centrales: unidadesCentrales.length,
+      }),
+    [tramosALaVista, escaparateEnElBloque, elementos, mobileAds.length, unidadesCentrales.length]
+  );
+  /** Lo que va en un sitio: el intercalado del móvil y la unidad central, si les toca. */
+  const anunciosEn = (sitio: string) => {
+    const movil = plan.movil.get(sitio);
+    const centro = plan.centro.get(sitio);
+    return (
+      <>
+        {movil !== undefined && <AdInline slot={mobileAds[movil]} />}
+        {centro !== undefined && <AdCentralUnidad indice={centro} />}
+      </>
+    );
+  };
 
-    return articles
-      .filter((a) => !yaVistas.has(a.id))
-      .filter((a) => !esDeBloqueDestacado(a))
-      .filter((a) => {
-        const fecha = Date.parse(a.publishedAt);
-        return Number.isNaN(fecha) || fecha <= ahora;
-      })
-      .sort(porOrdenEditorial);
-  }, [articles, isFrontPage, lead, support, sections, bandasDestacadas]);
+
+  /** Lo que va detrás de cada tramo del bloque de noticias, del primero al último. */
+  const trasTramo = Array.from({ length: Math.ceil(noticias.length / TRAMO_NOTICIAS) }, (_, i) => (
+    <React.Fragment key={i}>
+      {escaparateEnElBloque && i + 1 === TRAMO_DEL_ESCAPARATE && <EscaparateComercialVera />}
+      {anunciosEn(`tramo:${i + 1}`)}
+    </React.Fragment>
+  ));
 
   /* Sólo lo usa la parrilla filtrada: en portada, el botón y su cuenta son
-     asunto del bloque de cierre, que sabe cuántas lleva destapadas. */
+     asunto del bloque de noticias, que sabe cuántas lleva destapadas. */
   const hasMore = rest.length > visibleCount;
 
   if (filteredArticles.length === 0) {
@@ -491,110 +506,108 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
         />
       )}
 
-      {/* Primer anuncio en móvil: justo tras la apertura. */}
-      <AdInline slot={nextAd()} />
-
-      {/*
-        LA FILA DE TRES: la serie de investigación, el archivo sonoro y la
-        emisora en directo.
-
-        Va justo entre la apertura y los bloques de sección porque ése es el
-        punto donde el lector ya ha visto qué ha pasado hoy y todavía no ha
-        entrado en la lista larga: es el sitio donde se puede enseñar lo que
-        este medio es además de una sucesión de titulares.
-
-        Sólo en la portada. En una sección filtrada sería ruido.
-      */}
-      {isFrontPage && <TresTarjetas />}
-
-      {/*
-        Comercial Vera, debajo de la fila de tres: el mismo sitio que tenía en
-        la portada de la web original. Es publicidad hecha a medida, no un
-        hueco del panel; por eso va aquí y no entre los anuncios.
-      */}
-      {isFrontPage && <EscaparateComercialVera />}
-
-      {/* Bloques por sección (portada) o parrilla simple (filtrado) */}
       {isFrontPage ? (
-        <div className="mt-8 space-y-9">
-          {elementos.map((elemento, indice) => (
-            <React.Fragment key={elemento.clave}>
-              {elemento.tipo === 'seccion' ? (
-                <section>
-                  <SectionTitle
-                    title={elemento.seccion.label}
-                    href={elemento.seccion.href}
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
-                    {elemento.seccion.items.slice(0, PER_SECTION).map((article, index) => (
-                      <React.Fragment key={article.id}>
-                        <ThumbCard article={article} />
-                        {/*
-                          A mitad de sección. En escritorio va oculto, así
-                          que no ocupa celda y no descuadra la parrilla.
-                        */}
-                        {index === 1 && <AdInline slot={nextAd()} />}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                  <AdInline slot={nextAd()} />
-                </section>
-              ) : (
-                <BloqueDestacadoPortada
-                  bloque={elemento.banda.bloque}
-                  piezas={elemento.banda.piezas}
-                />
-              )}
+        <>
+          {/* Primer anuncio en móvil: justo tras la apertura. */}
+          {anunciosEn('apertura')}
 
-              {/*
-                «En vídeo» va enganchado DETRÁS DE FIESTAS, no en una posición
-                fija de la lista. Fiestas es hoy el último destacado, pero el
-                orden de las bandas depende de cuántas secciones haya ese día;
-                atándolo al bloque en vez de a un índice, el vídeo lo sigue
-                aunque mañana se mueva o se añada otra banda por delante.
-              */}
-              {elemento.tipo === 'destacado' &&
-                elemento.banda.bloque.slug === 'fiestas' &&
-                videos.length > 0 && <BloqueVideos videos={videos} />}
+          {/*
+            LAS NOTICIAS, en un solo bloque y por fecha, pegadas a la apertura
+            (21-dic, el director: «las noticias deben estar agrupadas en un
+            solo bloque»). Antes iban al pie, como «Todas las noticias», con
+            todas las secciones y bandas en medio.
 
-              {/* Publicidad central entre bloques, en las posiciones
-                  que decide la lógica de reparto. */}
-              {posicionesCentrales.includes(indice + 1) && (
-                <AdCentralUnidad indice={posicionesCentrales.indexOf(indice + 1)} />
-              )}
-            </React.Fragment>
+            Comercial Vera va detrás del primer tramo: cerca de donde estaba
+            —bajo la primera pantalla— y sin partir el bloque en dos.
+          */}
+          <BloqueNoticias piezas={noticias} trasTramo={trasTramo} />
+
+          {/* Sin tramo donde ponerlo, Comercial Vera va igualmente arriba. */}
+          {!escaparateEnElBloque && <EscaparateComercialVera />}
+
+          {/*
+            LA FILA DE TRES: la serie de investigación, el archivo sonoro y la
+            emisora en directo. Detrás de las noticias y delante de las
+            secciones: el sitio donde se enseña lo que este medio es además de
+            una sucesión de titulares.
+          */}
+          <TresTarjetas />
+
+          {/* Los bloques de sección y las bandas destacadas, intercalados. */}
+          <div className="mt-8 space-y-9">
+            {elementos.map((elemento, indice) => (
+              <React.Fragment key={elemento.clave}>
+                {elemento.tipo === 'seccion' ? (
+                  <section>
+                    <SectionTitle title={elemento.seccion.label} href={elemento.seccion.href} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
+                      {elemento.seccion.items.slice(0, PER_SECTION).map((article, index) => (
+                        <React.Fragment key={article.id}>
+                          <ThumbCard article={article} />
+                          {/*
+                            A mitad de sección. En escritorio va oculto, así
+                            que no ocupa celda y no descuadra la parrilla.
+                          */}
+                          {index === 1 && anunciosEn(`mitad:${indice}`)}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                    {anunciosEn(`fin:${indice}`)}
+                  </section>
+                ) : (
+                  <BloqueDestacadoPortada bloque={elemento.banda.bloque} piezas={elemento.banda.piezas} />
+                )}
+
+                {/*
+                  «En vídeo» va enganchado DETRÁS DE FIESTAS, no en una posición
+                  fija de la lista. Fiestas es hoy el último destacado, pero el
+                  orden de las bandas depende de cuántas secciones haya ese día;
+                  atándolo al bloque en vez de a un índice, el vídeo lo sigue
+                  aunque mañana se mueva o se añada otra banda por delante.
+                */}
+                {elemento.tipo === 'destacado' &&
+                  elemento.banda.bloque.slug === 'fiestas' &&
+                  videos.length > 0 && <BloqueVideos videos={videos} />}
+
+                {/* Detrás de cada bloque: lo que le toque del reparto. */}
+                {anunciosEn(`tras:${indice}`)}
+              </React.Fragment>
+            ))}
+          </div>
+
+          {/*
+            Las campañas sin sitio, que solo pasa con una portada muy corta:
+            mejor al final que sin salir. Lo pagado se ve.
+          */}
+          {plan.movilSobrantes.map((numero) => (
+            <AdInline key={`m-${numero}`} slot={mobileAds[numero]} />
           ))}
-        </div>
+          {plan.centroSobrantes.map((numero) => (
+            <AdCentralUnidad key={`c-${numero}`} indice={numero} />
+          ))}
+        </>
       ) : (
-        // Cuatro por fila y no tres: con el lateral fuera hay ancho de sobra.
-        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
-          {visibleRest.map((article, index) => (
-            <React.Fragment key={article.id}>
-              <ThumbCard article={article} />
-              {index % 4 === 3 && <AdInline slot={nextAd()} />}
-            </React.Fragment>
-          ))}
-        </div>
+        <>
+          {/* Primer anuncio en móvil: justo tras la apertura. */}
+          <AdInline slot={mobileAds[0]} />
+
+          {/* Cuatro por fila y no tres: con el lateral fuera hay ancho de sobra.
+              Un intercalado tras cada fila de cuatro, en orden: el 2.º, el 3.º… */}
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7">
+            {visibleRest.map((article, index) => (
+              <React.Fragment key={article.id}>
+                <ThumbCard article={article} />
+                {index % 4 === 3 && <AdInline slot={mobileAds[1 + Math.floor(index / 4)]} />}
+              </React.Fragment>
+            ))}
+          </div>
+        </>
       )}
 
       {/*
-        EL CIERRE: todo lo que quedaba, por tramos y cambiando de forma.
-
-        Sigue siendo la red de seguridad que garantiza que ninguna noticia
-        publicada quede inalcanzable desde la portada. Lo que cambia es cómo
-        se llega a ella: antes un botón la soltaba entera de golpe, y ahora se
-        destapa de doce en doce con ritmos que se alternan. La garantía se
-        mantiene —pulsando se acaba llegando al final— y de paso el navegador
-        deja de pedir setenta imágenes a la vez.
-      */}
-      {isFrontPage && (
-        <TodasLasNoticias piezas={restantes} siguienteAnuncio={() => <AdInline slot={nextAd()} />} />
-      )}
-
-      {/*
-        El botón de la parrilla filtrada, que es otro caso: ahí no hay tramos
-        con ritmo, sino una rejilla simple que va creciendo de doce en doce.
-        En portada no se pinta porque «Todas las noticias» trae el suyo.
+        El botón de la parrilla filtrada, que es otro caso: ahí no hay tramos,
+        sino una rejilla simple que va creciendo de doce en doce. En portada no
+        se pinta porque el bloque de noticias trae el suyo.
       */}
       {!isFrontPage && hasMore && (
         <div className="mt-8 flex justify-center">
@@ -639,8 +652,8 @@ const ThumbCard: React.FC<{ article: ArticuloEnPortada }> = ({ article }) => (
         <SelloMancomunidad className="absolute left-2 bottom-2 shadow-lg" />
       )}
     </div>
-    {/* Recortado a 3 líneas para que las filas de la sección casen. */}
-    <h3 className="mt-2 font-serif-title text-[17px] font-bold leading-snug line-clamp-3 group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
+    {/* Entero, aunque las filas no casen: «los titulares no pueden salir cortados» (el director, 21-dic). */}
+    <h3 className="mt-2 font-serif-title text-[17px] font-bold leading-snug group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">
       {article.title}
     </h3>
     <div className="mt-1 flex items-center gap-2 text-[11px] font-mono uppercase text-zinc-500">

@@ -162,7 +162,7 @@ const Compacta: React.FC<PiezaProps> = ({ p, pueblos, href }) => (
   <a href={href} className="group flex items-start gap-3.5">
     <span className="min-w-0 flex-1">
       <Antetitulo p={p} pueblos={pueblos} />
-      <h3 className={`mt-1.5 text-[17px] line-clamp-3 ${TITULAR}`}>
+      <h3 className={`mt-1.5 text-[17px] ${TITULAR}`}>
         {sinPrefijoMancomunidad(p.title)}
       </h3>
     </span>
