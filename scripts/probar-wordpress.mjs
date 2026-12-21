@@ -279,12 +279,13 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   assert.match(await html('/legal/aviso-legal'), /B99999999/);
   assert.match(await html('/api/estilos.css'), /--logo-alto-escritorio:80px/);
   assert.doesNotMatch(portada, /La entradilla … Leer más/);
-  // Comercial Vera va arriba, a la altura de siempre (21-dic): tras las seis primeras del bloque de
-  // noticias o, si no hay bloque (como aquí, con tan pocas noticias), tras la apertura. Antes iba
-  // pegado a la fila de trenes, informativos y radio (16-dic), pero esa fila va ahora detrás de las
-  // noticias, dos pantallas más abajo.
-  const [radio, escaparate, fiestasEn] = ['data-radio-maqueta', 'aria-label="Publicidad: Comercial Vera"', 'Reportajes fotográficos'].map((texto) => portada.indexOf(texto));
+  // Comercial Vera es fijo y va dentro de la apertura (Jorge, 21-dic, 23:25): en «Contraste», entre
+  // las dos noticias grandes y las cuatro pequeñas; en los demás estilos —como aquí—, detrás de la
+  // apertura. Siempre antes del bloque de noticias, de la radio y de las secciones.
+  const [radio, escaparate, fiestasEn, bloque] = ['data-radio-maqueta', 'aria-label="Publicidad: Comercial Vera"', 'Reportajes fotográficos', 'data-bloque-noticias'].map((texto) => portada.indexOf(texto));
   assert.ok(escaparate > -1 && radio > escaparate, 'Comercial Vera, arriba: antes de la radio');
+  assert.ok(bloque === -1 || bloque > escaparate, 'y antes del bloque de noticias');
+  assert.equal(portada.split('aria-label="Publicidad: Comercial Vera"').length, 2, 'una sola vez');
   assert.ok(fiestasEn > escaparate, 'y antes de los bloques de sección');
   // «Fiestas & Celebraciones» enseña solo los cuadernillos del gestor, en su orden y con su portada (15-dic).
   const inicioFiestas = portada.indexOf('Reportajes fotográficos');

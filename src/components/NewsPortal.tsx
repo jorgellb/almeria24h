@@ -30,9 +30,8 @@ import { propsDeFoto } from '../lib/fotos';
 import {
   noticiasDelBloque,
   planDeAnunciosDePortada,
-  TRAMO_DEL_ESCAPARATE,
-  TRAMO_NOTICIAS,
-  TRAMOS_INICIALES,
+  PATRON_NOTICIAS,
+  PATRONES_INICIALES,
 } from '../lib/portadaNoticias';
 
 interface NewsPortalProps {
@@ -175,7 +174,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   const [ahora] = useState(() => Date.now());
   /*
     Aquí había un `mostrarTodas` que destapaba la portada entera de un golpe.
-    Lo ha sustituido el contador por tramos que vive dentro de
+    Lo ha sustituido el contador por patrones que vive dentro de
     BloqueNoticias: es estado de ese bloque y de nadie más, y subirlo hasta
     aquí obligaba a la portada a rerenderizarse entera en cada pulsación.
   */
@@ -442,24 +441,22 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   }, [articles, isFrontPage, lead, support, ahora]);
 
   /*
-    Tramos del bloque a la vista al cargar. Con pocas noticias puede haber
-    menos de tres, o ninguno: el reparto tiene que saberlo, o pondría
-    anuncios —y Comercial Vera— detrás de tramos que no se pintan.
+    Patrones del bloque a la vista al cargar. Con pocas noticias puede haber
+    menos de cuatro, o ninguno: el reparto tiene que saberlo, o pondría
+    anuncios detrás de patrones que no se pintan.
   */
-  const tramosALaVista = Math.min(TRAMOS_INICIALES, Math.ceil(noticias.length / TRAMO_NOTICIAS));
-  const escaparateEnElBloque = tramosALaVista >= TRAMO_DEL_ESCAPARATE;
+  const patronesALaVista = Math.min(PATRONES_INICIALES, Math.ceil(noticias.length / PATRON_NOTICIAS));
 
   const unidadesCentrales = useUnidadesCentrales();
   const plan = useMemo(
     () =>
       planDeAnunciosDePortada({
-        tramos: tramosALaVista,
-        tramoDelEscaparate: escaparateEnElBloque ? TRAMO_DEL_ESCAPARATE : null,
+        patrones: patronesALaVista,
         elementos: elementos.map((e) => e.tipo),
         laterales: mobileAds.length,
         centrales: unidadesCentrales.length,
       }),
-    [tramosALaVista, escaparateEnElBloque, elementos, mobileAds.length, unidadesCentrales.length]
+    [patronesALaVista, elementos, mobileAds.length, unidadesCentrales.length]
   );
   /** Lo que va en un sitio: el intercalado del móvil y la unidad central, si les toca. */
   const anunciosEn = (sitio: string) => {
@@ -474,13 +471,9 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   };
 
 
-  /** Lo que va detrás de cada tramo del bloque de noticias, del primero al último. */
-  const trasTramo = Array.from({ length: Math.ceil(noticias.length / TRAMO_NOTICIAS) }, (_, i) => (
-    <React.Fragment key={i}>
-      {escaparateEnElBloque && i + 1 === TRAMO_DEL_ESCAPARATE && <EscaparateComercialVera />}
-      {anunciosEn(`tramo:${i + 1}`)}
-    </React.Fragment>
-  ));
+  /** Lo que va en medio y detrás de cada patrón del bloque de noticias, del primero al último. */
+  const enMedio = Array.from({ length: patronesALaVista }, (_, i) => anunciosEn(`medio:${i + 1}`));
+  const trasPatron = Array.from({ length: patronesALaVista }, (_, i) => anunciosEn(`patron:${i + 1}`));
 
   /* Sólo lo usa la parrilla filtrada: en portada, el botón y su cuenta son
      asunto del bloque de noticias, que sabe cuántas lleva destapadas. */
@@ -513,12 +506,19 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
              fuerza el clásico, que es la maqueta que esa página espera. */
           estilo={estiloValido(isFrontPage ? portadaEstilo : undefined)}
           contrasteColor={portadaContrasteColor}
+          /* Comercial Vera, fijo y fuera del reparto (Jorge, 21-dic): debajo de
+             las dos noticias grandes de la apertura y antes de las cuatro. Solo
+             en portada; el archivo de una sección no lo lleva. */
+          escaparate={isFrontPage ? <EscaparateComercialVera /> : undefined}
         />
       )}
 
       {isFrontPage ? (
         <>
-          {/* Primer anuncio en móvil: justo tras la apertura. */}
+          {/* Sin apertura no hay hueco dentro: Comercial Vera va igualmente arriba. */}
+          {!lead && <EscaparateComercialVera />}
+
+          {/* La primera campaña del carril central, tras las cuatro noticias de la apertura (Jorge, 21-dic). */}
           {anunciosEn('apertura')}
 
           {/*
@@ -527,13 +527,10 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
             solo bloque»). Antes iban al pie, como «Todas las noticias», con
             todas las secciones y bandas en medio.
 
-            Comercial Vera va detrás del primer tramo: cerca de donde estaba
-            —bajo la primera pantalla— y sin partir el bloque en dos.
+            Sin cabecera ni rayas negras y en patrones que van cambiando de
+            diseño, con una campaña central detrás de cada uno (Jorge, 21-dic).
           */}
-          <BloqueNoticias piezas={noticias} trasTramo={trasTramo} />
-
-          {/* Sin tramo donde ponerlo, Comercial Vera va igualmente arriba. */}
-          {!escaparateEnElBloque && <EscaparateComercialVera />}
+          <BloqueNoticias piezas={noticias} medio={enMedio} trasPatron={trasPatron} />
 
           {/*
             LA FILA DE TRES: la serie de investigación, el archivo sonoro y la
@@ -615,7 +612,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       )}
 
       {/*
-        El botón de la parrilla filtrada, que es otro caso: ahí no hay tramos,
+        El botón de la parrilla filtrada, que es otro caso: ahí no hay patrones,
         sino una rejilla simple que va creciendo de doce en doce. En portada no
         se pinta porque el bloque de noticias trae el suyo.
       */}

@@ -33,6 +33,13 @@ interface Props {
   estilo: EstiloPortada;
   /** Color del panel del estilo «Contraste». Los demás lo ignoran. */
   contrasteColor?: string;
+  /**
+   * Comercial Vera: publicidad FIJA, fuera del reparto de campañas (Jorge,
+   * 21-dic, 23:25: «la vamos a poner debajo de las dos noticias que van debajo
+   * de la portada, esta publicidad es fija»). En «Contraste» va entre las dos
+   * grandes y las cuatro pequeñas; en los demás estilos, detrás de la apertura.
+   */
+  escaparate?: React.ReactNode;
 }
 
 /* ── Piezas compartidas ─────────────────────────────────────────────────── */
@@ -331,8 +338,14 @@ const TiraDeApoyos: React.FC<{ piezas: ArticuloEnPortada[]; className?: string }
   </div>
 );
 
-/** El filete grueso que cierra la apertura, común a las siete maquetas. */
-const CIERRE = 'pb-6 border-b-2 border-zinc-900 dark:border-zinc-100';
+/**
+ * El remate de la apertura, común a las siete maquetas.
+ *
+ * Era un filete negro grueso; Jorge lo quitó el 21-dic («quitamos la raya
+ * negra separadora»). Ahora detrás va directamente la primera campaña del
+ * carril central o, sin ella, el bloque de noticias.
+ */
+const CIERRE = 'pb-2';
 
 /**
  * Lo que tarda la cinta en pasar UNA pieza, en segundos.
@@ -834,7 +847,7 @@ const Cinta: React.FC<Props> = ({ lead, support }) => (
  * que hace que el bloque parezca un cartel dentro de la página en vez de una
  * tarjeta más con fondo oscuro.
  */
-const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
+const Contraste: React.FC<Props> = ({ lead, support, contrasteColor, escaparate }) => {
   const fondo = colorValido(contrasteColor);
 
   /* Las dos primeras van grandes; las otras cuatro, como estaban. */
@@ -952,6 +965,9 @@ const Contraste: React.FC<Props> = ({ lead, support, contrasteColor }) => {
         </div>
       )}
 
+      {/* Comercial Vera, entre las dos grandes y las cuatro pequeñas (Jorge, 21-dic). */}
+      {escaparate}
+
       {resto.length > 0 && (
         <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
           {resto.map((a) => (
@@ -988,15 +1004,22 @@ export const PortadaApertura: React.FC<Props> = ({
   support,
   estilo,
   contrasteColor,
+  escaparate,
 }) => {
   const Maqueta = MAQUETAS[estilo] ?? Clasico;
   const cuantos = definicionDe(estilo).apoyos;
+  /* Solo «Contraste» tiene hueco entre sus apoyos; los demás estilos lo llevan detrás. */
+  const dentro = Maqueta === Contraste;
   return (
-    <Maqueta
-      lead={lead}
-      support={support.slice(0, cuantos)}
-      estilo={estilo}
-      contrasteColor={contrasteColor}
-    />
+    <>
+      <Maqueta
+        lead={lead}
+        support={support.slice(0, cuantos)}
+        estilo={estilo}
+        contrasteColor={contrasteColor}
+        escaparate={dentro ? escaparate : undefined}
+      />
+      {!dentro && escaparate}
+    </>
   );
 };

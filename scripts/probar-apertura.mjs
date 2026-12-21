@@ -92,3 +92,43 @@ test('la foto de la apertura baja la primera en todos los estilos, y solo ella (
     assert.doesNotMatch(altas[0], /loading="lazy"/, estilo);
   }
 });
+
+/* ── Comercial Vera y el cierre (Jorge, 21-dic, 23:25) ─────────────────── */
+
+const ESCAPARATE = React.createElement('aside', { 'data-prueba': 'escaparate' });
+const conEscaparate = (estilo) =>
+  renderToStaticMarkup(
+    React.createElement(PortadaApertura, {
+      lead: pieza(0),
+      support: [1, 2, 3, 4, 5, 6].map(pieza),
+      estilo,
+      contrasteColor: '#0a0a0a',
+      escaparate: ESCAPARATE,
+    }),
+  );
+const posicion = (html, n) => html.indexOf(`href="/noticia/pieza-${n}"`);
+
+test('«Contraste»: Comercial Vera va debajo de las dos grandes y encima de las cuatro pequeñas', () => {
+  const pagina = conEscaparate('contraste');
+  const vera = pagina.indexOf('data-prueba="escaparate"');
+  assert.ok(vera > -1, 'no sale');
+  assert.equal(pagina.split('data-prueba="escaparate"').length, 2, 'sale una sola vez');
+  assert.ok(posicion(pagina, 1) > -1 && posicion(pagina, 2) < vera && posicion(pagina, 1) < vera, 'las dos grandes, antes');
+  for (const n of [3, 4, 5, 6]) assert.ok(posicion(pagina, n) > vera, `la ${n}, después`);
+});
+
+test('en los demás estilos, Comercial Vera sale una vez, detrás de la apertura entera', () => {
+  for (const estilo of ['clasico', 'cartel', 'mosaico', 'tipografico', 'revista', 'cinta']) {
+    const pagina = conEscaparate(estilo);
+    const vera = pagina.indexOf('data-prueba="escaparate"');
+    assert.equal(pagina.split('data-prueba="escaparate"').length, 2, `${estilo}: una sola vez`);
+    const ultima = Math.max(...[1, 2, 3, 4, 5, 6].map((n) => posicion(pagina, n)));
+    assert.ok(vera > ultima, `${estilo}: detrás de todo`);
+  }
+});
+
+test('la apertura ya no se cierra con una raya negra, en ningún estilo', () => {
+  for (const estilo of ['clasico', 'cartel', 'mosaico', 'tipografico', 'revista', 'cinta', 'contraste']) {
+    assert.doesNotMatch(conEscaparate(estilo), /border-b-2 border-zinc-900/, estilo);
+  }
+});

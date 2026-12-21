@@ -18,14 +18,38 @@ import { repartirCandidatas } from './adPlacement.ts';
  * antemano, y lo que no cabe sale igualmente al final.
  */
 
-/** Noticias de cada tramo del bloque: dos filas de tres en escritorio. */
-export const TRAMO_NOTICIAS = 6;
-/** Tramos a la vista al abrir la portada: con la apertura y su apoyo, 25 noticias. */
-export const TRAMOS_INICIALES = 3;
-/** Tramos que destapa cada pulsación de «Mostrar más noticias». */
-export const TRAMOS_POR_PULSACION = 2;
-/** Tras qué tramo va Comercial Vera: cerca de donde estaba, bajo la primera pantalla. */
-export const TRAMO_DEL_ESCAPARATE = 1;
+/**
+ * EL DISEÑO DEL BLOQUE (Jorge, 21-dic, 23:25): sin la cabecera «NOTICIAS» ni rayas negras, y
+ * «patrones de diseños profesionales diferentes […] muy periodísticos», con la publicidad central
+ * en orden entre uno y otro. Cada patrón lleva cinco noticias y su diseño va rotando; ver
+ * `patronesDeLaPortada` y components/BloqueNoticias.tsx.
+ */
+export const PATRON_NOTICIAS = 5;
+/** Patrones a la vista al abrir la portada: veinte noticias, más las siete de la apertura. */
+export const PATRONES_INICIALES = 4;
+/** Patrones que destapa cada pulsación de «Mostrar más noticias». */
+export const PATRONES_POR_PULSACION = 2;
+
+/**
+ * Los diseños, en el orden en que rotan:
+ *   - `abridor`   una grande a lo ancho (foto a un lado, texto al otro) y cuatro titulares en fila;
+ *   - `columnas`  tres en columnas con foto y entradilla, y dos más en línea;
+ *   - `doble`     dos grandes lado a lado y tres titulares debajo;
+ *   - `rio`       una con la foto al otro lado y una lista de titulares en dos columnas.
+ * `rio` admite cualquier número de piezas: es el del último patrón si se queda corto.
+ */
+export const DISENOS = ['abridor', 'columnas', 'doble', 'rio'] as const;
+export type Diseno = (typeof DISENOS)[number];
+
+/** Las noticias de los `cuantos` primeros patrones, cada una con su diseño. */
+export function patronesDeLaPortada<T>(piezas: readonly T[], cuantos: number): Array<{ diseno: Diseno; piezas: T[] }> {
+  const salida: Array<{ diseno: Diseno; piezas: T[] }> = [];
+  for (let i = 0; i < cuantos && i * PATRON_NOTICIAS < piezas.length; i++) {
+    const suyas = piezas.slice(i * PATRON_NOTICIAS, (i + 1) * PATRON_NOTICIAS);
+    salida.push({ diseno: suyas.length < PATRON_NOTICIAS ? 'rio' : DISENOS[i % DISENOS.length], piezas: suyas });
+  }
+  return salida;
+}
 
 interface Noticia {
   id: string;
@@ -72,10 +96,8 @@ export function noticiasDelBloque<T extends Noticia>(
 /* ── La publicidad ────────────────────────────────────────────────────── */
 
 export interface EntradaPlan {
-  /** Tramos del bloque de noticias a la vista al cargar. */
-  tramos: number;
-  /** Tras qué tramo va Comercial Vera (1 = el primero); null si no sale. */
-  tramoDelEscaparate: number | null;
+  /** Patrones del bloque de noticias a la vista al cargar. */
+  patrones: number;
   /** Los bloques que van detrás del de noticias, en su orden. */
   elementos: ReadonlyArray<'seccion' | 'destacado'>;
   /** Huecos de las bandas con campaña: bajo 1.280 px salen intercalados. */
@@ -86,11 +108,15 @@ export interface EntradaPlan {
 
 /**
  * Sitio → número de campaña. Los sitios se llaman:
- *   - `apertura`   detrás de la apertura y su apoyo;
- *   - `tramo:N`    detrás del tramo N del bloque de noticias (desde 1);
+ *   - `apertura`   detrás de la apertura y sus cuatro últimas noticias;
+ *   - `medio:N`    en medio del patrón N del bloque de noticias (desde 1);
+ *   - `patron:N`   detrás del patrón N;
  *   - `mitad:I`, `fin:I`  dentro del bloque de sección I (desde 0);
  *   - `tras:I`     detrás del bloque I, sea sección o banda.
  * Los mapas conservan el orden de la página.
+ *
+ * Comercial Vera no está: es fijo, va dentro de la apertura y no forma parte del
+ * reparto (Jorge, 21-dic: «esta publicidad es fija, no va en el esquema»).
  */
 export interface PlanDeAnuncios {
   /** Huecos de las bandas (su número en el orden de móvil), solo bajo 1.280 px. */
@@ -107,37 +133,37 @@ function rango(desde: number, hasta: number): number[] {
 }
 
 export function planDeAnunciosDePortada(entrada: EntradaPlan): PlanDeAnuncios {
-  const { tramos, tramoDelEscaparate, elementos, laterales, centrales } = entrada;
-  const tramosLibres = rango(1, tramos + 1).filter((t) => t !== tramoDelEscaparate);
+  const { patrones, elementos, laterales, centrales } = entrada;
+  const numeros = rango(1, patrones + 1);
 
   /*
-    EL MÓVIL. Los mismos huecos de las bandas de escritorio, intercalados: uno
-    tras la apertura, uno tras cada tramo de noticias (menos el de Comercial
-    Vera, que ya es publicidad), dos por bloque de sección —a mitad y al
-    final, como siempre— y uno tras cada banda destacada. En orden de página.
+    EL CARRIL CENTRAL, en orden (Jorge, 21-dic): el primero tras las cuatro
+    noticias de la apertura, y uno detrás de cada patrón del bloque de
+    noticias. Los que quedan, repartidos por las secciones y bandas como
+    siempre (repartirCandidatas): espaciados y, si hay sitio, nunca pegados
+    al pie detrás del último bloque.
+  */
+  const enNoticias = ['apertura', ...numeros.map((n) => `patron:${n}`)].slice(0, centrales);
+  const quedan = centrales - enNoticias.length;
+  let candidatas = rango(0, elementos.length - 1);
+  if (candidatas.length < quedan) candidatas = rango(0, elementos.length);
+  const enSecciones = repartirCandidatas(candidatas, quedan).map((i) => `tras:${i}`);
+  const centro = new Map([...enNoticias, ...enSecciones].map((sitio, numero) => [sitio, numero] as const));
+  const centroSobrantes = rango(centro.size, centrales);
+
+  /*
+    EL MÓVIL. Los mismos huecos de las bandas de escritorio, intercalados. En
+    el bloque de noticias van EN MEDIO de cada patrón, no detrás: detrás ya va
+    uno del centro, y dos anuncios seguidos parecen un solo cartel. Después,
+    dos por bloque de sección —a mitad y al final, como siempre— y uno tras
+    cada banda destacada. En orden de página.
   */
   const sitiosMovil = [
-    'apertura',
-    ...tramosLibres.map((t) => `tramo:${t}`),
+    ...numeros.map((n) => `medio:${n}`),
     ...elementos.flatMap((tipo, i) => (tipo === 'seccion' ? [`mitad:${i}`, `fin:${i}`] : [`tras:${i}`])),
   ];
   const movil = new Map(sitiosMovil.slice(0, laterales).map((sitio, numero) => [sitio, numero] as const));
   const movilSobrantes = rango(movil.size, laterales);
-
-  /*
-    EL CARRIL CENTRAL. Los tramos de noticias y los bloques de detrás cuentan
-    como una sola lista, y el reparto es el de siempre (repartirCandidatas):
-    el primero en el primer sitio libre y los demás espaciados. Nunca detrás
-    de Comercial Vera, y detrás del último bloque solo si no hay más sitio.
-  */
-  const sitioTras = (bloque: number) => (bloque <= tramos ? `tramo:${bloque}` : `tras:${bloque - tramos - 1}`);
-  const total = tramos + elementos.length;
-  const escaparate = tramoDelEscaparate ?? -1;
-  let candidatas = rango(1, total).filter((b) => b !== escaparate);
-  if (candidatas.length < centrales) candidatas = rango(1, total + 1).filter((b) => b !== escaparate);
-  const elegidas = repartirCandidatas(candidatas, centrales);
-  const centro = new Map(elegidas.map((bloque, numero) => [sitioTras(bloque), numero] as const));
-  const centroSobrantes = rango(centro.size, centrales);
 
   return { movil, centro, movilSobrantes, centroSobrantes };
 }

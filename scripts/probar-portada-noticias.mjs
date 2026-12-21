@@ -9,14 +9,14 @@
 // Uso: node --test scripts/probar-portada-noticias.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { noticiasDelBloque, planDeAnunciosDePortada } from '../src/lib/portadaNoticias.ts';
+import { noticiasDelBloque, patronesDeLaPortada, planDeAnunciosDePortada } from '../src/lib/portadaNoticias.ts';
 
 const S = 'seccion';
 const D = 'destacado';
-/** La portada del 21-dic: Agricultura, Turismo, Mancomunidad, Sucesos, Cultura, Entrevistas, Actividades, Opinión y Fiestas. */
-const HOY = [S, S, D, S, S, D, S, D, D];
-/** La misma sin Turismo ni Actividades, que es lo que pasa si no tienen nada reciente. */
-const SIN_DOS = [S, D, S, S, D, D, D];
+/** La portada de la noche del 21-dic: Agricultura, Turismo, Mancomunidad, Sucesos, Entrevistas, Opinión y Fiestas. */
+const HOY = [S, S, D, S, D, D, D];
+/** Con Cultura y Actividades de vuelta (cuando tengan dos noticias recientes). */
+const CON_TODAS = [S, S, D, S, S, D, S, D, D];
 
 /** Cada campaña sale una vez y solo una, con sitio propio o al final. */
 function todasUnaVez(plan, laterales, centrales) {
@@ -26,55 +26,84 @@ function todasUnaVez(plan, laterales, centrales) {
   assert.deepEqual(centro, [...Array(centrales).keys()], 'campañas del carril central');
 }
 
-test('con la portada de hoy salen las once de las bandas y las ocho del centro, cada una en su sitio', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 3, tramoDelEscaparate: 1, elementos: HOY, laterales: 11, centrales: 8 });
-  todasUnaVez(plan, 11, 8);
-  assert.deepEqual(plan.movilSobrantes, []);
-  assert.deepEqual(plan.centroSobrantes, []);
-});
+for (const [nombre, elementos] of [['la portada de hoy', HOY], ['con todas las secciones', CON_TODAS]]) {
+  test(`${nombre}: salen las once de las bandas y las ocho del centro, cada una en su sitio`, () => {
+    const plan = planDeAnunciosDePortada({ patrones: 4, elementos, laterales: 11, centrales: 8 });
+    todasUnaVez(plan, 11, 8);
+    assert.deepEqual(plan.movilSobrantes, []);
+    assert.deepEqual(plan.centroSobrantes, []);
+  });
+}
 
-test('sin Turismo ni Actividades en portada tampoco se pierde ninguna campaña', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 3, tramoDelEscaparate: 1, elementos: SIN_DOS, laterales: 11, centrales: 8 });
+test('sin ninguna sección, cada campaña sale una vez: las que no caben, al final', () => {
+  const plan = planDeAnunciosDePortada({ patrones: 4, elementos: [D, D, D, D], laterales: 11, centrales: 8 });
   todasUnaVez(plan, 11, 8);
-  assert.deepEqual(plan.movilSobrantes, []);
   assert.deepEqual(plan.centroSobrantes, []);
 });
 
 test('con una portada mínima, lo que no tiene sitio sale al final en vez de perderse', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 1, tramoDelEscaparate: 1, elementos: [D, D], laterales: 11, centrales: 8 });
+  const plan = planDeAnunciosDePortada({ patrones: 0, elementos: [D], laterales: 11, centrales: 8 });
   todasUnaVez(plan, 11, 8);
   assert.ok(plan.movilSobrantes.length > 0);
   assert.ok(plan.centroSobrantes.length > 0);
 });
 
-test('detrás de Comercial Vera no se pone otro anuncio', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 3, tramoDelEscaparate: 1, elementos: HOY, laterales: 11, centrales: 8 });
-  assert.equal(plan.movil.has('tramo:1'), false);
-  assert.equal(plan.centro.has('tramo:1'), false);
-});
-
-test('el móvil empieza tras la apertura y sigue el orden de la página: bloque de noticias y después secciones y bandas', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 3, tramoDelEscaparate: 1, elementos: HOY, laterales: 11, centrales: 8 });
-  assert.deepEqual([...plan.movil.entries()].slice(0, 6), [
-    ['apertura', 0], ['tramo:2', 1], ['tramo:3', 2], ['mitad:0', 3], ['fin:0', 4], ['mitad:1', 5],
-  ]);
-  // Las bandas destacadas también llevan el suyo detrás.
-  assert.equal(plan.movil.get('tras:2'), 7);
-});
-
-test('el carril central se reparte por toda la portada, empezando dentro del bloque de noticias y en orden', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 3, tramoDelEscaparate: 1, elementos: HOY, laterales: 11, centrales: 8 });
-  const sitios = [...plan.centro.keys()];
-  assert.equal(sitios[0], 'tramo:2');
-  assert.ok(sitios.filter((s) => s.startsWith('tras:')).length >= 5, `repartido por las secciones: ${sitios}`);
-  assert.deepEqual([...plan.centro.values()], [0, 1, 2, 3, 4, 5, 6, 7]);
-  // Con sitio de sobra, nada va pegado al pie detrás del último bloque.
+// Jorge (21-dic, 23:25): «luego de Comercial Vera vienen 4 noticias y a partir de estas 4 noticias
+// empieza a dibujarse la publicidad central […] a colocar la publicidad central en orden».
+test('el carril central empieza tras las cuatro noticias de la apertura y sigue uno tras cada patrón, en orden', () => {
+  const plan = planDeAnunciosDePortada({ patrones: 4, elementos: HOY, laterales: 11, centrales: 8 });
+  const sitios = [...plan.centro.entries()];
+  assert.deepEqual(sitios.slice(0, 5), [['apertura', 0], ['patron:1', 1], ['patron:2', 2], ['patron:3', 3], ['patron:4', 4]]);
+  // Las que quedan, por las secciones y bandas, también en orden y sin pegarse al pie.
+  assert.deepEqual(sitios.slice(5).map(([, n]) => n), [5, 6, 7]);
+  assert.ok(sitios.slice(5).every(([sitio]) => sitio.startsWith('tras:')), String(sitios));
   assert.equal(plan.centro.has(`tras:${HOY.length - 1}`), false);
 });
 
+test('Comercial Vera es fijo: el reparto no lo conoce ni le guarda sitio', () => {
+  const plan = planDeAnunciosDePortada({ patrones: 4, elementos: HOY, laterales: 11, centrales: 8 });
+  const sitios = [...plan.movil.keys(), ...plan.centro.keys()];
+  assert.equal(sitios.some((s) => /escaparate|vera|tramo/i.test(s)), false, String(sitios));
+});
+
+test('en el móvil, los de las bandas van en medio de cada patrón, sin pegarse a los del centro', () => {
+  const plan = planDeAnunciosDePortada({ patrones: 4, elementos: HOY, laterales: 11, centrales: 8 });
+  assert.deepEqual([...plan.movil.entries()].slice(0, 7), [
+    ['medio:1', 0], ['medio:2', 1], ['medio:3', 2], ['medio:4', 3], ['mitad:0', 4], ['fin:0', 5], ['mitad:1', 6],
+  ]);
+  assert.equal(plan.movil.has('apertura'), false, 'tras la apertura ya va el primero del centro');
+  // Las bandas destacadas también llevan el suyo detrás.
+  assert.equal(plan.movil.get('tras:2'), 8);
+});
+
+test('con menos patrones a la vista no se reserva sitio en los que no se pintan', () => {
+  const plan = planDeAnunciosDePortada({ patrones: 1, elementos: HOY, laterales: 11, centrales: 8 });
+  todasUnaVez(plan, 11, 8);
+  const sitios = [...plan.movil.keys(), ...plan.centro.keys()];
+  assert.deepEqual(sitios.filter((s) => /^(patron|medio):[2-9]/.test(s)), []);
+  assert.deepEqual([...plan.centro.keys()].slice(0, 2), ['apertura', 'patron:1']);
+});
+
 test('sin campañas no se reserva ningún sitio', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 3, tramoDelEscaparate: 1, elementos: HOY, laterales: 0, centrales: 0 });
+  const plan = planDeAnunciosDePortada({ patrones: 4, elementos: HOY, laterales: 0, centrales: 0 });
   assert.equal(plan.movil.size + plan.centro.size + plan.movilSobrantes.length + plan.centroSobrantes.length, 0);
+});
+
+/* ── Los patrones del bloque ──────────────────────────────────────────── */
+
+test('las noticias se reparten en patrones de cinco que van cambiando de diseño', () => {
+  const piezas = Array.from({ length: 23 }, (_, i) => ({ id: `n${i}` }));
+  const patrones = patronesDeLaPortada(piezas, 4);
+  assert.deepEqual(patrones.map((p) => p.diseno), ['abridor', 'columnas', 'doble', 'rio']);
+  assert.deepEqual(patrones.map((p) => p.piezas.length), [5, 5, 5, 5]);
+  assert.deepEqual(patrones.flatMap((p) => p.piezas.map((x) => x.id)), piezas.slice(0, 20).map((x) => x.id), 'en el mismo orden, sin saltarse ninguna');
+  // Al destapar más, el ciclo sigue; el último, corto, va en el que admite cualquier número.
+  const todos = patronesDeLaPortada(piezas, 6);
+  assert.deepEqual(todos.map((p) => p.diseno), ['abridor', 'columnas', 'doble', 'rio', 'rio']);
+  assert.deepEqual(todos.map((p) => p.piezas.length), [5, 5, 5, 5, 3]);
+  const cortos = patronesDeLaPortada(piezas.slice(0, 7), 4);
+  assert.deepEqual(cortos.map((p) => [p.diseno, p.piezas.length]), [['abridor', 5], ['rio', 2]]);
+  assert.deepEqual(patronesDeLaPortada([], 4), []);
 });
 
 /* ── Qué noticias entran en el bloque ─────────────────────────────────── */
@@ -107,10 +136,4 @@ test('entra la Mancomunidad; no entran Opinión, Entrevistas, lo que ya va arrib
     noticiasDelBloque(lista, new Set(['apertura', 'apoyo']), AHORA).map((a) => a.id),
     ['presa-romana', 'sucesos']
   );
-});
-
-test('con tan pocas noticias que no hay bloque, ningún anuncio espera detrás de un tramo que no se pinta', () => {
-  const plan = planDeAnunciosDePortada({ tramos: 0, tramoDelEscaparate: null, elementos: HOY, laterales: 11, centrales: 8 });
-  todasUnaVez(plan, 11, 8);
-  assert.deepEqual([...plan.movil.keys(), ...plan.centro.keys()].filter((s) => s.startsWith('tramo:')), []);
 });
