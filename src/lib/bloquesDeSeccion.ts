@@ -58,3 +58,34 @@ export function repartirPorSeccion<T extends Repartible>(
 
   return reparto;
 }
+
+/**
+ * ¿Está la pieza en una sola de las secciones con bloque (o en ninguna)?
+ *
+ * Una sola sección por noticia (el director, 21-dic): la redacción marcaba varias casillas y
+ * la noticia salía en todos esos bloques, como las de Lucía en Cultura y en Sucesos. La que
+ * está en varias no entra en ningún bloque de sección; sigue en «Noticias», por fecha, y en
+ * el editor el desplegable «¿En qué sección va?» pide elegir una (inc/seccion.php del plugin).
+ */
+export function deUnaSolaSeccion(categorias: readonly number[], deSeccion: ReadonlySet<number>): boolean {
+  return new Set(categorias.filter((id) => deSeccion.has(id))).size <= 1;
+}
+
+const DIA = 86_400_000;
+
+/**
+ * ¿Tiene el bloque al menos `minimo` piezas de los últimos `dias` días?
+ *
+ * Actividades salía en la portada con «Vera», «Antas» y «Arboleas», fichas de marzo de 2025
+ * (el director, 21-dic). Un bloque sin vida no sale; su sección sigue en el menú. Las piezas
+ * viejas pueden acompañar a las recientes: el bloque enseña las últimas de su sección.
+ */
+export function bloqueConVida(piezas: readonly Ordenable[], ahora: number, minimo = 2, dias = 90): boolean {
+  const desde = ahora - dias * DIA;
+  const recientes = piezas.filter((p) => {
+    const cuando = Date.parse(p.publishedAt ?? p.fecha ?? '');
+    return !Number.isNaN(cuando) && cuando >= desde;
+  });
+  return recientes.length >= minimo;
+}
+

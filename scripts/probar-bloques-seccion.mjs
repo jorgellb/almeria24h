@@ -6,7 +6,7 @@
 // Uso: node --test scripts/probar-bloques-seccion.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repartirPorSeccion } from '../src/lib/bloquesDeSeccion.ts';
+import { bloqueConVida, deUnaSolaSeccion, repartirPorSeccion } from '../src/lib/bloquesDeSeccion.ts';
 
 const pieza = (id, category, extra = {}) => ({
   id,
@@ -60,4 +60,29 @@ test('las piezas propias van en el orden de la redacción', () => {
     ],
   };
   assert.deepEqual(ids(repartirPorSeccion(['cultura'], propias, [], nada, 4).cultura), ['primera', 'segunda', 'tercera']);
+});
+
+// El director (21-dic): Actividades salía con «Vera», «Antas» y «Arboleas», tres fichas de
+// marzo de 2025. Un bloque sale si tiene al menos dos noticias de los últimos tres meses.
+test('un bloque con menos de dos noticias de los últimos 90 días no sale', () => {
+  const ahora = Date.parse('2026-12-21T20:00:00Z');
+  const hace = (dias) => new Date(ahora - dias * 86_400_000).toISOString();
+  const con = (...dias) => dias.map((d, i) => pieza(`p${i}`, 'cultura', { publishedAt: hace(d) }));
+  assert.equal(bloqueConVida(con(2, 30), ahora), true);
+  assert.equal(bloqueConVida(con(2, 89, 400, 500), ahora), true, 'las viejas pueden acompañar');
+  assert.equal(bloqueConVida(con(2, 120, 400, 500), ahora), false, 'una sola reciente no basta');
+  assert.equal(bloqueConVida(con(300, 400), ahora), false);
+  assert.equal(bloqueConVida([], ahora), false);
+  assert.equal(bloqueConVida([pieza('a', 'cultura', { publishedAt: null }), pieza('b', 'cultura', { publishedAt: 'x' })], ahora), false, 'sin fecha no cuenta');
+  assert.equal(bloqueConVida([pieza('a', 'cultura', { publishedAt: null, fecha: hace(1) }), ...con(3)], ahora), true, 'vale la fecha del gestor');
+  assert.equal(bloqueConVida(con(1, 2, 3), ahora, 4), false, 'con otro mínimo');
+});
+
+test('una sola sección: ninguna o una de las del bloque, nunca dos', () => {
+  const deSeccion = new Set([9, 26, 27, 13, 29]);
+  assert.equal(deUnaSolaSeccion([25, 13, 38], deSeccion), true);
+  assert.equal(deUnaSolaSeccion([25, 38], deSeccion), true, 'ninguna (se pide por su categoría, así que no pasa)');
+  assert.equal(deUnaSolaSeccion([25, 13, 27], deSeccion), false);
+  assert.equal(deUnaSolaSeccion([13, 26, 29], deSeccion), false);
+  assert.equal(deUnaSolaSeccion([13, 13], deSeccion), true, 'la misma dos veces es una');
 });

@@ -25,7 +25,7 @@ import {
   type PiezaDestacada,
 } from '../lib/destacados';
 import { porOrdenEditorial } from '../lib/ordenEditorial';
-import { claveDePieza, repartirPorSeccion } from '../lib/bloquesDeSeccion';
+import { bloqueConVida, claveDePieza, repartirPorSeccion } from '../lib/bloquesDeSeccion';
 import { propsDeFoto } from '../lib/fotos';
 import {
   noticiasDelBloque,
@@ -91,8 +91,11 @@ const PER_SECTION = 4;
 /**
  * Mínimo para pintar un bloque. Con una sola noticia el bloque queda
  * descolgado en una parrilla de cuatro columnas y parece un fallo.
+ * Y tienen que ser recientes (`DIAS_DE_VIDA`): ver `bloqueConVida`.
  */
 const MIN_POR_SECCION = 2;
+/** Un bloque sale si tiene `MIN_POR_SECCION` noticias de estos últimos días (el director, 21-dic). */
+const DIAS_DE_VIDA = 90;
 
 /** Bloques de sección corriente entre dos bandas destacadas. */
 const SECCIONES_ENTRE_DESTACADOS = 2;
@@ -164,6 +167,12 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   modo = 'portada',
 }) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  /*
+    La hora de la portada, tomada una vez al montarla: decide qué noticias
+    programadas no salen aún y qué bloques de sección siguen vivos. Leerla a
+    cada pintado haría que la misma portada cambiase sola entre dos renders.
+  */
+  const [ahora] = useState(() => Date.now());
   /*
     Aquí había un `mostrarTodas` que destapaba la portada entera de un golpe.
     Lo ha sustituido el contador por tramos que vive dentro de
@@ -364,10 +373,11 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
       }))
       /*
         Un bloque con una sola noticia queda descolgado en una parrilla de
-        cuatro columnas, así que se exige un mínimo para pintarlo.
+        cuatro columnas, así que se exige un mínimo para pintarlo, y de los
+        últimos tres meses: Actividades salía con fichas de marzo de 2025.
       */
-      .filter((seccion) => seccion.items.length >= MIN_POR_SECCION);
-  }, [articles, secciones, porSeccion, isFrontPage, lead, support, enBandas]);
+      .filter((seccion) => bloqueConVida(seccion.items, ahora, MIN_POR_SECCION, DIAS_DE_VIDA));
+  }, [articles, secciones, porSeccion, isFrontPage, lead, support, enBandas, ahora]);
 
 
 
@@ -428,8 +438,8 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   const noticias = useMemo(() => {
     if (!isFrontPage) return [];
     const arriba = new Set([lead?.id, ...support.map((a) => a.id)].filter((id): id is string => Boolean(id)));
-    return noticiasDelBloque(articles, arriba, Date.now());
-  }, [articles, isFrontPage, lead, support]);
+    return noticiasDelBloque(articles, arriba, ahora);
+  }, [articles, isFrontPage, lead, support, ahora]);
 
   /*
     Tramos del bloque a la vista al cargar. Con pocas noticias puede haber
