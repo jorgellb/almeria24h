@@ -5,22 +5,32 @@ import Footer from '../components/Footer.astro';
 import { AdInlineTodos, AdRail } from '../components/AdRail';
 import { MapaTiempo } from '../components/MapaTiempo';
 import { RELIEVE } from '../data/levante';
+import { predecirLevante } from '../lib/tiempoLevante';
+import { PUEBLOS_DEL_TIEMPO, textoLluvia } from '../lib/tiempoPueblos';
 
 /*
   El tiempo del Levante. Va por servidor y no se congela en el build: una
   predicción de hace tres días no vale para nada, y la portada sí puede
   esperar al siguiente despliegue pero esto no.
 
-  Los datos los pide el propio componente al cargar, contra
+  Los datos del mapa los pide el propio componente al cargar, contra
   /api/tiempo/levante.json, que trae los catorce de una vez y cachea media hora
-  por municipio. Así la página se sirve al instante y el mapa se rellena solo,
-  en vez de tener el lector esperando catorce consultas.
+  por municipio.
+
+  Debajo del mapa va «Hoy en la comarca» escrita en el HTML (21-dic): antes la
+  página no tenía ni un dato para quien no ejecuta JavaScript (en el HTML solo
+  ponía «Consultando el cielo de la comarca…»), y es también la que enlaza la
+  página de cada pueblo (/tiempo/<pueblo>). La predicción es la misma que usa el
+  mapa, ya en memoria: solo se espera a MET la primera vez tras arrancar.
 */
 export const prerender = false;
 
+const prediccion = await predecirLevante().catch(() => []);
+const porCodigo = new Map(prediccion.map((t) => [t.codigo, t]));
+
 Astro.response.headers.set(
   'Cache-Control',
-  'public, max-age=0, s-maxage=900, stale-while-revalidate=3600'
+  prediccion.length > 0 ? 'public, max-age=0, s-maxage=900, stale-while-revalidate=3600' : 'no-store'
 );
 ---
 
@@ -61,6 +71,40 @@ Astro.response.headers.set(
         <div class="py-8">
           <MapaTiempo client:load />
         </div>
+
+        <section aria-labelledby="hoy-comarca" class="hoy-comarca">
+          <h2 id="hoy-comarca">Hoy en la comarca</h2>
+          <p class="entradilla">La predicción de hoy en cada pueblo. Pulsa uno para verla hora a hora y para los próximos días.</p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Pueblo</th>
+                <th scope="col">Cielo</th>
+                <th scope="col">Máx.</th>
+                <th scope="col">Mín.</th>
+                <th scope="col">Lluvia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                PUEBLOS_DEL_TIEMPO.map((p) => {
+                  const t = porCodigo.get(p.codigo);
+                  return (
+                    <tr>
+                      <th scope="row">
+                        <a href={`/tiempo/${p.slug}`}>El tiempo en {p.nombre}</a>
+                      </th>
+                      <td>{t?.cielo ?? '—'}</td>
+                      <td class="max">{t?.maxima != null ? `${t.maxima}°` : '—'}</td>
+                      <td class="min">{t?.minima != null ? `${t.minima}°` : '—'}</td>
+                      <td>{t ? textoLluvia(t.lluviaMm ?? null) : '—'}</td>
+                    </tr>
+                  );
+                })
+              }
+            </tbody>
+          </table>
+        </section>
       </div>
     </div>
   </main>
@@ -85,3 +129,60 @@ Astro.response.headers.set(
 
   <Footer />
 </Layout>
+
+<style>
+  .hoy-comarca {
+    padding-bottom: 2rem;
+  }
+  .hoy-comarca h2 {
+    font-family: var(--font-serif-title);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .entradilla {
+    margin: 0.4rem 0 1rem;
+    font-family: var(--font-news-body);
+    color: var(--color-zinc-600);
+  }
+  :global(.dark) .entradilla {
+    color: var(--color-zinc-300);
+  }
+  .hoy-comarca table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .hoy-comarca th,
+  .hoy-comarca td {
+    padding: 0.55rem 0.5rem;
+    text-align: left;
+    border-bottom: 1px solid var(--color-zinc-200);
+  }
+  :global(.dark) .hoy-comarca th,
+  :global(.dark) .hoy-comarca td {
+    border-bottom-color: var(--color-zinc-800);
+  }
+  /* El gris de la web (zinc-500), que de noche se aclara solo (global.css). */
+  .hoy-comarca thead th {
+    font-family: var(--font-util);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-zinc-500);
+  }
+  .hoy-comarca tbody th a {
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: rgb(179 94 18 / 0.5);
+    text-underline-offset: 0.2em;
+  }
+  .hoy-comarca tbody th a:hover {
+    color: #b35e12;
+  }
+  .hoy-comarca .max {
+    font-weight: 700;
+  }
+  .hoy-comarca .min {
+    color: var(--color-zinc-500);
+  }
+</style>

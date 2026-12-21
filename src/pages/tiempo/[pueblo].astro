@@ -1,0 +1,475 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import Footer from '../../components/Footer.astro';
+import { AdInlineTodos, AdRail } from '../../components/AdRail';
+import { Glifo } from '../../components/tiempo/Glifo';
+import '../../styles/tiempo.css';
+import { glifoDe } from '../../lib/cielo';
+import { aJsonLd } from '../../lib/jsonLd';
+import { migaDePan } from '../../lib/seo/datosEstructurados';
+import { diaLocal, traducirSimbolo } from '../../lib/tiempoMet';
+import { predecirLevante } from '../../lib/tiempoLevante';
+import {
+  PUEBLOS_DEL_TIEMPO,
+  descripcionDelTiempo,
+  fraseDelDia,
+  horaLocal,
+  nombreDelDia,
+  puebloDelTiempo,
+  textoLluvia,
+  textoViento,
+  tituloDelTiempo,
+} from '../../lib/tiempoPueblos';
+
+/*
+  «El tiempo en <pueblo>» (21-dic): la predicción de un pueblo escrita en el HTML, para
+  quien la busca así en Google («el tiempo en vera playa», «tiempo cuevas del almanzora»).
+  /tiempo, con el mapa, sigue siendo la de la comarca. Ver lib/tiempoPueblos.ts.
+
+  La predicción es la misma que la del mapa y la cabecera (lib/tiempoLevante.ts: MET Norway,
+  catorce consultas para toda la web), así que pintar esta página no pide nada nuevo a MET.
+  Sin predicción para el pueblo, un 503 que no se guarda: mejor que Google vea «vuelve luego»
+  que una página vacía.
+*/
+export const prerender = false;
+
+const pueblo = puebloDelTiempo(Astro.params.pueblo ?? '');
+if (!pueblo) return new Response(null, { status: 404 });
+
+const t = (await predecirLevante().catch(() => [])).find((x) => x.codigo === pueblo.codigo) ?? null;
+
+if (t) {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=900, stale-while-revalidate=3600');
+} else {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Retry-After', '600');
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
+
+const hoy = diaLocal(new Date().toISOString());
+const dias = t
+  ? [
+      {
+        fecha: hoy,
+        maxima: t.maxima,
+        minima: t.minima,
+        cielo: t.cielo,
+        icono: t.icono,
+        simbolo: t.simbolo ?? null,
+        lluviaMm: t.lluviaMm ?? null,
+        vientoKmh: t.vientoKmh ?? null,
+        vientoGrados: t.vientoGrados ?? null,
+      },
+      ...(t.proximos ?? []).map((d) => ({ ...d, simbolo: d.simbolo ?? null })),
+    ]
+  : [];
+const ahora = t?.ahora ?? null;
+const otros = PUEBLOS_DEL_TIEMPO.filter((p) => p.slug !== pueblo.slug);
+
+const base = new URL('/', Astro.site ?? Astro.url).href;
+const miga = migaDePan([
+  { nombre: 'Portada', url: base },
+  { nombre: 'Tiempo', url: new URL('/tiempo', base).href },
+  { nombre: pueblo.nombre, url: new URL(`/tiempo/${pueblo.slug}`, base).href },
+]);
+---
+
+<Layout anuncios title={tituloDelTiempo(pueblo.nombre)} description={descripcionDelTiempo(pueblo.nombre)}>
+  <Fragment slot="head">
+    <script is:inline type="application/ld+json" set:html={aJsonLd(miga)} />
+  </Fragment>
+
+  <SiteHeader />
+
+  <main id="contenido" class="con-bandas">
+    <AdRail side="left" client:load />
+    <AdRail side="right" client:load />
+
+    <div class="min-w-0 flex-1 max-w-7xl">
+      <div class="max-w-5xl mx-auto px-4 py-6 sm:py-8">
+        <nav aria-label="Miga de pan" class="mb-5 flex items-center gap-2 font-sans text-xs text-zinc-500">
+          <a href="/" class="font-semibold hover:text-brand-600">PORTADA</a>
+          <span>›</span>
+          <a href="/tiempo" class="font-semibold hover:text-brand-600">TIEMPO</a>
+          <span>›</span>
+          <span class="font-bold text-brand-600 dark:text-brand-500">{pueblo.nombre.toUpperCase()}</span>
+        </nav>
+
+        <header class="border-b-2 border-zinc-950 pb-5 dark:border-zinc-100">
+          <h1 class="font-serif-title text-[2rem] font-black leading-[1.1] md:text-[3rem]">El tiempo en {pueblo.nombre}</h1>
+          <p class="mt-3 font-news-body text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
+            Previsión por horas y para los próximos días{t && <>, actualizada a las {horaLocal(t.actualizado)}</>}.
+          </p>
+        </header>
+
+        <div class="cielo-t pueblo-t">
+          {
+            t ? (
+              <>
+                <section aria-labelledby="ahora-titulo" class="ahora">
+                  <div class="ahora-cabeza">
+                    {ahora && (
+                      <Glifo
+                        tipo={glifoDe(ahora.simbolo, ahora.icono)}
+                        noche={ahora.noche}
+                        quieto
+                        className="ahora-glifo"
+                        titulo={ahora.cielo ?? undefined}
+                      />
+                    )}
+                    <div>
+                      <h2 id="ahora-titulo" class="rotulo-p">Ahora</h2>
+                      {ahora?.temperatura != null && (
+                        <p class="grados">{ahora.temperatura}<span class="grado">°</span></p>
+                      )}
+                      {ahora?.cielo && <p class="cielo">{ahora.cielo}</p>}
+                    </div>
+                  </div>
+                  {ahora && (
+                    <dl class="datos">
+                      {ahora.sensacion != null && (
+                        <div>
+                          <dt>Sensación</dt>
+                          <dd>{ahora.sensacion}°</dd>
+                        </div>
+                      )}
+                      {ahora.humedad != null && (
+                        <div>
+                          <dt>Humedad</dt>
+                          <dd>{ahora.humedad}%</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Viento</dt>
+                        <dd>{textoViento(ahora.vientoKmh, ahora.vientoGrados)}</dd>
+                      </div>
+                      <div>
+                        <dt>Lluvia en la próxima hora</dt>
+                        <dd>{textoLluvia(t.horas?.[0]?.lluviaMm ?? null)}</dd>
+                      </div>
+                    </dl>
+                  )}
+                  {fraseDelDia(t) && (
+                    <p class="frase">
+                      <strong>Hoy en {pueblo.nombre}:</strong> {fraseDelDia(t)}
+                    </p>
+                  )}
+                </section>
+
+                {t.horas && t.horas.length > 0 && (
+                  <section aria-labelledby="horas-titulo">
+                    <h2 id="horas-titulo" class="titulo-p">Las próximas horas</h2>
+                    <ol class="horas" tabindex="0" aria-label={`Predicción hora a hora en ${pueblo.nombre}`}>
+                      {t.horas.map((h) => {
+                        const cielo = traducirSimbolo(h.simbolo).cielo;
+                        return (
+                          <li>
+                            <time datetime={h.hora}>{horaLocal(h.hora)}</time>
+                            <Glifo tipo={glifoDe(h.simbolo, null)} noche={h.noche} quieto className="hora-glifo" titulo={cielo ?? undefined} />
+                            <span class="t">{h.temperatura != null ? `${h.temperatura}°` : '—'}</span>
+                            <span class="ll">{h.lluviaMm ? `${h.lluviaMm.toLocaleString('es-ES')} l/m²` : ' '}</span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
+                )}
+
+                <section aria-labelledby="dias-titulo">
+                  <h2 id="dias-titulo" class="titulo-p">Los próximos días</h2>
+                  <table class="dias">
+                    <thead>
+                      <tr>
+                        <th scope="col">Día</th>
+                        <th scope="col">Cielo</th>
+                        <th scope="col">Máx.</th>
+                        <th scope="col">Mín.</th>
+                        <th scope="col">Lluvia</th>
+                        <th scope="col" class="viento">Viento</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dias.map((d) => (
+                        <tr>
+                          <th scope="row">
+                            <time datetime={d.fecha}>{nombreDelDia(d.fecha, hoy)}</time>
+                          </th>
+                          <td>
+                            <span class="cielo-dia">
+                              <Glifo tipo={glifoDe(d.simbolo, d.icono)} quieto className="dia-glifo" titulo={d.cielo ?? undefined} />
+                              <span class="cielo-texto" aria-hidden={d.cielo ? 'true' : undefined}>
+                                {d.cielo ?? '—'}
+                              </span>
+                            </span>
+                          </td>
+                          <td class="max">{d.maxima != null ? `${d.maxima}°` : '—'}</td>
+                          <td class="min">{d.minima != null ? `${d.minima}°` : '—'}</td>
+                          <td>{textoLluvia(d.lluviaMm)}</td>
+                          <td class="viento">{textoViento(d.vientoKmh ?? null, d.vientoGrados ?? null)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              </>
+            ) : (
+              <p class="no-hay" role="status">
+                La predicción de {pueblo.nombre} no está disponible ahora mismo. Vuelve a intentarlo en unos minutos.
+              </p>
+            )
+          }
+
+          <nav aria-label={`Más sobre ${pueblo.nombre}`} class="mas">
+            <a href={`/tiempo?municipio=${pueblo.codigo}`}>El mapa del tiempo del Levante <span aria-hidden="true">→</span></a>
+            {pueblo.noticias && (
+              <a href={pueblo.noticias}>
+                Noticias de {pueblo.nombre} <span aria-hidden="true">→</span>
+              </a>
+            )}
+          </nav>
+
+          <nav aria-labelledby="otros-titulo" class="otros">
+            <h2 id="otros-titulo" class="titulo-p">El tiempo en otros pueblos del Levante</h2>
+            <ul>
+              {
+                otros.map((p) => (
+                  <li>
+                    <a href={`/tiempo/${p.slug}`}>{p.nombre}</a>
+                  </li>
+                ))
+              }
+            </ul>
+          </nav>
+
+          <p class="fuente">
+            Predicción de <a href="https://api.met.no/" rel="noopener">MET Norway</a> (Instituto Meteorológico de Noruega), con
+            licencia CC BY 4.0. Se renueva cada media hora.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="max-w-7xl mx-auto px-4">
+    <AdInlineTodos client:idle />
+  </div>
+
+  <Footer />
+</Layout>
+
+<style>
+  /* Una columna que no crece con lo de dentro: la tira de horas se desliza, no ensancha la página. */
+  .pueblo-t {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+    padding-block: 2rem;
+    color: var(--tinta);
+  }
+  .rotulo-p {
+    font-family: var(--font-util);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ocre);
+  }
+  .titulo-p {
+    margin-bottom: 0.9rem;
+    font-family: var(--font-serif-title);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+
+  /* Ahora */
+  .ahora {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.25rem;
+    border-radius: 1rem;
+    background: var(--cal-encima);
+    border: 1px solid var(--esparto);
+  }
+  .ahora-cabeza {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .ahora-cabeza :global(.ahora-glifo) {
+    width: 5.5rem;
+    height: 5.5rem;
+    flex: none;
+  }
+  .grados {
+    font-family: var(--font-serif-title);
+    font-size: 3.5rem;
+    font-weight: 900;
+    line-height: 1;
+  }
+  /* El grado de la letra de titulares es un aro enorme: más pequeño y pegado arriba. */
+  .grado {
+    font-size: 0.55em;
+    vertical-align: 0.6em;
+    margin-left: 0.04em;
+  }
+  .cielo {
+    margin-top: 0.25rem;
+    font-family: var(--font-news-body);
+    font-size: 1.125rem;
+  }
+  .datos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1.25rem;
+  }
+  .datos dt {
+    font-family: var(--font-util);
+    font-size: 0.75rem;
+    color: var(--levante);
+  }
+  .datos dd {
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
+  .frase {
+    font-family: var(--font-news-body);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  /* Horas: una tira que se desliza de lado */
+  .horas {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.75rem;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+  }
+  .horas li {
+    flex: none;
+    width: 4.5rem;
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+    padding: 0.6rem 0.25rem;
+    border-radius: 0.75rem;
+    background: var(--cal-encima);
+    border: 1px solid var(--esparto);
+    scroll-snap-align: start;
+    font-family: var(--font-util);
+  }
+  .horas time {
+    font-size: 0.8125rem;
+    color: var(--levante);
+  }
+  .horas :global(.hora-glifo) {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .horas .t {
+    font-weight: 700;
+    font-size: 1.0625rem;
+  }
+  .horas .ll {
+    min-height: 1rem;
+    font-size: 0.6875rem;
+    color: var(--lluvia);
+    white-space: nowrap;
+  }
+
+  /* Días */
+  .dias {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+  }
+  .dias th,
+  .dias td {
+    padding: 0.65rem 0.4rem;
+    text-align: left;
+    border-bottom: 1px solid var(--esparto);
+    vertical-align: middle;
+  }
+  .dias thead th {
+    font-family: var(--font-util);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--levante);
+  }
+  .dias tbody th {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .cielo-dia {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .cielo-dia :global(.dia-glifo) {
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+  }
+  .dias .max {
+    font-weight: 700;
+  }
+  .dias .min {
+    color: var(--levante);
+  }
+  .dias .viento {
+    display: none;
+  }
+  /* En un móvil no cabe el cielo escrito: queda el dibujo, que lo dice a los lectores de pantalla. */
+  @media (max-width: 479px) {
+    .cielo-texto {
+      display: none;
+    }
+  }
+
+  /* Enlaces */
+  .mas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
+  .mas a,
+  .otros a,
+  .fuente a {
+    color: var(--ocre);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .otros ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    font-family: var(--font-sans);
+  }
+  .fuente,
+  .no-hay {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    color: var(--levante);
+  }
+  .no-hay {
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background: var(--cal-encima);
+    font-size: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .datos {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .dias .viento {
+      display: table-cell;
+    }
+  }
+</style>

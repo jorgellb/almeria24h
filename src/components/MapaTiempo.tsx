@@ -18,6 +18,7 @@ import { Curva24 } from './tiempo/Curva24';
 import { Glifo, GlifoG } from './tiempo/Glifo';
 import { BrujulaMini, RosaVientos } from './tiempo/RosaVientos';
 import { useMedia } from './tiempo/useMedia';
+import { rutaDelTiempo } from '../lib/tiempoRutas';
 import { CamarasMojacar, MUNICIPIO_MOJACAR } from './tiempo/CamarasMojacar';
 import { CamarasPulpi, MUNICIPIO_PULPI } from './tiempo/CamarasPulpi';
 import { CamarasVera, MUNICIPIO_VERA } from './tiempo/CamarasVera';
@@ -762,6 +763,12 @@ const Ficha = React.forwardRef<
           </div>
         </div>
       )}
+
+      <p className="pie">
+        <a className="enlace-pueblo" href={rutaDelTiempo(municipio.nombre)}>
+          El tiempo en {municipio.nombre}, hora a hora <span aria-hidden="true">→</span>
+        </a>
+      </p>
 
       {t && (
         <p className="pie">

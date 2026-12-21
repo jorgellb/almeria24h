@@ -345,6 +345,8 @@
 .ficha-t .proximo[aria-pressed='true'] { border-color: var(--ocre); background: var(--ocre-suave); }
 .ficha-t .proximo svg { width: 2.6rem; height: 2.6rem; }
 .ficha-t .pie { border-top: 1px solid var(--filete); padding: 0.6rem 1.25rem; font-size: 0.6875rem; color: var(--levante); }
+/* La página del pueblo (/tiempo/<pueblo>): el enlace se lee, no es una nota al pie. */
+.ficha-t .pie .enlace-pueblo { font-size: 0.875rem; font-weight: 600; color: var(--ocre); text-decoration: underline; text-underline-offset: 0.2em; }
 .ficha-t .entra { animation: aparecer 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
 /* La curva de las próximas horas */

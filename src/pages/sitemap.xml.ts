@@ -12,6 +12,7 @@ import { rutaDeEntrada } from '../lib/cms/aArticulo';
 import { esFichaDeMunicipio } from '../lib/seo/mapa';
 import { autoresDelPeriodico } from '../lib/cms/autores';
 import { temasConPagina } from '../lib/wordpress/temas';
+import { PUEBLOS_DEL_TIEMPO } from '../lib/tiempoPueblos';
 
 export const prerender = false;
 
@@ -134,6 +135,8 @@ export const GET: APIRoute = async ({ site }) => {
     /* Las páginas propias de la web que faltaban: la agenda, el tiempo y el aniversario de Maraú. */
     { loc: new URL('/agenda', base).href, changefreq: 'daily', priority: '0.6' },
     { loc: new URL('/tiempo', base).href, changefreq: 'daily', priority: '0.4' },
+    /* El tiempo de cada pueblo del mapa (21-dic). */
+    ...PUEBLOS_DEL_TIEMPO.map((p) => ({ loc: new URL(`/tiempo/${p.slug}`, base).href, changefreq: 'hourly', priority: '0.4' })),
     { loc: new URL('/marau-9-aniversario', base).href, changefreq: 'monthly', priority: '0.4' },
 
     ...temas.map((tema) => ({ loc: new URL(`/tema/${tema.slug}`, base).href, changefreq: 'weekly', priority: '0.7' })),

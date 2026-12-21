@@ -25,6 +25,7 @@ import ArchivoDeSeccion from '../../components/ArchivoDeSeccion.astro';
 import PaginasDeSeccion from '../../components/PaginasDeSeccion.astro';
 import { leerPagina, rutaDePagina, ultimaPagina } from '../../lib/seo/paginacion';
 import { migaDePan } from '../../lib/seo/datosEstructurados';
+import { puebloDelTiempo } from '../../lib/tiempoPueblos';
 import { descripcionDeSeccion, encabezadoDeSeccion, tituloDeSeccion } from '../../lib/seo/descripcionSeccion';
 import { aJsonLd } from '../../lib/jsonLd';
 import { wordpress } from '../../lib/wordpress/cliente';
@@ -300,6 +301,8 @@ const pueblosDelIndice = paraElIndice(true);
 
 /* Las secciones de pueblo se llaman «Noticias de Pulpí» (lib/seo/descripcionSeccion.ts, 20-dic). */
 const esPueblo = SLUGS_MUNICIPIO.has(slugSeccion);
+/* Su página del tiempo, si el pueblo está en el mapa (21-dic): Arboleas y Zurgena no lo están. */
+const tiempoDelPueblo = esPueblo ? puebloDelTiempo(slugSeccion) : undefined;
 const descripcionDeLaSeccion =
   categoria?.metaDescripcion ??
   categoria?.descripcion ??
@@ -424,6 +427,16 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
                   ? 'Todavía no hay entradas en esta sección.'
                   : `${piezas.length} ${piezas.length === 1 ? 'noticia' : 'noticias'}`}
             </p>
+            {tiempoDelPueblo && !esArchivo && (
+              <p class="mt-2 text-sm">
+                <a
+                  href={`/tiempo/${tiempoDelPueblo.slug}`}
+                  class="font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-500"
+                >
+                  El tiempo en {tiempoDelPueblo.nombre} <span aria-hidden="true">→</span>
+                </a>
+              </p>
+            )}
           </header>
         )}
       </div>

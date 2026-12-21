@@ -653,7 +653,7 @@ const REGLAS_AXE = ['button-name', 'link-name', 'label-content-name-mismatch', '
   'landmark-unique', 'region', 'bypass', 'color-contrast', 'image-alt', 'aria-allowed-attr', 'aria-valid-attr-value'];
 
 prueba('axe: ninguna plantilla falla en nombres, regiones ni contraste, en escritorio y en móvil (20-dic)', async () => {
-  const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/seccion/mancomunidad', '/tiempo', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
+  const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/seccion/mancomunidad', '/tiempo', '/tiempo/vera', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
   const fallos = [];
   // Y una pasada en el modo noche de la web (el que guarda su botón), en escritorio.
   for (const [ancho, noche] of [[1440, false], [390, false], [1440, true]]) {
@@ -1428,6 +1428,43 @@ prueba('los catorce pueblos van en el pie de todas las páginas, desde el servid
       assert.deepEqual(await pie.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href'))), PUEBLOS_ESPERADOS, ruta);
       assert.deepEqual((await pie.locator('a').allTextContents()).slice(0, 3), ['Antas', 'Arboleas', 'Bédar'], ruta);
     }
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+/*
+  EL TIEMPO DE CADA PUEBLO (21-dic). /tiempo escribe en el HTML la predicción de hoy de
+  los catorce del mapa, cada uno con enlace a su página (/tiempo/<pueblo>). En las pruebas
+  la web no tiene red: no llega a MET, y la página del pueblo responde 503 sin guardarse
+  en Cloudflare, con su título y el aviso; un pueblo que no está en el mapa, 404.
+*/
+const TIEMPO_ESPERADO = ['antas', 'bedar', 'carboneras', 'cuevas-del-almanzora', 'garrucha', 'huercal-overa', 'los-gallardos',
+  'lubrin', 'mojacar', 'pulpi', 'sorbas', 'taberno', 'turre', 'vera'].map((s) => `/tiempo/${s}`);
+
+prueba('/tiempo enlaza sin JavaScript el tiempo de cada pueblo; sin predicción, la del pueblo da 503 sin guardarse (21-dic)', async () => {
+  const { pagina, errores, cerrar } = await abrir({ javascript: false });
+  try {
+    await pagina.goto(`${base}/tiempo`);
+    const enlaces = pagina.locator('.hoy-comarca tbody a');
+    assert.deepEqual(await enlaces.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), TIEMPO_ESPERADO);
+    assert.equal(await enlaces.first().textContent(), 'El tiempo en Antas');
+
+    const vera = await pagina.goto(`${base}/tiempo/vera`);
+    assert.equal(vera.status(), 503);
+    assert.equal(vera.headers()['cache-control'], 'no-store');
+    assert.equal((await pagina.locator('h1').textContent()).trim(), 'El tiempo en Vera');
+    assert.equal(await pagina.title(), 'El tiempo en Vera por horas | Actualidad Almanzora');
+    assert.match(await pagina.locator('[role="status"]').textContent(), /no está disponible/);
+    assert.equal(await pagina.locator('main a[href="/seccion/vera"]').count(), 1, 'enlaza las noticias de Vera');
+    assert.equal(await pagina.locator('main a[href="/tiempo?municipio=04100"]').count(), 1, 'y el mapa con Vera elegida');
+    assert.equal(await pagina.locator('nav[aria-labelledby="otros-titulo"] a').count(), 13, 'y los otros trece');
+
+    await pagina.goto(`${base}/tiempo/sorbas`);
+    assert.equal(await pagina.locator('main a[href^="/seccion/"]').count(), 0, 'Sorbas no tiene sección de noticias');
+
+    assert.equal((await pagina.goto(`${base}/tiempo/madrid`)).status(), 404);
     assert.deepEqual(errores, []);
   } finally {
     await cerrar();
