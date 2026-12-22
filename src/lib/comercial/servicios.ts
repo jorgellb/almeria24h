@@ -62,7 +62,7 @@ export const INTENCIONES: DefinicionIntencion[] = [
 
 /* ── Familias de servicio ───────────────────────────────────────────────── */
 
-export type Familia = 'web' | 'radio' | 'contenido' | 'produccion';
+export type Familia = 'web' | 'radio' | 'contenido';
 
 export interface DefinicionFamilia {
   id: Familia;
@@ -88,12 +88,6 @@ export const FAMILIAS: DefinicionFamilia[] = [
     titulo: 'Contenido de marca',
     descripcion:
       'Reportajes, entrevistas y podcast patrocinado. Se publica identificado como contenido de marca.',
-  },
-  {
-    id: 'produccion',
-    titulo: 'Producción y cobertura',
-    descripcion:
-      'Cobertura de eventos, vídeo, fotografía y retransmisión en directo con el equipo del medio.',
   },
 ];
 
@@ -225,29 +219,6 @@ export const SERVICIOS: Servicio[] = [
     donde: 'Archivo sonoro del diario y plataformas de podcast.',
     fuerte: 'Se escucha entero y a demanda, mucho después de emitirse.',
   },
-
-  /* ── Producción ── */
-  {
-    id: 'cobertura',
-    familia: 'produccion',
-    nombre: 'Cobertura de evento',
-    resumen: 'Vamos a tu evento: crónica, fotografía y difusión en el diario y la radio.',
-    fuerte: 'Ferias, aniversarios, inauguraciones y presentaciones.',
-  },
-  {
-    id: 'directo',
-    familia: 'produccion',
-    nombre: 'Retransmisión en directo',
-    resumen: 'Emisión en directo del acto, por radio y por la web del diario.',
-    fuerte: 'Para lo que sólo pasa una vez y quieres que llegue más allá de los asistentes.',
-  },
-  {
-    id: 'audiovisual',
-    familia: 'produccion',
-    nombre: 'Vídeo y fotografía',
-    resumen: 'Producción audiovisual con el equipo del medio, para ti o para tus redes.',
-    fuerte: 'El mismo equipo que cubre la actualidad de la comarca.',
-  },
 ];
 
 /** Los servicios de una familia, en el orden del catálogo. */
@@ -261,8 +232,19 @@ export function esServicio(valor: string): boolean {
   return IDS.has(valor);
 }
 
+/*
+  Servicios que se ofrecieron y ya no: el 22-dic Jorge quitó «Producción y
+  cobertura» (el medio no los da). No se aceptan en el formulario, pero las
+  peticiones que ya llegaron con ellos se siguen leyendo en el panel.
+*/
+const SERVICIOS_RETIRADOS: Record<string, string> = {
+  cobertura: 'Cobertura de evento',
+  directo: 'Retransmisión en directo',
+  audiovisual: 'Vídeo y fotografía',
+};
+
 export function nombreDeServicio(id: string): string | null {
-  return SERVICIOS.find((s) => s.id === id)?.nombre ?? null;
+  return SERVICIOS.find((s) => s.id === id)?.nombre ?? SERVICIOS_RETIRADOS[id] ?? null;
 }
 
 /* ── Presupuesto orientativo ────────────────────────────────────────────── */

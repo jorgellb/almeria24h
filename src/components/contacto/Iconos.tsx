@@ -15,7 +15,7 @@ import '../../styles/contacto.css';
  *     `pathLength=1` para que todas tarden lo mismo sea cual sea su largo) y
  *     después se enciende lo azul (`.enc`).
  *   · Al acabar de dibujarse, lo azul hace su gesto una vez (`.gesto` + `.gesto-…`):
- *     las ondas emiten, la marquesina se desliza, la claqueta da el golpe.
+ *     las ondas emiten, la marquesina se desliza, la aguja del reloj corre.
  *     Con el ratón encima de su tarjeta, el gesto se repite.
  *   · Con «reducir movimiento» en el sistema, nada se mueve y todo está dibujado.
  *
@@ -101,8 +101,8 @@ const M: React.FC<{
       m || origen
         ? {
             ...vars(m ? { '--m': `${m}s` } : {}),
-            /* Un giro sobre un punto del dibujo (la bisagra de la claqueta, el
-               eje del reloj) se mide en la rejilla de 48, no en la caja del
+            /* Un giro sobre un punto del dibujo (el eje del reloj, el ojal
+               de la etiqueta) se mide en la rejilla de 48, no en la caja del
                grupo. */
             ...(origen ? { transformOrigin: origen, transformBox: 'view-box' } : {}),
           }
@@ -393,56 +393,6 @@ const Podcast = () => (
   </>
 );
 
-/* ── Servicios: producción y cobertura ──────────────────────────────────── */
-
-const Camara = () => (
-  <>
-    <T d="M8 15h6.5l3-4h13l3 4H40a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V18a3 3 0 0 1 3-3z" />
-    <T d="M24 19.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15z" r={0.3} />
-    <T d="M9.5 20h3" r={0.45} suave />
-    <Azul>
-      <circle className="enc" cx="24" cy="27" r="3.2" fill="currentColor" stroke="none" />
-      <M gesto="flash">
-        <T d="M39 2.5v3.5M45.5 9h-3.5M43.6 4.4l-2.5 2.5" r={0.6} />
-      </M>
-    </Azul>
-  </>
-);
-
-const Directo = () => (
-  <>
-    <T d="M7 8h34a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3z" />
-    <T d="M24 34v5.5M17 39.5h14" r={0.3} />
-    <Azul>
-      <M gesto="latido">
-        <circle className="enc" cx="24" cy="21" r="3.4" fill="currentColor" stroke="none" />
-      </M>
-      <M gesto="onda">
-        <T d="M29.7 15.3a8 8 0 0 1 0 11.4M18.3 15.3a8 8 0 0 0 0 11.4" r={0.55} />
-      </M>
-      <M gesto="onda" m={0.25}>
-        <T d="M33.9 11.1a14 14 0 0 1 0 19.8M14.1 11.1a14 14 0 0 0 0 19.8" r={0.7} />
-      </M>
-    </Azul>
-  </>
-);
-
-const Claqueta = () => (
-  <>
-    <T d="M6 21h36v16a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" />
-    <T d="M11 28h12M11 33h18" r={0.4} suave />
-    {/* El brazo, abierto; el gesto lo cierra de golpe sobre su bisagra. */}
-    <M gesto="claqueta" origen="6px 21px">
-      <g transform="rotate(-12 6 21)">
-        <T d="M6 14h36v7H6z" r={0.2} />
-        <Azul>
-          <T d="M13 14l-3.5 7M21 14l-3.5 7M29 14l-3.5 7M37 14l-3.5 7" r={0.5} />
-        </Azul>
-      </g>
-    </M>
-  </>
-);
-
 /* ── A medida y tarifas ─────────────────────────────────────────────────── */
 
 const AMedida = () => (
@@ -608,9 +558,6 @@ const POR_SERVICIO: Record<string, React.FC> = {
   reportaje: ReportajeIcono,
   entrevista: Entrevista,
   podcast: Podcast,
-  cobertura: Camara,
-  directo: Directo,
-  audiovisual: Claqueta,
 };
 
 const POR_INTENCION: Record<string, React.FC> = {

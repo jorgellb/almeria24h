@@ -8,7 +8,7 @@ import { dibujarAlVer } from './Iconos';
  * No son iconos. Un icono de pantalla junto a «publicidad en el diario» no
  * añade nada que no diga ya el rótulo; lo que un comercio local pregunta
  * siempre —por teléfono, y cuesta media conversación explicarlo— es DÓNDE sale
- * exactamente lo suyo. La primera de estas cuatro es un plano de la portada con
+ * exactamente lo suyo. La primera de estas tres es un plano de la portada con
  * los huecos marcados, y contesta esa pregunta de un vistazo.
  *
  * Por qué SVG dibujado y no imágenes:
@@ -207,67 +207,6 @@ export const Reportaje: React.FC<Props> = ({ className = '' }) => (
   </svg>
 );
 
-/* ── Producción: el diafragma ───────────────────────────────────────────── */
-
-/**
- * Un diafragma de objetivo, con el punto de grabación.
- *
- * Las seis palas se generan girando la misma línea, no escritas a mano: así el
- * dibujo es exacto y cambiar el número de palas o el radio es tocar dos
- * números en vez de recalcular doce coordenadas con una calculadora al lado.
- */
-export const Diafragma: React.FC<Props> = ({ className = '' }) => {
-  const cx = 80;
-  const cy = 58;
-  const radio = 40;
-  const palas = 6;
-
-  const punto = (grados: number, r: number) => {
-    const rad = ((grados - 90) * Math.PI) / 180;
-    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)] as const;
-  };
-
-  return (
-    <svg viewBox="0 0 160 120" className={`ilu ${className}`} role="img" aria-label="Diafragma de objetivo fotográfico" {...VIVA}>
-      <circle cx={cx} cy={cy} r={radio} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
-      <circle cx={cx} cy={cy} r={radio - 5} fill="currentColor" opacity="0.04" />
-
-      <g className="ilu-palas" style={turno(0.15)}>
-        {Array.from({ length: palas }, (_, i) => {
-        const a = (360 / palas) * i;
-        /* Cada pala va de un vértice del hexágono interior al borde del
-           círculo, desplazada un sexto: es lo que produce el escalonado del
-           diafragma real en vez de una estrella simétrica. */
-        const [x1, y1] = punto(a, radio - 5);
-        const [x2, y2] = punto(a + 360 / palas, 15);
-        return (
-          <line
-            key={a}
-            x1={x1}
-            y1={y1}
-            x2={x2}
-            y2={y2}
-            className={MARCA}
-            stroke="currentColor"
-            strokeOpacity={0.35 + (i % 2) * 0.35}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-        );
-        })}
-      </g>
-
-      <g className={MARCA}>
-        <circle cx={cx} cy={cy} r="7" fill="currentColor" />
-
-        {/* Punto de grabación: dice que esto también es directo, no sólo foto. */}
-        <circle className="ilu-rec" cx="134" cy="20" r="5" fill="currentColor" />
-        <circle cx="134" cy="20" r="9" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />
-      </g>
-    </svg>
-  );
-};
-
 /* ── Trama de puntos para la cabecera ───────────────────────────────────── */
 
 /**
@@ -303,5 +242,4 @@ export const ILUSTRACIONES: Record<Familia, React.FC<Props>> = {
   web: PlanoWeb,
   radio: OndasRadio,
   contenido: Reportaje,
-  produccion: Diafragma,
 };

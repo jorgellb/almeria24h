@@ -6,7 +6,7 @@
   Tres tiempos, y nada más:
     1. Entrar: la tinta se dibuja a pluma y después se enciende lo azul. Una vez.
     2. El gesto: lo azul hace lo que hace el servicio (las ondas emiten, la
-       marquesina se desliza, la claqueta da el golpe). Con ratón, mientras está
+       marquesina se desliza, la aguja del reloj corre). Con ratón, mientras está
        encima de su tarjeta; en pantallas táctiles, una vez tras dibujarse.
     3. En el aire: sólo la antena de la cabecera y el piloto de grabación se
        mueven siempre, porque es lo que dicen —que la emisora está emitiendo—.
@@ -212,14 +212,6 @@
   --gesto: g-barra;
   --dur: 0.9s;
 }
-.gesto-flash {
-  --gesto: g-flash;
-  --dur: 1.8s;
-}
-.gesto-claqueta {
-  --gesto: g-claqueta;
-  --dur: 1.7s;
-}
 .gesto-perilla {
   --gesto: g-perilla;
   --dur: 2.4s;
@@ -390,42 +382,6 @@
   }
   50% {
     transform: scaleY(0.3);
-  }
-}
-@keyframes g-flash {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  18% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  36% {
-    opacity: 1;
-    transform: scale(1.3);
-  }
-  56% {
-    transform: scale(1);
-  }
-}
-@keyframes g-claqueta {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  26% {
-    transform: rotate(12deg);
-  }
-  33% {
-    transform: rotate(9deg);
-  }
-  39% {
-    transform: rotate(12deg);
-  }
-  72% {
-    transform: rotate(0deg);
   }
 }
 @keyframes g-perilla {
@@ -601,8 +557,7 @@ a.canal:hover .canal-dato {
 
 .ilu .ilu-hueco,
 .ilu .ilu-linea,
-.ilu .ilu-comilla,
-.ilu .ilu-palas {
+.ilu .ilu-comilla {
   transform-box: fill-box;
 }
 .ilu .ilu-linea {
@@ -611,13 +566,10 @@ a.canal:hover .canal-dato {
 .ilu .ilu-comilla {
   transform-origin: 50% 100%;
 }
-.ilu .ilu-palas {
-  transform-origin: center;
-}
 
 @media (prefers-reduced-motion: no-preference) {
   /* Al verse: cada pieza llega en su turno (`--d`). */
-  .ilu[data-dibujo] :is(.ilu-hueco, .ilu-linea, .ilu-comilla, .ilu-palas) {
+  .ilu[data-dibujo] :is(.ilu-hueco, .ilu-linea, .ilu-comilla) {
     transition:
       opacity 0.5s ease var(--d, 0s),
       transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s);
@@ -635,11 +587,6 @@ a.canal:hover .canal-dato {
   .ilu[data-dibujo]:not([data-visto]) .ilu-comilla {
     opacity: 0;
     transform: translateY(-14px);
-    transition: none;
-  }
-  .ilu[data-dibujo]:not([data-visto]) .ilu-palas {
-    opacity: 0;
-    transform: rotate(-70deg) scale(0.85);
     transition: none;
   }
 
