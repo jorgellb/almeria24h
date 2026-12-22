@@ -51,3 +51,11 @@ test('en la portada va justo encima de Comercial Vera', () => {
   const portal = readFileSync(new URL('../src/components/NewsPortal.tsx', import.meta.url), 'utf8');
   assert.match(portal, /<CuadernilloPortada \/>\s*<EscaparateComercialVera \/>/);
 });
+
+test('las visitas de Navidad: tres dibujos detrás de la tapa, mudos y sin imágenes nuevas (22-dic)', () => {
+  assert.equal(html.match(/class="cp-visita /g)?.length, 3);
+  assert.ok(html.indexOf('cp-visitas') < html.indexOf('class="cp-tapa"'), 'la tapa va encima y las esconde');
+  assert.match(html, /<span aria-hidden="true" class="cp-libro/);
+  // Sin JavaScript o con «Reducir movimiento», el reno se ve asomado y quieto.
+  assert.match(html, /data-escena="quieta"/);
+});
