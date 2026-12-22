@@ -156,6 +156,16 @@ test('la regla lleva a cualquier página', async (t) => {
   await cuenta(p, '8–9 / 12');
 });
 
+test('un cambio de tamaño con la hoja en el aire no la devuelve a donde estaba (22-dic)', async (t) => {
+  const p = await abrir(t, ESCRITORIO);
+  await p.getByRole('slider', { name: 'Ir a la página' }).fill('8');
+  await p.waitForTimeout(250);
+  await p.setViewportSize({ width: 1300, height: 900 });
+  await cuenta(p, '8–9 / 12');
+  await p.waitForTimeout(500);
+  assert.equal(await p.locator('.aalfb-count').innerText(), '8–9 / 12');
+});
+
 test('ampliar acerca de verdad: se redibuja nítido, se arrastra y no se pierde', async (t) => {
   const p = await abrir(t, ESCRITORIO);
   const antes = await nitidez(p);

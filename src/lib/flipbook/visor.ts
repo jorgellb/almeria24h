@@ -278,9 +278,6 @@ class Libro {
     for (const reloj of [this.relojMedida, this.relojNitidez, this.relojToque]) clearTimeout(reloj);
     this.cola = [];
     if (this.hojear) {
-      // page-flip solo quita su escucha de `resize` si lleva él los gestos, y aquí no los lleva.
-      const { onResize } = this.hojear.getUI() as unknown as { onResize?: () => void };
-      if (onResize) window.removeEventListener('resize', onResize);
       try { this.hojear.destroy(); } catch { /* ya no estaba */ }
       this.hojear = null;
     }
@@ -398,6 +395,10 @@ class Libro {
     hojear.loadFromHTML(this.paginas.map((p) => p.caja));
     // page-flip acaba de fijar un mínimo que en un móvil tumbado no cabe.
     this.libro.style.minWidth = this.libro.style.minHeight = '0';
+    // Su escucha de `resize`, fuera: con una hoja en el aire la devolvía a la página de antes, y al
+    // desmontar no la quita. Del tamaño se encarga `alCambiarTamano`.
+    const { onResize } = hojear.getUI() as unknown as { onResize?: () => void };
+    if (onResize) window.removeEventListener('resize', onResize);
     // El canto de las hojas y la sombra sobre la mesa: detrás de las páginas.
     this.libro.append(crear('div', 'aalfb-ground'), crear('div', 'aalfb-edge is-left'), crear('div', 'aalfb-edge is-right'));
   }
@@ -806,13 +807,20 @@ class Libro {
     if (!this.hojear || medida === this.medida) return;
     this.medida = medida;
     clearTimeout(this.relojMedida);
-    this.relojMedida = setTimeout(() => {
-      if (!this.hojear) return;
-      this.ajustarCompleta();
-      this.hojear.update();
-      this.colocar();
-      this.preparar();
-    }, 90);
+    this.relojMedida = setTimeout(() => this.reajustar(), 90);
+  }
+
+  private reajustar(): void {
+    if (!this.hojear) return;
+    // Con una hoja en el aire, `update` la devolvería a la página de antes: se espera a que se pose.
+    if (this.hojear.getState() !== 'read') {
+      this.relojMedida = setTimeout(() => this.reajustar(), 90);
+      return;
+    }
+    this.ajustarCompleta();
+    this.hojear.update();
+    this.colocar();
+    this.preparar();
   }
 
   private completa(): boolean {
