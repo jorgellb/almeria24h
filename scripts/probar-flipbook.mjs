@@ -4,7 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { librosConPdf, rutaDePdf, subidaDePdf, tieneLibro } from '../src/lib/flipbook/libros.ts';
-import { enlacesCompartir, paginasCercanas, rotulosAmpliar, ultimaPosicion } from '../src/lib/flipbook/logica.ts';
+import {
+  ZOOM_MAXIMO, acercarEn, encuadrar, enlacesCompartir, escalaDeDibujo, grosorHojas, lugarDelLibro,
+  paginasAPreparar, paginasVisibles, rotuloPaginas, rotulosAmpliar, siguienteZoom, textoLegible, ultimaPosicion,
+} from '../src/lib/flipbook/logica.ts';
 import { sanitizePagina } from '../src/lib/cms/sanitize.ts';
 
 const CMS = 'https://cms.actualidadalmanzora.es';
@@ -75,20 +78,100 @@ test('una página con libro lo sabe, para no repetir la portada encima (16-dic)'
   assert.equal(tieneLibro('<p>class="wp-block-file almanzora-flipbook" data-pdf="/pdf/2026/11/a.pdf"</p>'), false);
 });
 
-test('se preparan la página visible y las de alrededor', () => {
-  // En el móvil se ve una página; en el ordenador, dos.
-  assert.deepEqual(paginasCercanas(0, 24, true, 3), [0, 1, 2, 3]);
-  assert.deepEqual(paginasCercanas(10, 24, false, 2), [8, 9, 10, 11, 12, 13]);
-  assert.deepEqual(paginasCercanas(22, 24, false, 3), [19, 20, 21, 22, 23]);
-  assert.deepEqual(paginasCercanas(0, 1, false, 3), [0]);
-  assert.deepEqual(paginasCercanas(0, 0, true, 3), []);
+test('la portada y la contraportada van solas, y las demás de dos en dos, como en papel', () => {
+  assert.deepEqual(paginasVisibles(0, 84, false), [0]);
+  assert.deepEqual(paginasVisibles(1, 84, false), [1, 2]);
+  assert.deepEqual(paginasVisibles(83, 84, false), [83]);
+  assert.deepEqual(paginasVisibles(3, 5, false), [3, 4]);
+  // En el móvil, siempre una.
+  assert.deepEqual(paginasVisibles(1, 84, true), [1]);
+  assert.deepEqual(paginasVisibles(0, 0, true), []);
+});
+
+test('se prepara primero lo que se ve, luego la hoja siguiente y luego la anterior', () => {
+  assert.deepEqual(paginasAPreparar(0, 84, false), [0, 1, 2]);
+  assert.deepEqual(paginasAPreparar(5, 84, false), [5, 6, 7, 8, 3, 4]);
+  assert.deepEqual(paginasAPreparar(81, 84, false), [81, 82, 83, 79, 80]);
+  assert.deepEqual(paginasAPreparar(83, 84, false), [83, 81, 82]);
+  assert.deepEqual(paginasAPreparar(1, 84, false), [1, 2, 3, 4, 0]);
+  assert.deepEqual(paginasAPreparar(5, 84, true), [5, 6, 4]);
+  assert.deepEqual(paginasAPreparar(0, 1, false), [0]);
 });
 
 test('la flecha de avanzar se apaga en la última página o pareja', () => {
   assert.equal(ultimaPosicion(24, true), 23);
-  assert.equal(ultimaPosicion(24, false), 22);
-  assert.equal(ultimaPosicion(5, false), 4);
+  assert.equal(ultimaPosicion(24, false), 23); // la contraportada, sola
+  assert.equal(ultimaPosicion(5, false), 3);
+  assert.equal(ultimaPosicion(2, false), 1);
   assert.equal(ultimaPosicion(1, false), 0);
+});
+
+test('el libro cerrado se centra: por delante, por detrás o abierto', () => {
+  assert.equal(lugarDelLibro(0, 84, false), 'portada');
+  assert.equal(lugarDelLibro(1, 84, false), 'abierto');
+  assert.equal(lugarDelLibro(83, 84, false), 'contraportada');
+  assert.equal(lugarDelLibro(3, 5, false), 'abierto');
+  assert.equal(lugarDelLibro(0, 84, true), 'suelta');
+});
+
+test('las hojas de cada lado engordan y adelgazan al avanzar', () => {
+  assert.deepEqual(grosorHojas(0, 84), { izquierda: 0, derecha: 10 });
+  assert.deepEqual(grosorHojas(83, 84), { izquierda: 10, derecha: 0 });
+  const medio = grosorHojas(41, 84);
+  assert.ok(Math.abs(medio.izquierda - medio.derecha) <= 1);
+  // Uno fino no parece un tomo.
+  assert.ok(grosorHojas(0, 8).derecha <= 3);
+  assert.deepEqual(grosorHojas(0, 1), { izquierda: 0, derecha: 0 });
+});
+
+test('el rótulo dice qué páginas se ven', () => {
+  assert.deepEqual(rotuloPaginas([0], 84), { corto: '1 / 84', largo: 'Portada, página 1 de 84' });
+  assert.deepEqual(rotuloPaginas([5, 6], 84), { corto: '6–7 / 84', largo: 'Páginas 6 y 7 de 84' });
+  assert.deepEqual(rotuloPaginas([83], 84), { corto: '84 / 84', largo: 'Contraportada, página 84 de 84' });
+  assert.deepEqual(rotuloPaginas([4], 84), { corto: '5 / 84', largo: 'Página 5 de 84' });
+});
+
+test('el zoom sube y baja por escalones, sin pasarse', () => {
+  assert.equal(siguienteZoom(1, 1), 1.5);
+  assert.equal(siguienteZoom(1, -1), 1);
+  assert.equal(siguienteZoom(1.7, 1), 2);
+  assert.equal(siguienteZoom(1.7, -1), 1.5);
+  assert.equal(siguienteZoom(ZOOM_MAXIMO, 1), ZOOM_MAXIMO);
+  assert.ok(ZOOM_MAXIMO >= 5);
+});
+
+test('al acercar, el punto señalado no se mueve', () => {
+  const antes = { zoom: 1, x: 0, y: 0 };
+  const despues = acercarEn(antes, 3, { x: 200, y: 100 });
+  // El punto del libro que estaba bajo el dedo sigue bajo el dedo.
+  assert.equal((200 - despues.x) / despues.zoom, 200);
+  assert.equal((100 - despues.y) / despues.zoom, 100);
+  assert.equal(acercarEn(antes, 99, { x: 0, y: 0 }).zoom, ZOOM_MAXIMO);
+});
+
+test('ampliado no se puede perder el libro fuera del marco', () => {
+  // Un eje: lo que mide el marco, dónde empieza el libro y el trozo que ocupa.
+  const eje = { marco: 1000, origen: 50, desde: 0, hasta: 900, margen: 10 };
+  assert.equal(encuadrar(0, 1, eje), 0); // cabe: centrado
+  assert.equal(encuadrar(500, 2, eje), -40); // tope por la izquierda: 10 de margen
+  assert.equal(encuadrar(-5000, 2, eje), -860); // tope por la derecha: 1000 - 10 - 1800 - 50
+  assert.equal(encuadrar(-300, 2, eje), -300);
+  // La portada sola ocupa el centro: si cabe, se centra aunque el libro abierto no quepa.
+  assert.equal(encuadrar(0, 2, { ...eje, desde: 225, hasta: 675 }), -450);
+});
+
+test('la nitidez crece con el zoom, con tope de memoria', () => {
+  assert.equal(escalaDeDibujo({ ancho: 400, alto: 566, dpr: 2, zoom: 1, maxPixeles: 12e6 }), 2);
+  assert.equal(escalaDeDibujo({ ancho: 400, alto: 566, dpr: 2, zoom: 3, maxPixeles: 12e6 }), 6);
+  const tope = escalaDeDibujo({ ancho: 700, alto: 990, dpr: 2, zoom: 6, maxPixeles: 12e6 });
+  assert.ok(700 * tope * 990 * tope <= 12e6 * 1.001 && tope > 4);
+});
+
+test('a quien no ve se le lee el texto de la página solo si se entiende', () => {
+  assert.equal(textoLegible(['Lo mejor de la', ' ', 'Feria es desconectar']), 'Lo mejor de la Feria es desconectar');
+  // Los anuncios con letras sueltas (visto en el de Navidad) no se leen: serían ruido.
+  assert.equal(textoLegible(['M', 'L', 'V', 'Y', 'P', 'R', 'N', 'Feliz', 'K', 'C']), '');
+  assert.equal(textoLegible([]), '');
 });
 
 test('compartir lleva a la página de la feria', () => {

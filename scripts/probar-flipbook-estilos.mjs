@@ -4,35 +4,31 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const hoja = readFileSync(new URL('../src/styles/flipbook.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-
-/** Las listas de selectores de cada regla (lo que va antes de cada «{» que no es una @regla). */
-const listas = [...hoja.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith('@'));
-const selectores = new Set(listas.flatMap((l) => l.split(',').map((s) => s.trim())));
+const leer = (ruta) => readFileSync(new URL('../' + ruta, import.meta.url), 'utf8');
+const hoja = leer('src/styles/flipbook.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const visor = leer('src/lib/flipbook/visor.ts');
 
 /*
-  Un selector que el navegador no entiende tira la regla ENTERA, con todos los
-  de su lista. Firefox no conoce `:-webkit-full-screen`: junto a `:fullscreen`
-  y a la pantalla completa simulada, se quedaba sin ninguna de las tres. Y un
-  Safari anterior a la 16.4 no conoce `:fullscreen`: la simulada, que es la del
-  iPhone, tampoco puede ir con ella.
+  Un selector que el navegador no entiende tira la regla ENTERA: Firefox no
+  conoce `:-webkit-full-screen` y un Safari antiguo no conoce `:fullscreen`. La
+  pantalla completa va con una clase que pone el visor, igual para todos.
 */
-test('cada forma de pantalla completa va en reglas aparte, sin arrastrar a las demás', () => {
-  for (const pseudo of [':-webkit-full-screen', ':fullscreen']) {
-    const mezcladas = listas.filter((l) => {
-      const partes = l.split(',');
-      const conEsta = partes.filter((s) => s.includes(pseudo));
-      return conEsta.length > 0 && conEsta.length < partes.length;
-    });
-    assert.deepEqual(mezcladas, [], pseudo);
-  }
+test('la pantalla completa no depende de selectores que algún navegador no entiende', () => {
+  assert.doesNotMatch(hoja, /full-?screen/);
+  assert.match(hoja, /\.aalfb\.is-full\s*\{/);
+  assert.match(visor, /classList\.toggle\('is-full'/);
 });
 
-test('cada regla con prefijo tiene su gemela con :fullscreen y con la simulada', () => {
-  const conPrefijo = [...selectores].filter((s) => s.includes(':-webkit-full-screen'));
-  assert.ok(conPrefijo.length > 0);
-  for (const s of conPrefijo) {
-    assert.ok(selectores.has(s.replace(':-webkit-full-screen', ':fullscreen')), s);
-    assert.ok(selectores.has(s.replace(':-webkit-full-screen', '.aalfb-fake-fullscreen')), s);
-  }
+test('el libro se abre a la vez que pasa la hoja: la misma duración en el visor y en la hoja', () => {
+  assert.equal(hoja.match(/--aalfb-paso:\s*(\d+)ms/)?.[1], visor.match(/\bpaso: (\d+),/)?.[1]);
+});
+
+test('quien pide menos movimiento no ve moverse el libro', () => {
+  assert.match(hoja, /prefers-reduced-motion: reduce/);
+});
+
+test('los botones se pueden tocar con el dedo (44 px)', () => {
+  const regla = hoja.match(/\.aalfb-side,\s*\.aalfb-btn \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(regla, /min-width: 44px/);
+  assert.match(regla, /height: 44px/);
 });
