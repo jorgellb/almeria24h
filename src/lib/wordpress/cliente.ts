@@ -18,13 +18,41 @@ type Cache = {
 };
 const respuestas = new Map<string, Cache>();
 
+/*
+  La última respuesta buena de cada consulta, para cuando el gestor se cae. Solo se
+  usa si la lectura FALLA: con el gestor en marcha, una corrección o una retirada se
+  ven igual de pronto que siempre. Sin ella, a los 35 s de caída una noticia publicada
+  daba 404 y a los 160 s también la portada (caída simulada, 22-dic).
+  Va aparte de `respuestas` para que un rastreador no la vacíe.
+*/
+export const COPIA_SI_FALLA_S = 3600;
+const COPIAS_MAXIMAS = 400;
+/** Tras un fallo se sirve la copia este rato antes de volver a preguntar (por detrás). */
+const REINTENTO_TRAS_FALLO_MS = 15_000;
+const copias = new Map<string, { datos: unknown; hasta: number }>();
+let ultimoAviso = 0;
+
+function guardarCopia(clave: string, datos: unknown, segundos: number) {
+  copias.delete(clave);
+  // Lo vacío no se guarda: una noticia retirada no debe volver con una caída.
+  if (datos == null || (Array.isArray(datos) && !datos.length)) return;
+  if (copias.size >= COPIAS_MAXIMAS) copias.delete(copias.keys().next().value!);
+  copias.set(clave, { datos, hasta: Date.now() + segundos * 1000 });
+}
+
+function avisarDeCopia(clave: string, error: unknown) {
+  if (Date.now() - ultimoAviso < 60_000) return;
+  ultimoAviso = Date.now();
+  console.warn('[wordpress] El gestor falla; se sirve la última copia buena de', clave.slice(0, 120), (error as Error)?.message);
+}
+
 // Compartir las peticiones simultáneas evita que cada lector consulte PHP.
 // Límite también para consultas distintas del buscador y URL inexistentes.
 // Al llenarse sale la que lleva más tiempo sin pedirse, no la más antigua: cada
 // acierto la pasa al final. Antes, un rastreador que abría 250 noticias echaba
 // la portada, las categorías y las listas caras aunque se pidieran a cada rato,
 // y la siguiente visita las volvía a pedir enteras al gestor (revisión del 20-dic).
-export function recordar<T>(clave: string, segundos: number, cargar: () => Promise<T>, margen = 0): Promise<T> {
+export function recordar<T>(clave: string, segundos: number, cargar: () => Promise<T>, margen = 0, siFalla = 0): Promise<T> {
   const ahora = Date.now();
   const previo = respuestas.get(clave);
   if (previo && previo.hasta > ahora) {
@@ -38,8 +66,24 @@ export function recordar<T>(clave: string, segundos: number, cargar: () => Promi
   if (previo) respuestas.delete(clave);
   if (respuestas.size >= 250) respuestas.delete(respuestas.keys().next().value!);
   const hasta = ahora + segundos * 1000;
-  const datos = cargar();
   const respaldo = previo && previo.caducidad > ahora ? previo : undefined;
+  const datos = !siFalla ? cargar() : cargar().then(
+    (buenos) => {
+      guardarCopia(clave, buenos, siFalla);
+      return buenos;
+    },
+    (error: unknown) => {
+      const copia = copias.get(clave);
+      if (!copia || copia.hasta <= Date.now()) {
+        copias.delete(clave);
+        throw error;
+      }
+      avisarDeCopia(clave, error);
+      entrada.hasta = Math.min(copia.hasta, Date.now() + REINTENTO_TRAS_FALLO_MS);
+      entrada.caducidad = copia.hasta;
+      return copia.datos as T;
+    },
+  );
   const entrada: Cache = { datos, hasta, caducidad: hasta + margen * 1000, listo: false, respaldo };
   respuestas.set(clave, entrada);
   datos.then(
@@ -84,6 +128,17 @@ export class GestorSaturado extends Error {
   constructor() {
     super('El gestor tiene demasiadas lecturas pendientes');
     this.name = 'GestorSaturado';
+  }
+}
+
+/**
+ * El gestor no contesta, tarda demasiado o da un error suyo (5xx). El middleware lo
+ * convierte en 503: sin esto Astro daba 404 y Google podía dar la noticia por borrada.
+ */
+export class GestorCaido extends Error {
+  constructor(mensaje: string, causa?: unknown) {
+    super(mensaje, { cause: causa });
+    this.name = 'GestorCaido';
   }
 }
 
@@ -141,10 +196,17 @@ export async function leerWP<T>(ruta: string, params: Parametros = {}) {
     if (!respuesta.ok) {
       // Sin leer, Node retiene la conexión hasta que pasa el recolector (revisión del 20-dic).
       await respuesta.body?.cancel().catch(() => {});
-      throw new Error('WordPress ' + ruta + ' HTTP ' + respuesta.status);
+      const mensaje = 'WordPress ' + ruta + ' HTTP ' + respuesta.status;
+      throw respuesta.status >= 500 ? new GestorCaido(mensaje) : new Error(mensaje);
     }
     const datos = (await respuesta.json()) as T;
     return { datos, paginas: Number(respuesta.headers.get('x-wp-totalpages')) || 1 };
+  } catch (error) {
+    // Sin conexión (TypeError), a destiempo (TimeoutError) o con algo que no es JSON (SyntaxError).
+    if (error instanceof TypeError || error instanceof SyntaxError || (error as Error)?.name === 'TimeoutError') {
+      throw new GestorCaido('WordPress ' + ruta + ': ' + (error as Error).message, error);
+    }
+    throw error;
   } finally {
     soltar();
   }
@@ -161,7 +223,9 @@ export function coleccion<T, R>(
   const cantidad = Math.max(1, Math.min(100, limite));
   const clave = JSON.stringify([recurso, params, cantidad, limite]);
   return recordar(clave, segundos, () => leerColeccion(recurso, params, limite, transformar),
-    params.slug || params.search || params.offset ? 0 : 90);
+    params.slug || params.search || params.offset ? 0 : 90,
+    // Cada búsqueda es distinta: guardarlas echaría las copias de las noticias.
+    params.search ? 0 : COPIA_SI_FALLA_S);
 }
 
 /** La colección entera, página a página y SIN caché: para quien lleva la suya (conSello.ts). */

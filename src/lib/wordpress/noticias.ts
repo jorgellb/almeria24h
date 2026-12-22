@@ -6,7 +6,7 @@ import { audiosConPermiso } from '../audiosConPermiso';
 import { audiosDeLaWeb } from '../audiosDeLaWeb';
 import type { Categoria, Entrada, Relacionada } from '../cms/types';
 import type { Candidata } from '../seo/relacionadas';
-import { coleccion, esPublico, fechaUTC, leerWP, recordar, urlHttp, wordpress } from './cliente';
+import { COPIA_SI_FALLA_S, coleccion, esPublico, fechaUTC, leerWP, recordar, urlHttp, wordpress } from './cliente';
 
 interface Termino {
   id: number;
@@ -244,6 +244,7 @@ export async function totalDeCategoriaWP(categoriaId: number): Promise<number> {
     300,
     async () => (await leerWP<unknown[]>('wp/v2/posts', { status: 'publish', categories, per_page: 1, _fields: 'id' })).paginas,
     600,
+    COPIA_SI_FALLA_S,
   );
 }
 

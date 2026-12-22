@@ -189,6 +189,103 @@ test('mientras se recarga una lista caducada, todos los lectores reciben la copi
   }
 });
 
+/** Un WordPress de mentira para `coleccion`: `estado.modo` decide si contesta, falla o ha retirado la noticia. */
+async function conGestorDeMentira(etiqueta, prueba) {
+  const antes = { url: process.env.WORDPRESS_URL, fetch: globalThis.fetch, ahora: Date.now, aviso: console.warn };
+  const estado = { modo: 'bien', titulo: 'Primera', lecturas: 0, adelanto: 0 };
+  process.env.WORDPRESS_URL = 'http://127.0.0.1:9';
+  console.warn = () => {};
+  Date.now = () => antes.ahora() + estado.adelanto * 1000;
+  globalThis.fetch = async () => {
+    estado.lecturas++;
+    if (estado.modo === 'caido') throw new TypeError('fetch failed');
+    if (estado.modo === '502') return new Response('', { status: 502 });
+    return Response.json(estado.modo === 'retirada' ? [] : [{ titulo: estado.titulo }]);
+  };
+  try {
+    const { coleccion } = await cargar('coleccion', './src/lib/wordpress/cliente', etiqueta);
+    const leer = (params) => coleccion('posts', params, 1, (f) => f.titulo);
+    await prueba(estado, leer);
+  } finally {
+    Date.now = antes.ahora;
+    globalThis.fetch = antes.fetch;
+    console.warn = antes.aviso;
+    if (antes.url === undefined) delete process.env.WORDPRESS_URL;
+    else process.env.WORDPRESS_URL = antes.url;
+  }
+}
+
+test('si el gestor se cae, una noticia ya leída se sigue sirviendo una hora, y ni un minuto más', async () => {
+  await conGestorDeMentira('copia-caida', async (estado, leer) => {
+    const noticia = () => leer({ slug: 'ensayo' });
+    assert.deepEqual(await noticia(), ['Primera']);
+    estado.modo = 'caido';
+    estado.adelanto = 600;
+    assert.deepEqual(await Promise.all([noticia(), noticia()]), [['Primera'], ['Primera']], 'los dos lectores, la copia');
+    const lecturas = estado.lecturas;
+    assert.deepEqual(await noticia(), ['Primera']);
+    assert.equal(estado.lecturas, lecturas, 'recién fallado no se insiste en cada visita');
+    estado.modo = '502';
+    estado.adelanto = 3500;
+    assert.deepEqual(await noticia(), ['Primera'], 'un 502 cuenta como caída');
+    await new Promise((r) => setTimeout(r, 5));
+    estado.adelanto = 3700;
+    await assert.rejects(noticia(), /HTTP 502/, 'los fallos no alargan la hora de la copia');
+  });
+});
+
+test('con el gestor en marcha la copia no se usa: la corrección y la retirada se ven al caducar los 30 s', async () => {
+  await conGestorDeMentira('copia-al-dia', async (estado, leer) => {
+    const noticia = () => leer({ slug: 'ensayo' });
+    assert.deepEqual(await noticia(), ['Primera']);
+    estado.titulo = 'Corregida';
+    estado.adelanto = 31;
+    assert.deepEqual(await noticia(), ['Corregida'], 'la primera visita ya trae la corrección');
+    estado.modo = 'retirada';
+    estado.adelanto = 62;
+    assert.deepEqual(await noticia(), []);
+    estado.modo = 'caido';
+    estado.adelanto = 93;
+    await assert.rejects(noticia(), /fetch failed/, 'una noticia retirada no resucita con la caída');
+  });
+});
+
+test('sin copia, una caída del gestor sale como GestorCaido (503); un 4xx suyo, no', async () => {
+  const antes = { url: process.env.WORDPRESS_URL, fetch: globalThis.fetch };
+  process.env.WORDPRESS_URL = 'http://127.0.0.1:9';
+  try {
+    const { leerWP, GestorCaido } = await cargar('leerWP, GestorCaido', './src/lib/wordpress/cliente', 'gestor-caido');
+    const con = (respuesta) => { globalThis.fetch = respuesta; return leerWP('wp/v2/posts'); };
+    await assert.rejects(con(async () => { throw new TypeError('fetch failed'); }), GestorCaido);
+    await assert.rejects(con(async () => { throw new DOMException('tarde', 'TimeoutError'); }), GestorCaido);
+    await assert.rejects(con(async () => new Response('', { status: 502 })), GestorCaido);
+    await assert.rejects(con(async () => new Response('<html>mantenimiento')), GestorCaido);
+    await assert.rejects(con(async () => new Response('', { status: 400 })), (e) => !(e instanceof GestorCaido));
+  } finally {
+    globalThis.fetch = antes.fetch;
+    if (antes.url === undefined) delete process.env.WORDPRESS_URL;
+    else process.env.WORDPRESS_URL = antes.url;
+  }
+});
+
+test('al volver el gestor, la copia deja paso a lo nuevo; las búsquedas no guardan copia', async () => {
+  await conGestorDeMentira('copia-vuelta', async (estado, leer) => {
+    const noticia = () => leer({ slug: 'ensayo' });
+    await noticia();
+    await leer({ search: 'mojacar' });
+    estado.modo = 'caido';
+    estado.adelanto = 60;
+    assert.deepEqual(await noticia(), ['Primera']);
+    await assert.rejects(leer({ search: 'mojacar' }), /fetch failed/);
+    estado.modo = 'bien';
+    estado.titulo = 'Tras la caída';
+    estado.adelanto = 80;
+    await noticia(); // Sale la copia y la nueva se pide por detrás.
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(await noticia(), ['Tras la caída']);
+  });
+});
+
 test('quien espera turno para leer del gestor se rinde a tiempo (503) y deja la cola como estaba', { timeout: 3000 }, async () => {
   const { turnoDeLectura, GestorSaturado, LECTURAS_A_LA_VEZ } = await cargar(
     'turnoDeLectura, GestorSaturado, LECTURAS_A_LA_VEZ',

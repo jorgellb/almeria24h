@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { envSecreto } from './lib/env';
-import { GestorSaturado, wordpress } from './lib/wordpress/cliente';
+import { GestorCaido, GestorSaturado, wordpress } from './lib/wordpress/cliente';
 import { redireccionAntigua, seccionDeCategoria, type ConsultasAntiguas } from './lib/direccionesAntiguas';
 import { episodiosPublicos } from './lib/cms/episodios';
 import { categoriasWP, entradasWP } from './lib/wordpress/noticias';
@@ -115,6 +115,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
     respuesta = await responder(context, next);
   } catch (error) {
     // El gestor no da abasto (lib/wordpress/cliente.ts): que vuelvan en un momento.
+    // Caído y sin copia que servir: 503, nunca un 404, que es decirle a Google que ya no existe.
+    if (error instanceof GestorCaido) {
+      console.error('[wordpress] 503 en', context.url.pathname, error.message);
+      return new Response('Ahora mismo no podemos cargar esta página. Vuelve a intentarlo en unos minutos.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60', 'Cache-Control': 'no-store' },
+      });
+    }
     if (!(error instanceof GestorSaturado)) throw error;
     return new Response('Hay mucha gente leyendo ahora mismo. Vuelve a cargar la página en unos segundos.', {
       status: 503,
