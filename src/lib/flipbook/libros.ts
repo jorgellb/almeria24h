@@ -22,13 +22,19 @@ export const subidaDePdf = (ruta: string | undefined): string | null => subidaDe
  * DESPUÉS del saneado, que quita los `data-`: el valor lo pone este código y no
  * el gestor. Una tarjeta con el PDF fuera de cms se queda sin él, y sin él el
  * visor la deja como tarjeta.
+ *
+ * Un PDF cambiado con el mismo nombre se tiene que ver enseguida, y Cloudflare y
+ * el navegador guardan `/pdf/…` horas (22-dic): con la fecha del fichero en la
+ * dirección, el nuevo tiene otra y nadie ve el viejo ni trozos mezclados.
  */
 export function librosConPdf(html: string, cms: string): string {
   return html.replace(
     /<div class="wp-block-file almanzora-flipbook"><a href="([^"]*)"/g,
     (entero, href: string) => {
-      const ruta = rutaDePdf(href.replace(/&amp;/g, '&'), cms);
-      return ruta ? entero.replace('almanzora-flipbook"', `almanzora-flipbook" data-pdf="${ruta}"`) : entero;
+      // `?v=` es la fecha del fichero, que pone el gestor (marcado_flipbook): se conserva.
+      const [, limpia, version = ''] = /^(.*?)(\?v=\d+)?$/.exec(href.replace(/&amp;/g, '&')) ?? [];
+      const ruta = rutaDePdf(limpia ?? '', cms);
+      return ruta ? entero.replace('almanzora-flipbook"', `almanzora-flipbook" data-pdf="${ruta}${version}"`) : entero;
     },
   );
 }

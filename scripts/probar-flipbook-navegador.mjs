@@ -64,7 +64,7 @@ before(async () => {
     if (/\/(categories|posts|podcast|cuadernillos|tags)$/.test(pathname)) return json([]);
     return res.writeHead(404).end('{}');
   });
-  const pdf = wp + '/wp-content/uploads/2026/11/libro.pdf';
+  const pdf = wp + '/wp-content/uploads/2026/11/libro.pdf?v=1798048718';
   pagina.content.rendered = `<div class="wp-block-file almanzora-flipbook"><a href="${pdf}">Libro de ensayo</a></div>`;
   process.env.WORDPRESS_URL = wp;
   process.env.ALMANZORA_CLAVE = 'clave-de-prueba';

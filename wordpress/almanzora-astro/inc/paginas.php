@@ -259,6 +259,19 @@ function flipbook_con_pdf(int $id): ?array
     return null;
 }
 
+function con_version(string $url): string
+{
+    // La fecha del fichero: si se cambia el PDF y conserva el nombre, la dirección es otra
+    // y ni Cloudflare ni el navegador dan el viejo (22-dic).
+    $subidas = wp_get_upload_dir();
+    $base = $subidas['baseurl'] . '/';
+    if (!str_starts_with($url, $base) || str_contains($url, '..') || str_contains($url, '?')) {
+        return $url;
+    }
+    $fecha = @filemtime($subidas['basedir'] . '/' . rawurldecode(substr($url, strlen($base))));
+    return $fecha ? $url . '?v=' . $fecha : $url;
+}
+
 /**
  * La tarjeta del PDF con la marca `almanzora-flipbook`: Astro la convierte en el
  * libro que pasa páginas y, si el navegador no puede, queda la tarjeta. El visor
@@ -272,7 +285,7 @@ function marcado_flipbook($atributos): string
     if ($libro === null) {
         return '';
     }
-    $pdf = esc_url($libro['pdf']);
+    $pdf = esc_url(con_version($libro['pdf']));
     return '<div class="wp-block-file almanzora-flipbook"><a href="' . $pdf . '">' . esc_html($libro['titulo']) . '</a>'
         . '<a href="' . $pdf . '" class="wp-block-file__button">Abrir el PDF</a></div>';
 }

@@ -325,7 +325,7 @@ test('flipbooks: el atajo deja la tarjeta del PDF para que Astro monte el libro'
   const salida = wpcli('eval', `echo wp_json_encode([do_shortcode('[aal_flipbook id="23131"]'),
       do_shortcode('[actualidad_flipbook id="23131"]'), do_shortcode('[aal_flipbook id="999999999"]'), do_shortcode('[aal_flipbook]')]);`);
   const [libro, alias, otro, sinNumero] = JSON.parse(salida);
-  assert.match(libro, /^<div class="wp-block-file almanzora-flipbook"><a href="https:\/\/[^"]+\/2026\/11\/fiestascuevas2026\.pdf">Feria de Cuevas del Almanzora 2026<\/a><a href="https:\/\/[^"]+\/fiestascuevas2026\.pdf" class="wp-block-file__button">Abrir el PDF<\/a><\/div>$/);
+  assert.match(libro, /^<div class="wp-block-file almanzora-flipbook"><a href="https:\/\/[^"]+\/2026\/11\/fiestascuevas2026\.pdf\?v=\d+">Feria de Cuevas del Almanzora 2026<\/a><a href="https:\/\/[^"]+\/fiestascuevas2026\.pdf\?v=\d+" class="wp-block-file__button">Abrir el PDF<\/a><\/div>$/);
   assert.doesNotMatch(libro, /<script|<style|aalfb|style=/i);
   assert.equal(alias, libro, 'el otro nombre del atajo pinta lo mismo');
   assert.deepEqual([otro, sinNumero], ['', ''], 'un libro que no existe no deja nada');

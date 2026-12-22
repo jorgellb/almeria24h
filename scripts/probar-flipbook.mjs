@@ -59,6 +59,12 @@ test('la tarjeta del libro lleva la dirección propia del PDF para el visor', ()
     tarjeta(PDF).replace('almanzora-flipbook"', 'almanzora-flipbook" data-pdf="/pdf/2026/11/fiestascuevas2026.pdf"'));
 });
 
+test('un PDF cambiado con el mismo nombre tiene otra dirección (22-dic)', () => {
+  assert.match(librosConPdf(tarjeta(PDF + '?v=1798048718'), CMS), /data-pdf="\/pdf\/2026\/11\/fiestascuevas2026\.pdf\?v=1798048718"/);
+  // Solo la fecha: cualquier otra cosa detrás del nombre sigue sin pasar por la web.
+  for (const cola of ['?v=x', '?v=1&a=2', '?descarga=1', '?v=1#a']) assert.doesNotMatch(librosConPdf(tarjeta(PDF + cola), CMS), /data-pdf/, cola);
+});
+
 test('un libro con el PDF fuera de cms se queda en tarjeta, y las demás tarjetas no se tocan', () => {
   const fuera = tarjeta('https://otro.example/a.pdf');
   assert.equal(librosConPdf(fuera, CMS), fuera);
