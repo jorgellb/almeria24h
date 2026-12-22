@@ -1846,6 +1846,30 @@ prueba('el titular de un programa lleva espacio entre el nombre y la fecha (lo l
   }
 });
 
+prueba('en el estudio, el nombre del programa y su fecha no se parten a media palabra, también con el estudio estrecho de las bandas de publicidad', async () => {
+  // 22-dic: a 1440 con publicidad a los lados la pecera quedaba en 140 px y salía «Info / rma / tivo».
+  // Las bandas se simulan estrechando la columna: lo que cuenta es el ancho del estudio, no el de la pantalla.
+  for (const [ancho, columna] of [[1100, null], [1180, null], [1280, null], [1440, 862], [1440, null], [1920, 862]]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await pagina.goto(`${base}/podcast/informativo-02-09-2025`);
+      if (columna) await pagina.$eval('.estudio', (e, w) => e.parentElement.style.setProperty('width', `${w}px`), columna);
+      await pagina.waitForTimeout(100);
+      const lineas = await pagina.$$eval('.pecera h1 > span', (spans) =>
+        spans.map((s) => {
+          const r = document.createRange();
+          r.selectNodeContents(s);
+          return `${s.textContent}: ${new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size}`;
+        })
+      );
+      assert.deepEqual(lineas, ['Informativo: 1', '02/09/2025: 1'], `a ${ancho} px${columna ? ` con el estudio en ${columna}` : ''}`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
 /* ------------------------------------------------------------------ */
 /* Las cámaras de Vera en /tiempo                                       */
 /* ------------------------------------------------------------------ */

@@ -423,7 +423,14 @@ const marcasCinta = pasoMinutos
 </script>
 
 <style>
+  /*
+    El estudio cambia de forma según su propio ancho, no el de la pantalla
+    (22-dic): con publicidad a los lados, a 1440 se quedaba en 860 px y el
+    estudio entero de escritorio dejaba la pecera en 140 px («Info / rma /
+    tivo»).
+  */
   .estudio {
+    container: estudio / inline-size;
     --metal-1: #2b3038;
     --metal-2: #15181d;
     position: relative;
@@ -715,6 +722,15 @@ const marcasCinta = pasoMinutos
     color: #fbf7ef;
     text-shadow: 0 2px 28px rgb(0 0 0 / 0.7);
     overflow-wrap: anywhere;
+  }
+  /* El titular se mide con la pecera: «Informativo» ocupa 5,4 veces su cuerpo y cabe entero. */
+  @supports (width: 1cqi) {
+    .pecera {
+      container-type: inline-size;
+    }
+    .pecera h1 {
+      font-size: clamp(2.1rem, 17cqi, 4.4rem);
+    }
   }
   .titulo-fecha {
     font-family: var(--font-util);
@@ -1319,9 +1335,9 @@ const marcasCinta = pasoMinutos
     }
   }
 
-  /* ---------- escritorio: el estudio entero ---------- */
+  /* ---------- escritorio: el estudio entero, si hay sitio para él ---------- */
 
-  @media (min-width: 1100px) {
+  @container estudio (min-width: 1060px) {
     .pared {
       grid-template-columns: 250px minmax(0, 1fr) 200px;
       grid-template-areas: 'reloj piloto micro' 'reloj pecera micro';
