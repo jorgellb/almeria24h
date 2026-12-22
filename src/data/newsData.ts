@@ -31,7 +31,7 @@ export interface Article {
   /**
    * Dónde pasó: el pueblo de sus categorías en el gestor —«Vera», «Vera y
    * Garrucha» o «Varios municipios»—. Sin pueblo, o de la Mancomunidad, no va
-   * (lib/parteDeSucesos.ts). Solo en las piezas de los archivos de sección.
+   * (lib/lugarDeLaPieza.ts). Solo en las piezas de los archivos de sección.
    */
   lugar?: string;
   author: string;

@@ -193,8 +193,12 @@ const todasLasCategorias = porMunicipios ? await listarCategorias().catch(() => 
 
   Importa para la publicidad: el intercalado de anuncios vive dentro de
   `NewsPortal`, así que estas nueve se quedaron sin él al recibir diseño propio.
-  Se les devuelve más abajo con `AdInlineTodos`.
+  Se les devuelve más abajo con `AdInlineTodos`, salvo a las que ya los
+  intercalan entre sus filas (22-dic): ahí saldrían dos veces.
 */
+/* Las que reparten la publicidad del móvil entre sus filas (lib/anunciosEntreBloques.ts). */
+const INTERCALAN_SUS_ANUNCIOS = new Set([SLUG_SUCESOS, SLUG_CULTURA]);
+
 const conMaquetaPropia =
   slugSeccion === 'opinion' ||
   slugSeccion === SLUG_MANCOMUNIDAD ||
@@ -547,13 +551,13 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         />
       ) : slugSeccion === SLUG_CULTURA ? (
         /*
-          Cultura tiene maqueta propia: el suplemento.
+          Cultura tiene maqueta propia: el suplemento (22-dic).
 
-          Es la sección más grande y la más desigual —excavaciones, novelas,
-          cine de verano, fiestas, un derribo—, y no admite índice: por asunto
-          la clasificación erraba (el cajón de «El Argar» se tragaba todo lo
-          del CICA) y por municipio sería el cuarto índice igual. Aquí navega
-          la jerarquía: apertura, cuatro destacadas y el archivo denso.
+          La última pieza abre como la portada de una revista, seis más van
+          en «Lo más reciente» y el resto al archivo, mes a mes, cada una con
+          su pueblo y su fecha. No admite índice: por asunto la clasificación
+          erraba (el cajón de «El Argar» se tragaba todo lo del CICA) y por
+          municipio sería el cuarto índice igual.
         */
         <SeccionCultura
           piezas={piezas.map(paraLaPortada)}
@@ -656,8 +660,8 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         </div>
       )}
 
-      {/* Sucesos ya los intercala entre sus filas (components/SeccionSucesos.tsx, 22-dic). */}
-      {piezas.length > 0 && ((conMaquetaPropia && slugSeccion !== SLUG_SUCESOS) || esArchivo) && (
+      {/* Sucesos y Cultura ya los intercalan entre sus filas (lib/anunciosEntreBloques.ts, 22-dic). */}
+      {piezas.length > 0 && ((conMaquetaPropia && !INTERCALAN_SUS_ANUNCIOS.has(slugSeccion)) || esArchivo) && (
         <div class="max-w-7xl mx-auto px-4">
           <AdInlineTodos client:idle />
         </div>

@@ -10,12 +10,9 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  lugarDe,
-  lugarDeLaEntrada,
-  repartoDelParte,
-  planDeAnunciosDelParte,
-} from '../src/lib/parteDeSucesos.ts';
+import { repartoDelParte } from '../src/lib/parteDeSucesos.ts';
+import { lugarDe, lugarDeLaEntrada } from '../src/lib/lugarDeLaPieza.ts';
+import { planDeAnunciosEntreBloques as planDeAnunciosDelParte } from '../src/lib/anunciosEntreBloques.ts';
 import { paraLaPortada } from '../src/data/newsData.ts';
 
 /* ── El lugar ──────────────────────────────────────────────────────────── */

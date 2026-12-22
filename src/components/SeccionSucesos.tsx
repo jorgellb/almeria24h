@@ -10,7 +10,9 @@ import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
 import { propsDeFoto } from '../lib/fotos';
 import { anioMesDe } from '../lib/format';
-import { planDeAnunciosDelParte, repartoDelParte } from '../lib/parteDeSucesos';
+import { repartoDelParte } from '../lib/parteDeSucesos';
+import { planDeAnunciosEntreBloques } from '../lib/anunciosEntreBloques';
+import { dondeDe } from '../lib/lugarDeLaPieza';
 
 /**
  * Sucesos: el parte. Un registro fechado, no un escaparate.
@@ -49,7 +51,7 @@ import { planDeAnunciosDelParte, repartoDelParte } from '../lib/parteDeSucesos';
  * catorce personas en un incendio y hay un niño asesinado. Ni rojos de alarma
  * ni fotografía a toda página.
  *
- * LA PUBLICIDAD (lib/parteDeSucesos.ts): los centrales en orden entre bloques
+ * LA PUBLICIDAD (lib/anunciosEntreBloques.ts): los centrales en orden entre bloques
  * y por el registro; bajo 1.280 px, los de las bandas intercalados entre las
  * filas, en vez de los once seguidos al final de la página.
  */
@@ -88,10 +90,6 @@ const mesEnLetra = (iso: string) => {
   const t = new Date(iso).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: ZONA });
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
-
-/** El dónde que se lee: su pueblo o, si es de la Mancomunidad, «Mancomunidad» (Jorge, 17-dic). */
-const dondeDe = (p: ArticuloEnPortada) =>
-  p.lugar ?? (p.categoryLabel === 'Mancomunidad' ? 'Mancomunidad' : undefined);
 
 const entradillaDe = (p: ArticuloEnPortada) => sinFirmaDuplicada(p.subtitle, p.author);
 
@@ -283,7 +281,7 @@ export const SeccionSucesos: React.FC<Props> = ({ piezas, nombreSeccion, descrip
   const centrales = useUnidadesCentrales().length;
   const plan = useMemo(
     () =>
-      planDeAnunciosDelParte({
+      planDeAnunciosEntreBloques({
         destacadas: destacadas.length,
         filas: filasAlCargar,
         laterales: deLasBandas.length,

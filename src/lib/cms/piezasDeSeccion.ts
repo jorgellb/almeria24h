@@ -10,7 +10,7 @@ import type { Categoria } from './types';
 import type { Entrada } from './types';
 import { porOrdenEditorial } from '../ordenEditorial';
 import { SLUG_MANCOMUNIDAD } from '../mancomunidad';
-import { lugarDeLaEntrada } from '../parteDeSucesos';
+import { lugarDeLaEntrada } from '../lugarDeLaPieza';
 
 /**
  * Las piezas de una sección, armadas en un solo sitio.
