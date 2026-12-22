@@ -4,6 +4,7 @@
  * Uso: npm run build && node --test scripts/probar-flipbook-navegador.mjs
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
@@ -29,7 +30,8 @@ function hacerPdf(total) {
   return Buffer.from(pdf, 'latin1');
 }
 
-const PDF = hacerPdf(PAGINAS);
+// Con CAPTURAS=<carpeta> y PDF=<fichero> deja fotos del libro de verdad en la portada.
+const PDF = process.env.PDF ? readFileSync(process.env.PDF) : hacerPdf(PAGINAS);
 let navegador;
 let origen;
 let servido = 0;
@@ -48,6 +50,11 @@ before(async () => {
   // La misma página con la caja de Rank Math rellena.
   const conSeo = { ...pagina, id: 51, slug: 'con-seo', almanzora_seo: { titulo: 'Título de Rank Math', descripcion: 'Descripción de Rank Math.',
     imagen: 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/redes.jpg', noindex: false } };
+  const navidad = { ...pagina, id: 52, slug: 'especial-navidad-2026' };
+  // Con noticias, que sin ellas la portada no pinta el bloque.
+  const noticias = Array.from({ length: 8 }, (_, i) => ({ id: 100 + i, slug: `noticia-${i}`, status: 'publish', categories: [],
+    date_gmt: `2026-12-2${i % 3}T1${i}:00:00`, modified_gmt: `2026-12-2${i % 3}T1${i}:00:00`,
+    title: { rendered: `Noticia de ensayo número ${i}` }, excerpt: { rendered: '<p>Entradilla.</p>' }, content: { rendered: '<p>Texto.</p>' } }));
   const wp = await escuchar((req, res) => {
     const { pathname, searchParams: q } = new URL(req.url, 'http://localhost');
     const json = (v) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(v)); };
@@ -62,13 +69,15 @@ before(async () => {
         .end(PDF.subarray(desde, hasta + 1));
     }
     if (pathname.endsWith('/v1/paginas')) return json([pagina, conSeo].map((p) => ({ id: p.id, slug: p.slug, modificada: '2026-11-12T13:43:26+00:00' })));
-    if (pathname.endsWith('/v2/pages')) return json([pagina, conSeo].filter((p) => p.slug === q.get('slug')));
+    if (pathname.endsWith('/v2/pages')) return json([pagina, conSeo, navidad].filter((p) => p.slug === q.get('slug')));
     if (pathname.endsWith('/portal')) return json({ ajustes: {}, videos: [], anuncios: {} });
-    if (/\/(categories|posts|podcast|cuadernillos|tags)$/.test(pathname)) return json([]);
+    if (pathname.endsWith('/posts')) return json(q.get('sticky') || q.get('slug') ? [] : noticias);
+    if (/\/(categories|podcast|cuadernillos|tags)$/.test(pathname)) return json([]);
     return res.writeHead(404).end('{}');
   });
   const pdf = wp + '/wp-content/uploads/2026/11/libro.pdf?v=1798048718';
   pagina.content.rendered = `<div class="wp-block-file almanzora-flipbook"><a href="${pdf}">Libro de ensayo</a></div>`;
+  navidad.content = pagina.content;
   process.env.WORDPRESS_URL = wp;
   process.env.ALMANZORA_CLAVE = 'clave-de-prueba';
   process.env.ASTRO_NODE_AUTOSTART = 'disabled';
@@ -103,6 +112,7 @@ async function abrir(t, opciones, antes) {
   return p;
 }
 
+const foto = (p, nombre) => process.env.CAPTURAS && p.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png` });
 const cuenta = (p, texto) => p.waitForFunction((x) => document.querySelector('.aalfb-count').textContent === x, texto, { timeout: 4000 });
 const zoom = (p) => p.locator('.aalfb-percent').innerText();
 const caja = (p) => p.locator('.aalfb-view').boundingBox();
@@ -153,20 +163,15 @@ test('con el ratón: clic en la hoja, arrastrarla y soltarla a medias', async (t
   assert.equal(await p.locator('.aalfb-count').innerText(), '4–5 / 12');
 });
 
-test('la regla lleva a cualquier página', async (t) => {
-  const p = await abrir(t, ESCRITORIO);
-  await p.getByRole('slider', { name: 'Ir a la página' }).fill('8');
-  await cuenta(p, '8–9 / 12');
-});
-
 test('un cambio de tamaño con la hoja en el aire no la devuelve a donde estaba (22-dic)', async (t) => {
   const p = await abrir(t, ESCRITORIO);
-  await p.getByRole('slider', { name: 'Ir a la página' }).fill('8');
+  await p.locator('.aalfb').focus();
+  await p.keyboard.press('End');
   await p.waitForTimeout(250);
   await p.setViewportSize({ width: 1300, height: 900 });
-  await cuenta(p, '8–9 / 12');
+  await cuenta(p, '12 / 12');
   await p.waitForTimeout(500);
-  assert.equal(await p.locator('.aalfb-count').innerText(), '8–9 / 12');
+  assert.equal(await p.locator('.aalfb-count').innerText(), '12 / 12');
 });
 
 test('ampliar acerca de verdad: se redibuja nítido, se arrastra y no se pierde', async (t) => {
@@ -275,4 +280,43 @@ test('la página lleva el título, la descripción y la imagen de Rank Math (22-
   const [titulo, descripcion, , , imagen] = await cabeza('libro');
   assert.deepEqual([titulo, descripcion], ['Libro de ensayo | Actualidad Almanzora', 'Libro de ensayo, en Actualidad Almanzora.']);
   assert.match(imagen, /\/img\/compartir\.jpg$/);
+});
+
+test('en la portada del diario se hojea ahí mismo, y no se carga hasta verlo (22-dic)', async (t) => {
+  for (const [opciones, ancho] of [[ESCRITORIO, 736], [MOVIL, 358]]) {
+    const contexto = await navegador.newContext({ ...opciones, viewport: { ...opciones.viewport, height: 300 } });
+    t.after(() => contexto.close());
+    const p = await contexto.newPage();
+    const pedidos = [];
+    p.on('request', (r) => { if (/\.pdf|visor/.test(r.url())) pedidos.push(r.url()); });
+    await p.goto(origen + '/', { waitUntil: 'load' });
+    await p.waitForTimeout(1200);
+    assert.deepEqual(pedidos, []);
+    const alto = (await p.locator('.cp-espera').boundingBox()).height;
+    await p.setViewportSize({ ...opciones.viewport });
+    await p.locator('.cp-espera').scrollIntoViewIfNeeded();
+    await p.waitForSelector('.aalfb[data-aalfb-state=ready]');
+    const hueco = await p.locator('.aalfb').boundingBox();
+    assert.equal(Math.round(hueco.width), ancho);
+    assert.ok(Math.abs(hueco.height - alto) < 12, `la portada no da un salto: ${alto} → ${hueco.height}`);
+    const barra = await p.locator('.aalfb-controls').boundingBox();
+    assert.ok(barra.height <= 36, `una sola fila: ${barra.height}`);
+    await p.waitForTimeout(1000);
+    // Cerrado, el marco se ciñe a la tapa: flechas y controles siguen dentro de lo que se ve.
+    const visto = await p.evaluate(() => {
+      const c = document.querySelector('.aalfb').getBoundingClientRect();
+      return ['.aalfb-prev', '.aalfb-next', '.aalfb-count', '.aalfb-controls > :last-child'].every((q) => {
+        const r = document.querySelector(q).getBoundingClientRect();
+        return r.left >= c.left && r.right <= c.right && [r.left + 1, r.right - 1].every((x) => document.elementFromPoint(x, r.top + r.height / 2)?.closest('.aalfb'));
+      });
+    });
+    assert.ok(visto, 'el recorte se come un control');
+    await foto(p, `portada-${ancho}-cerrado`);
+    await p.locator('.aalfb-next').click();
+    await p.waitForTimeout(1500);
+    await foto(p, `portada-${ancho}-abierto`);
+    if (!process.env.PDF) await cuenta(p, opciones === MOVIL ? '2 / 12' : '2–3 / 12');
+    const whatsapp = await p.locator('.aalfb-controls a[aria-label="Compartir en WhatsApp"]').getAttribute('href');
+    assert.match(decodeURIComponent(whatsapp), /\/especial-navidad-2026\/$/);
+  }
 });

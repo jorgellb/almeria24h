@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Header } from './Header';
 import { BreakingNewsTicker } from './BreakingNewsTicker';
+import type { LibroDePortada } from './CuadernilloPortada';
 import { NewsPortal } from './NewsPortal';
 import { AdRail } from './AdRail';
 import type { ArticuloEnPortada } from '../data/newsData';
@@ -26,6 +27,8 @@ interface MainAppProps {
   portadaContrasteColor?: string;
   /** Vídeos del bloque «En vídeo». */
   videos?: Video[];
+  /** El cuadernillo que se hojea en la portada. */
+  cuadernillo?: LibroDePortada | null;
   /** El menú principal, leído de la base. Sin él, la cabecera usa su respaldo. */
   menu?: EntradaDeMenu[];
 }
@@ -39,6 +42,7 @@ export const MainApp: React.FC<MainAppProps> = ({
   portadaEstilo,
   portadaContrasteColor,
   videos,
+  cuadernillo,
   menu,
 }) => {
   // El teletipo es para la actualidad del día: lo que pertenece a una sección
@@ -92,6 +96,7 @@ export const MainApp: React.FC<MainAppProps> = ({
             portadaEstilo={portadaEstilo}
             portadaContrasteColor={portadaContrasteColor}
             videos={videos}
+            cuadernillo={cuadernillo}
             /* Siempre 'todas': el menú de secciones navega a /seccion/<slug>
                en vez de filtrar aquí dentro. */
             selectedCategory="todas"

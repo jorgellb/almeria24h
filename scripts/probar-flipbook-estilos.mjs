@@ -27,8 +27,10 @@ test('quien pide menos movimiento no ve moverse el libro', () => {
   assert.match(hoja, /prefers-reduced-motion: reduce/);
 });
 
-test('los botones se pueden tocar con el dedo (44 px)', () => {
-  const regla = hoja.match(/\.aalfb-side,\s*\.aalfb-btn \{([^}]*)\}/)?.[1] ?? '';
-  assert.match(regla, /min-width: 44px/);
-  assert.match(regla, /height: 44px/);
+test('controles pequeños, sin frase ni barra de páginas (Jorge, 22-dic), pero que se aciertan', () => {
+  assert.doesNotMatch(hoja + visor, /aalfb-hint|aalfb-range/);
+  const [raton, dedo] = [...hoja.matchAll(/--aalfb-boton: (\d+)px/g)].map((m) => Number(m[1]));
+  assert.ok(raton >= 24 && raton <= 28, 'con el ratón, el mínimo accesible es 24');
+  assert.ok(dedo >= 32, 'con el dedo');
+  assert.match(hoja, /\.aalfb-controls \{[^}]*justify-content: center/);
 });

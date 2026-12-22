@@ -16,46 +16,32 @@ await build({
   format: 'esm',
   platform: 'node',
   jsx: 'automatic',
-  external: ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react'],
+  external: ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react', '*/visor'],
   logLevel: 'silent',
 });
 const { CuadernilloPortada } = await import(`${salida.href}?${Date.now()}`);
-const html = renderToStaticMarkup(React.createElement(CuadernilloPortada));
+const libro = { titulo: 'Especial Navidad 2026', pagina: '/especial-navidad-2026/', tapa: '/img/cuadernillo-navidad-2026/portada.webp' };
+const pintar = (pdf) => renderToStaticMarkup(React.createElement(CuadernilloPortada, { ...libro, pdf }));
+const leer = (ruta) => readFileSync(new URL('../' + ruta, import.meta.url), 'utf8');
 
-test('es un solo enlace a la página del cuadernillo, con su nombre', () => {
-  assert.equal(html.match(/<a /g)?.length, 1);
+test('es el libro que se hojea, con su PDF y su página (Jorge, 22-dic)', () => {
+  const html = pintar('/pdf/2026/12/navidad.pdf?v=1');
+  assert.match(html, /class="almanzora-flipbook cp-espera" data-pdf="\/pdf\/2026\/12\/navidad\.pdf\?v=1" data-pagina="\/especial-navidad-2026\/"/);
+  assert.match(html, /<a href="\/especial-navidad-2026\/"/, 'sin JavaScript queda la tapa con su enlace');
+  assert.match(html, /<img[^>]+loading="lazy"/);
+  assert.ok(existsSync(new URL('../public' + libro.tapa, import.meta.url)));
+});
+
+test('sin PDF queda la tapa con su enlace, sin libro que montar', () => {
+  const html = pintar(null);
+  assert.doesNotMatch(html, /data-pdf/);
   assert.match(html, /<a href="\/especial-navidad-2026\/"/);
-  assert.match(html, /Especial Navidad 2026/);
-  assert.match(html, /Abrir el cuadernillo/);
-});
-
-test('la portada no baja el PDF ni monta el visor', () => {
-  assert.doesNotMatch(html, /\.pdf|data-pdf|almanzora-flipbook/);
-});
-
-test('mide lo mismo que un banner central', () => {
-  assert.match(html, /@2xl:aspect-\[970\/330\]/);
-});
-
-test('sus imágenes están en la propia web y no frenan la apertura', () => {
-  const imagenes = [...html.matchAll(/<img[^>]+>/g)].map(([img]) => img);
-  assert.equal(imagenes.length, 4);
-  for (const img of imagenes) {
-    assert.match(img, /loading="lazy"/);
-    const ruta = img.match(/src="([^"]+)"/)[1];
-    assert.ok(existsSync(new URL(`../public${ruta}`, import.meta.url)), ruta);
-  }
 });
 
 test('en la portada va justo encima de Comercial Vera', () => {
-  const portal = readFileSync(new URL('../src/components/NewsPortal.tsx', import.meta.url), 'utf8');
-  assert.match(portal, /<CuadernilloPortada \/>\s*<EscaparateComercialVera \/>/);
+  assert.match(leer('src/components/NewsPortal.tsx'), /<CuadernilloPortada \{\.\.\.cuadernillo\} \/>\}\s*<EscaparateComercialVera \/>/);
 });
 
-test('las visitas de Navidad: tres dibujos detrás de la tapa, mudos y sin imágenes nuevas (22-dic)', () => {
-  assert.equal(html.match(/class="cp-visita /g)?.length, 3);
-  assert.ok(html.indexOf('cp-visitas') < html.indexOf('class="cp-tapa"'), 'la tapa va encima y las esconde');
-  assert.match(html, /<span aria-hidden="true" class="cp-libro/);
-  // Sin JavaScript o con «Reducir movimiento», el reno se ve asomado y quieto.
-  assert.match(html, /data-escena="quieta"/);
+test('en la portada el libro solo se carga al verlo', () => {
+  assert.match(leer('src/lib/flipbook/montar.ts'), /dataset\.pagina \? '0px'/);
 });

@@ -14,7 +14,7 @@ import { BloqueVideos } from './BloqueVideos';
 import type { Video } from '../lib/video/youtube';
 import { estiloValido } from '../lib/portadaEstilos';
 import { TresTarjetas } from './TresTarjetas';
-import { CuadernilloPortada } from './CuadernilloPortada';
+import { CuadernilloPortada, type LibroDePortada } from './CuadernilloPortada';
 import { EscaparateComercialVera } from './EscaparateComercialVera';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
@@ -62,6 +62,8 @@ interface NewsPortalProps {
   portadaContrasteColor?: string;
   /** Los shorts del canal para el bloque «En vídeo». Vacío = no se pinta. */
   videos?: Video[];
+  /** El cuadernillo que se hojea en la portada. Sin él, no sale. */
+  cuadernillo?: LibroDePortada | null;
   selectedCategory: string;
   /**
    * `portada` monta el diario entero —apertura, bloques de sección y bandas
@@ -155,9 +157,9 @@ function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
 */
 
 /** Lo fijo de la apertura: el cuadernillo y, justo debajo, Comercial Vera (Jorge, 22-dic). */
-const FIJOS_DE_PORTADA = (
+const fijosDePortada = (cuadernillo?: LibroDePortada | null) => (
   <>
-    <CuadernilloPortada />
+    {cuadernillo && <CuadernilloPortada {...cuadernillo} />}
     <EscaparateComercialVera />
   </>
 );
@@ -171,6 +173,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
   portadaEstilo,
   portadaContrasteColor,
   videos = [],
+  cuadernillo,
   selectedCategory,
   modo = 'portada',
 }) => {
@@ -518,14 +521,14 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           /* El cuadernillo y Comercial Vera, fijos y fuera del reparto (Jorge, 21 y 22-dic): debajo de
              las dos noticias grandes de la apertura y antes de las cuatro. Solo
              en portada; el archivo de una sección no lo lleva. */
-          escaparate={isFrontPage ? FIJOS_DE_PORTADA : undefined}
+          escaparate={isFrontPage ? fijosDePortada(cuadernillo) : undefined}
         />
       )}
 
       {isFrontPage ? (
         <>
           {/* Sin apertura no hay hueco dentro: el cuadernillo y Comercial Vera van igualmente arriba. */}
-          {!lead && FIJOS_DE_PORTADA}
+          {!lead && fijosDePortada(cuadernillo)}
 
           {/* La primera campaña del carril central, tras las cuatro noticias de la apertura (Jorge, 21-dic). */}
           {anunciosEn('apertura')}

@@ -16,7 +16,29 @@
 
 /* El sitio del libro, guardado antes de que cargue: así el texto de debajo no da un salto. */
 @media (scripting: enabled) {
-  .almanzora-flipbook[data-pdf] { min-height: min(150vw, 42rem); }
+  .almanzora-flipbook[data-pdf] { aspect-ratio: var(--aalfb-forma); }
+}
+
+/*
+  El marco es lo justo (Jorge, 22-dic: «el espacio de marco al mínimo»): la caja
+  mide el libro abierto más un canal a cada lado, donde van las flechas. Quien
+  quiera un libro más bajo pone --aalfb-ancho por fuera, como la portada.
+*/
+.almanzora-flipbook[data-pdf],
+.cp-espera,
+.aalfb {
+  --aalfb-canal: 28px;
+  /* A lo alto, que quepa en la pantalla: dos A4 miden 1,41 de ancho por 1 de alto. */
+  --aalfb-libro: var(--aalfb-ancho, min(1240px, max(112vh, 540px)));
+  --aalfb-forma: 1.4;
+  max-width: calc(var(--aalfb-libro) + 2 * var(--aalfb-canal));
+  margin-inline: auto;
+}
+/* De una en una: la página suelta, sin pasar de este ancho. */
+@media (max-width: 611px) {
+  .almanzora-flipbook[data-pdf],
+  .cp-espera,
+  .aalfb { --aalfb-libro: 340px; --aalfb-forma: 0.76; }
 }
 
 .aalfb {
@@ -65,7 +87,7 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-height: min(150vw, 42rem);
+  aspect-ratio: var(--aalfb-forma);
   padding: 28px 16px;
   text-align: center;
 }
@@ -80,7 +102,7 @@
 @keyframes aalfb-giro { to { transform: rotate(360deg); } }
 .aalfb-bar { width: 190px; height: 4px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 0.18); }
 .aalfb-bar-fill { width: 0; height: 100%; background: var(--aalfb-tinta); transition: width 0.25s ease; }
-.aalfb-error { min-height: 14rem; }
+.aalfb-error { aspect-ratio: auto; min-height: 14rem; }
 .aalfb-error-title { font-size: 1.05rem; font-weight: 700; }
 .aalfb-error a { color: var(--aalfb-foco); text-decoration: underline; }
 
@@ -94,7 +116,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  padding: 26px 68px 34px;
+  padding: 8px var(--aalfb-canal) 10px;
   overflow: hidden;
   cursor: pointer;
   touch-action: pan-y;
@@ -102,8 +124,7 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-/* A lo alto, que quepa en la pantalla: dos A4 miden 1,41 de ancho por 1 de alto. */
-.aalfb-zoom { flex: 0 1 auto; width: 100%; max-width: min(1240px, max(112vh, 540px)); transform-origin: 0 0; }
+.aalfb-zoom { flex: 0 1 auto; width: 100%; max-width: var(--aalfb-libro); transform-origin: 0 0; }
 .aalfb-zoom.is-smooth { transition: transform 0.22s ease-out; }
 .is-zoomed .aalfb-view { cursor: grab; touch-action: none; }
 .is-zoomed .aalfb-view:active { cursor: grabbing; }
@@ -219,14 +240,18 @@
 
 /* ---------- Controles ---------- */
 
+/* Pequeños a propósito (Jorge, 22-dic). Con el dedo crecen: --aalfb-boton. */
+.aalfb { --aalfb-boton: 26px; }
+@media (pointer: coarse) { .aalfb { --aalfb-boton: 32px; } }
+
 .aalfb-side,
 .aalfb-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 44px;
-  height: 44px;
+  gap: 5px;
+  min-width: var(--aalfb-boton);
+  height: var(--aalfb-boton);
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -240,58 +265,35 @@
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 .aalfb-side svg,
-.aalfb-btn svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
+.aalfb-btn svg { flex: none; width: 14px; height: 14px; fill: currentColor; }
 .aalfb-side:hover,
 .aalfb-btn:hover { background: rgb(255 255 255 / 0.16); color: #fff; }
 .aalfb-side[aria-disabled='true'],
 .aalfb-btn[aria-disabled='true'] { opacity: 0.35; background: transparent; cursor: default; }
-.aalfb-btn-txt { padding: 0 16px; }
+.aalfb-btn-txt { padding: 0 9px; }
 
-.aalfb-side { position: absolute; z-index: 2; top: 50%; margin-top: -22px; background: rgb(24 20 16 / 0.62); }
-.aalfb-side:hover { background: rgb(24 20 16 / 0.85); }
-.aalfb-prev { left: 12px; }
-.aalfb-next { right: 12px; }
+/* La flecha es pequeña, pero se pulsa en todo el canal, de arriba abajo. */
+.aalfb-side { position: absolute; z-index: 2; inset-block: 0; width: var(--aalfb-canal); min-width: 0; height: auto; border-radius: 0; }
+.aalfb-side svg { width: 18px; height: 18px; }
+.aalfb-side:focus-visible { outline-offset: -3px; }
+.aalfb-prev { left: 0; }
+.aalfb-next { right: 0; }
 
 .aalfb-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 14px;
-  padding: 6px 12px;
+  gap: 0 12px;
+  padding: 1px 4px;
   background: rgb(24 20 16 / 0.62);
+  font-size: 0.75rem;
 }
 .aalfb-group { display: flex; align-items: center; }
-.aalfb-pages { flex: 1 1 15rem; gap: 12px; }
 .aalfb-count,
 .aalfb-percent { font-variant-numeric: tabular-nums; font-weight: 600; text-align: center; white-space: nowrap; }
-.aalfb-count { min-width: 5.6rem; }
-.aalfb-percent { min-width: 3.4rem; }
-.aalfb-range {
-  flex: 1 1 6rem;
-  min-width: 0;
-  height: 44px;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-.aalfb-range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--aalfb-tinta) var(--aalfb-leido, 0%), rgb(255 255 255 / 0.32) 0);
-}
-.aalfb-range::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.32); }
-.aalfb-range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--aalfb-tinta); }
-.aalfb-range::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; appearance: none; border-radius: 50%; background: #fff; }
-.aalfb-range::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; }
-
-.aalfb-hint { padding: 0 16px 10px; background: rgb(24 20 16 / 0.62); color: var(--aalfb-tinta-suave); font-size: 0.8125rem; text-align: center; }
-.aalfb-solo-movil,
-.aalfb-solo-dedo { display: none; }
-@media (pointer: coarse) {
-  .aalfb-solo-raton { display: none; }
-  .aalfb-solo-dedo { display: inline; }
-}
+.aalfb-count { min-width: 4.6rem; }
+.aalfb-percent { min-width: 2.7rem; }
 
 /* ---------- Pantalla completa: la del sistema y la del iPhone, con la misma clase ---------- */
 
@@ -300,36 +302,72 @@
   inset: 0;
   z-index: 999999;
   width: 100vw;
+  max-width: none;
   height: 100dvh;
   border-radius: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .is-full .aalfb-zoom { max-width: none; flex: none; }
-.is-full .aalfb-view { padding-block: 16px 24px; }
-.is-full .aalfb-solo-pagina,
-.is-full .aalfb-hint { display: none; }
-.is-full .aalfb-pages { max-width: 34rem; }
+.is-full .aalfb-solo-pagina { display: none; }
 .aalfb-no-scroll { overflow: hidden; }
 
-/* ---------- Móvil ---------- */
+/* ---------- Móvil: todo en una fila ---------- */
 
-@media (max-width: 640px), (max-height: 480px) {
-  .aalfb-side { display: none; }
-  .aalfb-solo-movil { display: inline-flex; }
-  .aalfb-view { padding: 14px 16px 22px; }
-  .aalfb-pages { gap: 4px; }
-  .aalfb-controls { gap: 0 8px; padding: 4px 6px; }
-}
 @media (max-width: 640px) {
-  .aalfb-pages { flex-basis: 100%; }
-  .aalfb-solo-pagina.aalfb-btn-txt { padding: 0; }
-  .aalfb-solo-pagina.aalfb-btn-txt span { display: none; }
+  .aalfb-controls { gap: 0 4px; padding-inline: 2px; }
+  .aalfb-count { min-width: 3.2rem; }
+  .aalfb-percent,
+  .aalfb-btn-txt span { display: none; }
+  .aalfb-btn-txt { padding: 0; }
 }
-@media (max-height: 480px) {
-  .is-full .aalfb-view { padding-block: 8px 12px; }
+
+/*
+  Cerrado, el libro es media anchura: el marco se ciñe a la tapa, con las flechas
+  a su lado, y se abre a la vez que él. Es un recorte: nada se vuelve a medir. En
+  una pantalla estrecha no, que los controles no cabrían.
+*/
+@media (min-width: 768px) {
+  .aalfb { --aalfb-sobra: calc(25% - var(--aalfb-canal) / 2); clip-path: inset(0 round 10px); transition: clip-path var(--aalfb-paso) cubic-bezier(0.4, 0, 0.3, 1); }
+  .aalfb-side { transition: left var(--aalfb-paso) cubic-bezier(0.4, 0, 0.3, 1), right var(--aalfb-paso) cubic-bezier(0.4, 0, 0.3, 1), opacity 0.15s ease; }
+  .aalfb:not(.is-full, .is-zoomed, :focus-visible):has([data-lugar='portada'], [data-lugar='contraportada']) {
+    clip-path: inset(0 var(--aalfb-sobra) round 10px);
+    .aalfb-prev { left: var(--aalfb-sobra); }
+    .aalfb-next { right: var(--aalfb-sobra); }
+    .aalfb-controls { gap: 0 8px; }
+    .aalfb-count { min-width: 3.2rem; }
+  }
+  .aalfb.is-full { clip-path: none; }
+  .cp-espera,
+  .cuadernillo-portada .aalfb[data-aalfb-state='loading'] { clip-path: inset(0 calc(25% - 14px) round 10px); }
 }
+
+/* ---------- En la portada del diario (CuadernilloPortada.tsx): más bajo ---------- */
+
+.cuadernillo-portada { --aalfb-ancho: 680px; }
+.cp-espera {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: var(--aalfb-forma);
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(120% 95% at 32% 0%, #6b6157, #4a423b 48%, #2e2924);
+}
+.cp-espera a { display: contents; }
+.cp-espera img { position: absolute; top: 2%; height: 88%; width: auto; }
+/* Mientras se abre, sigue la tapa: sin parpadeo entre la tarjeta y el libro. */
+.cuadernillo-portada .aalfb-load {
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0 0 6px;
+  background: url('/img/cuadernillo-navidad-2026/portada.webp') center 18% / auto 88% no-repeat;
+  font-size: 0.75rem;
+}
+.cuadernillo-portada .aalfb-spin { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
+  .aalfb,
+  .aalfb-side,
   .aalfb-book,
   .aalfb-edge,
   .aalfb-ground,

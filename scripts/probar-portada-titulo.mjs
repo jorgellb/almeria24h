@@ -14,7 +14,7 @@ await build({
   format: 'esm',
   platform: 'node',
   jsx: 'automatic',
-  external: ['react', 'react-dom', 'react/jsx-runtime'],
+  external: ['react', 'react-dom', 'react/jsx-runtime', '*/visor'],
   define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true', 'import.meta.env.SSR': 'true' },
   loader: { '.css': 'empty', '.svg': 'text', '.png': 'empty', '.jpg': 'empty' },
   logLevel: 'silent',

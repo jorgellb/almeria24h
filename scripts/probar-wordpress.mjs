@@ -209,7 +209,11 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   // El visor viaja en un script de la propia web (la política de contenido no deja otros).
   const scripts = await Promise.all([...paginaFeria.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(async ([, atributos, codigo]) => {
     const src = /\bsrc="(\/[^"]+)"/.exec(atributos)?.[1];
-    return src ? (await pedir(src)).text() : codigo;
+    if (!src) return codigo;
+    const texto = await (await pedir(src)).text();
+    // La portada también monta un libro (22-dic) y lo común va en otro fichero: se miran los que importa.
+    const importados = [...texto.matchAll(/(?:from|import)\s*["'](\.\/[^"']+)["']/g)].map(([, r]) => new URL(r, 'http://x' + src).pathname);
+    return texto + (await Promise.all(importados.map(async (r) => (await pedir(r)).text()))).join('\n');
   }));
   assert.ok(scripts.some((codigo) => codigo.includes('almanzora-flipbook')), 'la página no lleva el visor del libro');
   // page-flip mete su hoja en un <style>: sin su firma en la política, el libro no dobla la hoja.

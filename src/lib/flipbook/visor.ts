@@ -115,15 +115,13 @@ class Libro {
   private lupa = crear('div', 'aalfb-zoom');
   private libro = crear('div', 'aalfb-book');
   private controles = crear('div', 'aalfb-controls');
-  private anteriores: HTMLButtonElement[];
-  private siguientes: HTMLButtonElement[];
+  private anterior: HTMLButtonElement;
+  private siguiente: HTMLButtonElement;
   private rotulo = crear('span', 'aalfb-count');
-  private regla = crear('input', 'aalfb-range');
   private alejar: HTMLButtonElement;
   private acercar: HTMLButtonElement;
   private porcentaje = crear('span', 'aalfb-percent', '100 %');
   private ampliar: HTMLButtonElement;
-  private pista = crear('p', 'aalfb-hint');
   /** Lo que el lector de pantalla dice al pasar página o cambiar el zoom. */
   private estado = crear('div', 'aalfb-sr');
 
@@ -173,26 +171,13 @@ class Libro {
     explicacion.append(directo, '.');
     this.error.append(crear('p', 'aalfb-error-title', 'No se pudo mostrar el cuadernillo'), explicacion);
 
-    // Las flechas van a los lados del libro y, en el móvil, en la barra: el CSS enseña unas u otras.
-    const atras = (clase: string) => crearBoton(clase, ICONOS.anterior, 'Página anterior', () => this.retroceder());
-    const adelante = (clase: string) => crearBoton(clase, ICONOS.siguiente, 'Página siguiente', () => this.avanzar());
-    this.anteriores = [atras('aalfb-side aalfb-prev'), atras('aalfb-btn aalfb-solo-movil')];
-    this.siguientes = [adelante('aalfb-side aalfb-next'), adelante('aalfb-btn aalfb-solo-movil')];
+    this.anterior = crearBoton('aalfb-side aalfb-prev', ICONOS.anterior, 'Página anterior', () => this.retroceder());
+    this.siguiente = crearBoton('aalfb-side aalfb-next', ICONOS.siguiente, 'Página siguiente', () => this.avanzar());
 
     this.escena.hidden = true;
     this.lupa.append(this.libro);
     this.marco.append(this.lupa);
-    this.escena.append(this.anteriores[0], this.marco, this.siguientes[0]);
-
-    this.regla.type = 'range';
-    this.regla.min = '1';
-    this.regla.step = '1';
-    this.regla.setAttribute('aria-label', 'Ir a la página');
-    this.regla.addEventListener('input', () => this.rotularRegla());
-    this.regla.addEventListener('change', () => this.irA(Number(this.regla.value) - 1));
-    this.rotulo.setAttribute('aria-hidden', 'true'); // lo mismo que ya dicen la regla y `estado`
-    const paso = crear('div', 'aalfb-group aalfb-pages');
-    paso.append(this.anteriores[1], this.rotulo, this.regla, this.siguientes[1]);
+    this.escena.append(this.anterior, this.marco, this.siguiente);
 
     this.alejar = crearBoton('aalfb-btn', ICONOS.menos, 'Alejar', () => this.escalon(-1));
     this.acercar = crearBoton('aalfb-btn', ICONOS.mas, 'Acercar', () => this.escalon(1));
@@ -201,35 +186,31 @@ class Libro {
     zoom.append(this.alejar, this.porcentaje, this.acercar);
 
     this.ampliar = crearBoton('aalfb-btn aalfb-btn-txt', '', '', () => this.alternarPantallaCompleta());
-    const descargar = crear('a', 'aalfb-btn aalfb-btn-txt aalfb-solo-pagina');
+    const descargar = crear('a', 'aalfb-btn aalfb-solo-pagina');
     descargar.href = enlace;
     descargar.target = '_blank';
     descargar.rel = 'noopener';
     descargar.setAttribute('aria-label', 'Descargar el PDF');
     descargar.title = 'Descargar el PDF';
     descargar.innerHTML = ICONOS.descargar;
-    descargar.append(crear('span', '', 'Descargar'));
     const acciones = crear('div', 'aalfb-group');
     acciones.append(this.ampliar, descargar);
 
     this.controles.hidden = true;
-    this.controles.append(paso, zoom, acciones, this.crearCompartir(titulo));
+    this.controles.append(this.rotulo, zoom, acciones, this.crearCompartir(titulo, tarjeta.dataset.pagina));
 
-    this.pista.hidden = true;
-    this.pista.append(
-      crear('span', 'aalfb-solo-raton', 'Pulsa una página para pasarla. Para acercar, usa + y − o Ctrl y la rueda.'),
-      crear('span', 'aalfb-solo-dedo', 'Desliza para pasar la página. Pellizca o toca dos veces para acercar.'),
-    );
     this.estado.setAttribute('role', 'status');
 
-    this.raiz.append(this.carga, this.error, this.escena, this.controles, this.pista, this.estado);
+    this.raiz.append(this.carga, this.error, this.escena, this.controles, this.estado);
     this.botonAmpliar();
     this.escuchar();
   }
 
-  private crearCompartir(titulo: string): HTMLDivElement {
+  private crearCompartir(titulo: string, pagina: string | undefined): HTMLDivElement {
     const compartir = crear('div', 'aalfb-group aalfb-solo-pagina');
-    const url = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href || location.href;
+    // En la portada del diario se comparte la página del cuadernillo, no la portada.
+    const url = pagina ? new URL(pagina, location.href).href
+      : document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href || location.href;
     const enlaces = enlacesCompartir(url, titulo);
     for (const [red, nombre] of [['facebook', 'Facebook'], ['x', 'X'], ['whatsapp', 'WhatsApp']] as const) {
       const a = crear('a', 'aalfb-btn');
@@ -337,7 +318,6 @@ class Libro {
     this.carga.hidden = true;
     this.escena.classList.remove('is-measuring');
     this.controles.hidden = false;
-    this.pista.hidden = false;
     this.raiz.dataset.aalfbState = 'ready';
     this.preparar();
     this.observador = new ResizeObserver(() => this.alCambiarTamano());
@@ -345,7 +325,6 @@ class Libro {
   }
 
   private crearPaginas(total: number): void {
-    this.regla.max = String(total);
     this.paginas = Array.from({ length: total }, (_, i) => {
       // Las impares van a la derecha: el lomo queda a su izquierda (flipbook.css).
       const caja = crear('div', `aalfb-page ${i % 2 ? 'is-left' : 'is-right'}`);
@@ -436,26 +415,15 @@ class Libro {
     this.libro.style.setProperty('--aalfb-izq', izquierda + 'px');
     this.libro.style.setProperty('--aalfb-der', derecha + 'px');
     const visibles = this.visibles();
-    const { corto, largo } = rotuloPaginas(visibles, total);
-    this.rotulo.textContent = corto;
-    this.regla.value = String(actual + 1);
-    this.regla.setAttribute('aria-valuetext', largo);
-    this.regla.style.setProperty('--aalfb-leido', (total > 1 ? (visibles[visibles.length - 1] / (total - 1)) * 100 : 100) + '%');
-    this.apagar(this.anteriores, actual <= 0);
-    this.apagar(this.siguientes, actual >= ultimaPosicion(total, vertical));
+    this.rotulo.textContent = rotuloPaginas(visibles, total).corto;
+    this.apagar(this.anterior, actual <= 0);
+    this.apagar(this.siguiente, actual >= ultimaPosicion(total, vertical));
     this.encuadre();
   }
 
   /** Con `aria-disabled` y no `disabled`: al llegar al final, el botón pulsado no suelta el foco. */
-  private apagar(botones: HTMLButtonElement[], si: boolean): void {
-    for (const b of botones) b.setAttribute('aria-disabled', String(si));
-  }
-
-  private rotularRegla(): void {
-    const n = Number(this.regla.value);
-    this.rotulo.textContent = `${n} / ${this.paginas.length}`;
-    this.regla.setAttribute('aria-valuetext', `Página ${n} de ${this.paginas.length}`);
-    this.regla.style.setProperty('--aalfb-leido', ((n - 1) / Math.max(1, this.paginas.length - 1)) * 100 + '%');
+  private apagar(boton: HTMLButtonElement, si: boolean): void {
+    boton.setAttribute('aria-disabled', String(si));
   }
 
   private avanzar(): void {
@@ -584,8 +552,8 @@ class Libro {
     this.lupa.style.transform = zoom > 1 ? `translate(${x}px, ${y}px) scale(${zoom})` : '';
     this.raiz.classList.toggle('is-zoomed', zoom > 1);
     this.porcentaje.textContent = Math.round(this.vista.zoom * 100) + ' %';
-    this.apagar([this.alejar], zoom <= 1);
-    this.apagar([this.acercar], zoom >= ZOOM_MAXIMO);
+    this.apagar(this.alejar, zoom <= 1);
+    this.apagar(this.acercar, zoom >= ZOOM_MAXIMO);
   }
 
   private ponerZoom(zoom: number, punto: Punto, suave: boolean): void {
@@ -652,7 +620,6 @@ class Libro {
   private tecla(e: KeyboardEvent): void {
     if (!this.hojear || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Tab' && this.completa() && !pantallaCompletaNativa()) return this.darLaVuelta(e);
-    const enRegla = e.target === this.regla;
     const ampliado = this.vista.zoom > 1;
     const acciones: Record<string, () => void> = {
       '+': () => this.escalon(1),
@@ -660,17 +627,15 @@ class Libro {
       0: () => this.ponerZoom(1, { x: 0, y: 0 }, true),
     };
     if (this.completa() && !pantallaCompletaNativa()) acciones.Escape = () => this.ponerCompleta(false);
-    if (!enRegla) {
-      Object.assign(acciones, {
-        PageDown: () => this.avanzar(),
-        PageUp: () => this.retroceder(),
-        Home: () => this.irA(0),
-        End: () => this.irA(this.paginas.length - 1),
-        ArrowRight: () => (ampliado ? this.mover(-90, 0) : this.avanzar()),
-        ArrowLeft: () => (ampliado ? this.mover(90, 0) : this.retroceder()),
-      });
-      if (ampliado) Object.assign(acciones, { ArrowDown: () => this.mover(0, -90), ArrowUp: () => this.mover(0, 90) });
-    }
+    Object.assign(acciones, {
+      PageDown: () => this.avanzar(),
+      PageUp: () => this.retroceder(),
+      Home: () => this.irA(0),
+      End: () => this.irA(this.paginas.length - 1),
+      ArrowRight: () => (ampliado ? this.mover(-90, 0) : this.avanzar()),
+      ArrowLeft: () => (ampliado ? this.mover(90, 0) : this.retroceder()),
+    });
+    if (ampliado) Object.assign(acciones, { ArrowDown: () => this.mover(0, -90), ArrowUp: () => this.mover(0, 90) });
     const accion = acciones[e.key];
     if (!accion) return;
     e.preventDefault();
@@ -679,7 +644,7 @@ class Libro {
 
   /** En la pantalla completa del iPhone, que no es la del sistema, el tabulador no se va detrás del libro. */
   private darLaVuelta(e: KeyboardEvent): void {
-    const paradas = [...this.raiz.querySelectorAll<HTMLElement>('button, a, input')].filter((el) => el.offsetParent);
+    const paradas = [...this.raiz.querySelectorAll<HTMLElement>('button, a')].filter((el) => el.offsetParent);
     const primera = paradas[0];
     const ultima = paradas[paradas.length - 1];
     if (e.shiftKey && (e.target === primera || e.target === this.raiz)) { e.preventDefault(); ultima?.focus(); }
@@ -901,7 +866,7 @@ export function montarLibro(tarjeta: HTMLElement): Promise<void> {
   const ruta = tarjeta.dataset.pdf;
   // Si este módulo llega cuando ya se ha cambiado de página, la tarjeta es de la vieja.
   if (!enlace || !ruta || !tarjeta.isConnected) return Promise.resolve();
-  const libro = new Libro(tarjeta, ruta, enlace.href, enlace.textContent?.trim() || document.title);
+  const libro = new Libro(tarjeta, ruta, tarjeta.dataset.pagina ? ruta : enlace.href, enlace.textContent?.trim() || document.title);
   MONTADOS.add(libro);
   return libro.montar();
 }

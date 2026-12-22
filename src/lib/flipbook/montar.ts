@@ -21,15 +21,16 @@ export function montarLibros(): void {
     tarjetas.forEach(cargar);
     return;
   }
-  const vigia = new IntersectionObserver(
-    (entradas) => {
-      for (const entrada of entradas) {
-        if (!entrada.isIntersecting) continue;
-        vigia.unobserve(entrada.target);
-        cargar(entrada.target as HTMLElement);
-      }
-    },
-    { rootMargin: '600px 0px' },
-  );
-  tarjetas.forEach((t) => vigia.observe(t));
+  for (const tarjeta of tarjetas) {
+    const vigia = new IntersectionObserver(
+      (entradas) => {
+        if (!entradas.some((e) => e.isIntersecting)) return;
+        vigia.disconnect();
+        cargar(tarjeta);
+      },
+      // En la portada del diario (data-pagina), solo al verlo: la abre todo el mundo y el libro son megas.
+      { rootMargin: tarjeta.dataset.pagina ? '0px' : '600px 0px' },
+    );
+    vigia.observe(tarjeta);
+  }
 }

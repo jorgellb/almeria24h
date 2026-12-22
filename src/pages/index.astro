@@ -13,6 +13,8 @@ import { armarMenu } from '../lib/cms/menu';
 import { videosPublicados } from '../lib/cms/videos';
 import { piezasDeBloquesDePortada } from '../lib/cms/bloquesDePortada';
 import { SLUGS_BANDAS } from '../lib/destacados';
+import { cuadernilloDePortada } from '../lib/cms/cuadernilloDePortada';
+import '../styles/flipbook.css';
 
 export const prerender = false;
 // Como las noticias: el navegador pregunta siempre; Cloudflare la guarda un minuto (ver docs/servidor-nuevo.md, «Cloudflare»).
@@ -26,7 +28,7 @@ const PROPIAS_POR_BLOQUE = 10;
 
 // Cargar en paralelo la apertura, las secciones y sus bandas editoriales.
 const seccionesPedidas = seccionesDePortada();
-const [secciones, porSeccion, destacados, ajustes, menu, videos, noticias] = await Promise.all([
+const [secciones, porSeccion, destacados, ajustes, menu, videos, noticias, cuadernillo] = await Promise.all([
   seccionesPedidas,
   seccionesPedidas.then((lista) =>
     piezasDeBloquesDePortada(
@@ -39,6 +41,7 @@ const [secciones, porSeccion, destacados, ajustes, menu, videos, noticias] = awa
   armarMenu(),
   videosPublicados(),
   getNews(),
+  cuadernilloDePortada(),
 ]);
 
 const { articles, generatedAt, failedSources, fijada } = noticias;
@@ -92,6 +95,7 @@ const description = lead
     portadaEstilo={ajustes.portadaEstilo}
     portadaContrasteColor={ajustes.portadaContrasteColor}
     videos={videos}
+    cuadernillo={cuadernillo}
     client:load
   />
   <Footer />
