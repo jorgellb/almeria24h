@@ -16,6 +16,7 @@ import {
 
 const MENU = [
   { id: 'noticias', label: 'NOTICIAS', href: '/seccion/noticias' },
+  { id: 'turismo', label: 'TURISMO', href: '/seccion/turismo' },
   { id: 'mancomunidad', label: 'MANCOMUNIDAD', href: '/seccion/mancomunidad' },
   { id: 'agenda', label: 'AGENDA', href: '/agenda' },
   { id: 'opinion', label: 'OPINIÓN', href: '/seccion/opinion' },
@@ -25,8 +26,27 @@ const MENU = [
 
 test('las secciones van arriba y lo que no es sección (agenda, tiempo, informativos) abajo, cada uno en el orden del gestor', () => {
   const { secciones, servicios } = repartirMenu(MENU);
-  assert.deepEqual(secciones.map((s) => s.id), ['noticias', 'mancomunidad', 'opinion']);
+  assert.deepEqual(secciones.map((s) => s.id), ['noticias', 'turismo', 'mancomunidad', 'opinion']);
   assert.deepEqual(servicios.map((s) => s.id), ['agenda', 'tiempo', 'informativos']);
+});
+
+/*
+  22-dic: Jorge quitó Actividades del menú y en el móvil quedaron siete secciones,
+  con un hueco al lado de Opinión. La Agenda —actos, ferias, conciertos: lo más
+  parecido a lo que se fue, y en escritorio va justo detrás de Opinión— sube a
+  cerrar la fila. Tiempo e Informativos se quedan abajo con su dato del día.
+*/
+test('con secciones impares, la Agenda sube al final de las secciones a cerrar la fila; abajo quedan Tiempo e Informativos', () => {
+  const impar = MENU.filter((e) => e.id !== 'turismo');
+  const { secciones, servicios } = repartirMenu(impar);
+  assert.deepEqual(secciones.map((s) => s.id), ['noticias', 'mancomunidad', 'opinion', 'agenda']);
+  assert.deepEqual(servicios.map((s) => s.id), ['tiempo', 'informativos']);
+});
+
+test('con secciones impares y sin Agenda en el menú no sube nada: Tiempo e Informativos son casillas con su dato', () => {
+  const { secciones, servicios } = repartirMenu(MENU.filter((e) => e.id !== 'turismo' && e.id !== 'agenda'));
+  assert.deepEqual(secciones.map((s) => s.id), ['noticias', 'mancomunidad', 'opinion']);
+  assert.deepEqual(servicios.map((s) => s.id), ['tiempo', 'informativos']);
 });
 
 test('los nombres del gestor, en mayúsculas, se escriben como una palabra normal', () => {

@@ -1298,7 +1298,7 @@ const menuQuieto = (pagina) =>
     document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)
   );
 
-prueba('el menú del móvil es «En antena»: relieve con la torre, las secciones del menú y abajo agenda, tiempo e informativos; cabe sin deslizar', async () => {
+prueba('el menú del móvil es «En antena»: relieve con la torre, las secciones del menú (con la Agenda cerrando la fila) y abajo tiempo e informativos; cabe sin deslizar', async () => {
   const { pagina, menu, errores, cerrar } = await abrirMenuMovil();
   try {
     assert.equal(await menu.getAttribute('role'), 'dialog');
@@ -1310,17 +1310,34 @@ prueba('el menú del móvil es «En antena»: relieve con la torre, las seccione
     const enBarra = await pagina.$$eval('header nav a[href^="/seccion/"]', (as) => as.filter((a) => !a.closest('[data-menu-movil]')).map((a) => a.getAttribute('href')));
     const enMenu = await menu.locator('[data-secciones] a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
     assert.ok(enBarra.length >= 4, 'hay secciones en el menú de respaldo');
-    assert.deepEqual(enMenu, enBarra);
+    // Siete secciones desde que salió Actividades (22-dic): la Agenda sube a cerrar la fila de dos.
+    assert.equal(enBarra.length % 2, 1, 'el menú de respaldo tiene secciones impares, como el del gestor');
+    assert.deepEqual(enMenu, [...enBarra, '/agenda']);
     const servicios = menu.locator('[data-servicios] a');
-    assert.deepEqual(await servicios.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['/agenda', '/tiempo', '/podcast']);
+    assert.deepEqual(await servicios.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), ['/tiempo', '/podcast']);
 
     // El dato del día: el tiempo de la cabecera y el último informativo, del gestor (el del 21 de noviembre).
     await pagina.waitForFunction((s) => /Del 21 nov/.test(document.querySelector(`${s} [data-servicios] a[href="/podcast"]`)?.textContent ?? ''), MENU_MOVIL);
-    assert.match(await servicios.nth(1).textContent(), /Vera 21°/);
-    // La agenda viene de una web de fuera, cortada aquí: sin dato no se inventa ninguno.
-    assert.doesNotMatch(await servicios.nth(0).textContent(), /\d|null|undefined/);
+    assert.match(await servicios.nth(0).textContent(), /Vera 21°/);
     // Se abrió desde /podcast: la casilla de Informativos es «donde estás».
-    assert.equal(await servicios.nth(2).getAttribute('aria-current'), 'page');
+    assert.equal(await servicios.nth(1).getAttribute('aria-current'), 'page');
+
+    // Sin huecos: las secciones llenan sus filas de dos y las dos casillas van en las mismas columnas.
+    const columnas = await menu.evaluate((d) => {
+      const caja = (e) => e.getBoundingClientRect();
+      const secciones = [...d.querySelectorAll('[data-secciones] a')].map(caja);
+      const casillas = [...d.querySelectorAll('[data-servicios] a')].map(caja);
+      const ultimaFila = secciones.filter((c) => Math.abs(c.top - secciones.at(-1).top) < 1);
+      return {
+        ultimaFila: ultimaFila.length,
+        casillas: casillas.map((c) => [Math.round(c.left), Math.round(c.width)]),
+        columnas: secciones.slice(0, 2).map((c) => [Math.round(c.left), Math.round(c.width)]),
+        mismaFila: casillas.every((c) => Math.abs(c.top - casillas[0].top) < 1),
+      };
+    });
+    assert.equal(columnas.ultimaFila, 2, 'la última fila de secciones está completa');
+    assert.ok(columnas.mismaFila, 'las dos casillas van en una fila');
+    assert.deepEqual(columnas.casillas, columnas.columnas, 'cada casilla ocupa una columna de las secciones');
 
     assert.equal(await menu.locator('[data-radio-menu]').getAttribute('aria-label'), 'Encender Radio Actualidad, en el 105.6 FM');
     assert.equal(await menu.locator('[data-logo]').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');

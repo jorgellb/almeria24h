@@ -1756,9 +1756,10 @@ body[data-sin-banda-derecha] [data-ad-rail='right'] {
     color: #ff8a78;
   }
 
+  /* Tantas columnas como casillas: con dos (la Agenda sube a las secciones cuando son impares), en las mismas columnas que ellas. */
   .menu-movil__servicios {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--columnas, 3), minmax(0, 1fr));
     gap: 8px;
     margin-top: 14px;
   }

@@ -20,7 +20,21 @@ interface ConDireccion {
  */
 export function repartirMenu<T extends ConDireccion>(entradas: T[]): { secciones: T[]; servicios: T[] } {
   const esSeccion = (e: T) => e.href.startsWith('/seccion/');
-  return { secciones: entradas.filter(esSeccion), servicios: entradas.filter((e) => !esSeccion(e)) };
+  const secciones = entradas.filter(esSeccion);
+  const servicios = entradas.filter((e) => !esSeccion(e));
+  /*
+    Las secciones van de dos en dos: con un número impar queda un hueco al lado
+    de la última. Lo cierra la Agenda (22-dic, al salir Actividades del menú):
+    actos, ferias y conciertos son lo más parecido a una sección, y en escritorio
+    va justo detrás de Opinión. Tiempo e Informativos se quedan abajo, que su
+    casilla es para el dato del día. Con secciones pares, la Agenda vuelve a la
+    suya sola.
+  */
+  const agenda = servicios.find((e) => e.href.startsWith('/agenda'));
+  if (secciones.length % 2 === 1 && agenda) {
+    return { secciones: [...secciones, agenda], servicios: servicios.filter((e) => e !== agenda) };
+  }
+  return { secciones, servicios };
 }
 
 /** «OPINIÓN» → «Opinión». El gestor guarda los nombres en mayúsculas para la barra. */

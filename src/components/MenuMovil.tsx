@@ -39,8 +39,10 @@ import {
  * Arriba, el Levante en relieve con la torre emitiendo —la misma maqueta y las
  * mismas ondas que la tarjeta de la radio de la portada— y el botón del 105,6.
  * Abajo, al alcance del pulgar, el buscador, las secciones en botones grandes y
- * tres casillas con el dato del día: el próximo acto de la agenda, los grados de
- * ahora y el último informativo. En un móvil corriente cabe entero sin deslizar.
+ * las casillas con el dato del día: el próximo acto de la agenda, los grados de
+ * ahora y el último informativo. Si las secciones son impares, la Agenda sube a
+ * cerrar su fila (22-dic, al salir Actividades) y quedan dos casillas. En un
+ * móvil corriente cabe entero sin deslizar.
  *
  * Al final, plegados, los catorce pueblos (20-dic): sus secciones no las
  * enlazaba nada fijo; plegados, el menú sigue cabiendo sin deslizar.
@@ -236,7 +238,11 @@ export const MenuMovil: React.FC<MenuMovilProps> = ({ entradas, esActiva, tiempo
         </div>
 
         {servicios.length > 0 && (
-          <div data-servicios className="menu-movil__servicios">
+          <div
+            data-servicios
+            className="menu-movil__servicios"
+            style={{ '--columnas': servicios.length } as React.CSSProperties}
+          >
             {servicios.map((servicio, i) => {
               const { Icono, dato } = casilla(servicio);
               return (
