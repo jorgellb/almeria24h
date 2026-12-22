@@ -120,8 +120,7 @@ export const PanelAjustes: React.FC = () => {
 
       {/*
         Los datos de la casa. Estaban escritos en el código del pie, así que
-        cambiar el nombre de quien dirige el diario o la frecuencia de la
-        emisora obligaba a un despliegue.
+        cambiar el nombre de quien dirige el diario obligaba a un despliegue.
       */}
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
         <div>
@@ -137,14 +136,6 @@ export const PanelAjustes: React.FC = () => {
           valor={ajustes.director}
           maximo={80}
           onChange={(v) => cambiar({ director: v })}
-        />
-
-        <CampoTexto
-          etiqueta="Frecuencia de la radio"
-          ayuda="Tal cual quieras que se lea. Por ejemplo: 105.6 FM."
-          valor={ajustes.radioFrecuencia}
-          maximo={30}
-          onChange={(v) => cambiar({ radioFrecuencia: v })}
         />
 
         <CampoTexto

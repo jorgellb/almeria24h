@@ -7,6 +7,7 @@
 import { CONTACT_PATH } from '../data/newsData';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 import { Logo } from './Logo';
+import { MarcaRadio } from './MarcaRadio';
 import RedesSociales from './RedesSociales.astro';
 import { PAGINAS_LEGALES, DIRECTOR } from '../data/legal';
 import { leerAjustes } from '../lib/cms/ajustes';
@@ -14,8 +15,8 @@ import { AJUSTES_POR_DEFECTO } from '../lib/cms/ajustesTipos';
 import { PUEBLOS } from '../data/categorias';
 
 /*
-  Los datos de la casa salen de los ajustes del panel: el director, la
-  descripción del diario y la frecuencia de la emisora. Estaban escritos aquí,
+  Los datos de la casa salen de los ajustes del panel: el director y la
+  descripción del diario. Estaban escritos aquí,
   de modo que cambiar el nombre de quien dirige obligaba a un despliegue.
 
   Si la base no responde se usan los valores por defecto: un pie con el nombre
@@ -67,10 +68,11 @@ const telefono = ajustes.contactoTelefono;
         <p class="text-sm text-zinc-400 leading-relaxed font-news-body">
           {ajustes.descripcionDiario}
         </p>
-        <p class="inline-flex items-center gap-2 text-sm font-mono text-zinc-300 bg-zinc-900 border border-zinc-800 px-3 py-2 rounded-lg">
-          <span class="w-2 h-2 rounded-full bg-brand-600"></span>
-          {ajustes.radioFrecuencia}
-        </p>
+        {/*
+          Las dos cabeceras de la casa: debajo del diario, la de su emisora
+          (22-dic; antes, una etiqueta con la frecuencia, que Jorge quitó).
+        */}
+        <MarcaRadio variante="pie" />
       </div>
 
       <div class="space-y-3">

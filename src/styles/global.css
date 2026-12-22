@@ -1343,23 +1343,6 @@
 }
 
 /*
-  El resplandor de la aguja del dial, cuando la emisora está sonando.
-
-  Es un indicador de ESTADO —el receptor está encendido—, no una medida de lo
-  que suena: no sube ni baja con el sonido porque de un `stream` remoto no se
-  puede leer el volumen sin meter el audio en Web Audio y arriesgarse a
-  cortarlo. Parada la radio, la aguja está quieta.
-*/
-@keyframes aguja {
-  0%, 100% { box-shadow: 0 0 10px 1px rgba(77, 148, 240, 0.75); }
-  50%      { box-shadow: 0 0 18px 3px rgba(99, 230, 255, 0.95); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .aguja-viva { animation: none !important; }
-}
-
-/*
   La línea que corre bajo el campo de búsqueda mientras se busca.
 
   Sustituye a la ruedecita que había al lado del texto: ahí molestaba, porque
@@ -1469,56 +1452,13 @@ body[data-sin-banda-derecha] [data-ad-rail='right'] {
 }
 
 /*
-  Las orejas de la cabecera (Tiempo.tsx e IndicativoRadio.tsx). La aguja del dial
-  es roja, como la del receptor de la portada: al darle a escuchar barre el dial
-  desde el 87,5 hasta el 105.6 y, mientras suena, brilla y respira. El punto de la
-  regla del tiempo recorre la regla hasta la temperatura de ahora la primera vez
-  que se ve en la visita, no en cada página.
+  La oreja del tiempo de la cabecera (Tiempo.tsx): el punto de la regla recorre
+  la regla hasta la temperatura de ahora la primera vez que se ve en la visita,
+  no en cada página. La de la radio es la marca de la emisora (marca-radio.css).
 */
-.indicativo-radio .aguja {
-  stroke: #d0281c;
-}
-
-.dark .indicativo-radio .aguja {
-  stroke: #f2614f;
-}
-
-.indicativo-radio[data-sonando] .aguja {
-  filter: drop-shadow(0 0 2px rgb(240 70 50 / 0.9));
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .indicativo-radio[data-sintonizando] .aguja {
-    animation: sintonizar 1.1s cubic-bezier(0.22, 0.9, 0.25, 1) both;
-  }
-
-  .indicativo-radio[data-sonando]:not([data-sintonizando]) .aguja {
-    animation: aguja-viva 2.6s ease-in-out infinite;
-  }
-
   .oreja-tiempo[data-animar] .punto-ahora {
     animation: punto-llega 0.9s cubic-bezier(0.22, 0.9, 0.25, 1) 0.15s both;
-  }
-}
-
-/* En unidades del dibujo del dial (100 de ancho): -88.3 es el 87,5, el principio de la banda. */
-@keyframes sintonizar {
-  from {
-    transform: translateX(-88.3px);
-  }
-
-  70% {
-    transform: translateX(2px);
-  }
-
-  to {
-    transform: none;
-  }
-}
-
-@keyframes aguja-viva {
-  50% {
-    opacity: 0.55;
   }
 }
 
@@ -1574,14 +1514,14 @@ body[data-sin-banda-derecha] [data-ad-rail='right'] {
     animation: menu-acerca 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
-  /* El pie del relieve se aclara para que el 105,6 se lea sobre las sierras. */
+  /* El pie del relieve se aclara para que la marca de la radio se lea sobre las sierras. */
   .menu-movil__mapa::after {
     content: '';
     position: absolute;
     inset: auto 0 0;
     z-index: -1;
-    height: 96px;
-    background: linear-gradient(rgb(236 231 223 / 0), rgb(236 231 223 / 0.92) 72%);
+    height: 116px;
+    background: linear-gradient(rgb(236 231 223 / 0), rgb(236 231 223 / 0.92) 66%);
   }
 
   .menu-movil__arriba {
@@ -1667,22 +1607,15 @@ body[data-sin-banda-derecha] [data-ad-rail='right'] {
     box-shadow: 0 0 0 6px rgb(214 58 44 / 0.16), 0 8px 20px rgb(214 58 44 / 0.3);
   }
 
-  .menu-movil__frec {
-    display: block;
-    font: 900 34px/0.9 var(--fuente-titulares);
-    letter-spacing: -0.02em;
-  }
-
-  .menu-movil__frec small {
-    margin-left: 4px;
-    color: #b3231b;
-    font: 500 11px var(--fuente-rotulos);
-    letter-spacing: 0.16em;
+  /* La marca de la emisora (marca-radio.css) y, debajo, qué hace el botón. */
+  .menu-movil__emisora {
+    display: grid;
+    justify-items: start;
   }
 
   .menu-movil__lema {
     display: block;
-    margin-top: 5px;
+    margin-top: 6px;
     color: #4a3f35;
     font: italic 400 12.5px var(--fuente-cuerpo);
   }

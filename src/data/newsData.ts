@@ -192,7 +192,6 @@ export const CATEGORIES: CategoryDefinition[] = [
  */
 export const RADIO_STATION_INFO = {
   name: 'Radio Actualidad',
-  frequency: '105.6 FM',
   currentShow: 'Emisión continua · Levante almeriense',
   presenter: 'Redacción de Actualidad Almanzora',
   bitrate: '128 kbps',

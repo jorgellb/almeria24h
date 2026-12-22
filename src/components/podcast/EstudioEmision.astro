@@ -5,7 +5,7 @@
  * Al entrar se está dentro de Radio Actualidad: la pared de espuma con el
  * piloto «En el aire» —apagado hasta que suena—, el reloj de cualquier
  * locutorio, la pecera con el título detrás del cristal y el micro con su cubo
- * del 105.6. Delante, la mesa: dos vúmetros de aguja movidos por el sonido de
+ * de la emisora («RADIO» entre dos rayas sobre «Actualidad», 22-dic). Delante, la mesa: dos vúmetros de aguja movidos por el sonido de
  * verdad, los canales, el máster (el volumen), las teclas y la cinta.
  *
  * Al cargar, el estudio se enciende como cuando se entra por la mañana: las
@@ -209,7 +209,7 @@ const marcasCinta = pasoMinutos
       </div>
 
       <div class="pecera">
-        <p class="rotulo"><span>{programa}</span><span class="punto">·</span><span>Radio Actualidad 105.6 FM</span></p>
+        <p class="rotulo"><span>{programa}</span><span class="punto">·</span><span>Radio Actualidad</span></p>
         <h1>
           {/* El espacio no se ve (el h1 es flex), pero sin él el texto del titular decía «Informativo18/12/2026». */}
           <span class="titulo-nombre">{nombre}</span>{fechaCorta && ' '}
@@ -258,8 +258,10 @@ const marcasCinta = pasoMinutos
           <polygon class="bandera-arriba" points="-37,60 -25,52 49,52 37,60" />
           <rect class="bandera" x="-37" y="60" width="74" height="58" />
           <rect class="bandera-franja" x="-37" y="60" width="74" height="9" />
-          <text x="0" y="96" class="bandera-cifra" text-anchor="middle">105.6</text>
-          <text x="0" y="110" class="bandera-nombre" text-anchor="middle">RADIO ACTUALIDAD</text>
+          {/* La marca de la emisora en el cubo, como en la cabecera: RADIO entre dos rayas sobre Actualidad. */}
+          <path class="bandera-raya" d="M-29 86.3 H-15 M15 86.3 H29" />
+          <text x="0.9" y="88.4" class="bandera-radio" text-anchor="middle">RADIO</text>
+          <text x="0" y="102" class="bandera-nombre" text-anchor="middle" textLength="60" lengthAdjust="spacingAndGlyphs">Actualidad</text>
           <rect x="-30" y="117" width="60" height="98" rx="30" fill="url(#micro-espuma)" />
           <rect x="-30" y="117" width="60" height="98" rx="30" fill="url(#micro-poros)" />
           <path d="M23 132 Q33 166 23 202" stroke="rgb(255 255 255 / 0.2)" stroke-width="2" fill="none" stroke-linecap="round" />
@@ -385,7 +387,8 @@ const marcasCinta = pasoMinutos
         <button type="button" class="tecla" data-alante aria-label="Avanzar 15 segundos">+15</button>
         <button type="button" class="tecla" data-velocidad aria-label="Velocidad de reproducción">1×</button>
         <button type="button" class="tecla tecla-directo" data-directo aria-label="Escuchar el directo de Radio Actualidad">
-          <span>Directo</span><small>105.6</small>
+          <span>Directo</span>
+          <svg class="tecla-senal" viewBox="0 0 32 8" aria-hidden="true"><path d="M0 4 q4 -5 8 0 t8 0 t8 0 t8 0" /></svg>
         </button>
       </div>
 
@@ -765,17 +768,22 @@ const marcasCinta = pasoMinutos
   .bandera-arriba {
     fill: #fffaf0;
   }
-  .bandera-cifra {
-    font-family: var(--font-serif-title);
-    font-weight: 800;
-    font-size: 22px;
-    fill: #121418;
+  .bandera-raya {
+    stroke: var(--led);
+    stroke-width: 1.2;
+  }
+  .bandera-radio {
+    font-family: var(--font-util);
+    font-weight: 500;
+    font-size: 6px;
+    letter-spacing: 0.3em;
+    fill: var(--led);
   }
   .bandera-nombre {
-    font-family: var(--font-util);
-    font-size: 5.6px;
-    letter-spacing: 0.08em;
-    fill: #3b3f46;
+    font-family: var(--font-serif-title);
+    font-weight: 900;
+    font-size: 12px;
+    fill: #121418;
   }
   .espuma-luz {
     stop-color: color-mix(in srgb, var(--led) 62%, #222);
@@ -1173,10 +1181,15 @@ const marcasCinta = pasoMinutos
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
-  .tecla-directo small {
-    font-size: 9px;
-    letter-spacing: 0.06em;
-    color: var(--led);
+  /* La señal de la marca de la emisora, en el color del piloto de la tecla. */
+  .tecla-senal {
+    width: 26px;
+    height: 7px;
+    justify-self: center;
+    fill: none;
+    stroke: var(--led);
+    stroke-width: 1.4;
+    stroke-linecap: round;
   }
   .tecla-chica {
     width: 44px;

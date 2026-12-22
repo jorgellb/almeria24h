@@ -1,0 +1,169 @@
+/*
+  La marca de Radio Actualidad (MarcaRadio.tsx, 22-dic): «RADIO» entre dos rayas
+  rojas encima de «Actualidad», como la cabecera del diario lleva «ALMANZORA»
+  entre dos azules. Las rayas son la señal: una onda aplastada que se ve lisa con
+  la radio apagada; sonando, se levanta y corre hacia la izquierda.
+
+  Fuera de @layer a propósito: así manda sobre las utilidades de Tailwind y sobre
+  los estilos del menú, que van en @layer components.
+*/
+
+.marca-radio {
+  --mr-nombre: 40px;
+  --mr-peso: 900;
+  --mr-radio: 11px;
+  --mr-raya: 8px;
+  --mr-hueco: 0.3em;
+  --mr-separa: 0.55em;
+  --mr-tinta: #221c17;
+  --mr-rojo: #b3231b;
+
+  display: inline-grid;
+  justify-items: stretch;
+  row-gap: var(--mr-hueco);
+  color: var(--mr-tinta);
+  line-height: 1;
+}
+
+/* La línea de arriba no cuenta para el ancho: lo marca «Actualidad», y las rayas se estiran hasta él. */
+.marca-radio__linea {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-separa);
+  width: 0;
+  min-width: 100%;
+  color: var(--mr-rojo);
+  font: 500 var(--mr-radio) / 1 var(--fuente-rotulos), ui-monospace, monospace;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}
+
+/* El espaciado deja aire detrás de la última letra: el mismo delante, y «RADIO» queda en medio. */
+.marca-radio__radio {
+  padding-left: 0.34em;
+}
+
+.marca-radio__raya {
+  flex: 1 1 0;
+  min-width: 8px;
+  height: var(--mr-raya);
+  overflow: hidden;
+}
+
+.marca-radio__raya path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Apagada, la onda aplastada contra el medio: una raya lisa. */
+.marca-radio__amplitud {
+  transform-box: view-box;
+  transform-origin: 0 50%;
+  transform: scaleY(0.04);
+}
+
+.marca-radio[data-sonando] .marca-radio__amplitud {
+  transform: none;
+}
+
+.marca-radio__nombre {
+  font: var(--mr-peso) var(--mr-nombre) / 0.84 var(--fuente-titulares), Georgia, serif;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+/* Con «reducir movimiento», la onda no corre ni salta: sonando, se queda levantada y quieta. */
+@media (prefers-reduced-motion: no-preference) {
+  .marca-radio[data-sonando] .marca-radio__onda {
+    animation: senal-corre 1.4s linear infinite;
+  }
+
+  .marca-radio[data-sintonizando] .marca-radio__amplitud {
+    animation: senal-entra 1.1s cubic-bezier(0.22, 0.9, 0.25, 1) both;
+  }
+}
+
+/* Un periodo justo de la onda (PERIODO_SENAL en lib/radio/senal.ts): la vuelta empalma. */
+@keyframes senal-corre {
+  to {
+    transform: translateX(-16px);
+  }
+}
+
+/* Al encender, la señal entra: la onda se levanta de golpe, se pasa y se asienta. */
+@keyframes senal-entra {
+  from {
+    transform: scaleY(0.04);
+  }
+
+  55% {
+    transform: scaleY(1.45);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+/* ── Dónde va ──────────────────────────────────────────────────────────── */
+
+/* En la cabecera, debajo de «Escuchar»: la oreja derecha del título. */
+.marca-radio--oreja {
+  --mr-nombre: 19px;
+  --mr-peso: 800;
+  --mr-radio: 8.5px;
+  --mr-raya: 6px;
+  --mr-hueco: 4px;
+  --mr-separa: 5px;
+  --mr-tinta: #18181b;
+  --mr-rojo: #c4261d;
+}
+
+@media (min-width: 1024px) {
+  .marca-radio--oreja {
+    --mr-nombre: 22px;
+    --mr-radio: 9.5px;
+  }
+}
+
+.dark .marca-radio--oreja {
+  --mr-tinta: #fafafa;
+  --mr-rojo: #f2614f;
+}
+
+/*
+  En la tarjeta de la portada, la cabecera de la emisora sobre la maqueta:
+  «Actualidad» llena el ancho de la tarjeta (de 274 px en una fila de tres a un
+  móvil). La tarjeta es una maqueta iluminada: clara también en el tema oscuro.
+*/
+.marca-radio--tarjeta {
+  --mr-nombre: 42px;
+}
+
+@supports (width: 1cqi) {
+  .marca-radio--tarjeta {
+    --mr-nombre: clamp(32px, 17.2cqi, 54px);
+  }
+}
+
+/* En el menú del móvil, al lado del botón de encenderla. */
+.marca-radio--menu {
+  --mr-nombre: 36px;
+  --mr-radio: 10px;
+  --mr-raya: 7px;
+  --mr-hueco: 6px;
+}
+
+/* En el pie, debajo de la descripción del diario: las dos cabeceras de la casa. */
+.marca-radio--pie {
+  --mr-nombre: 24px;
+  --mr-peso: 800;
+  --mr-radio: 9.5px;
+  --mr-raya: 6px;
+  --mr-hueco: 5px;
+  --mr-tinta: #f4f4f5;
+  --mr-rojo: #f2614f;
+}

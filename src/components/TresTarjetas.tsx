@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Play, Pause, ArrowRight, Train } from 'lucide-react';
 import { useRadio, toggleRadio } from '../lib/radioStore';
 import { OndasMaqueta } from './OndasMaqueta';
+import { MarcaRadio, useSintonizando } from './MarcaRadio';
+import { llevaEnAntena } from '../lib/radio/enAntena';
 import { MAQUETA } from '../data/maqueta';
 import { ORIGEN_DE_FOTOS, propsDeFoto } from '../lib/fotos';
 import {
@@ -323,25 +325,6 @@ const PortadaSonora: React.FC<{ dias: DiaReciente[] | null }> = ({ dias }) => {
 /* 3. La radio en directo                                              */
 
 /**
- * Cuánto lleva emitiendo sin cortar, dicho en español.
- *
- * Sale de la hora en que se montó la emisión en el Icecast, y sustituye al
- * rótulo «24 horas», que se escribía igual estuviera la emisora en antena o
- * caída. Esto es comprobable: si la emisión se corta y vuelve, el contador se
- * reinicia solo y la portada lo dice.
- */
-function llevaEnAntena(desde: string | null): string | null {
-  if (!desde) return null;
-  const ms = Date.now() - Date.parse(desde);
-  if (!Number.isFinite(ms) || ms < 0) return null;
-
-  const horas = Math.floor(ms / 3_600_000);
-  if (horas < 1) return 'en antena ahora mismo';
-  if (horas < 48) return `${horas} h sin cortar`;
-  return `${Math.floor(horas / 24)} días sin cortar`;
-}
-
-/**
  * La emisora, en directo: la maqueta.
  *
  * EL LEVANTE EN 3D, CON LA ANTENA EN MEDIO. Una maqueta blanca del relieve de
@@ -359,6 +342,11 @@ function llevaEnAntena(desde: string | null): string | null {
  * Sin línea de créditos del mapa: Jorge la quitó (19-dic). Los de OpenStreetMap
  * y Copernicus siguen en el mapa de /tiempo, que usa los mismos datos.
  *
+ * Abajo, la cabecera de la emisora (MarcaRadio, 22-dic): «RADIO» entre dos
+ * rayas sobre «Actualidad», que llena el ancho de la tarjeta; antes iba la
+ * frecuencia en grande, que Jorge quitó de todas partes. Sonando, las rayas son
+ * una onda que corre.
+ *
  * Arriba, un dato LEÍDO DEL PROPIO ICECAST: cuánto lleva en antena sin cortar.
  * El recuento de oyentes viene en el dato pero no se pinta: «2 escuchando» a las
  * cuatro de la mañana no invita a nadie a entrar, y enseñarlo sólo cuando el
@@ -369,6 +357,7 @@ function llevaEnAntena(desde: string | null): string | null {
  */
 const RadioEnVivo: React.FC = () => {
   const { isPlaying } = useRadio();
+  const sintonizando = useSintonizando();
   const [enAntenaDesde, setEnAntenaDesde] = useState<string | null>(null);
 
   useEffect(() => {
@@ -415,28 +404,25 @@ const RadioEnVivo: React.FC = () => {
 
       <div className="flex-1" />
 
-      <footer className="bg-gradient-to-t from-[#e8e3da] from-70% to-transparent px-4 pb-3 pt-10">
-        <div className="flex items-center gap-3">
+      <footer className="@container flex flex-col bg-gradient-to-t from-[#e8e3da] from-75% to-transparent px-4 pb-3.5 pt-12">
+        <MarcaRadio variante="tarjeta" sonando={isPlaying} sintonizando={sintonizando} className="self-center" />
+        <div className="mt-3.5 flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full bg-[#c4261d] text-white shadow-[0_8px_18px_-8px_rgba(196,38,29,0.8)] transition-transform duration-200 group-hover:scale-105"
+            className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-[#c4261d] text-white shadow-[0_8px_18px_-8px_rgba(196,38,29,0.8)] transition-transform duration-200 group-hover:scale-105"
           >
-            {isPlaying ? <Pause className="h-6 w-6 fill-current" /> : <Play className="ml-1 h-6 w-6 fill-current" />}
+            {isPlaying ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
           </span>
-          <span className="font-serif-title text-[46px] font-black leading-[0.9] tracking-tight">
-            105,6
-            <small className="ml-1.5 font-util text-[13px] font-bold tracking-[0.12em] text-[#b3231b]">FM</small>
-          </span>
+          <p data-lema className="whitespace-nowrap font-serif-title text-[13px] italic text-[#4f4339]">
+            En directo, desde el Levante
+          </p>
         </div>
-        <p data-lema className="mt-2 whitespace-nowrap font-serif-title text-[13px] italic text-[#4f4339]">
-          Radio Actualidad, desde el Levante
-        </p>
       </footer>
 
       <button
         type="button"
         onClick={toggleRadio}
-        aria-label={isPlaying ? 'Pausar la emisión de Radio Actualidad' : 'Encender Radio Actualidad, en el 105.6 FM'}
+        aria-label={isPlaying ? 'Pausar la emisión de Radio Actualidad' : 'Encender Radio Actualidad'}
         className="absolute inset-0 z-10 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#c4261d]"
       />
     </div>

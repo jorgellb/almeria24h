@@ -81,7 +81,7 @@ export const FAMILIAS: DefinicionFamilia[] = [
     id: 'radio',
     titulo: 'Radio Actualidad',
     descripcion:
-      'Cuñas, menciones y patrocinio de espacios. Suena en FM y en directo desde la web del diario.',
+      'Cuñas, menciones y patrocinio de espacios. Suena en directo desde la web del diario.',
   },
   {
     id: 'contenido',
@@ -178,7 +178,7 @@ export const SERVICIOS: Servicio[] = [
     familia: 'radio',
     nombre: 'Cuña publicitaria',
     resumen: 'El anuncio grabado de toda la vida, en la programación diaria.',
-    donde: 'Radio Actualidad, en FM y en el directo de la web.',
+    donde: 'Radio Actualidad, en el directo de la web.',
     fuerte: 'Se produce aquí: guion, locución y montaje incluidos.',
   },
   {

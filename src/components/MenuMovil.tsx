@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from './Logo';
+import { MarcaRadio, useSintonizando } from './MarcaRadio';
 import { OndasMaqueta } from './OndasMaqueta';
 import type { TiempoCabecera } from './Tiempo';
 import { MAQUETA } from '../data/maqueta';
@@ -37,7 +38,8 @@ import {
  * El menú del móvil, «En antena» (propuesta C, elegida por Jorge el 19-dic).
  *
  * Arriba, el Levante en relieve con la torre emitiendo —la misma maqueta y las
- * mismas ondas que la tarjeta de la radio de la portada— y el botón del 105,6.
+ * mismas ondas que la tarjeta de la radio de la portada— y el botón de la radio
+ * con la marca de la emisora (22-dic, sin la frecuencia).
  * Abajo, al alcance del pulgar, el buscador, las secciones en botones grandes y
  * las casillas con el dato del día: el próximo acto de la agenda, los grados de
  * ahora y el último informativo. Si las secciones son impares, la Agenda sube a
@@ -101,6 +103,7 @@ const ICONOS_CIELO = { sol: Sun, nubes: Cloud, lluvia: CloudRain, tormenta: Clou
 
 export const MenuMovil: React.FC<MenuMovilProps> = ({ entradas, esActiva, tiempo, onCerrar, onBuscar }) => {
   const { isPlaying } = useRadio();
+  const sintonizando = useSintonizando();
   const [llegado, setLlegado] = useState<Guardado | null>(guardado);
   const dialogo = useRef<HTMLDivElement>(null);
   const cruz = useRef<HTMLButtonElement>(null);
@@ -201,17 +204,15 @@ export const MenuMovil: React.FC<MenuMovilProps> = ({ entradas, esActiva, tiempo
           data-radio-menu
           type="button"
           onClick={toggleRadio}
-          aria-label={isPlaying ? 'Pausar la emisión de Radio Actualidad' : 'Encender Radio Actualidad, en el 105.6 FM'}
+          aria-label={isPlaying ? 'Pausar la emisión de Radio Actualidad' : 'Encender Radio Actualidad'}
           className="menu-movil__radio"
         >
           <span className="menu-movil__disco" aria-hidden="true">
             {isPlaying ? <Pause className="h-6 w-6" fill="currentColor" /> : <Play className="ml-1 h-6 w-6" fill="currentColor" />}
           </span>
-          <span>
-            <span className="menu-movil__frec">
-              105,6<small>FM</small>
-            </span>
-            <span className="menu-movil__lema">{isPlaying ? 'Pausar Radio Actualidad' : 'Escuchar Radio Actualidad'}</span>
+          <span className="menu-movil__emisora">
+            <MarcaRadio variante="menu" sonando={isPlaying} sintonizando={sintonizando} />
+            <span className="menu-movil__lema">{isPlaying ? 'Pausar la emisión' : 'Escuchar en directo'}</span>
           </span>
         </button>
       </div>

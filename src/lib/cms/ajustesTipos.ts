@@ -55,15 +55,14 @@ export interface AjustesSitio {
   portadaContrasteColor: string;
 
   /* Los datos de la casa, que salen en el pie de todas las páginas. Estaban
-     escritos en el código, así que cambiar el nombre del director o la
-     frecuencia obligaba a un despliegue. */
+     escritos en el código, así que cambiar el nombre del director obligaba a
+     un despliegue. El dato de la emisora que había aquí se quitó el 22-dic
+     (Jorge): la radio se dice por su nombre. */
 
   /** Quien dirige el diario. Sale bajo el logo del pie. */
   director: string;
   /** Las dos o tres líneas que explican qué es este periódico. */
   descripcionDiario: string;
-  /** La frecuencia de la emisora, tal cual se escribe. */
-  radioFrecuencia: string;
 
   /* Contacto. Estaba vacío en el código, así que la página de contacto no
      ofrecía ninguna forma de contactar: sólo un «estamos preparando la vía». */
@@ -94,7 +93,6 @@ export type AjusteTexto =
   | 'portadaContrasteColor'
   | 'director'
   | 'descripcionDiario'
-  | 'radioFrecuencia'
   | 'contactoEmail'
   | 'contactoTelefono'
   | 'titularRazonSocial'
@@ -201,14 +199,6 @@ export const TEXTOS_AJUSTES: Record<AjusteTexto, DefinicionTexto> = {
     validar: (valor) => {
       const limpio = valor.trim().replace(/\s+/g, ' ');
       return limpio.length >= 10 && limpio.length <= 400 ? limpio : null;
-    },
-  },
-  radioFrecuencia: {
-    clave: 'radio_frecuencia',
-    porDefecto: '105.6 FM',
-    validar: (valor) => {
-      const limpio = valor.trim().replace(/\s+/g, ' ');
-      return limpio.length >= 2 && limpio.length <= 30 ? limpio : null;
     },
   },
 

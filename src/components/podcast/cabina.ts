@@ -569,7 +569,7 @@ function iniciar(cabina: HTMLElement): (() => void) | undefined {
     if (!('mediaSession' in navigator) || !cargado) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: cargado.titulo,
-      artist: 'Radio Actualidad · 105.6 FM',
+      artist: 'Radio Actualidad',
       album: NOMBRE_PROGRAMA[cargado.tipo],
     });
     const manejadores: Record<string, MediaSessionActionHandler> = {

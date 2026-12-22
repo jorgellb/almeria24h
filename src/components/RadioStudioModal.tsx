@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { X, Radio, Mail, Volume2, ExternalLink, Antenna } from 'lucide-react';
+import { X, Radio, Mail, Volume2, ExternalLink } from 'lucide-react';
 import { CONTACT_PATH, RADIO_STATION_INFO } from '../data/newsData';
+import { MarcaRadio } from './MarcaRadio';
 import { useFocoAtrapado, useFocoDeVentana } from '../lib/focoModal';
 import { DIRECT_STREAM_URL } from '../lib/radioStream';
 
@@ -83,7 +84,10 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
               <span className="text-xs font-bold text-brand-500 tracking-widest uppercase">
                 En directo
               </span>
-              <h2 className="text-2xl font-black tracking-tight">Radio Actualidad</h2>
+              {/* La marca de la emisora (22-dic): sonando, sus rayas son la señal. */}
+              <h2 className="mt-1.5">
+                <MarcaRadio variante="pie" sonando={isPlaying} />
+              </h2>
             </div>
           </div>
           <button
@@ -102,10 +106,6 @@ export const RadioStudioModal: React.FC<RadioStudioModalProps> = ({
             <p className="text-sm text-zinc-400 mt-1">{RADIO_STATION_INFO.presenter}</p>
 
             <div className="flex items-center gap-4 mt-3 text-sm text-zinc-400">
-              <span className="flex items-center gap-1.5">
-                <Antenna className="w-4 h-4 text-brand-500" />
-                {RADIO_STATION_INFO.frequency}
-              </span>
               <span className="flex items-center gap-1.5">
                 <Volume2 className="w-4 h-4 text-brand-500" />
                 {RADIO_STATION_INFO.bitrate}

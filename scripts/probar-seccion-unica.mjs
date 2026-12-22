@@ -140,7 +140,8 @@ test('el panel «¿En qué sección va?» enseña la sección de la noticia', ()
   const { raiz, desplegable } = ed.pintar();
   assert.equal(raiz.props.title, '¿En qué sección va?');
   assert.equal(desplegable.props.value, '13');
-  assert.deepEqual([...desplegable.props.options.map((o) => o.label)], ['Solo Noticias', 'Agricultura', 'Turismo', 'Sucesos', 'Cultura', 'Actividades']);
+  // Array.from y no .map: las opciones salen del contexto del editor (vm) y la comparación estricta mira de qué contexto es la lista.
+  assert.deepEqual(Array.from(desplegable.props.options, (o) => o.label), ['Solo Noticias', 'Agricultura', 'Turismo', 'Sucesos', 'Cultura', 'Actividades']);
   assert.match(desplegable.props.help, /una sola/i);
 });
 

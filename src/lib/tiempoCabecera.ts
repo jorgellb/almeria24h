@@ -1,6 +1,6 @@
 /*
-  Las cuentas de las dos «orejas» de la cabecera (el tiempo a un lado del título,
-  la radio al otro), sin dependencias para poder probarlas tal cual
+  Las cuentas de la oreja del tiempo de la cabecera (a un lado del título; al
+  otro va la marca de la radio), sin dependencias para poder probarlas tal cual
   (scripts/probar-cabecera.mjs).
 */
 
@@ -101,14 +101,6 @@ export function degradadoTemperatura(minima: number, maxima: number): string {
   const grados = [minima, ...TRAMOS.map(([g]) => g).filter((g) => g > minima && g < maxima), maxima];
   const paradas = grados.map((g) => `${colorTemperatura(g)} ${Math.round(posicionEnRango(g, minima, maxima) * 10) / 10}%`);
   return `linear-gradient(90deg, ${paradas.join(', ')})`;
-}
-
-/** La banda de FM de un receptor de aquí, de 87,5 a 108 MHz. */
-export const BANDA_FM = { desde: 87.5, hasta: 108 } as const;
-
-/** Dónde cae una frecuencia en el dial, de 0 a 100. */
-export function posicionEnDial(mhz: number): number {
-  return ((mhz - BANDA_FM.desde) / (BANDA_FM.hasta - BANDA_FM.desde)) * 100;
 }
 
 /** La página del tiempo con el municipio de la cabecera elegido; sin código válido, la página sin más. */

@@ -129,7 +129,6 @@ export const POST: APIRoute = async ({ request }) => {
       consultaComercial(pregunta, historial, {
         correo: ajustes.contactoEmail,
         telefono: ajustes.contactoTelefono,
-        frecuencia: ajustes.radioFrecuencia,
       })
     );
 

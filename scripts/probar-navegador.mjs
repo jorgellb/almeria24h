@@ -541,17 +541,18 @@ prueba('pulsar el tiempo abre /tiempo con el mismo municipio, y la dirección el
   }
 });
 
-prueba('encima del menú, Radio Actualidad con su dial en el 105.6, también en el móvil', async () => {
+prueba('encima del menú, la marca de Radio Actualidad sin frecuencia, con las rayas lisas mientras no suena, también en el móvil', async () => {
   for (const ancho of [1440, 820, 390]) {
     const { pagina, errores, cerrar } = await abrir({ ancho });
     try {
       await pagina.goto(`${base}/podcast`);
       const indicativo = pagina.locator('header [data-indicativo-radio]');
       await indicativo.waitFor({ state: 'visible' });
-      assert.match((await indicativo.innerText()).replace(/\s+/g, ' '), /radio actualidad.*105\.6.*fm/i);
+      assert.equal((await indicativo.innerText()).replace(/\s+/g, ' ').trim(), 'RADIO Actualidad');
       assert.ok(await dentro(pagina, indicativo), `a ${ancho} px el indicativo cabe`);
-      const aguja = await pagina.$eval('[data-indicativo-radio] [data-aguja-dial]', (a) => Number(a.getAttribute('x1')));
-      assert.equal(Math.round(aguja * 10) / 10, 88.3, 'la aguja en el 105.6');
+      const rayas = await indicativo.locator('.marca-radio__amplitud').evaluateAll((gs) => gs.map((g) => g.getBoundingClientRect().height));
+      assert.equal(rayas.length, 2, 'una raya a cada lado de RADIO');
+      assert.ok(rayas.every((alto) => alto < 1), `apagada, las rayas son lisas: ${rayas}`);
       assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.deepEqual(errores, []);
     } finally {
@@ -738,7 +739,30 @@ const conRadioColgada = async (pagina) => {
   });
 };
 
-prueba('la aguja barre el dial al encender la radio, y no otra vez al cambiar de página con la radio puesta', async () => {
+// La del pie de la página: la tarjeta de la radio de la portada también tiene su <footer>.
+const PIE_RADIO = 'footer [data-marca-radio].marca-radio--pie';
+
+prueba('ninguna página da la frecuencia (22-dic): portada, informativos, una ficha y contacto; el pie lleva la marca', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    for (const ruta of ['/', '/podcast', '/podcast/informativo-21-11-2025', '/contacto']) {
+      await pagina.goto(`${base}${ruta}`);
+      await pagina.locator(PIE_RADIO).waitFor({ state: 'attached' });
+      const texto = await pagina.evaluate(() => document.body.innerText);
+      assert.doesNotMatch(texto, /105[.,]6|\bFM\b/, `en ${ruta}`);
+      assert.equal(
+        (await pagina.locator(PIE_RADIO).innerText()).replace(/\s+/g, ' ').trim(),
+        'RADIO Actualidad',
+        `el pie de ${ruta}`
+      );
+    }
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('la señal entra al encender la radio, y no otra vez al cambiar de página con la radio puesta', async () => {
   const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
   try {
     await conTiempo(pagina);
@@ -749,6 +773,8 @@ prueba('la aguja barre el dial al encender la radio, y no otra vez al cambiar de
     await pagina.locator('header [data-indicativo-radio][data-sonando]').waitFor();
     await pagina.waitForFunction(() => window.__barridos === 1);
     await pagina.waitForFunction(() => !document.querySelector('[data-indicativo-radio][data-sintonizando]'));
+    const onda = await pagina.locator('header [data-indicativo-radio] .marca-radio__amplitud').first().evaluate((g) => g.getBoundingClientRect().height);
+    assert.ok(onda > 3, `sonando, la raya es una onda: ${onda} px de alto`);
     // Por el menú, sin recargar: la cabecera se vuelve a montar con la radio sonando.
     await pagina.evaluate(() => (window.__mismaVisita = true));
     await pagina.locator('nav a[href="/tiempo"]').first().click();
@@ -756,7 +782,7 @@ prueba('la aguja barre el dial al encender la radio, y no otra vez al cambiar de
     await pagina.locator('header [data-indicativo-radio][data-sonando]').waitFor();
     await pagina.waitForTimeout(1500);
     assert.equal(await pagina.evaluate(() => window.__mismaVisita), true, 'se cambió de página sin recargar');
-    assert.equal(await pagina.evaluate(() => window.__barridos), 1, 'al cambiar de página la aguja no vuelve a barrer');
+    assert.equal(await pagina.evaluate(() => window.__barridos), 1, 'al cambiar de página la señal no vuelve a entrar');
     // Apagarla y encenderla otra vez sí es sintonizar de nuevo.
     await pagina.locator('header button[title^="Pausar"]').click();
     await pagina.locator('header [data-indicativo-radio]:not([data-sonando])').waitFor();
@@ -768,7 +794,7 @@ prueba('la aguja barre el dial al encender la radio, y no otra vez al cambiar de
   }
 });
 
-prueba('encender y apagar la radio enseguida no deja la aguja a medio barrer', async () => {
+prueba('encender y apagar la radio enseguida no deja la señal a medias', async () => {
   const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
   try {
     await conRadioColgada(pagina);
@@ -777,7 +803,9 @@ prueba('encender y apagar la radio enseguida no deja la aguja a medio barrer', a
     await pagina.locator('header button[title^="Escuchar"]').click();
     await pagina.locator('header button[title^="Pausar"]').click();
     await pagina.waitForTimeout(1600);
-    assert.equal(await pagina.locator('[data-indicativo-radio][data-sintonizando]').count(), 0, 'la aguja vuelve a su sitio');
+    assert.equal(await pagina.locator('[data-indicativo-radio][data-sintonizando]').count(), 0, 'la señal no se queda a medias');
+    const rayas = await pagina.locator('header [data-indicativo-radio] .marca-radio__amplitud').evaluateAll((gs) => gs.map((g) => g.getBoundingClientRect().height));
+    assert.ok(rayas.every((alto) => alto < 1), `apagada otra vez, las rayas vuelven a ser lisas: ${rayas}`);
     await pagina.locator('header button[title^="Escuchar"]').click();
     await pagina.waitForFunction(() => window.__barridos === 2, null, { timeout: 3000 });
     assert.deepEqual(errores, []);
@@ -798,8 +826,9 @@ prueba('en un móvil estrecho la píldora del tiempo no le quita sitio al nombre
       assert.match(await pildora.innerText(), /21°/);
       const etiqueta = pagina.locator('nav button[aria-haspopup="dialog"] span.truncate');
       assert.ok(await etiqueta.evaluate((e) => e.scrollWidth <= e.clientWidth), `a ${ancho} px la sección se lee entera`);
+      // Lo de dentro de un dibujo no cuenta: lo recorta el propio svg (la onda de la marca de la radio es más larga que su raya).
       const fuera = await pagina.evaluate(() =>
-        [...document.querySelectorAll('body *')]
+        [...document.querySelectorAll('body *:not(svg *)')]
           .filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5)
           .slice(0, 4)
           .map((e) => `${e.tagName}.${String(e.className).slice(0, 50)}`)
@@ -1113,7 +1142,8 @@ prueba('la tarjeta de la radio: la maqueta con su torre, en antena sin contar oy
     await tarjeta.locator('[data-antena]', { hasText: '5 h sin cortar' }).waitFor();
     const texto = (await tarjeta.innerText()).replace(/\s+/g, ' ');
     assert.match(texto, /En antena/i);
-    assert.match(texto, /105,6/);
+    assert.match(texto, /Radio Actualidad/i, 'la marca de la emisora');
+    assert.doesNotMatch(texto, /105|\bFM\b/, 'sin frecuencia (22-dic, Jorge)');
     assert.doesNotMatch(texto, /OpenStreetMap|Copernicus|Relieve ©/, 'sin la línea de créditos (19-dic, Jorge)');
     assert.doesNotMatch(texto, /\b7\b|escuch|oyente/i, 'el recuento de oyentes no se pinta');
 
@@ -1126,7 +1156,7 @@ prueba('la tarjeta de la radio: la maqueta con su torre, en antena sin contar oy
 
     const boton = tarjeta.locator('button');
     assert.equal(await boton.count(), 1, 'un solo botón');
-    assert.equal(await boton.getAttribute('aria-label'), 'Encender Radio Actualidad, en el 105.6 FM');
+    assert.equal(await boton.getAttribute('aria-label'), 'Encender Radio Actualidad');
     const caja = await tarjeta.boundingBox();
     const cajaBoton = await boton.boundingBox();
     assert.ok(cajaBoton.width >= caja.width - 2 && cajaBoton.height >= caja.height - 2, 'el botón cubre la tarjeta entera');
@@ -1135,7 +1165,7 @@ prueba('la tarjeta de la radio: la maqueta con su torre, en antena sin contar oy
     await tarjeta.getByText('Sonando ahora').waitFor();
     await pagina.locator('header [data-indicativo-radio][data-sonando]').waitFor();
     await boton.press('Enter');
-    assert.equal(await boton.getAttribute('aria-label'), 'Encender Radio Actualidad, en el 105.6 FM');
+    assert.equal(await boton.getAttribute('aria-label'), 'Encender Radio Actualidad');
     assert.deepEqual(errores, []);
   } finally {
     await cerrar();
@@ -1195,7 +1225,7 @@ prueba('la tarjeta de la radio cabe de 274 px a un móvil de 320 y se lee: contr
       if (fila) await pagina.locator(`section:has(${RADIO})`).evaluate((s, w) => (s.style.width = `${w}px`), fila);
       const medida = await tarjeta.evaluate((t) => {
         const caja = t.getBoundingClientRect();
-        const fuera = [...t.querySelectorAll('header *, footer *')]
+        const fuera = [...t.querySelectorAll('header *:not(svg *), footer *:not(svg *)')]
           .filter((e) => {
             const r = e.getBoundingClientRect();
             return r.width && (r.right > caja.right - 11.5 || r.left < caja.left + 11.5);
@@ -1206,12 +1236,20 @@ prueba('la tarjeta de la radio cabe de 274 px a un móvil de 320 y se lee: contr
           r.selectNodeContents(t.querySelector(sel));
           return new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.bottom))).size;
         };
-        return { ancho: Math.round(caja.width), alto: Math.round(caja.height), fuera, antena: lineas('[data-antena]'), lema: lineas('[data-lema]') };
+        return {
+          ancho: Math.round(caja.width),
+          alto: Math.round(caja.height),
+          fuera,
+          antena: lineas('[data-antena]'),
+          lema: lineas('[data-lema]'),
+          nombre: lineas('.marca-radio__nombre'),
+        };
       });
       if (fila) assert.ok(medida.ancho <= 290, `la tarjeta mide ${medida.ancho} px`);
       assert.deepEqual(medida.fuera, [], `a ${medida.ancho} px nada pisa el margen de la tarjeta`);
       assert.equal(medida.antena, 1, `a ${medida.ancho} px «2 días sin cortar» en una línea`);
       assert.equal(medida.lema, 1, `a ${medida.ancho} px el lema en una línea`);
+      assert.equal(medida.nombre, 1, `a ${medida.ancho} px «Actualidad» en una línea`);
       assert.ok(medida.alto >= 330 && medida.alto <= 420, `alta como sus vecinas: ${medida.alto} px`);
       assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `a ${ancho} px`);
       const peor = await peorContraste(pagina, RADIO);
@@ -1339,14 +1377,16 @@ prueba('el menú del móvil es «En antena»: relieve con la torre, las seccione
     assert.ok(columnas.mismaFila, 'las dos casillas van en una fila');
     assert.deepEqual(columnas.casillas, columnas.columnas, 'cada casilla ocupa una columna de las secciones');
 
-    assert.equal(await menu.locator('[data-radio-menu]').getAttribute('aria-label'), 'Encender Radio Actualidad, en el 105.6 FM');
+    assert.equal(await menu.locator('[data-radio-menu]').getAttribute('aria-label'), 'Encender Radio Actualidad');
+    assert.equal((await menu.locator('[data-radio-menu] [data-marca-radio]').innerText()).replace(/\s+/g, ' ').trim(), 'RADIO Actualidad');
+    assert.doesNotMatch(await menu.locator('[data-radio-menu]').innerText(), /105|\bFM\b/, 'sin frecuencia');
     assert.equal(await menu.locator('[data-logo]').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
 
     // Todo cabe en la pantalla de un móvil corriente, sin deslizar y sin salirse por los lados.
     await menuQuieto(pagina);
     const m = await menu.evaluate((d) => {
       const nav = d.querySelector('nav');
-      const fuera = [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length;
+      const fuera = [...d.querySelectorAll('*:not(svg *)')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length;
       const ultimo = d.querySelector('[data-servicios] a:last-child').getBoundingClientRect();
       return { sobra: nav.scrollHeight - nav.clientHeight, fuera, ultimoAbajo: ultimo.bottom, alto: innerHeight };
     });
@@ -1370,7 +1410,7 @@ prueba('el menú del móvil en pantallas pequeñas y en oscuro: la cruz se ve, l
       assert.ok(caja.y >= 0 && caja.width >= 44 && caja.height >= 44, `a ${ancho}×${alto} la cruz es grande y está dentro`);
       const cortados = await menu.locator('[data-secciones] a span, [data-servicios] b').evaluateAll((ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 0.5).map((s) => s.textContent));
       assert.deepEqual(cortados, [], `a ${ancho}×${alto} ningún nombre se corta`);
-      assert.equal(await menu.evaluate((d) => [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length), 0, `a ${ancho}×${alto} nada se sale por la derecha`);
+      assert.equal(await menu.evaluate((d) => [...d.querySelectorAll('*:not(svg *)')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length), 0, `a ${ancho}×${alto} nada se sale por la derecha`);
       await menu.locator('nav').evaluate((n) => n.scrollTo(0, n.scrollHeight));
       await pagina.waitForTimeout(150);
       const ultimo = await menu.locator('[data-servicios] a').last().boundingBox();

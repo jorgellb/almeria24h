@@ -1,6 +1,6 @@
 <?php
 /**
- * Portal y ajustes: las 15 claves que Astro lee del gestor, los vídeos de
+ * Portal y ajustes: las 14 claves que Astro lee del gestor, los vídeos de
  * portada y GET /wp-json/almanzora/v1/portal, que lleva también la publicidad.
  *
  * Las reglas de cada ajuste son copia de `src/lib/cms/ajustesTipos.ts`: si una
@@ -31,7 +31,6 @@ const CLAVES_AJUSTES = [
     'aemetMunicipio' => 'Municipio del tiempo',
     'director' => 'Dirección del periódico',
     'descripcionDiario' => 'Descripción del periódico',
-    'radioFrecuencia' => 'Frecuencia de radio',
     'contactoEmail' => 'Correo de redacción',
     'contactoTelefono' => 'Teléfono',
     'titularRazonSocial' => 'Razón social',
@@ -54,7 +53,7 @@ const VACIO_VALIDO = ['contactoEmail', 'contactoTelefono'];
 const GRUPOS_AJUSTES = [
     'Logo' => ['logoAltoEscritorio', 'logoAltoMovil', 'logoAltoPie'],
     'Tiempo' => ['aemetMunicipio'],
-    'Datos públicos' => ['director', 'descripcionDiario', 'radioFrecuencia'],
+    'Datos públicos' => ['director', 'descripcionDiario'],
     'Contacto' => ['contactoEmail', 'contactoTelefono'],
     'Datos legales' => ['titularRazonSocial', 'titularNif', 'titularDomicilio', 'legalRevision'],
 ];
@@ -89,8 +88,6 @@ function validar_ajuste(string $clave, string $valor): ?string
             return texto_entre($valor, 2, 80);
         case 'descripcionDiario':
             return texto_entre($valor, 10, 400);
-        case 'radioFrecuencia':
-            return texto_entre($valor, 2, 30);
         case 'contactoEmail':
             if ($limpio === '') {
                 return '';

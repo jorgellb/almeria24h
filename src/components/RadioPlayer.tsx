@@ -587,9 +587,6 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
                       <span className={`w-1.5 h-1.5 rounded-full bg-white ${isPlaying ? 'animate-pulse' : ''}`} />
                       Directo
                     </span>
-                    <span className="text-xs text-zinc-400 font-mono hidden sm:inline">
-                      {RADIO_STATION_INFO.frequency}
-                    </span>
                   </div>
                   <h2 className="font-bold text-base sm:text-lg text-white truncate mt-0.5">
                     Radio Actualidad

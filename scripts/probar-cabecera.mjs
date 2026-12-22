@@ -1,4 +1,4 @@
-// Pruebas de las dos «orejas» de la cabecera: el tiempo y la radio (src/lib/tiempoCabecera.ts).
+// Pruebas de las dos «orejas» de la cabecera: el tiempo (src/lib/tiempoCabecera.ts) y la radio.
 // Uso: node --test scripts/probar-cabecera.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,6 @@ import {
   degradadoTemperatura,
   enlaceTiempo,
   horaEnCurso,
-  posicionEnDial,
   posicionEnRango,
   temperaturaAhora,
 } from '../src/lib/tiempoCabecera.ts';
@@ -49,22 +48,16 @@ test('el color de la regla dice la temperatura de verdad: frío azul, calor rojo
   assert.equal(colorTemperatura(-20), colorTemperatura(0), 'por debajo del primer tramo, el mismo azul');
 });
 
-test('la aguja del dial cae en su sitio de la banda de FM', () => {
-  assert.equal(posicionEnDial(87.5), 0);
-  assert.equal(posicionEnDial(108), 100);
-  assert.equal(Math.round(posicionEnDial(105.6) * 10) / 10, 88.3);
-});
-
 test('el tiempo de la cabecera lleva a /tiempo con su municipio', () => {
   assert.equal(enlaceTiempo('04100'), '/tiempo?municipio=04100');
   assert.equal(enlaceTiempo(undefined), '/tiempo');
   assert.equal(enlaceTiempo('vera"><x'), '/tiempo');
 });
 
-test('encima del menú dice «Radio Actualidad», no «Noticias»', () => {
+test('encima del menú va la marca de Radio Actualidad, no «Noticias»', () => {
   const cabecera = leer('src/components/Header.tsx') + leer('src/components/IndicativoRadio.tsx');
-  assert.doesNotMatch(cabecera, /Noticias · 105\.6 FM/);
-  assert.match(cabecera, /Radio Actualidad/);
+  assert.doesNotMatch(cabecera, /Noticias · /);
+  assert.match(leer('src/components/IndicativoRadio.tsx'), /<MarcaRadio[^>]*variante="oreja"/);
 });
 
 test('el icono y el cielo de ahora salen de la misma hora que la temperatura', () => {
@@ -97,12 +90,5 @@ test('la regla pasa por los colores de cada temperatura, como el punto de ahora'
     );
   }
   assert.match(degradadoTemperatura(18, 18), new RegExp(colorTemperatura(18)));
-});
-
-test('el barrido de la aguja arranca en el principio de la banda, sea cual sea la frecuencia', () => {
-  const frecuencia = Number(leer('src/components/IndicativoRadio.tsx').match(/const FRECUENCIA = ([\d.]+)/)[1]);
-  const css = leer('src/styles/global.css');
-  const desde = Number(css.match(/@keyframes sintonizar\s*{\s*from\s*{\s*transform: translateX\((-?[\d.]+)px\)/)[1]);
-  assert.equal(desde, -Math.round(posicionEnDial(frecuencia) * 10) / 10);
 });
 

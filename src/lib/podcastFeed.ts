@@ -103,7 +103,7 @@ export function descripcionDe(ep: EpisodioCompleto): string {
         : 'Emisión de Radio Actualidad';
 
   const cuando = ep.publicadoEn ? ` del ${FECHA_LARGA.format(new Date(ep.publicadoEn))}` : '';
-  return `${programa}${cuando}. Actualidad Almanzora, 105.6 FM.`;
+  return `${programa}${cuando}. Actualidad Almanzora.`;
 }
 
 /** La dirección de descarga, la de siempre: identificador y slug. */
