@@ -101,7 +101,7 @@ export async function categoriasWP() {
         nombre: definicion?.nombre ?? textoWP(t.name),
         padreId: t.parent || null,
         numEntradas: t.count,
-        visible: !!definicion?.enMenu,
+        visible: !!definicion?.enMenu && !definicion.fueraDeLaBarra,
         orden: indice < 0 ? CATEGORIAS.length : indice,
       };
     }, 60,

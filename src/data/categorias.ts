@@ -26,6 +26,12 @@ export interface DefinicionCategoria {
   /** Sale en el menú de secciones y en los bloques de portada. */
   enMenu?: boolean;
   /**
+   * Sección con su bloque en la portada y en el desplegable de la redacción,
+   * pero sin entrada en la barra: Jorge quitó «Actividades» del menú principal
+   * del gestor el 22-dic, y la lista de respaldo tiene que decir lo mismo.
+   */
+  fueraDeLaBarra?: boolean;
+  /**
    * Cajón general: su archivo muestra toda la actualidad, no sólo lo que se le
    * asigna.
    *
@@ -66,14 +72,14 @@ export const PRIORIDAD_CATEGORIAS = [
 export const CATEGORIA_POR_DEFECTO = 'noticias';
 
 export const CATEGORIAS: DefinicionCategoria[] = [
-  // --- Las ocho del menú ---
+  // --- Las ocho secciones del menú (en la barra, siete: Actividades no desde el 22-dic) ---
   { slug: 'noticias', nombre: 'Noticias', enMenu: true, general: true },
   { slug: 'agricultura', nombre: 'Agricultura', enMenu: true },
   { slug: 'turismo', nombre: 'Turismo', enMenu: true },
   { slug: 'sucesos', nombre: 'Sucesos', enMenu: true },
   { slug: 'cultura', nombre: 'Cultura', enMenu: true },
   { slug: 'mancomunidad', nombre: 'Mancomunidad', enMenu: true },
-  { slug: 'actividades', nombre: 'Actividades', enMenu: true },
+  { slug: 'actividades', nombre: 'Actividades', enMenu: true, fueraDeLaBarra: true },
   { slug: 'opinion', nombre: 'Opinión', enMenu: true },
 
   // --- El resto: creadas para recibir la importación, fuera del menú ---
@@ -147,7 +153,7 @@ export const WORDPRESS_A_SLUG: Map<string, string> = new Map(
 );
 
 /** Las que salen en el menú de secciones, en el orden en que están arriba. */
-export const CATEGORIAS_MENU = CATEGORIAS.filter((c) => c.enMenu);
+export const CATEGORIAS_MENU = CATEGORIAS.filter((c) => c.enMenu && !c.fueraDeLaBarra);
 
 export const SLUGS_MUNICIPIO = new Set(
   CATEGORIAS.filter((c) => c.padre === 'pueblos').map((c) => c.slug)
