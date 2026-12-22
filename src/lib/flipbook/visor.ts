@@ -319,6 +319,7 @@ class Libro {
     this.escena.classList.remove('is-measuring');
     this.controles.hidden = false;
     this.raiz.dataset.aalfbState = 'ready';
+    this.raiz.dispatchEvent(new Event('aalfb:listo', { bubbles: true }));
     this.preparar();
     this.observador = new ResizeObserver(() => this.alCambiarTamano());
     this.observador.observe(this.marco);

@@ -32,6 +32,13 @@ test('es el libro que se hojea, con su PDF y su página (Jorge, 22-dic)', () => 
   assert.ok(existsSync(new URL('../public' + libro.tapa, import.meta.url)));
 });
 
+test('las visitas de Navidad: tres dibujos, mudos y sin imágenes nuevas (Jorge, 22-dic)', () => {
+  const html = pintar('/pdf/2026/12/navidad.pdf');
+  assert.equal(html.match(/class="cp-visita /g)?.length, 3);
+  assert.match(html, /<span class="cp-visitas" data-escena="quieta" aria-hidden="true">/);
+  assert.equal(html.match(/<img/g).length, 1);
+});
+
 test('sin PDF queda la tapa con su enlace, sin libro que montar', () => {
   const html = pintar(null);
   assert.doesNotMatch(html, /data-pdf/);

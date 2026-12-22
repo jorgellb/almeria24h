@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { montarLibros } from '../lib/flipbook/montar';
+import { VisitasDeNavidad } from './VisitasDeNavidad';
 
 /**
  * El cuadernillo del momento en la portada, justo encima de Comercial Vera
@@ -28,7 +29,7 @@ export const CuadernilloPortada: React.FC<LibroDePortada> = ({ titulo, pagina, t
 
   /* El visor cambia la tarjeta por el libro. React no la vuelve a tocar: sus datos no cambian, y al irse quita la sección entera. */
   return (
-    <section aria-label={`Cuadernillo: ${titulo}`} className="cuadernillo-portada mt-8">
+    <section aria-label={`Cuadernillo: ${titulo}`} className="cuadernillo-portada">
       <div
         className="almanzora-flipbook cp-espera"
         data-pdf={pdf ?? undefined}
@@ -39,6 +40,7 @@ export const CuadernilloPortada: React.FC<LibroDePortada> = ({ titulo, pagina, t
           <span className="sr-only">{titulo}</span>
         </a>
       </div>
+      <VisitasDeNavidad />
     </section>
   );
 };

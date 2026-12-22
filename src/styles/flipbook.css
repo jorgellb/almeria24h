@@ -20,17 +20,19 @@
 }
 
 /*
-  El marco es lo justo (Jorge, 22-dic: «el espacio de marco al mínimo»): la caja
-  mide el libro abierto más un canal a cada lado, donde van las flechas. Quien
+  El marco es lo justo e igual por los cuatro lados (Jorge, 22-dic): arriba y a
+  los lados, un canal; debajo, la barra de controles más lo que falte hasta el
+  canal. La caja mide siempre el libro ABIERTO: no cambia al abrirlo. Quien
   quiera un libro más bajo pone --aalfb-ancho por fuera, como la portada.
 */
 .almanzora-flipbook[data-pdf],
 .cp-espera,
 .aalfb {
-  --aalfb-canal: 28px;
+  --aalfb-boton: 26px;
+  --aalfb-canal: 36px;
   /* A lo alto, que quepa en la pantalla: dos A4 miden 1,41 de ancho por 1 de alto. */
   --aalfb-libro: var(--aalfb-ancho, min(1240px, max(112vh, 540px)));
-  --aalfb-forma: 1.4;
+  --aalfb-forma: 1.36;
   max-width: calc(var(--aalfb-libro) + 2 * var(--aalfb-canal));
   margin-inline: auto;
 }
@@ -38,7 +40,12 @@
 @media (max-width: 611px) {
   .almanzora-flipbook[data-pdf],
   .cp-espera,
-  .aalfb { --aalfb-libro: 340px; --aalfb-forma: 0.76; }
+  .aalfb { --aalfb-libro: 340px; --aalfb-forma: 0.755; }
+}
+@media (pointer: coarse) {
+  .almanzora-flipbook[data-pdf],
+  .cp-espera,
+  .aalfb { --aalfb-boton: 32px; --aalfb-canal: 38px; }
 }
 
 .aalfb {
@@ -116,7 +123,7 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  padding: 8px var(--aalfb-canal) 10px;
+  padding: var(--aalfb-canal) var(--aalfb-canal) calc(var(--aalfb-canal) - var(--aalfb-boton) - 2px);
   overflow: hidden;
   cursor: pointer;
   touch-action: pan-y;
@@ -240,10 +247,7 @@
 
 /* ---------- Controles ---------- */
 
-/* Pequeños a propósito (Jorge, 22-dic). Con el dedo crecen: --aalfb-boton. */
-.aalfb { --aalfb-boton: 26px; }
-@media (pointer: coarse) { .aalfb { --aalfb-boton: 32px; } }
-
+/* Pequeños a propósito (Jorge, 22-dic). Con el dedo crecen: --aalfb-boton, arriba. */
 .aalfb-side,
 .aalfb-btn {
   display: inline-flex;
@@ -275,6 +279,9 @@
 /* La flecha es pequeña, pero se pulsa en todo el canal, de arriba abajo. */
 .aalfb-side { position: absolute; z-index: 2; inset-block: 0; width: var(--aalfb-canal); min-width: 0; height: auto; border-radius: 0; }
 .aalfb-side svg { width: 18px; height: 18px; }
+.aalfb-side:hover { background: transparent; }
+.aalfb-side:hover svg { transform: scale(1.25); }
+.aalfb-side[aria-disabled='true']:hover svg { transform: none; }
 .aalfb-side:focus-visible { outline-offset: -3px; }
 .aalfb-prev { left: 0; }
 .aalfb-next { right: 0; }
@@ -321,29 +328,9 @@
   .aalfb-btn-txt { padding: 0; }
 }
 
-/*
-  Cerrado, el libro es media anchura: el marco se ciñe a la tapa, con las flechas
-  a su lado, y se abre a la vez que él. Es un recorte: nada se vuelve a medir. En
-  una pantalla estrecha no, que los controles no cabrían.
-*/
-@media (min-width: 768px) {
-  .aalfb { --aalfb-sobra: calc(25% - var(--aalfb-canal) / 2); clip-path: inset(0 round 10px); transition: clip-path var(--aalfb-paso) cubic-bezier(0.4, 0, 0.3, 1); }
-  .aalfb-side { transition: left var(--aalfb-paso) cubic-bezier(0.4, 0, 0.3, 1), right var(--aalfb-paso) cubic-bezier(0.4, 0, 0.3, 1), opacity 0.15s ease; }
-  .aalfb:not(.is-full, .is-zoomed, :focus-visible):has([data-lugar='portada'], [data-lugar='contraportada']) {
-    clip-path: inset(0 var(--aalfb-sobra) round 10px);
-    .aalfb-prev { left: var(--aalfb-sobra); }
-    .aalfb-next { right: var(--aalfb-sobra); }
-    .aalfb-controls { gap: 0 8px; }
-    .aalfb-count { min-width: 3.2rem; }
-  }
-  .aalfb.is-full { clip-path: none; }
-  .cp-espera,
-  .cuadernillo-portada .aalfb[data-aalfb-state='loading'] { clip-path: inset(0 calc(25% - 14px) round 10px); }
-}
-
 /* ---------- En la portada del diario (CuadernilloPortada.tsx): más bajo ---------- */
 
-.cuadernillo-portada { --aalfb-ancho: 680px; }
+.cuadernillo-portada { --aalfb-ancho: 680px; position: relative; isolation: isolate; margin-top: 2rem; }
 .cp-espera {
   position: relative;
   display: grid;
@@ -354,25 +341,106 @@
   background: radial-gradient(120% 95% at 32% 0%, #6b6157, #4a423b 48%, #2e2924);
 }
 .cp-espera a { display: contents; }
-.cp-espera img { position: absolute; top: 2%; height: 88%; width: auto; }
+.cp-espera img { position: absolute; top: var(--aalfb-canal); height: calc(100% - 2 * var(--aalfb-canal)); width: auto; }
 /* Mientras se abre, sigue la tapa: sin parpadeo entre la tarjeta y el libro. */
 .cuadernillo-portada .aalfb-load {
   justify-content: flex-end;
   gap: 4px;
   padding: 0 0 6px;
-  background: url('/img/cuadernillo-navidad-2026/portada.webp') center 18% / auto 88% no-repeat;
+  background: url('/img/cuadernillo-navidad-2026/portada.webp') center / auto calc(100% - 2 * var(--aalfb-canal)) no-repeat;
   font-size: 0.75rem;
 }
 .cuadernillo-portada .aalfb-spin { display: none; }
 
+/*
+  Las visitas (VisitasDeNavidad.tsx): esperan detrás de la tapa y salen por su
+  borde izquierdo. La escena entera son 8,4 s: Papá Noel hasta el 33 %, el culete
+  hasta el 66 % y el reno, que se queda. Al abrir el libro se esconden.
+*/
+.cp-visitas { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.cp-visita {
+  --dentro: translateX(12%);
+  --fuera: translateX(-88%);
+  position: absolute;
+  left: 50%; /* el borde de la tapa: la mitad del libro */
+  width: 23%;
+  line-height: 0;
+  transform: var(--dentro);
+}
+.cp-visita svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cp-noel { top: 10%; }
+.cp-noel svg { transform: rotate(-24deg); }
+.cp-culete { top: 44%; }
+/* El reno sale entero, con sus dos astas (Jorge, 22-dic). */
+.cp-reno { --fuera: translateX(-104%); top: 32%; width: 21%; transform: var(--fuera); transition: transform 350ms ease; }
+.cp-reno svg { transform: rotate(-18deg); }
+.cp-ojos,
+.cp-nariz { transform-box: fill-box; transform-origin: center; }
+.cp-cola { transform-origin: 38px 40px; }
+[data-escena="pendiente"] .cp-reno { transform: var(--dentro); }
+/* Solo con la tapa cerrada: abierto, detrás no hay sitio. */
+.aalfb-book:not([data-lugar='portada']) .cp-visitas { visibility: hidden; transition: visibility 0s 350ms; }
+.aalfb-book:not([data-lugar='portada']) .cp-visitas .cp-visita { animation: none; transform: var(--dentro); }
+
+[data-escena="jugando"] .cp-visita {
+  /* Por separado: el compilador convierte en `none` un `animation` sin nombre. */
+  animation-duration: 8.4s;
+  animation-timing-function: cubic-bezier(0.3, 1.3, 0.5, 1);
+  animation-fill-mode: both;
+}
+[data-escena="jugando"] .cp-noel { animation-name: cp-noel; }
+[data-escena="jugando"] .cp-culete { animation-name: cp-culete; }
+[data-escena="jugando"] .cp-reno { --desde: var(--dentro); animation-name: cp-reno; }
+/* Al repetir, el reno está asomado: primero se esconde. */
+[data-repite][data-escena="jugando"] .cp-reno { --desde: var(--fuera); }
+[data-escena="jugando"] .cp-ojos { animation: cp-parpadeo 1.6s 0.6s 5; }
+[data-escena="jugando"] .cp-cola { animation: cp-cola 260ms 3.6s 6 alternate ease-in-out; }
+[data-escena="jugando"] .cp-nariz { animation: cp-nariz 500ms 6.9s 2 ease-in-out; }
+
+
+/* Hasta que el libro está listo no hay tapa de la que salir. */
+@media (min-width: 612px) {
+  .cuadernillo-portada > .cp-visitas { display: none; }
+}
+/* En el móvil asoman por encima del marco, que les hace sitio. */
+@media (max-width: 611px) {
+  .cuadernillo-portada { margin-top: 5.5rem; }
+  .cp-visita,
+  .cp-reno { --dentro: translateY(100%); --fuera: none; top: -62px; left: 14%; width: 72px; }
+  .cp-noel { top: -70px; }
+  .cp-noel svg { transform: rotate(-6deg); }
+  .cp-culete svg { transform: rotate(90deg); }
+  .cp-reno svg { transform: rotate(-6deg); }
+  .cp-cuello { display: none; }
+}
+
+@keyframes cp-noel {
+  0%, 5%    { transform: var(--dentro); }
+  12%, 28%  { transform: var(--fuera); }
+  34%, 100% { transform: var(--dentro); }
+}
+@keyframes cp-culete {
+  0%, 36%   { transform: var(--dentro); }
+  43%, 61%  { transform: var(--fuera); }
+  67%, 100% { transform: var(--dentro); }
+}
+@keyframes cp-reno {
+  0%        { transform: var(--desde); }
+  5%, 70%   { transform: var(--dentro); }
+  78%, 100% { transform: var(--fuera); }
+}
+@keyframes cp-parpadeo { 0%, 88%, 100% { transform: none; } 94% { transform: scaleY(0.1); } }
+@keyframes cp-cola { from { transform: rotate(-12deg); } to { transform: rotate(16deg); } }
+@keyframes cp-nariz { 50% { transform: scale(1.25); } }
+
+
 @media (prefers-reduced-motion: reduce) {
-  .aalfb,
-  .aalfb-side,
   .aalfb-book,
   .aalfb-edge,
   .aalfb-ground,
   .aalfb-zoom.is-smooth { transition: none; }
   .aalfb-spin { animation-duration: 4s; }
+  .cp-visitas * { animation: none !important; transition: none !important; }
 }
 @media (forced-colors: active) {
   .aalfb-side,

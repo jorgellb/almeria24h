@@ -283,7 +283,7 @@ test('la página lleva el título, la descripción y la imagen de Rank Math (22-
 });
 
 test('en la portada del diario se hojea ahí mismo, y no se carga hasta verlo (22-dic)', async (t) => {
-  for (const [opciones, ancho] of [[ESCRITORIO, 736], [MOVIL, 358]]) {
+  for (const [opciones, ancho] of [[ESCRITORIO, 752], [MOVIL, 358]]) {
     const contexto = await navegador.newContext({ ...opciones, viewport: { ...opciones.viewport, height: 300 } });
     t.after(() => contexto.close());
     const p = await contexto.newPage();
@@ -301,20 +301,45 @@ test('en la portada del diario se hojea ahí mismo, y no se carga hasta verlo (2
     assert.ok(Math.abs(hueco.height - alto) < 12, `la portada no da un salto: ${alto} → ${hueco.height}`);
     const barra = await p.locator('.aalfb-controls').boundingBox();
     assert.ok(barra.height <= 36, `una sola fila: ${barra.height}`);
-    await p.waitForTimeout(1000);
-    // Cerrado, el marco se ciñe a la tapa: flechas y controles siguen dentro de lo que se ve.
-    const visto = await p.evaluate(() => {
+    // El mismo sobrante por los cuatro lados (Jorge, 22-dic), contando los controles debajo.
+    const margen = () => p.evaluate(() => {
       const c = document.querySelector('.aalfb').getBoundingClientRect();
-      return ['.aalfb-prev', '.aalfb-next', '.aalfb-count', '.aalfb-controls > :last-child'].every((q) => {
-        const r = document.querySelector(q).getBoundingClientRect();
-        return r.left >= c.left && r.right <= c.right && [r.left + 1, r.right - 1].every((x) => document.elementFromPoint(x, r.top + r.height / 2)?.closest('.aalfb'));
-      });
+      const l = document.querySelector('.aalfb-zoom').getBoundingClientRect();
+      return [l.top - c.top, l.left - c.left, c.right - l.right, c.bottom - l.bottom].map(Math.round);
     });
-    assert.ok(visto, 'el recorte se come un control');
+    const lados = await margen();
+    assert.ok(Math.max(...lados) - Math.min(...lados) <= 1, String(lados));
+    // La escena, parada en el momento de cada visita, y luego hasta el final.
+    await p.waitForFunction(() => document.querySelector('.cp-visitas').dataset.escena === 'jugando');
+    const llevarA = (ms) => p.evaluate((t) => {
+      for (const v of document.querySelectorAll('.cp-visita')) for (const a of v.getAnimations()) { if (t < 0) a.finish(); else { a.pause(); a.currentTime = t; } }
+    }, ms);
+    for (const [visita, ms] of [['noel', 1700], ['culete', 4400]]) {
+      await llevarA(ms);
+      const fuera = await p.evaluate(() => [...document.querySelectorAll('.cp-visita')].filter((v) => {
+        const r = v.getBoundingClientRect();
+        const c = document.querySelector('.aalfb').getBoundingClientRect();
+        return innerWidth < 612 ? r.top < c.top - 20 : r.left < document.querySelector('.aalfb-page.is-cover').getBoundingClientRect().left - 20;
+      }).map((v) => v.classList[1]));
+      assert.deepEqual(fuera, ['cp-' + visita], 'salen de una en una');
+      await foto(p, `portada-${ancho}-${visita}`);
+    }
+    await llevarA(-1);
+    await p.waitForFunction(() => document.querySelector('.cp-visitas').dataset.escena === 'quieta');
+    // El reno se queda asomado y entero: a la izquierda de la tapa o por encima del marco.
+    const asoma = await p.evaluate(() => {
+      const reno = document.querySelector('.cp-reno').getBoundingClientRect();
+      const caja = document.querySelector('.aalfb').getBoundingClientRect();
+      const tapa = document.querySelector('.aalfb-page.is-cover').getBoundingClientRect();
+      return innerWidth < 612 ? caja.top - reno.top > reno.height * 0.8 : tapa.left - reno.left > reno.width * 0.95 && reno.left > caja.left;
+    });
+    assert.ok(asoma, 'el reno no asoma entero');
     await foto(p, `portada-${ancho}-cerrado`);
     await p.locator('.aalfb-next').click();
     await p.waitForTimeout(1500);
     await foto(p, `portada-${ancho}-abierto`);
+    assert.equal(Math.round((await p.locator('.aalfb').boundingBox()).width), ancho, 'el marco no cambia al abrir');
+    if (ancho > 612) assert.equal(await p.locator('.cp-visitas').evaluate((el) => getComputedStyle(el).visibility), 'hidden');
     if (!process.env.PDF) await cuenta(p, opciones === MOVIL ? '2 / 12' : '2–3 / 12');
     const whatsapp = await p.locator('.aalfb-controls a[aria-label="Compartir en WhatsApp"]').getAttribute('href');
     assert.match(decodeURIComponent(whatsapp), /\/especial-navidad-2026\/$/);
