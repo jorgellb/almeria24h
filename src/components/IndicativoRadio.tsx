@@ -14,7 +14,8 @@ export const IndicativoRadio: React.FC<{ sonando: boolean }> = ({ sonando }) => 
       variante="oreja"
       sonando={sonando}
       sintonizando={sintonizando}
-      className="indicativo-radio"
+      // mr-2: el hueco de la luna dentro de su botón (p-2); así la marca acaba donde acaba la luna, no su caja.
+      className="indicativo-radio mr-2"
       data-indicativo-radio=""
     />
   );

@@ -762,6 +762,40 @@ prueba('ninguna página da la frecuencia (22-dic): portada, informativos, una fi
   }
 });
 
+prueba('la marca de la cabecera forma bloque con el botón de escuchar y la luna: de un borde al otro, también sonando', async () => {
+  // 22-dic (Jorge): en escritorio la marca quedaba más debajo de la luna que del botón. Ahora va de borde a borde,
+  // como en el móvil, y el botón no cambia de ancho al pasar de «Escuchar» a «En directo».
+  const medir = (pagina) =>
+    pagina.evaluate(() => {
+      const caja = (e) => e.getBoundingClientRect();
+      const boton = caja(document.querySelector('header button[title$="Radio Actualidad"], header button[title^="Pausar"]'));
+      const luna = caja(document.querySelector('header button[title^="Cambiar a tema"] svg'));
+      const marca = caja(document.querySelector('header [data-indicativo-radio]'));
+      const logo = caja(document.querySelector('header a[aria-label^="Actualidad Almanzora"]'));
+      return { boton: [boton.left, boton.right], luna: luna.right, marca: [marca.left, marca.right], logo: logo.right };
+    });
+  for (const ancho of [390, 768, 1024, 1440, 1920]) {
+    const { pagina, errores, cerrar } = await abrir({ ancho });
+    try {
+      await conTiempo(pagina);
+      await conRadioColgada(pagina);
+      await pagina.goto(`${base}/podcast`);
+      await pagina.locator('header [data-indicativo-radio]').waitFor();
+      const parada = await medir(pagina);
+      assert.ok(Math.abs(parada.marca[0] - parada.boton[0]) <= 1, `a ${ancho} px la marca empieza donde el botón: ${JSON.stringify(parada)}`);
+      assert.ok(Math.abs(parada.marca[1] - parada.luna) <= 1, `a ${ancho} px la marca acaba donde la luna: ${JSON.stringify(parada)}`);
+      assert.ok(parada.logo <= parada.boton[0], `a ${ancho} px la oreja no pisa el logo`);
+      await pagina.locator('header button[title^="Escuchar"]').click();
+      await pagina.locator('header [data-indicativo-radio][data-sonando]').waitFor();
+      const sonando = await medir(pagina);
+      assert.deepEqual(sonando, parada, `a ${ancho} px nada se mueve al encender la radio`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
 prueba('la señal entra al encender la radio, y no otra vez al cambiar de página con la radio puesta', async () => {
   const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
   try {

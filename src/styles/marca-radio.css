@@ -135,6 +135,19 @@
 }
 
 /*
+  La oreja forma un bloque con el botón de escuchar y la luna (22-dic): la
+  marca mide lo que mide esa fila y «Actualidad» la llena de borde a borde,
+  como en la tarjeta. Sin unidades de contenedor se queda en los 19/22 px de
+  arriba, alineada a la derecha como antes.
+*/
+@supports (width: 1cqi) {
+  .marca-radio--oreja {
+    container-type: inline-size;
+    --mr-nombre: 20.6cqi;
+  }
+}
+
+/*
   En la tarjeta de la portada, la cabecera de la emisora sobre la maqueta:
   «Actualidad» llena el ancho de la tarjeta (de 274 px en una fila de tres a un
   móvil). La tarjeta es una maqueta iluminada: clara también en el tema oscuro.

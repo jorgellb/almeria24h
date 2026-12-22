@@ -250,8 +250,13 @@ export const Header: React.FC<HeaderProps> = ({
           El indicativo va debajo del botón de radio, no bajo el logo: junto al
           «En directo» se lee como lo que es —dónde sintonizar la emisora— y no
           como un subtítulo del cabecero.
+
+          La oreja es un bloque del ancho de la fila del botón y la luna, y la
+          marca va de un borde al otro (22-dic): en escritorio, con «Escuchar»
+          escrito, la marca quedaba más estrecha que la fila y, pegada a la
+          derecha, parecía de la luna y no del botón.
         */}
-        <div className="col-start-3 flex flex-col items-end gap-1">
+        <div className="col-start-3 grid justify-self-end justify-items-stretch gap-1 md:gap-1.5">
           <div className="flex items-center gap-2">
             <button
               onClick={toggleRadio}
@@ -264,7 +269,11 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <span className={`w-1.5 h-1.5 rounded-full bg-white ${isPlaying ? 'animate-pulse' : ''}`} />
               <Radio className="w-4 h-4" />
-              <span className="hidden sm:inline">{isPlaying ? 'En directo' : 'Escuchar'}</span>
+              {/* Las dos palabras en la misma celda, una invisible: el botón mide siempre lo de «En directo» y nada se mueve al encender. */}
+              <span className="hidden justify-items-center sm:grid">
+                <span className={`[grid-area:1/1] ${isPlaying ? 'invisible' : ''}`}>Escuchar</span>
+                <span className={`[grid-area:1/1] ${isPlaying ? '' : 'invisible'}`}>En directo</span>
+              </span>
             </button>
 
             <button
