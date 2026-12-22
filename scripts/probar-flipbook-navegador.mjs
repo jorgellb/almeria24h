@@ -45,6 +45,9 @@ async function escuchar(atender) {
 before(async () => {
   const pagina = { id: 50, slug: 'libro', status: 'publish', date_gmt: '2026-11-12T13:43:26', modified_gmt: '2026-11-12T13:43:26',
     title: { rendered: 'Libro de ensayo' }, excerpt: { rendered: '' }, content: { rendered: '' } };
+  // La misma página con la caja de Rank Math rellena.
+  const conSeo = { ...pagina, id: 51, slug: 'con-seo', almanzora_seo: { titulo: 'Título de Rank Math', descripcion: 'Descripción de Rank Math.',
+    imagen: 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/redes.jpg', noindex: false } };
   const wp = await escuchar((req, res) => {
     const { pathname, searchParams: q } = new URL(req.url, 'http://localhost');
     const json = (v) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(v)); };
@@ -58,8 +61,8 @@ before(async () => {
       return res.writeHead(206, { ...cabeceras, 'content-length': hasta - desde + 1, 'content-range': `bytes ${desde}-${hasta}/${PDF.length}` })
         .end(PDF.subarray(desde, hasta + 1));
     }
-    if (pathname.endsWith('/v1/paginas')) return json([{ id: 50, slug: 'libro', modificada: '2026-11-12T13:43:26+00:00' }]);
-    if (pathname.endsWith('/v2/pages')) return json(q.get('slug') === 'libro' ? [pagina] : []);
+    if (pathname.endsWith('/v1/paginas')) return json([pagina, conSeo].map((p) => ({ id: p.id, slug: p.slug, modificada: '2026-11-12T13:43:26+00:00' })));
+    if (pathname.endsWith('/v2/pages')) return json([pagina, conSeo].filter((p) => p.slug === q.get('slug')));
     if (pathname.endsWith('/portal')) return json({ ajustes: {}, videos: [], anuncios: {} });
     if (/\/(categories|posts|podcast|cuadernillos|tags)$/.test(pathname)) return json([]);
     return res.writeHead(404).end('{}');
@@ -258,4 +261,18 @@ test('quien pide menos movimiento pasa la página sin ver la hoja volar', async 
   await p.locator('.aalfb-next').click();
   await p.waitForTimeout(150);
   assert.equal(await p.locator('.aalfb-count').innerText(), '2–3 / 12');
+});
+
+test('la página lleva el título, la descripción y la imagen de Rank Math (22-dic)', async () => {
+  const cabeza = async (slug) => {
+    const html = await (await fetch(`${origen}/${slug}/`)).text();
+    const meta = (n) => new RegExp(`<meta (?:name|property)="${n}" content="([^"]*)"`).exec(html)?.[1];
+    return [/<title>([^<]*)/.exec(html)?.[1], meta('description'), meta('og:title'), meta('og:description'), meta('og:image'), meta('twitter:image')];
+  };
+  const foto = 'https://cms.actualidadalmanzora.es/wp-content/uploads/2026/12/redes.jpg';
+  assert.deepEqual(await cabeza('con-seo'), ['Título de Rank Math', 'Descripción de Rank Math.', 'Título de Rank Math', 'Descripción de Rank Math.', foto, foto]);
+  // Sin nada escrito, lo de siempre.
+  const [titulo, descripcion, , , imagen] = await cabeza('libro');
+  assert.deepEqual([titulo, descripcion], ['Libro de ensayo | Actualidad Almanzora', 'Libro de ensayo, en Actualidad Almanzora.']);
+  assert.match(imagen, /\/img\/compartir\.jpg$/);
 });

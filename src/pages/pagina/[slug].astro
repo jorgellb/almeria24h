@@ -27,9 +27,10 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, sta
 
 <Layout
   anuncios
-  title={`${pagina.titulo} | Actualidad Almanzora`}
+  title={pagina.metaTitulo ?? `${pagina.titulo} | Actualidad Almanzora`}
   description={pagina.descripcion}
-  image={pagina.portada ?? undefined}
+  image={pagina.metaImagen ?? pagina.portada ?? undefined}
+  noindex={pagina.noindex}
   canonicalOverride={new URL('/' + pagina.slug + '/', Astro.site ?? Astro.url).href}
 >
   <SiteHeader />

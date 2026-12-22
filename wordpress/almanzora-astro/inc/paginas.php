@@ -215,6 +215,40 @@ add_action('rest_api_init', function () {
     ]);
 });
 
+/* ---------- Rank Math de cada página: título, descripción e imagen para redes ---------- */
+
+/**
+ * Lo que se escribe en la caja de Rank Math de una página. La web lo usa en
+ * `<title>`, la descripción y la tarjeta al compartir; lo que falte, null, y la
+ * web pone lo suyo. Hasta el 22-dic solo salía en las noticias.
+ */
+function seo_de_pagina(int $id): array
+{
+    $meta = fn (string $clave) => texto_limpio(get_post_meta($id, $clave, true));
+    $robots = get_post_meta($id, 'rank_math_robots', true);
+    $protegida = post_password_required($id);
+    return [
+        'titulo' => resolver_variables_seo($meta('rank_math_title'), $id),
+        'descripcion' => $protegida ? null : resolver_variables_seo($meta('rank_math_description'), $id),
+        'imagen' => $protegida ? null : url_o_nulo(get_post_meta($id, 'rank_math_facebook_image', true)),
+        'noindex' => is_array($robots) && in_array('noindex', $robots, true),
+    ];
+}
+
+add_action('rest_api_init', function () {
+    $texto = ['type' => ['string', 'null']];
+    register_rest_field('page', 'almanzora_seo', [
+        'get_callback' => fn (array $datos) => seo_de_pagina((int) $datos['id']),
+        'schema' => [
+            'description' => 'Rank Math de la página para la web pública.',
+            'type' => 'object',
+            'context' => ['view', 'edit'],
+            'readonly' => true,
+            'properties' => ['titulo' => $texto, 'descripcion' => $texto, 'imagen' => $texto, 'noindex' => ['type' => 'boolean']],
+        ],
+    ]);
+});
+
 /* ---------- [aa_ediciones]: las tarjetas de los cuadernillos ---------- */
 
 /**

@@ -32,6 +32,10 @@ export interface PaginaWP {
   descripcion: string;
   portada: string | null;
   modificada: string;
+  /** Lo escrito en Rank Math; null si está vacío. */
+  metaTitulo: string | null;
+  metaImagen: string | null;
+  noindex: boolean;
 }
 
 /*
@@ -70,6 +74,7 @@ interface PaginaREST {
   title: { rendered: string };
   excerpt?: { rendered: string; protected?: boolean };
   content: { rendered: string; protected?: boolean };
+  almanzora_seo?: { titulo: string | null; descripcion: string | null; imagen: string | null; noindex: boolean };
 }
 
 /** La portada del cuadernillo que enlaza a esta página, si lo hay. */
@@ -93,7 +98,7 @@ async function leerPagina(slug: string): Promise<PaginaWP | null> {
   const { datos } = await leerWP<PaginaREST[]>('wp/v2/pages', {
     slug,
     status: 'publish',
-    _fields: 'id,slug,status,date_gmt,modified_gmt,title,excerpt,content',
+    _fields: 'id,slug,status,date_gmt,modified_gmt,title,excerpt,content,almanzora_seo',
   });
   const pagina = Array.isArray(datos) ? datos.find((p) => p.slug === slug) : undefined;
   if (!pagina || !esPublico(pagina)) return null;
@@ -113,8 +118,11 @@ async function leerPagina(slug: string): Promise<PaginaWP | null> {
     slug: pagina.slug,
     titulo,
     html,
-    descripcion: textoWP(pagina.excerpt?.rendered) || `${titulo}, en Actualidad Almanzora.`,
+    descripcion: pagina.almanzora_seo?.descripcion || textoWP(pagina.excerpt?.rendered) || `${titulo}, en Actualidad Almanzora.`,
     portada: await portadaDe(pagina.slug),
     modificada,
+    metaTitulo: pagina.almanzora_seo?.titulo || null,
+    metaImagen: pagina.almanzora_seo?.imagen || null,
+    noindex: pagina.almanzora_seo?.noindex ?? false,
   };
 }

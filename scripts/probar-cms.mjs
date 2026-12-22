@@ -309,6 +309,14 @@ test('cuadernillos y flipbooks', async () => {
   assert.ok(flipbooks.length >= 1 && flipbooks.every(f => f.pdf === null || /\.pdf$/i.test(f.pdf)));
 });
 
+test('páginas: el SEO de Rank Math llega a la web (22-dic)', async () => {
+  const [p] = JSON.parse((await pedir('/wp-json/wp/v2/pages?slug=feria-de-cuevas-del-almanzora-2026&_fields=almanzora_seo')).cuerpo);
+  assert.equal(p.almanzora_seo.titulo, 'Feria de Cuevas del Almanzora 2026 - Actualidad Almanzora');
+  assert.match(p.almanzora_seo.descripcion, /^Feria de Cuevas del Almanzora 2026 : .*entrevistas$/);
+  assert.match(p.almanzora_seo.imagen, /^https:\/\/cms\.actualidadalmanzora\.es\/wp-content\/uploads\/.+\.jpg$/);
+  assert.equal(p.almanzora_seo.noindex, false);
+});
+
 test('cuadernillos y flipbooks con contraseña no salen', { skip: !SSH }, () => {
   // La contraseña se pone a los resultados en memoria: la base no se toca.
   const salida = wpcli('eval', `add_filter('posts_results', function ($posts) {
