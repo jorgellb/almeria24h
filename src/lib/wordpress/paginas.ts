@@ -41,11 +41,11 @@ export interface PaginaWP {
 */
 const RESPALDO_S = 24 * 3600;
 
-/** Las páginas de bloques del gestor, guardadas 300 s. Si el gestor falla, la última lista buena. */
+/** Las páginas de bloques del gestor, guardadas 30 s: lo que tarda en verse una recién publicada. Si el gestor falla, la última lista buena. */
 export async function listaPaginasWP(): Promise<PaginaListada[]> {
   if (!wordpress) return [];
   try {
-    return await recordar('paginas', 300, async () => {
+    return await recordar('paginas', 30, async () => {
       const { datos } = await leerWP<PaginaListada[]>('almanzora/v1/paginas');
       if (!Array.isArray(datos)) throw new Error('Respuesta inesperada de WordPress en paginas');
       return datos.filter((p) => Number.isInteger(p.id) && typeof p.slug === 'string' && p.slug !== '');

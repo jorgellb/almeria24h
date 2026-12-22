@@ -74,3 +74,18 @@ test('una página se guarda un rato: dos visitas seguidas no son dos lecturas al
   assert.equal(otra.titulo, 'Feria de Vera 2026');
   assert.equal(estado.paginas - antes, 1);
 });
+
+test('una página recién publicada se ve en medio minuto, no en cinco (Especial Navidad, 22-dic)', async () => {
+  const { listaPaginasWP } = await cargar('lista-al-dia');
+  await listaPaginasWP();
+  const antes = estado.lista;
+  const volver = adelantar(31_000);
+  try {
+    await listaPaginasWP();
+    // Se sirve la de antes y la nueva se pide por detrás: hay que darle un momento.
+    for (let i = 0; i < 50 && estado.lista === antes; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(estado.lista, antes + 1, 'a los 31 s se vuelve a pedir la lista al gestor');
+  } finally {
+    volver();
+  }
+});
