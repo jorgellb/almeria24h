@@ -53,11 +53,11 @@ test('con la sección de hoy salen los diecinueve, y los ocho centrales entre la
   for (const sitio of plan.movil.keys()) assert.equal(plan.centro.has(sitio), false, `dos anuncios en ${sitio}`);
 });
 
-test('la página no apila al final los anuncios que Sucesos y Cultura ya intercalan, salvo en sus archivos', () => {
+test('la página no apila al final los anuncios que Sucesos, Cultura y Agricultura ya intercalan, salvo en sus archivos', () => {
   const pagina = readFileSync(new URL('../src/pages/seccion/[slug].astro', import.meta.url), 'utf8');
   const lista = pagina.match(/const INTERCALAN_SUS_ANUNCIOS = new Set\(\[([^\]]*)\]\)/);
   assert.ok(lista, 'la lista de las que intercalan');
-  assert.deepEqual(lista[1].split(',').map((s) => s.trim()).filter(Boolean).sort(), ['SLUG_CULTURA', 'SLUG_SUCESOS']);
+  assert.deepEqual(lista[1].split(',').map((s) => s.trim()).filter(Boolean).sort(), ['SLUG_AGRICULTURA', 'SLUG_CULTURA', 'SLUG_SUCESOS']);
   assert.match(pagina, /\(\(conMaquetaPropia && !INTERCALAN_SUS_ANUNCIOS\.has\(slugSeccion\)\) \|\| esArchivo\) && \(\s*<div class="max-w-7xl mx-auto px-4">\s*<AdInlineTodos client:idle \/>/);
 });
 

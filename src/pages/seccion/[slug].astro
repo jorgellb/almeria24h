@@ -197,7 +197,7 @@ const todasLasCategorias = porMunicipios ? await listarCategorias().catch(() => 
   intercalan entre sus filas (22-dic): ahí saldrían dos veces.
 */
 /* Las que reparten la publicidad del móvil entre sus filas (lib/anunciosEntreBloques.ts). */
-const INTERCALAN_SUS_ANUNCIOS = new Set([SLUG_SUCESOS, SLUG_CULTURA]);
+const INTERCALAN_SUS_ANUNCIOS = new Set([SLUG_SUCESOS, SLUG_CULTURA, SLUG_AGRICULTURA]);
 
 const conMaquetaPropia =
   slugSeccion === 'opinion' ||
@@ -585,14 +585,16 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         />
       ) : slugSeccion === SLUG_AGRICULTURA ? (
         /*
-          Agricultura tiene maqueta propia: verde de campo y el archivo colgado
-          de una acequia, por años.
+          Agricultura tiene maqueta propia (22-dic): campo y agua. La portada a
+          dos aguas, lo más reciente, los asuntos del agua con su línea de
+          tiempo —el Tajo, la desaladora de la vergüenza, los pozos de Antas,
+          el Negratín— y el archivo colgado de una acequia, año a año.
 
-          Leídas las sesenta y tres piezas seguidas, esta sección no es «el
-          campo» en general sino EL AGUA —trasvase, Negratín, desaladora,
-          pozos, regantes—, y lo cuenta midiendo el tiempo que pasa: «14 años
-          después», «cumple dos años de letargo». Un archivo así pide hilo, no
-          rejilla: el orden es la información.
+          Leídas las piezas seguidas, esta sección no es «el campo» en general
+          sino EL AGUA, y lo cuenta midiendo el tiempo que pasa: «14 años
+          después», «cumple dos años de letargo». Va entera
+          (FILTRA_EN_EL_NAVEGADOR): los asuntos y los pueblos cuentan sobre todo
+          el archivo.
         */
         <SeccionAgricultura
           piezas={piezas.map(paraLaPortada)}
@@ -660,7 +662,7 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         </div>
       )}
 
-      {/* Sucesos y Cultura ya los intercalan entre sus filas (lib/anunciosEntreBloques.ts, 22-dic). */}
+      {/* Sucesos, Cultura y Agricultura ya los intercalan entre sus filas (lib/anunciosEntreBloques.ts, 22-dic). */}
       {piezas.length > 0 && ((conMaquetaPropia && !INTERCALAN_SUS_ANUNCIOS.has(slugSeccion)) || esArchivo) && (
         <div class="max-w-7xl mx-auto px-4">
           <AdInlineTodos client:idle />
