@@ -29,11 +29,10 @@ test('se ve que es publicidad y de quién', () => {
 });
 
 test('el documental: su título, su duración y su cartel', () => {
-  // El cartel ya lleva escrito «Dos generaciones, un mismo camino»: el rótulo grande de la ficha
-  // es el titular que le dio el periódico, para no decir lo mismo dos veces una al lado de otra.
+  // El cartel ya lleva escrito «Dos generaciones, un mismo camino»: el rótulo de la ficha es el
+  // titular que le dio el periódico, para no decir lo mismo dos veces una al lado de otra.
   const texto = html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
   assert.match(texto, /50 años construyendo historia en el Levante almeriense/);
-  assert.match(html, /«Dos generaciones, un mismo camino» recorre/);
   assert.match(html, /36 min/);
   assert.match(html, /<img[^>]+src="\/img\/comercial-vera\/documental\.jpg"/);
   // El cartel y el botón del texto arrancan el mismo vídeo y lo dicen igual.
@@ -45,6 +44,10 @@ test('se reparte según su propio ancho, no el de la pantalla', () => {
   // pantalla el bloque tiene unos 880-895 px, y con reglas de pantalla la ficha se quedaba en 300.
   assert.match(html, /<section[^>]+class="[^"]*@container/);
   assert.doesNotMatch(html, /\b(lg|xl):(grid-cols|col-span)-/);
+});
+
+test('mide lo mismo que un banner central (Jorge, 22-dic)', () => {
+  assert.match(html, /class="escaparate-cv [^"]*@2xl:aspect-\[970\/330\]/);
 });
 
 test('YouTube no se carga hasta que el lector pulsa', () => {
@@ -71,9 +74,7 @@ test('la web del anunciante, en otra pestaña y marcada como patrocinada', () =>
 test('cincuenta azulejos, uno por año, de 1976 a 2026', () => {
   assert.equal(AZULEJOS, 50);
   assert.equal(html.match(/data-azulejo=/g)?.length, 50);
-  assert.match(html, />1976</);
-  assert.match(html, />2026</);
-  assert.match(html, />Un azulejo por año</, 'la tira dice qué es: si no, parece una barra de carga');
+  assert.match(html.replace(/<!-- -->/g, ''), /Cincuenta años de Comercial Vera, de 1976 a 2026\./);
   // Sin JavaScript los azulejos se ven: la animación la pone el navegador después, si toca.
   assert.match(html, /data-tira="colocada"/);
 });

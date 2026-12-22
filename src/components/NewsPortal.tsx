@@ -14,6 +14,7 @@ import { BloqueVideos } from './BloqueVideos';
 import type { Video } from '../lib/video/youtube';
 import { estiloValido } from '../lib/portadaEstilos';
 import { TresTarjetas } from './TresTarjetas';
+import { CuadernilloPortada } from './CuadernilloPortada';
 import { EscaparateComercialVera } from './EscaparateComercialVera';
 import { SelloMancomunidad } from './SelloMancomunidad';
 import { SLUG_MANCOMUNIDAD } from '../lib/mancomunidad';
@@ -152,6 +153,14 @@ function articuloAPieza(article: ArticuloEnPortada): PiezaDestacada {
   publicidad—. Con un enlace de verdad funcionan el botón de atrás, «abrir en
   otra pestaña» y el buscador.
 */
+
+/** Lo fijo de la apertura: el cuadernillo y, justo debajo, Comercial Vera (Jorge, 22-dic). */
+const FIJOS_DE_PORTADA = (
+  <>
+    <CuadernilloPortada />
+    <EscaparateComercialVera />
+  </>
+);
 
 export const NewsPortal: React.FC<NewsPortalProps> = ({
   articles,
@@ -506,17 +515,17 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
              fuerza el clásico, que es la maqueta que esa página espera. */
           estilo={estiloValido(isFrontPage ? portadaEstilo : undefined)}
           contrasteColor={portadaContrasteColor}
-          /* Comercial Vera, fijo y fuera del reparto (Jorge, 21-dic): debajo de
+          /* El cuadernillo y Comercial Vera, fijos y fuera del reparto (Jorge, 21 y 22-dic): debajo de
              las dos noticias grandes de la apertura y antes de las cuatro. Solo
              en portada; el archivo de una sección no lo lleva. */
-          escaparate={isFrontPage ? <EscaparateComercialVera /> : undefined}
+          escaparate={isFrontPage ? FIJOS_DE_PORTADA : undefined}
         />
       )}
 
       {isFrontPage ? (
         <>
-          {/* Sin apertura no hay hueco dentro: Comercial Vera va igualmente arriba. */}
-          {!lead && <EscaparateComercialVera />}
+          {/* Sin apertura no hay hueco dentro: el cuadernillo y Comercial Vera van igualmente arriba. */}
+          {!lead && FIJOS_DE_PORTADA}
 
           {/* La primera campaña del carril central, tras las cuatro noticias de la apertura (Jorge, 21-dic). */}
           {anunciosEn('apertura')}
