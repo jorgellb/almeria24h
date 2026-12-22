@@ -1,0 +1,183 @@
+/*
+  Turismo: el mapa del Levante (SeccionTurismo.tsx, 22-dic).
+
+  La paleta es la de la página del tiempo (tiempo.css), para que la web hable
+  con una sola voz: la cal de las fachadas para la tierra, el mar más claro en
+  la orilla, el turquesa de la sección para los círculos y el ocre del Indalo
+  para lo que se elige.
+
+  Fuera de @layer a propósito: así manda sobre las utilidades de Tailwind.
+*/
+.mapa-turismo {
+  --t-mar: #c6dae3;
+  --t-onda: #a9c4d1;
+  --t-orilla: #dbe9ee;
+  --t-cal: #f6f7f4;
+  --t-cal-con: #eef2ee;
+  --t-esparto: #e3e0d6;
+  --t-linde: #8c8a82;
+  --t-tinta: #10141c;
+  --t-levante: #5b636d;
+  --t-rio: #3f86ba;
+  --t-pin: #0f5a54;
+  --t-ocre: #b35e12;
+  --t-halo: #f6f7f4;
+  --k: 1;
+
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 740 / 980;
+  overflow: hidden;
+  background: var(--t-mar);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 640px) {
+  .mapa-turismo { border-radius: 0.25rem; }
+}
+.dark .mapa-turismo {
+  --t-mar: #0c1d29;
+  --t-onda: #1b3546;
+  --t-orilla: #11283a;
+  --t-cal: #1b2129;
+  --t-cal-con: #212a33;
+  --t-esparto: #13171c;
+  --t-linde: #4a525c;
+  --t-tinta: #e8eae5;
+  --t-levante: #9aa2ac;
+  --t-rio: #4f93c6;
+  --t-pin: #5eead4;
+  --t-ocre: #e58a3a;
+  --t-halo: #1b2129;
+}
+
+/* Las dos capas de dibujo, una encima de otra; entre ellas, el relieve. */
+.mapa-turismo > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mapa-turismo .capa-trazos { pointer-events: none; }
+
+.mapa-turismo .mar { fill: var(--t-mar); }
+.mapa-turismo .onda { fill: none; stroke: var(--t-onda); stroke-linejoin: round; }
+.mapa-turismo .entre-ondas { fill: none; stroke: var(--t-mar); stroke-linejoin: round; }
+.mapa-turismo .orilla { fill: none; stroke: var(--t-orilla); stroke-linejoin: round; }
+.mapa-turismo .vecinos { fill: var(--t-esparto); }
+
+.mapa-turismo .termino { fill: var(--t-cal); }
+.mapa-turismo .termino.con-piezas { fill: var(--t-cal-con); cursor: pointer; transition: fill 0.25s; }
+.mapa-turismo .termino.con-piezas:hover { fill: color-mix(in srgb, var(--t-cal) 82%, var(--t-pin)); }
+.mapa-turismo .termino.elegido,
+.mapa-turismo .termino.elegido:hover { fill: color-mix(in srgb, var(--t-cal) 78%, var(--t-ocre)); }
+
+/* El sombreado de las sierras: transparente sobre el mar, así que no hace falta recortarlo. */
+.mapa-turismo .relieve {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  opacity: 0.85;
+  mix-blend-mode: multiply;
+}
+.dark .mapa-turismo .relieve { filter: invert(1); opacity: 0.3; mix-blend-mode: normal; }
+
+.mapa-turismo .rios { fill: none; stroke: var(--t-rio); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: 0.8; }
+.mapa-turismo .lindes { fill: none; stroke: var(--t-linde); stroke-width: 1.3; stroke-linejoin: round; }
+.mapa-turismo .elegido-filo { fill: none; stroke: var(--t-ocre); stroke-width: 4; stroke-linejoin: round; }
+
+.mapa-turismo text { paint-order: stroke; stroke-linejoin: round; }
+.mapa-turismo .lugar-mar {
+  font-family: var(--font-serif-title);
+  font-style: italic;
+  font-size: 30px;
+  letter-spacing: 0.12em;
+  fill: var(--t-rio);
+  fill-opacity: 0.8;
+}
+.mapa-turismo .lugar-sierra {
+  font-family: var(--font-serif-title);
+  font-style: italic;
+  font-size: 19px;
+  fill: var(--t-levante);
+  stroke: var(--t-halo);
+  stroke-width: 4;
+  stroke-opacity: 0.7;
+}
+/* Los municipios sin piezas: se nombran, en pequeño, para que el mapa se entienda. */
+.mapa-turismo .sin-piezas {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: 600;
+  fill: var(--t-levante);
+  stroke: var(--t-halo);
+  stroke-width: 4;
+}
+
+/* ── Los círculos ─────────────────────────────────────────────────────── */
+
+@container (min-width: 30rem) {
+  .mapa-turismo .pin { --k: 1.22; }
+}
+.mapa-turismo .pin {
+  position: absolute;
+  width: calc(var(--d) * var(--k));
+  height: calc(var(--d) * var(--k));
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.mapa-turismo .burbuja {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--t-pin);
+  color: #fff;
+  font-family: var(--font-util);
+  font-size: calc(11px * var(--k));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--t-halo), 0 6px 14px -6px rgb(16 20 28 / 0.55);
+  transition: background-color 0.2s, scale 0.2s;
+}
+.dark .mapa-turismo .burbuja { color: #0b1d1b; }
+.mapa-turismo .pin:hover .burbuja { scale: 1.08; }
+.mapa-turismo .pin.elegido .burbuja { background: var(--t-ocre); scale: 1.12; }
+.dark .mapa-turismo .pin.elegido .burbuja { color: #1b1007; }
+
+.mapa-turismo .nombre {
+  position: absolute;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: calc(11px * var(--k));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--t-tinta);
+  text-shadow: 0 0 2px var(--t-halo), 0 0 3px var(--t-halo), 0 0 5px var(--t-halo);
+}
+.mapa-turismo .pin.elegido .nombre { color: var(--t-ocre); }
+.mapa-turismo [data-rotulo='derecha'] .nombre { left: calc(100% + 5px); top: 50%; transform: translateY(-50%); }
+.mapa-turismo [data-rotulo='izquierda'] .nombre { right: calc(100% + 5px); top: 50%; transform: translateY(-50%); }
+.mapa-turismo [data-rotulo='abajo'] .nombre { top: calc(100% + 4px); left: 50%; transform: translateX(-50%); }
+
+/*
+  Al llegar al mapa, cada círculo brota a medida que entra en la pantalla: los
+  del norte antes que los de la costa sur. Solo donde el navegador sabe atar
+  una animación al desplazamiento, y nunca si se ha pedido menos movimiento.
+*/
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .mapa-turismo .pin {
+      animation: brotar-pin linear both;
+      animation-timeline: view();
+      animation-range: entry 5% cover 28%;
+    }
+  }
+}
+@keyframes brotar-pin {
+  from { scale: 0.2; opacity: 0; }
+  to { scale: 1; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mapa-turismo .burbuja { transition: none; }
+}

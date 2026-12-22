@@ -115,7 +115,7 @@ const nombreDeRespaldo = String(slug)
   Cuántas piezas se mandan de entrada.
 
   Las que FILTRAN o AGRUPAN en el navegador —Opinión por firma, Agricultura por
-  pueblo, Turismo por destino— necesitan su archivo entero, porque sus índices
+  pueblo, Turismo por destino en su mapa— necesitan su archivo entero, porque sus índices
   cuentan sobre él: con media lista, el índice diría «Antas 4» en vez de «Antas
   15» y al pulsar saldrían cuatro. Ésas van completas y su botón sólo destapa lo
   que ya está. La Mancomunidad también, porque es corta: 39 piezas.
@@ -177,7 +177,7 @@ const vocesDeEntrevistas =
     : {};
 
 /*
-  Agricultura y Turismo ordenan su archivo por municipio y Noticias lleva un
+  Agricultura y Turismo filtran su archivo por municipio y Noticias lleva un
   índice de ellos, así que las tres necesitan el árbol entero para cruzarlo.
   Las demás no lo piden: es una consulta de más en cada visita a cualquier
   otra sección.
@@ -197,7 +197,7 @@ const todasLasCategorias = porMunicipios ? await listarCategorias().catch(() => 
   intercalan entre sus filas (22-dic): ahí saldrían dos veces.
 */
 /* Las que reparten la publicidad del móvil entre sus filas (lib/anunciosEntreBloques.ts). */
-const INTERCALAN_SUS_ANUNCIOS = new Set([SLUG_SUCESOS, SLUG_CULTURA, SLUG_AGRICULTURA]);
+const INTERCALAN_SUS_ANUNCIOS = new Set([SLUG_SUCESOS, SLUG_CULTURA, SLUG_AGRICULTURA, SLUG_TURISMO]);
 
 const conMaquetaPropia =
   slugSeccion === 'opinion' ||
@@ -283,7 +283,7 @@ const temaPorEntrada: Record<string, { slug: string; nombre: string }> =
  *
  * Los PUEBLOS son la excepción, y no por capricho: están apagados igual, pero
  * el sitio ya los usa como eje de navegación en dos secciones —Agricultura
- * filtra por ellos, Turismo agrupa por ellos— y sus archivos funcionan. Garrucha tiene 174 piezas; dejarla fuera del índice
+ * filtra por ellos, Turismo los pone en su mapa— y sus archivos funcionan. Garrucha tiene 174 piezas; dejarla fuera del índice
  * del diario sería esconder lo que el resto de la web ya enseña.
  */
 const paraElIndice = (esMunicipio: boolean) =>
@@ -568,13 +568,13 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         />
       ) : slugSeccion === SLUG_TURISMO ? (
         /*
-          Turismo tiene maqueta propia: guía de destinos.
-
-          Cincuenta y nueve de sus sesenta piezas llevan pueblo y las sesenta
-          traen fotografía, así que aquí no manda cuándo pasó sino DÓNDE, y se
-          mira antes de leerse. El archivo va agrupado por destino, con índice
-          arriba que lleva a cada uno, en vez de la lista cronológica con
-          filtro que usan la Mancomunidad y Agricultura.
+          Turismo tiene maqueta propia (22-dic): la guía del Levante. La
+          postal —la foto grande con el pueblo encima—, lo más reciente, el
+          mapa de la comarca con un círculo por pueblo del tamaño de sus
+          piezas —al elegir uno, el archivo enseña solo las suyas— y el archivo
+          por temporadas, que es como se mueve el turismo: la Semana Santa y
+          las banderas azules en primavera, la ocupación en verano. Va entera
+          (FILTRA_EN_EL_NAVEGADOR): el mapa cuenta sobre todo el archivo.
         */
         <SeccionTurismo
           piezas={piezas.map(paraLaPortada)}
@@ -662,7 +662,7 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         </div>
       )}
 
-      {/* Sucesos, Cultura y Agricultura ya los intercalan entre sus filas (lib/anunciosEntreBloques.ts, 22-dic). */}
+      {/* Sucesos, Cultura, Agricultura y Turismo ya los intercalan entre sus filas (lib/anunciosEntreBloques.ts, 22-dic). */}
       {piezas.length > 0 && ((conMaquetaPropia && !INTERCALAN_SUS_ANUNCIOS.has(slugSeccion)) || esArchivo) && (
         <div class="max-w-7xl mx-auto px-4">
           <AdInlineTodos client:idle />
