@@ -10,6 +10,7 @@ import type { Categoria } from './types';
 import type { Entrada } from './types';
 import { porOrdenEditorial } from '../ordenEditorial';
 import { SLUG_MANCOMUNIDAD } from '../mancomunidad';
+import { lugarDeLaEntrada } from '../parteDeSucesos';
 
 /**
  * Las piezas de una sección, armadas en un solo sitio.
@@ -60,16 +61,22 @@ export async function armarPiezas(
     Cada pieza lleva la etiqueta de la sección que se está viendo, salvo las de
     la Mancomunidad: dicen «Mancomunidad» estén donde estén (Jorge, 17-dic).
   */
-  const mancomunidad = (await listarCategorias().catch(() => [])).find((c) => c.slug === SLUG_MANCOMUNIDAD);
+  const categorias = await listarCategorias().catch(() => []);
+  const mancomunidad = categorias.find((c) => c.slug === SLUG_MANCOMUNIDAD);
   const etiquetaDe = (e: Entrada, seccion: { slug: string; nombre: string }) =>
     mancomunidad && e.categorias?.includes(mancomunidad.id) ? mancomunidad : seccion;
+  /* Y su lugar, de sus categorías de pueblo: Sucesos lo pone en cada pieza (22-dic). */
+  const conLugar = (e: Entrada, articulo: Article): Article => {
+    const lugar = lugarDeLaEntrada(e.categorias, categorias);
+    return lugar ? { ...articulo, lugar } : articulo;
+  };
 
   // WordPress ya filtra todas las categorías de cada entrada, también las secundarias.
   // Mezclar la portada aquí rompería la continuidad entre tandas.
   if (wordpress) {
     if (!categoria) return { categoria, entradas: [], piezas: [] };
     const entradas = await entradasWP({ categoriaId: categoria.id, limite: hasta, desde, sinCuerpo: true });
-    const piezas = deduplicar(entradas.map(e => entradaAArticulo(e, etiquetaDe(e, categoria))));
+    const piezas = deduplicar(entradas.map((e) => conLugar(e, entradaAArticulo(e, etiquetaDe(e, categoria)))));
     return { categoria, entradas, piezas };
   }
 
@@ -99,7 +106,7 @@ export async function armarPiezas(
 
   const nombreSeccion = categoria?.nombre ?? slug;
   const piezas = deduplicar([
-    ...entradas.map((e) => entradaAArticulo(e, etiquetaDe(e, { slug: categoria?.slug ?? slug, nombre: nombreSeccion }))),
+    ...entradas.map((e) => conLugar(e, entradaAArticulo(e, etiquetaDe(e, { slug: categoria?.slug ?? slug, nombre: nombreSeccion })))),
     ...noticias,
   ]).sort(porOrdenEditorial);
 

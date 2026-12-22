@@ -656,7 +656,8 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
         </div>
       )}
 
-      {piezas.length > 0 && (conMaquetaPropia || esArchivo) && (
+      {/* Sucesos ya los intercala entre sus filas (components/SeccionSucesos.tsx, 22-dic). */}
+      {piezas.length > 0 && ((conMaquetaPropia && slugSeccion !== SLUG_SUCESOS) || esArchivo) && (
         <div class="max-w-7xl mx-auto px-4">
           <AdInlineTodos client:idle />
         </div>

@@ -1,4 +1,4 @@
-import { CATEGORIAS_MENU } from './categorias';
+import { CATEGORIAS_MENU } from './categorias.ts';
 
 /**
  * Slug de sección.
@@ -28,6 +28,12 @@ export interface Article {
   category: CategoryId;
   /** Antetítulo rojo: municipio o tema concreto, no la sección genérica. */
   categoryLabel: string;
+  /**
+   * Dónde pasó: el pueblo de sus categorías en el gestor —«Vera», «Vera y
+   * Garrucha» o «Varios municipios»—. Sin pueblo, o de la Mancomunidad, no va
+   * (lib/parteDeSucesos.ts). Solo en las piezas de los archivos de sección.
+   */
+  lugar?: string;
   author: string;
   authorRole: string;
   /** Fecha ya formateada en español para pintar directamente. */
@@ -82,6 +88,8 @@ export type ArticuloEnPortada = Pick<
   | 'tags'
   | 'sourceName'
   | 'isOpinion'
+  // El dónde de cada suceso (components/SeccionSucesos.tsx): unas letras por pieza.
+  | 'lugar'
 >;
 
 export function paraLaPortada(a: Article): ArticuloEnPortada {
@@ -102,6 +110,7 @@ export function paraLaPortada(a: Article): ArticuloEnPortada {
     tags: a.tags,
     sourceName: a.sourceName,
     isOpinion: a.isOpinion,
+    lugar: a.lugar,
   };
 }
 
