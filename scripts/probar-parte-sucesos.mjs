@@ -2,7 +2,7 @@
 // rigor periodístico […] y respeta el despliegue de la publicidad que sea correcto».
 //
 // El rigor: cada pieza dice DÓNDE y CUÁNDO —el pueblo, sacado de sus categorías en el gestor, y la
-// fecha con su hora—, sin inventar nada. La publicidad: las ocho centrales en orden entre bloques y,
+// fecha; sin la hora, que Jorge quitó el 22-dic («me gusta pero quitamos la hora»)—, sin inventar nada. La publicidad: las ocho centrales en orden entre bloques y,
 // bajo 1.280 px, las de las bandas intercaladas en el registro en vez de once seguidas al final.
 // Uso: node --test scripts/probar-parte-sucesos.mjs
 import { test } from 'node:test';
@@ -15,7 +15,6 @@ import {
   lugarDeLaEntrada,
   repartoDelParte,
   planDeAnunciosDelParte,
-  horaDe,
 } from '../src/lib/parteDeSucesos.ts';
 import { paraLaPortada } from '../src/data/newsData.ts';
 
@@ -51,12 +50,6 @@ test('el lugar sale de las categorías de pueblo de la entrada, no de las seccio
 test('el lugar viaja con la pieza hasta la página y las tandas de «mostrar más»', () => {
   const pieza = paraLaPortada({ id: 'a', slug: 'a', title: 't', subtitle: '', category: 'sucesos', categoryLabel: 'Sucesos', author: 'R', publishedAt: '2026-12-15T16:51:00Z', fechaCorta: '15 dic 2026', imageUrl: '', tags: [], sourceName: '', lugar: 'Vera' });
   assert.equal(pieza.lugar, 'Vera');
-});
-
-test('la hora, en la de Almería y con dos cifras', () => {
-  assert.equal(horaDe('2026-12-15T16:51:00Z'), '17:51');
-  assert.equal(horaDe('2026-07-03T06:05:00Z'), '08:05', 'en verano, dos horas más');
-  assert.equal(horaDe('no-es-fecha'), '');
 });
 
 /* ── El reparto de las piezas ──────────────────────────────────────────── */
@@ -177,10 +170,14 @@ test('pintada: los bloques, por su nombre', () => {
   assert.ok((html.match(/data-mes="/g) ?? []).length >= 2, 'el registro, por meses');
 });
 
-test('pintada: cada pieza dice dónde y cuándo, con <time> y su hora', () => {
+test('pintada: cada pieza dice dónde y cuándo, con <time> y solo la fecha', () => {
   const tiempos = [...html.matchAll(/<time [^>]*datetime="([^"]+)"/gi)].map((m) => m[1]);
   assert.equal(new Set(tiempos).size, 30, 'un <time> por pieza');
-  assert.match(html, /17:51/, 'la hora de la apertura');
+  assert.match(html, /21 dic 2026/, 'la fecha de la apertura');
+  // Sin hora en ningún sitio (Jorge, 22-dic: «quitamos la hora»). Se mira el texto, no los
+  // atributos: el datetime de <time> sí la lleva, para los buscadores.
+  const texto = html.replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(texto, /\b\d{1,2}:\d{2}\b/, 'ninguna hora a la vista');
   assert.match(html, />Huércal-Overa</);
   assert.match(html, />Vera y Garrucha</);
   // La de la Mancomunidad dice «Mancomunidad», no un pueblo.

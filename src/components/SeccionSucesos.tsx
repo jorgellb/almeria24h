@@ -10,7 +10,7 @@ import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
 import { propsDeFoto } from '../lib/fotos';
 import { anioMesDe } from '../lib/format';
-import { horaDe, planDeAnunciosDelParte, repartoDelParte } from '../lib/parteDeSucesos';
+import { planDeAnunciosDelParte, repartoDelParte } from '../lib/parteDeSucesos';
 
 /**
  * Sucesos: el parte. Un registro fechado, no un escaparate.
@@ -23,13 +23,14 @@ import { horaDe, planDeAnunciosDelParte, repartoDelParte } from '../lib/parteDeS
  * LOS BLOQUES (22-dic, Jorge: «bloques profesionales y con rigor
  * periodístico»). El rigor de un suceso es decir DÓNDE y CUÁNDO, así que cada
  * pieza lleva su data: el pueblo —de sus categorías en el gestor, nunca
- * deducido del texto— y la fecha con la hora de publicación. Luego, de más a
- * menos peso:
+ * deducido del texto— y la fecha de publicación. Sin la hora: Jorge la quitó
+ * el mismo 22-dic («me gusta pero quitamos la hora»). Luego, de más a menos
+ * peso:
  *   1. La apertura, con su entradilla, y al lado «Más recientes»: las cuatro
- *      siguientes como un teletipo, con la hora delante.
+ *      siguientes como un teletipo.
  *   2. Tres destacadas en columnas, con foto y entradilla.
- *   3. El registro, mes a mes: la fecha en columna a la izquierda —día, mes y
- *      hora—, el lugar, el titular entero y la entradilla donde cabe.
+ *   3. El registro, mes a mes: la fecha en columna a la izquierda —día y
+ *      mes—, el lugar, el titular entero y la entradilla donde cabe.
  *
  * POR QUÉ NO LLEVA ÍNDICE. Aquí el vocabulario es formulario —detenido,
  * incendio, accidente, robo, juicio— y parecía que clasificar sí saldría. Se
@@ -94,7 +95,7 @@ const dondeDe = (p: ArticuloEnPortada) =>
 
 const entradillaDe = (p: ArticuloEnPortada) => sinFirmaDuplicada(p.subtitle, p.author);
 
-/** La data: «VERA  21 dic 2026 · 17:51». Sin pueblo conocido, solo la fecha: nada se inventa. */
+/** La data: «VERA  21 dic 2026». Sin pueblo conocido, solo la fecha: nada se inventa. */
 const Data: React.FC<{ p: ArticuloEnPortada; className?: string }> = ({ p, className = '' }) => {
   const donde = dondeDe(p);
   return (
@@ -104,7 +105,7 @@ const Data: React.FC<{ p: ArticuloEnPortada; className?: string }> = ({ p, class
     <span className={`flex flex-wrap items-baseline gap-x-2.5 font-mono text-[10px] uppercase tracking-[0.14em] ${className}`}>
       {donde && <span className={`font-bold ${TINTA}`}>{donde}</span>}
       <time dateTime={p.publishedAt} className="whitespace-nowrap text-zinc-500 dark:text-zinc-400">
-        {fecha(p.publishedAt)} · {horaDe(p.publishedAt)}
+        {fecha(p.publishedAt)}
       </time>
     </span>
   );
@@ -148,8 +149,8 @@ const Apertura: React.FC<{ p: ArticuloEnPortada }> = ({ p }) => (
 );
 
 /**
- * «Más recientes»: un teletipo. La hora va delante, en columna, y un filete
- * vertical con su marca las ensarta en el orden en que se publicaron.
+ * «Más recientes»: un teletipo. Un filete vertical con su marca las ensarta en
+ * el orden en que se publicaron.
  */
 const Recientes: React.FC<{ piezas: ArticuloEnPortada[] }> = ({ piezas }) => (
   <aside data-bloque="recientes" aria-labelledby="parte-recientes" className="min-w-0">
@@ -231,7 +232,6 @@ const Fila: React.FC<{ p: ArticuloEnPortada }> = ({ p }) => {
         <span className={`mt-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${TINTA}`}>
           {mesCorto(p.publishedAt)}
         </span>
-        <span className="mt-0.5 font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">{horaDe(p.publishedAt)}</span>
       </time>
 
       <span className="min-w-0 flex-1">

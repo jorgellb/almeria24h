@@ -3,7 +3,7 @@ import { SLUGS_MUNICIPIO } from '../data/categorias.ts';
 import { SLUG_MANCOMUNIDAD } from './mancomunidad.ts';
 
 /**
- * Sucesos, «el parte»: el lugar y la hora de cada pieza, qué va en cada bloque y
+ * Sucesos, «el parte»: el lugar de cada pieza, qué va en cada bloque y
  * dónde cae cada anuncio (components/SeccionSucesos.tsx).
  *
  * POR QUÉ (Jorge, 22-dic): «quiero bloques profesionales y con rigor
@@ -11,8 +11,8 @@ import { SLUG_MANCOMUNIDAD } from './mancomunidad.ts';
  *
  * El rigor, en un suceso, es decir DÓNDE y CUÁNDO. El dónde sale de las
  * categorías de pueblo que la redacción le pone en el gestor (87 de las 90
- * últimas llevan alguno) y el cuándo, de la hora de publicación, que es real
- * —no hay ninguna a las 00:00—. Nada se deduce del texto ni se elige a ojo.
+ * últimas llevan alguno) y el cuándo, de la fecha de publicación (sin la hora:
+ * Jorge la quitó el mismo 22-dic). Nada se deduce del texto ni se elige a ojo.
  */
 
 /* ── El lugar ──────────────────────────────────────────────────────────── */
@@ -41,13 +41,6 @@ export function lugarDeLaEntrada(
   const suyas = categorias.filter((c) => idsDeLaEntrada.includes(c.id));
   if (suyas.some((c) => c.slug === SLUG_MANCOMUNIDAD)) return undefined;
   return lugarDe(suyas.filter((c) => SLUGS_MUNICIPIO.has(c.slug)));
-}
-
-/** «17:51», en la hora de Almería: la misma en el servidor y en el navegador. */
-export function horaDe(iso: string): string {
-  const fecha = new Date(iso);
-  if (Number.isNaN(fecha.getTime())) return '';
-  return fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' });
 }
 
 /* ── Los bloques ───────────────────────────────────────────────────────── */
