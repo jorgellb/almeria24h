@@ -1496,6 +1496,184 @@ prueba('en el menú del móvil, los pueblos van plegados al final y se abren con
   }
 });
 
+/*
+  EL DESPLEGABLE DE «NOTICIAS» (22-dic). En escritorio y tableta, los catorce pueblos
+  cuelgan de Noticias en un panel oscuro con el mapa de la comarca: se abre al dejar
+  el ratón encima o con la flecha de al lado, el mapa ilumina el pueblo que se
+  señala, Escape cierra y devuelve el foco, y pulsar fuera lo recoge.
+*/
+const PANEL_PUEBLOS = '[data-menu-pueblos]';
+async function abrirEscritorio({ ancho = 1280, alto = 900, tema = 'light', movimiento = 'no-preference', tactil = false } = {}) {
+  const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto }, reducedMotion: movimiento, hasTouch: tactil });
+  const pagina = await contexto.newPage();
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(e.message));
+  await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
+  await pagina.route('**/api/stats/**', (r) => r.abort());
+  await pagina.route('**/radio/stream**', (r) => r.abort());
+  await conTema(pagina, tema);
+  await pagina.goto(`${base}/podcast`);
+  await pagina.locator('[data-noticias]').waitFor();
+  return { pagina, errores, cerrar: () => contexto.close() };
+}
+/** Abre el panel con la flecha; la cabecera se hidrata al cargar y se insiste hasta que abra. */
+async function abrirConFlecha(pagina, { tocar = false } = {}) {
+  const flecha = pagina.getByRole('button', { name: 'Noticias por pueblo' });
+  for (let i = 0; i < 20 && !(await pagina.locator(PANEL_PUEBLOS).count()); i++) {
+    await (tocar ? flecha.tap() : flecha.click()).catch(() => {});
+    await pagina.waitForTimeout(250);
+  }
+  await pagina.locator(PANEL_PUEBLOS).waitFor();
+  return flecha;
+}
+const centroDe = async (loc) => {
+  const c = await loc.boundingBox();
+  return [c.x + c.width / 2, c.y + c.height / 2];
+};
+
+prueba('en escritorio, «Noticias» despliega sus pueblos al dejar el ratón encima; el mapa ilumina el señalado y se recoge al irse (22-dic)', async () => {
+  const { pagina, errores, cerrar } = await abrirEscritorio();
+  try {
+    const panel = pagina.locator(PANEL_PUEBLOS);
+    const [nx, ny] = await centroDe(pagina.locator('[data-noticias] a').first());
+    for (let i = 0; i < 20 && !(await panel.count()); i++) {
+      await pagina.mouse.move(nx + (i % 2), ny);
+      await pagina.waitForTimeout(300);
+    }
+    await panel.waitFor();
+    assert.equal(await pagina.getByRole('button', { name: 'Noticias por pueblo' }).getAttribute('aria-expanded'), 'true');
+    const enlaces = panel.locator('ul a');
+    assert.deepEqual(await enlaces.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), PUEBLOS_ESPERADOS);
+    assert.equal(await panel.locator('a', { hasText: 'Toda la actualidad' }).getAttribute('href'), '/seccion/noticias');
+
+    // Cuelga de la barra, cabe en la pantalla y en tres columnas.
+    const m = await panel.evaluate((p) => {
+      const caja = p.getBoundingClientRect();
+      const barra = p.closest('nav').getBoundingClientRect();
+      const columnas = new Set([...p.querySelectorAll('ul a')].map((a) => Math.round(a.getBoundingClientRect().left))).size;
+      const cortados = [...p.querySelectorAll('ul a span')].filter((s) => s.scrollWidth > s.clientWidth + 0.5).length;
+      return { arriba: caja.top - barra.bottom, abajo: caja.bottom, izquierda: caja.left, derecha: caja.right, columnas, cortados };
+    });
+    assert.ok(Math.abs(m.arriba) <= 1.5, `pegado a la barra (${m.arriba})`);
+    assert.ok(m.abajo <= 900, `cabe de alto (${m.abajo})`);
+    assert.ok(m.izquierda >= 0 && m.derecha <= 1280, 'cabe de ancho');
+    assert.equal(m.columnas, 3);
+    assert.equal(m.cortados, 0);
+
+    // El mapa llega aparte y trae los catorce.
+    const formas = panel.locator('.mapa-pueblos [data-pueblo]');
+    await pagina.waitForFunction((s) => document.querySelectorAll(`${s} .mapa-pueblos [data-pueblo]`).length === 14, PANEL_PUEBLOS);
+
+    // Señalar en la lista ilumina en el mapa; señalar en el mapa marca en la lista.
+    await panel.locator('ul a[data-pueblo="vera"]').hover();
+    await pagina.waitForFunction((s) => document.querySelector(`${s} [data-pueblo="vera"].resaltado`), PANEL_PUEBLOS);
+    assert.equal(await panel.locator('[data-rotulo]').textContent(), 'Vera');
+    const [gx, gy] = await centroDe(formas.and(pagina.locator('[data-pueblo="cuevas-del-almanzora"]')));
+    await pagina.mouse.move(gx, gy);
+    await pagina.waitForFunction((s) => document.querySelector(`${s} ul a[data-pueblo="cuevas-del-almanzora"]`)?.dataset.resaltado === 'si', PANEL_PUEBLOS);
+    assert.equal(await panel.locator('[data-rotulo]').textContent(), 'Cuevas del Almanzora');
+    assert.ok(await dentro(pagina, panel.locator('[data-rotulo]')), 'el rótulo no se sale');
+
+    const peor = await peorContraste(pagina, PANEL_PUEBLOS);
+    assert.ok(peor.razon >= 4.5, `«${peor.texto}» con ${peor.razon}:1`);
+
+    // Al irse el ratón, se recoge.
+    await pagina.mouse.move(640, 890);
+    await panel.waitFor({ state: 'detached' });
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('el desplegable de «Noticias» con el teclado: la flecha lo abre, el tabulador entra, Escape cierra y devuelve el foco; pulsar fuera lo recoge (22-dic)', async () => {
+  const { pagina, errores, cerrar } = await abrirEscritorio();
+  try {
+    const flecha = await abrirConFlecha(pagina);
+    await flecha.click();
+    await pagina.locator(PANEL_PUEBLOS).waitFor({ state: 'detached' });
+
+    await pagina.locator('[data-noticias] a').first().focus();
+    await pagina.keyboard.press('Tab');
+    assert.equal(await pagina.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Noticias por pueblo');
+    await pagina.keyboard.press('Enter');
+    await pagina.locator(PANEL_PUEBLOS).waitFor();
+    assert.equal(await flecha.getAttribute('aria-controls'), 'menu-pueblos');
+    await pagina.keyboard.press('Tab');
+    assert.equal(await pagina.evaluate(() => document.activeElement?.textContent), 'Toda la actualidad');
+    await pagina.keyboard.press('Tab');
+    assert.equal(await pagina.evaluate(() => document.activeElement?.getAttribute('href')), '/seccion/antas');
+    // El foco en un pueblo también lo ilumina en el mapa.
+    await pagina.waitForFunction((s) => document.querySelector(`${s} [data-pueblo="antas"].resaltado`), PANEL_PUEBLOS);
+
+    await pagina.keyboard.press('Escape');
+    await pagina.locator(PANEL_PUEBLOS).waitFor({ state: 'detached' });
+    assert.equal(await pagina.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Noticias por pueblo');
+    assert.equal(await flecha.getAttribute('aria-expanded'), 'false');
+
+    // Abierto con la flecha no se cierra al apartar el ratón; sí al pulsar fuera.
+    await pagina.keyboard.press('Enter');
+    await pagina.locator(PANEL_PUEBLOS).waitFor();
+    await pagina.mouse.move(640, 890);
+    await pagina.waitForTimeout(500);
+    assert.equal(await pagina.locator(PANEL_PUEBLOS).count(), 1);
+    await pagina.mouse.click(640, 890);
+    await pagina.locator(PANEL_PUEBLOS).waitFor({ state: 'detached' });
+
+    // Y al salir de él con el tabulador.
+    await flecha.focus();
+    await pagina.keyboard.press('Enter');
+    await pagina.locator(PANEL_PUEBLOS).waitFor();
+    await pagina.locator(`${PANEL_PUEBLOS} ul a`).last().focus();
+    await pagina.keyboard.press('Tab');
+    await pagina.locator(PANEL_PUEBLOS).waitFor({ state: 'detached' });
+
+    // Pulsar un pueblo en el mapa lleva a su sección.
+    await abrirConFlecha(pagina);
+    await pagina.waitForFunction((s) => document.querySelectorAll(`${s} .mapa-pueblos [data-pueblo]`).length === 14, PANEL_PUEBLOS);
+    const [vx, vy] = await centroDe(pagina.locator(`${PANEL_PUEBLOS} .mapa-pueblos [data-pueblo="vera"]`));
+    await pagina.mouse.click(vx, vy);
+    await pagina.waitForURL('**/seccion/vera');
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('el desplegable de «Noticias» en tableta (táctil), en oscuro y con «reducir movimiento»: dos columnas, cabe, se lee y no se anima (22-dic)', async () => {
+  for (const [ancho, alto, tema, movimiento, tactil] of [[820, 1180, 'light', 'no-preference', true], [1440, 900, 'dark', 'reduce', false]]) {
+    const { pagina, errores, cerrar } = await abrirEscritorio({ ancho, alto, tema, movimiento, tactil });
+    try {
+      await abrirConFlecha(pagina, { tocar: tactil });
+      const panel = pagina.locator(PANEL_PUEBLOS);
+      await pagina.waitForFunction((s) => document.querySelectorAll(`${s} .mapa-pueblos [data-pueblo]`).length === 14, PANEL_PUEBLOS);
+      const m = await panel.evaluate((p) => ({
+        columnas: new Set([...p.querySelectorAll('ul a')].map((a) => Math.round(a.getBoundingClientRect().left))).size,
+        fuera: [...p.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length,
+        cortados: [...p.querySelectorAll('ul a span')].filter((s) => s.scrollWidth > s.clientWidth + 0.5).length,
+        abajo: p.getBoundingClientRect().bottom,
+      }));
+      assert.equal(m.columnas, ancho < 1024 ? 2 : 3, `a ${ancho} px`);
+      assert.equal(m.fuera, 0, `a ${ancho} px nada se sale`);
+      assert.equal(m.cortados, 0, `a ${ancho} px ningún nombre se corta`);
+      assert.ok(m.abajo <= alto, `a ${ancho} px cabe de alto (${m.abajo})`);
+      const peor = await peorContraste(pagina, PANEL_PUEBLOS);
+      assert.ok(peor.razon >= 4.5, `a ${ancho} px en ${tema}: «${peor.texto}» con ${peor.razon}:1`);
+      if (movimiento === 'reduce') {
+        const animadas = await panel.evaluate((p) => document.getAnimations().filter((a) => p.contains(a.effect?.target)).length);
+        assert.equal(animadas, 0, 'con «reducir movimiento» no se anima');
+      }
+      if (tactil) {
+        await panel.locator('ul a', { hasText: 'Antas' }).tap();
+        await pagina.waitForURL('**/seccion/antas');
+      }
+      assert.deepEqual(errores, []);
+    } finally {
+      await cerrar();
+    }
+  }
+});
+
 prueba('la banda de anuncios reserva su alto desde el primer pintado: en una página corta el pie no salta al llegar los anuncios', async () => {
   for (const ancho of [1300, 1600]) {
     const { pagina, errores, cerrar } = await abrir({ ancho });

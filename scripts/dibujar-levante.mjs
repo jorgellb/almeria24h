@@ -265,6 +265,22 @@ const vecinos = [...lindes.entries()]
   .map(([nombre, g]) => ({ nombre, anillos: trazar(g, TOLERANCIA_VECINOS, true) }))
   .filter((v) => v.anillos.length > 0);
 
+/*
+  Arboleas y Zurgena tienen sección en el diario y pueblo en el menú, pero no son
+  de los catorce del tiempo: van dentro de VECINOS, sin forma propia. Para que el
+  desplegable de Noticias (22-dic) los ilumine como a los demás, aquí salen
+  aparte, con el detalle de la comarca y su polo. Siguen también en VECINOS.
+*/
+const CON_SECCION_FUERA = ['Arboleas', 'Zurgena'];
+const pueblosVecinos = CON_SECCION_FUERA.map((nombre) => {
+  const g = lindes.get(nombre);
+  if (!g) throw new Error(`Falta la linde de ${nombre}`);
+  const anillos = trazar(g, TOLERANCIA_COMARCA, true);
+  const centro = polo(anillos);
+  if (!centro) throw new Error(`Sin polo: ${nombre}`);
+  return { nombre, anillos, cx: centro[0], cy: centro[1] };
+});
+
 /* ------------------------------------------------------------------ */
 /* Ríos                                                                 */
 /* ------------------------------------------------------------------ */
@@ -547,6 +563,15 @@ export const POR_CODIGO = new Map(MUNICIPIOS_LEVANTE.map((m) => [m.codigo, m]));
 
 /** La tierra de alrededor, de otros municipios y de Murcia, en un solo trazado. */
 export const VECINOS = '${vecinos.map((v) => trazoDe(v.anillos)).join('')}';
+
+/**
+ * Arboleas y Zurgena: con sección en el diario pero fuera de los catorce del
+ * tiempo. Su forma propia, para iluminarlos en el desplegable de Noticias; en
+ * el mapa siguen siendo parte de VECINOS.
+ */
+export const PUEBLOS_VECINOS: Array<{ nombre: string; cx: number; cy: number; d: string }> = [
+${pueblosVecinos.map((v) => `  { nombre: '${v.nombre}', cx: ${n(v.cx)}, cy: ${n(v.cy)}, d: '${trazoDe(v.anillos)}' },`).join('\n')}
+];
 
 /** Los ríos que cruzan la comarca. Casi siempre secos: se dibujan finos. */
 export const RIOS: Array<{ nombre: string; d: string }> = ${JSON.stringify(rios, null, 2).replace(/"/g, "'")};

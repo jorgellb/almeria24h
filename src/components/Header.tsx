@@ -4,6 +4,7 @@ import { Buscador } from './Buscador';
 import { CATEGORIES, type EntradaDeMenu } from '../data/newsData';
 import { Logo } from './Logo';
 import { MenuMovil } from './MenuMovil';
+import { NoticiasConPueblos } from './PueblosDesplegable';
 import { OrejaTiempo, PildoraTiempo, useTiempoCabecera } from './Tiempo';
 import { IndicativoRadio } from './IndicativoRadio';
 import { toggleRadio, useRadio } from '../lib/radioStore';
@@ -195,6 +196,16 @@ export const Header: React.FC<HeaderProps> = ({
   /** La sección activa es la de la dirección: ya no hay filtrado en memoria. */
   const esActiva = (seccion: { href: string }) => esSeccionActiva(rutaActual, seccion.href);
 
+  /*
+    Noticias, con sus pueblos (22-dic): si el gestor la pone la primera, sale del
+    carril y cuelga de ella el desplegable de los pueblos. Tiene que estar fuera:
+    el carril se desliza de lado y recortaría el panel. Si el gestor la quita o la
+    mueve, la barra queda como antes.
+  */
+  const [primera, ...siguientes] = secciones;
+  const conPueblos = primera?.href === '/seccion/noticias';
+  const enCarril = conPueblos ? siguientes : secciones;
+
   const seccionActiva = secciones.find(esActiva);
   const etiquetaActiva = seccionActiva?.label ?? 'Portada';
 
@@ -302,6 +313,8 @@ export const Header: React.FC<HeaderProps> = ({
             sobra menú: si cupiera entero, un degradado fijo sería una mancha sin
             motivo. Por eso se mide en el navegador, al montar y al redimensionar.
           */}
+          {conPueblos && <NoticiasConPueblos seccion={primera} activa={esActiva(primera)} rutaActual={rutaActual} />}
+
           <div className="relative hidden min-w-0 flex-1 md:block">
             {desbordado && (
               <span
@@ -313,7 +326,7 @@ export const Header: React.FC<HeaderProps> = ({
               ref={carril}
               className="flex items-center overflow-x-auto no-scrollbar text-sm font-bold uppercase tracking-wider"
             >
-            {secciones.map((seccion) => (
+            {enCarril.map((seccion) => (
                 <a
                   key={seccion.id}
                   href={seccion.href}
