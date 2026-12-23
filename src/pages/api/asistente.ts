@@ -4,7 +4,8 @@ import { obtenerEntradaPorSlug } from '../../lib/cms/entradas';
 import { toPlainText } from '../../lib/cms/sanitize';
 import { consumir, origenDe } from '../../lib/limitador';
 import { CAMPO_FICHA, comprobarFicha, RECHAZO } from '../../lib/turnstile';
-import { CupoAgotadoError, hayClave, preguntarParaLector, SinClaveError } from '../../lib/asistente/openrouter';
+import { CupoAgotadoError, SinClaveError } from '../../lib/asistente/openrouter';
+import { hayRedactor, preguntarAlRedactor } from '../../lib/asistente/redactor';
 import { clave as claveCache, guardar, huellaDe, leer } from '../../lib/asistente/cache';
 import { buscarEnArchivo, paraElModelo } from '../../lib/asistente/buscar';
 import {
@@ -73,7 +74,7 @@ async function buscarPieza(tipo: string, slug: string): Promise<Pieza | null> {
 }
 
 export const POST: APIRoute = async ({ request }) => {
-  if (!hayClave()) {
+  if (!hayRedactor()) {
     return json({ error: 'El asistente no está configurado.' }, 503);
   }
 
@@ -131,7 +132,7 @@ export const POST: APIRoute = async ({ request }) => {
         return json({ texto: 'No hemos publicado nada sobre eso.', fuentes: [], idioma: 'es' });
       }
 
-      const texto = await preguntarParaLector(
+      const texto = await preguntarAlRedactor(
         responderConArchivo(consulta, paraElModelo(encontradas))
       );
 
@@ -214,7 +215,7 @@ export const POST: APIRoute = async ({ request }) => {
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma: 'es' });
 
-      const texto = await preguntarParaLector(explicarFacil(pieza.titulo, pieza.texto));
+      const texto = await preguntarAlRedactor(explicarFacil(pieza.titulo, pieza.texto));
       // Sin esperar: el lector no aguarda a que el gestor lo guarde.
       void guardar(llave, texto);
       return json({ texto, deCache: false, idioma: 'es' });
@@ -229,7 +230,7 @@ export const POST: APIRoute = async ({ request }) => {
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma });
 
-      const texto = await preguntarParaLector(traducir(pieza.titulo, pieza.texto, idioma as Idioma));
+      const texto = await preguntarAlRedactor(traducir(pieza.titulo, pieza.texto, idioma as Idioma));
       // Sin esperar: el lector no aguarda a que el gestor lo guarde.
       void guardar(llave, texto);
       return json({ texto, deCache: false, idioma });
@@ -244,7 +245,7 @@ export const POST: APIRoute = async ({ request }) => {
         Sin caché: cada lector pregunta lo suyo. Y la pregunta no se guarda en
         ninguna parte —ni en la base ni en el registro—: es de él.
       */
-      const texto = await preguntarParaLector(
+      const texto = await preguntarAlRedactor(
         responderPregunta(pieza.titulo, pieza.texto, pregunta)
       );
       return json({ texto, deCache: false, idioma: 'es' });

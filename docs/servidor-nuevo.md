@@ -112,7 +112,8 @@ Una app de Coolify desde GitHub (`jorgellb/almeria24h`), con Dockerfile, rama `m
 | `SITE_URL` | `https://almerianoticias24h.es` en el ensayo; `https://www.actualidadalmanzora.es` el día D | Dirección canónica, mapas del sitio y feeds. Es de construcción: al cambiarla hay que redesplegar |
 | `ALMANZORA_CLAVE` | La misma que `SERVICE_PASSWORD_64_ALMANZORA` del servicio nuevo de cms | Sin ella no se cuentan las visitas ni se guardan los mensajes |
 | `ALMANZORA_CLAVE_GESTOR` | La misma que `SERVICE_PASSWORD_64_GESTOR` del servicio nuevo de cms | Sin ella el gestor no puede pedir a la web el texto alternativo ni la transcripción (sin respaldo desde el 20-dic) |
-| `OPENROUTER_API_KEY` | La de galeon | Asistente de lectores y texto alternativo de las fotos |
+| `ANTHROPIC_API_KEY` | Se crea en la consola de Anthropic (platform.claude.com), solo de ejecución | Redactor de guardia, con Claude Haiku 5.5 (23-dic). Sin ella contesta la reserva gratuita de OpenRouter |
+| `OPENROUTER_API_KEY` | La de galeon | Reserva del redactor de guardia, agente comercial, texto alternativo de las fotos y transcripciones |
 | `TURNSTILE_SECRET` | La del widget «Actualidad Almanzora — formularios» de Cloudflare (17-dic), solo de ejecución | Comprobación anti-robots de los formularios. Sin ella, los formularios no comprueban nada |
 | `TURNSTILE_HOSTNAMES` | `www.actualidadalmanzora.es` | Webs donde vale una ficha de Turnstile |
 | `SIN_INDEXAR` | `1` hasta el día D | Pone `noindex` en todo. Se quita el día D |

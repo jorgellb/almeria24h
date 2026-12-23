@@ -146,6 +146,8 @@ before(async () => {
   });
 
   process.env.WORDPRESS_URL = wp;
+  // Sin Haiku salvo en su prueba: las demás cuentan las llamadas a la reserva.
+  delete process.env.ANTHROPIC_API_KEY;
   process.env.OPENROUTER_API_KEY = 'prueba';
   process.env.OPENROUTER_URL = openrouter + '/v1/chat/completions';
   process.env.WORDPRESS_PORTAL = '1';
@@ -260,6 +262,31 @@ test('asistente: la caché vive en el gestor y cambia si cambia la noticia', asy
     gestor.cacheRota = false;
   }
   assert.ok(gestor.clavesAsistente.length > 0 && gestor.clavesAsistente.every((c) => c === CLAVE));
+});
+
+test('asistente: con clave de Anthropic contesta Haiku, y OpenRouter ni se entera', async () => {
+  const peticiones = [];
+  const anthropic = await local(async (req, res) => {
+    peticiones.push({ ruta: req.url, cuerpo: JSON.parse(await leerCuerpo(req)) });
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({
+      id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', stop_sequence: null,
+      content: [{ type: 'text', text: 'Translated by Haiku.' }], usage: { input_tokens: 900, output_tokens: 80 },
+    }));
+  });
+  const antes = modelo.llamadas;
+  process.env.ANTHROPIC_API_KEY = 'prueba';
+  process.env.ANTHROPIC_BASE_URL = anthropic;
+  try {
+    const respuesta = await enviarJSON('/api/asistente', { tipo: 'entrada', slug: 'ensayo', accion: 'traducir', idioma: 'en' }, { 'x-forwarded-for': '198.51.100.41' });
+    assert.equal(respuesta.status, 200);
+    assert.equal((await respuesta.json()).texto, 'Translated by Haiku.');
+  } finally {
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_BASE_URL;
+  }
+  assert.deepEqual(peticiones.map((p) => [p.ruta, p.cuerpo.model]), [['/v1/messages', 'claude-haiku-5-5']]);
+  assert.equal(modelo.llamadas, antes);
 });
 
 test('podcast del día: el de su día en Madrid, con Informativo primero', async () => {

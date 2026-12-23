@@ -1,6 +1,10 @@
 /**
  * Puerta al modelo de lenguaje, a través de OpenRouter.
  *
+ * Por aquí van el agente comercial, el texto alternativo de las fotos y, de
+ * reserva, el redactor de guardia, que desde el 23-dic contesta con Claude Haiku
+ * (ver redactor.ts).
+ *
  * Todo pasa por aquí para que la clave no salga nunca del servidor y para que
  * haya un solo sitio donde mirar cuando algo falle: tiempo de espera, modelo
  * que se cae, cuota agotada.
@@ -157,7 +161,7 @@ export function hayClave(): boolean {
   return Boolean(envSecreto('OPENROUTER_API_KEY'));
 }
 
-interface Peticion {
+export interface Peticion {
   sistema: string;
   usuario: string;
   /**

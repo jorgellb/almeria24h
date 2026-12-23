@@ -50,7 +50,7 @@ export const DIRECTOR = 'Miguel Ángel Sánchez';
  * saber a qué versión se sometió alguien al usar la web, y es lo primero que
  * mira una inspección.
  */
-export const ULTIMA_REVISION = '2026-08-15';
+export const ULTIMA_REVISION = '2026-12-23';
 
 export interface PaginaLegal {
   ruta: string;
