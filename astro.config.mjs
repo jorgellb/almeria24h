@@ -136,6 +136,14 @@ const sitioSeguro = site.startsWith('https:');
 */
 const dominio = new URL(site).hostname;
 
+/*
+  Desde qué navegadores tiene que funcionar la web. Vite parte de Safari 16.4 y deja en el
+  CSS condiciones como `(width >= 640px)`, que un iPhone con iOS 15 —un 6s, un 7 o un SE de
+  los primeros, que no pasan de ahí— se salta enteras (23-dic). Por debajo de 15.4 no se
+  puede: Tailwind usa capas (@layer), que llegaron con esa versión.
+*/
+const NAVEGADORES = ['es2021', 'chrome107', 'edge107', 'firefox104', 'safari15.4', 'ios15.4'];
+
 // https://astro.build/config
 /*
   LAS CUATRO LETRAS DEL DIARIO, SERVIDAS DESDE LA PROPIA WEB.
@@ -403,7 +411,17 @@ export default defineConfig({
     plugins: [tailwindcss()],
     // pg es un cliente de Node: no debe intentar empaquetarse para el navegador.
     ssr: { external: ['pg'] },
+    environments: {
+      client: {
+        build: {
+          // El CSS va aparte, abajo: lo genera también la parte del servidor. Aquí no puede ir
+          // en `build` general, porque Astro junta la lista dos veces y Vite no admite repetidos.
+          target: NAVEGADORES,
+        },
+      },
+    },
     build: {
+      cssTarget: NAVEGADORES,
       /*
         Dos trozos pasan de los 500 kB del aviso, y los dos a sabiendas: el panel
         de administración, que lleva el editor Tiptap entero (~720 kB), y el visor

@@ -4,6 +4,7 @@ import { recogerArticulo, trocearTexto, useLocutor } from '../lib/voz';
 import { interpretar } from '../lib/asistente/ordenes';
 import { enParrafos, frasear } from '../lib/asistente/presentar';
 import { CLAVE_TAMANO, ROTULO_TAMANO, TAMANOS, moverTamano, tamanoGuardado, type Tamano } from '../lib/tamanoLectura';
+import { useSobreElTeclado } from '../lib/tecladoMovil';
 import { precargarTurnstile, useTurnstile } from '../lib/turnstile-navegador';
 
 /**
@@ -36,9 +37,6 @@ const IDIOMAS = [
  * sirve la caja: quien no sabe qué preguntar, pulsa una.
  */
 const SUGERENCIAS = ['¿A quién afecta?', '¿Cuándo y dónde?', '¿Qué pasará ahora?'];
-
-/** Justo encima de la barra de la radio, que puede recogerse. */
-const SOBRE_LA_RADIO = 'calc(var(--alto-radio, 5.5rem) + 1rem)';
 
 /** Tamaño de la «A» de cada paso del control, en px: se ve lo que se elige. */
 const LETRA_DEL_PASO: Record<Tamano, number> = { menuda: 13, pequena: 15, normal: 17.5, grande: 20.5, enorme: 24 };
@@ -85,6 +83,13 @@ function fechaCorta(iso: string | null): string {
   return `${d} ${MESES[Number(m) - 1] ?? ''} ${a}`;
 }
 
+/*
+  Un iPhone o un iPad, que dice ser un Mac. Solo para el consejo del modo silencio:
+  callado, lee sin que se oiga y no hay forma de saberlo desde la página.
+*/
+const esMovilDeApple = () =>
+  /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 /** Flechas en un grupo de opciones: lo que espera quien navega con teclado. */
 function conFlechas<T>(e: KeyboardEvent, opciones: readonly T[], actual: T, elegir: (o: T) => void) {
   const paso = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -125,7 +130,8 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
   const idTitulo = useId();
   const idLetra = useId();
 
-  const { estado, progreso, soportado: hayVoz, hablar, alternarPausa, parar } = useLocutor();
+  const { estado, progreso, soportado: hayVoz, fallo: sinSonar, hablar, alternarPausa, parar } = useLocutor();
+  useSobreElTeclado(panel, abierto);
 
   /* ---------------- tamaño de letra ---------------- */
 
@@ -333,7 +339,6 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       <button
         ref={boton}
         onClick={() => setAbierto(true)}
-        style={{ bottom: SOBRE_LA_RADIO }}
         className="dial-ia llamada-ia fixed right-4 z-40"
         // Empieza por lo que se ve («Redactor de guardia. Pregunta, escucha o traduce»), para quien maneja la web con la voz (20-dic).
         // Leyendo, el texto que se ve ya dice lo que hace el botón: sin etiqueta.
@@ -362,7 +367,6 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       role="dialog"
       aria-modal="false"
       aria-labelledby={idTitulo}
-      style={{ bottom: SOBRE_LA_RADIO }}
       className="dial-ia panel-ia entra fixed inset-x-2 sm:inset-x-auto sm:right-4 z-40 sm:w-[25.5rem] flex flex-col"
     >
       {/* ── cabecera: quién atiende y que está de guardia ── */}
@@ -443,6 +447,17 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
                   <Square size={14} aria-hidden="true" /> Detener
                 </button>
               </div>
+            )}
+
+            {sinSonar ? (
+              <p role="alert" className="mt-2 text-[13px] leading-snug">
+                Este aparato no ha podido leerla en voz alta. Sube el volumen, quita el modo silencio y prueba otra vez.
+              </p>
+            ) : (
+              leyendoNoticia &&
+              esMovilDeApple() && (
+                <p className="mt-2 text-[12.5px] leading-snug text-[color:var(--levante)]">¿No se oye? Quita el modo silencio.</p>
+              )
             )}
 
             {idiomas && (
@@ -660,8 +675,8 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       </div>
 
       {/* ── preguntar: siempre al pie, también con una respuesta delante ── */}
-      <footer className="pie-ia border-t border-[color:var(--filete)] bg-[color:var(--tinta)]/[0.03] px-4 pt-3 pb-3.5">
-        <div className="flex items-center justify-between gap-3">
+      <footer className="pie-ia border-t border-[color:var(--filete)] px-4 pt-3 pb-3.5">
+        <div className="ambito-ia flex items-center justify-between gap-3">
           <p className="rotulo-ia">Pregúntale</p>
           <div
             role="radiogroup"
@@ -710,8 +725,9 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
             maxLength={300}
             enterKeyHint="send"
             autoComplete="off"
-            placeholder={ambito === 'diario' ? 'Ej.: ¿qué se ha publicado del agua en Vera?' : 'Escribe tu pregunta…'}
-            className="flex-1 min-w-0 bg-transparent py-2 text-[15px] focus:outline-none placeholder:text-[color:var(--levante)]"
+            // Con menos de 16 px, Safari amplía la página al tocar la caja y el panel se sale.
+            placeholder={ambito === 'diario' ? 'Ej.: ¿qué se sabe del agua?' : 'Escribe tu pregunta…'}
+            className="flex-1 min-w-0 bg-transparent py-2 text-[16px] focus:outline-none placeholder:text-[color:var(--levante)]"
           />
           <button type="submit" disabled={!escrito.trim() || ocupado} className="enviar-ia" aria-label="Enviar la pregunta">
             <ArrowUp size={18} strokeWidth={2.4} aria-hidden="true" />

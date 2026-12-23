@@ -1393,6 +1393,88 @@ prueba('el redactor de guardia en un portátil de 13 o 14 pulgadas: todo a la vi
   }
 });
 
+/*
+  En iPhone y iPad (23-dic). En un móvil corriente quedaban fuera de la vista el tamaño de
+  letra o los idiomas, y tumbado el panel tenía 24 px útiles. Y el teclado de Safari se pone
+  encima de la página sin avisarla: el panel se quedaba detrás.
+*/
+prueba('el redactor de guardia en iPhone y iPad: todo a la vista de pie y tumbado, se pulsa bien con el dedo y sube sobre el teclado', async () => {
+  // Lo que deja Safari con sus barras a la vista: SE, mini, 15, Pro Max, iPad, y dos iPhone tumbados.
+  const pantallas = [[375, 553], [375, 629], [390, 659], [430, 739], [768, 954], [667, 331], [734, 343]];
+  await Promise.all(pantallas.map(async ([ancho, alto]) => {
+    const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto }, isMobile: true, hasTouch: true });
+    const pagina = await contexto.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    const donde = `a ${ancho}×${alto}`;
+    try {
+      await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
+      await pagina.route('**/api/stats/**', (r) => r.abort());
+      await pagina.goto(`${base}/noticia/${NOTICIA.slug}`);
+      const panel = pagina.locator('section[role="dialog"]');
+      for (let i = 0; i < 30 && !(await panel.count()); i++) {
+        await pagina.locator('button.dial-ia').click({ timeout: 2000 }).catch(() => {});
+        await pagina.waitForTimeout(300);
+      }
+      await panel.waitFor();
+      await pagina.waitForTimeout(500);
+      const escondido = (selector) =>
+        pagina.evaluate((s) => {
+          const zona = document.querySelector('.cuerpo-ia').getBoundingClientRect();
+          return [...document.querySelectorAll(s)]
+            .filter((e) => {
+              const c = e.getBoundingClientRect();
+              return c.top < zona.top - 2 || c.bottom > zona.bottom + 2;
+            })
+            .map((e) => e.textContent.trim() || e.className);
+        }, selector);
+      assert.deepEqual(await escondido('.mosaico-ia, .letra-ia'), [], `${donde}, al abrir`);
+
+      // 40 px como poco para el dedo, y sin rótulos cortados.
+      const mal = await pagina.evaluate(() =>
+        [...document.querySelectorAll('.panel-ia button')]
+          .filter((b) => b.getBoundingClientRect().height < 40 || b.scrollWidth > b.clientWidth + 1)
+          .map((b) => `${b.textContent.trim() || b.getAttribute('aria-label')} ${Math.round(b.getBoundingClientRect().height)} px`)
+      );
+      assert.deepEqual(mal, [], `${donde}, botones`);
+      // Con menos de 16 px, Safari amplía la página al tocar la caja.
+      const letra = await pagina.locator('#pregunta-ia').evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+      assert.ok(letra >= 16, `${donde}, la caja de escribir tiene letra de ${letra} px`);
+
+      await pagina.getByRole('button', { name: /^Traducir/ }).click();
+      await pagina.waitForTimeout(500);
+      assert.equal(await pagina.locator('.idioma-ia').count(), 4);
+      assert.deepEqual(await escondido('.idioma-ia'), [], `${donde}, con los idiomas abiertos`);
+
+      // El teclado, como lo cuenta Safari: encoge lo que se ve y desliza la vista. Chrome no lo abre en pruebas.
+      const teclado = (visto) =>
+        pagina.evaluate(async (v) => {
+          const vista = window.visualViewport;
+          for (const [clave, valor] of Object.entries(v ?? {})) Object.defineProperty(vista, clave, { configurable: true, get: () => valor });
+          if (!v) for (const clave of ['height', 'offsetTop']) delete vista[clave];
+          vista.dispatchEvent(new Event('resize'));
+          await new Promise((r) => setTimeout(r, 150));
+          const p = document.querySelector('.panel-ia').getBoundingClientRect();
+          const c = document.querySelector('#pregunta-ia').getBoundingClientRect();
+          return { panel: [Math.round(p.top), Math.round(p.bottom)], caja: [Math.round(c.top), Math.round(c.bottom)] };
+        }, visto);
+      const antes = await teclado(null);
+      const visto = ancho > alto ? { height: Math.round(alto * 0.42), offsetTop: 40 } : { height: Math.round(alto * 0.55), offsetTop: 60 };
+      const con = await teclado(visto);
+      const [desde, hasta] = [visto.offsetTop, visto.offsetTop + visto.height];
+      assert.ok(con.panel[0] >= desde && con.panel[1] <= hasta, `${donde}, con teclado el panel va de ${con.panel} y se ve de ${desde} a ${hasta}`);
+      assert.ok(con.caja[0] >= desde && con.caja[1] <= hasta, `${donde}, con teclado no se ve la caja: ${con.caja}`);
+      assert.deepEqual(await teclado(null), antes, `${donde}, al cerrar el teclado vuelve a su sitio`);
+
+      await pagina.locator('button[aria-label="Cerrar el redactor de guardia"]').click();
+      await panel.waitFor({ state: 'detached' });
+      assert.deepEqual(errores, []);
+    } finally {
+      await contexto.close();
+    }
+  }));
+});
+
 
 /*
   El menú del móvil «En antena» (propuesta C, 19-dic): el relieve del Levante con la
@@ -1452,6 +1534,8 @@ prueba('el menú del móvil es «En antena»: relieve con la torre, las seccione
     assert.equal(await servicios.nth(1).getAttribute('aria-current'), 'page');
 
     // Sin huecos: las secciones llenan sus filas de dos y las dos casillas van en las mismas columnas.
+    // Entran escalonadas: hasta que paran, dos casillas de la misma fila están a distinta altura.
+    await menuQuieto(pagina);
     const columnas = await menu.evaluate((d) => {
       const caja = (e) => e.getBoundingClientRect();
       const secciones = [...d.querySelectorAll('[data-secciones] a')].map(caja);

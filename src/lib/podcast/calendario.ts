@@ -122,7 +122,8 @@ const diaDeLaSemana = (dia: Dia) => ((new Date(aUTC(dia)).getUTCDay() + 6) % 7) 
 
 /** La fecha `dd/mm/aaaa` del título, si la trae y existe. */
 export function fechaDelTitulo(titulo: string): Dia | null {
-  const m = /(?<!\d)(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/.exec(titulo);
+  // Sin (?<!\d): Safari anterior a 16.4 no lo entiende y no carga el fichero entero.
+  const m = /(?:^|\D)(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/.exec(titulo);
   return m ? diaValido(Number(m[3]), Number(m[2]), Number(m[1])) : null;
 }
 
