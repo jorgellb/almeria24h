@@ -115,9 +115,9 @@ test('sin cupo no se llama al modelo', async () => {
   try {
     // Gastar el minuto: sin clave cada llamada falla, pero ya ha reservado su turno.
     for (let i = 0; i < CUPO_LECTORES.porMinuto; i++) {
-      await assert.rejects(preguntarAlRedactor({ sistema: 's', usuario: 'u' }), { name: 'SinClaveError' });
+      await assert.rejects(preguntarAlRedactor({ sistema: 's', usuario: 'u' }, `203.0.113.${i}`), { name: 'SinClaveError' });
     }
-    await assert.rejects(preguntarAlRedactor({ sistema: 's', usuario: 'u' }), { name: 'CupoAgotadoError' });
+    await assert.rejects(preguntarAlRedactor({ sistema: 's', usuario: 'u' }, '198.51.100.9'), { name: 'CupoAgotadoError' });
     assert.equal(llamadas.length, 0);
   } finally {
     globalThis.fetch = fetchAntes;

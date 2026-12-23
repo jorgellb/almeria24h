@@ -170,6 +170,8 @@ export interface Peticion {
   imagen?: string;
   /** Tope de la respuesta. Un resumen no necesita mil palabras. */
   maximoTokens?: number;
+  /** La respuesta puede ser tan larga como la noticia: una traducción. Lo mira redactor.ts. */
+  larga?: boolean;
   /** 0 para traducir y resumir —queremos fidelidad, no creatividad—. */
   temperatura?: number;
 }
@@ -227,7 +229,7 @@ class RespuestaVacia extends Error {}
 async function preguntarA(
   modelo: Modelo,
   clave: string,
-  p: Required<Omit<Peticion, 'imagen'>> & { imagen?: string; espera: number }
+  p: Required<Omit<Peticion, 'imagen' | 'larga'>> & { imagen?: string; espera: number }
 ): Promise<string> {
   const respuesta = await fetch(env('OPENROUTER_URL') ?? URL_POR_DEFECTO, {
     method: 'POST',

@@ -13,6 +13,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { envSecreto } from '../env';
+import { consumir } from '../limitador';
 import {
   CupoAgotadoError,
   hayClave as hayReserva,
@@ -25,11 +26,28 @@ const MODELO = 'claude-haiku-5-5';
 
 /*
   Freno de gasto, no la medida de la respuesta: esa la dan las instrucciones («tres
-  o cuatro frases»). Tiene que caber traducida la noticia más larga, que son 19.000
-  caracteres, unos 6.500 tokens. Con los 1.600 que se pedían antes, las traducciones
-  largas salían cortadas. Llenarlo cuesta 0,004 $.
+  o cuatro frases»). En una traducción tiene que caber la noticia más larga, que son
+  19.000 caracteres, unos 6.500 tokens: con los 1.600 que se pedían antes, las largas
+  salían cortadas. Lo demás es corto —320 tokens la mayor de 238 respuestas medidas el
+  23-dic—, y con su propio tope el peor caso cuesta la tercera parte.
 */
-const TOPE_DE_SALIDA = 8_000;
+const TOPE_TRADUCCION = 8_000;
+const TOPE_CORTA = 1_500;
+
+/*
+  Lo que puede gastar una sola conexión en 24 horas. El tope de toda la web son 800 al
+  día (openrouter.ts): sin este, uno solo que pasara el control de Cloudflare lo agotaba
+  en hora y media y dejaba sin servicio a los demás. No va más bajo porque muchos móviles
+  comparten dirección. Lo que ya está guardado no cuenta: no llega hasta aquí.
+*/
+const CUPO_VISITANTE = { maximo: 50, ventanaS: 24 * 3600 };
+
+export class CupoDeVisitanteError extends Error {
+  constructor() {
+    super('Cupo del visitante agotado');
+    this.name = 'CupoDeVisitanteError';
+  }
+}
 
 /** En total, con el reintento dentro. Explicar tarda poco; traducir una entrevista entera, bastante más. */
 const ESPERA_MS = 45_000;
@@ -46,8 +64,12 @@ export function hayRedactor(): boolean {
   return Boolean(claveDeAnthropic()) || hayReserva();
 }
 
-/** Lo que pide un lector: pasa por el cupo común, luego por Haiku y, si falla, por la reserva. */
-export async function preguntarAlRedactor(peticion: Peticion): Promise<string> {
+/**
+ * Lo que pide un lector: pasa por su cupo, por el de toda la web, luego por Haiku y, si
+ * falla, por la reserva. `origen` es el de `origenDe()`: sólo se cuenta, no se guarda.
+ */
+export async function preguntarAlRedactor(peticion: Peticion, origen: string): Promise<string> {
+  if (!consumir(`redactor:${origen}`, CUPO_VISITANTE).permitido) throw new CupoDeVisitanteError();
   if (!reservarCupoDeLectores()) throw new CupoAgotadoError();
 
   const clave = claveDeAnthropic();
@@ -62,7 +84,8 @@ export async function preguntarAlRedactor(peticion: Peticion): Promise<string> {
   return preguntarAlModelo(peticion);
 }
 
-async function preguntarAHaiku(clave: string, { sistema, usuario }: Peticion): Promise<string> {
+async function preguntarAHaiku(clave: string, { sistema, usuario, larga }: Peticion): Promise<string> {
+  const tope = larga ? TOPE_TRADUCCION : TOPE_CORTA;
   const anthropic = new Anthropic({ apiKey: clave, maxRetries: 1 });
 
   let respuesta: Anthropic.Message;
@@ -70,7 +93,7 @@ async function preguntarAHaiku(clave: string, { sistema, usuario }: Peticion): P
     respuesta = await anthropic.messages.create(
       {
         model: MODELO,
-        max_tokens: TOPE_DE_SALIDA,
+        max_tokens: tope,
         /* Contar en llano, traducir o contestar con el texto delante no pide pensar
            antes, y pensando el lector espera más. La temperatura no se manda: este
            modelo sólo admite la suya y con otra responde 400. */
@@ -93,7 +116,7 @@ async function preguntarAHaiku(clave: string, { sistema, usuario }: Peticion): P
 
   if (respuesta.stop_reason === 'max_tokens') {
     // A medias no vale: se guardaría cortada para todos los que vengan después.
-    throw new SinReserva(`la respuesta salió cortada a los ${TOPE_DE_SALIDA} tokens`);
+    throw new SinReserva(`la respuesta salió cortada a los ${tope} tokens`);
   }
   if (respuesta.stop_reason === 'refusal') {
     // Con noticias de sucesos puede pasar; otro modelo sí puede contestar.

@@ -289,6 +289,37 @@ test('asistente: con clave de Anthropic contesta Haiku, y OpenRouter ni se enter
   assert.equal(modelo.llamadas, antes);
 });
 
+test('asistente: 50 consultas al día por conexión; lo guardado no gasta y a los demás no les afecta', async () => {
+  const reloj = Date.now;
+  let adelanto = 0;
+  Date.now = () => reloj() + adelanto;
+  const pedirA = (ip, datos) => enviarJSON('/api/asistente', { tipo: 'entrada', slug: 'ensayo', ...datos }, { 'x-forwarded-for': ip });
+  const pregunta = { accion: 'preguntar', pregunta: '¿A quién afecta?' };
+  try {
+    const antes = modelo.llamadas;
+    // Lo que ya está guardado no cuenta: esta la contestó el gestor en la primera prueba o en esta.
+    await pedirA('198.51.100.60', { accion: 'facil' });
+    await esperarA(() => gestor.guardadas.length > 0);
+    const guardada = await (await pedirA('198.51.100.61', { accion: 'facil' })).json();
+    assert.equal(guardada.deCache, true);
+    const base = modelo.llamadas;
+    for (let i = 0; i < 50; i++) {
+      adelanto += 7_000; // por debajo de las diez por minuto
+      assert.equal((await pedirA('198.51.100.61', pregunta)).status, 200, `consulta ${i + 1}`);
+    }
+    assert.equal(modelo.llamadas, base + 50);
+    adelanto += 7_000;
+    const tope = await pedirA('198.51.100.61', pregunta);
+    assert.equal(tope.status, 429);
+    assert.match((await tope.json()).error, /50 consultas en 24 horas/);
+    assert.equal(modelo.llamadas, base + 50, 'la 51 no llega al modelo');
+    assert.equal((await pedirA('198.51.100.62', pregunta)).status, 200, 'otro lector sigue');
+    assert.ok(antes <= base);
+  } finally {
+    Date.now = reloj;
+  }
+});
+
 test('podcast del día: el de su día en Madrid, con Informativo primero', async () => {
   const pagina = async (ruta) => {
     const respuesta = await pedir(ruta);

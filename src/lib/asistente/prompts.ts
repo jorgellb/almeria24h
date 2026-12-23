@@ -62,6 +62,7 @@ La primera línea es el titular traducido. Después, el cuerpo en párrafos.
 Responde ÚNICAMENTE en ${nombre}, sin una sola palabra en español.`,
     usuario: `TITULAR: ${titulo}\n\nNOTICIA:\n${texto}`,
     maximoTokens: 1600,
+    larga: true,
     temperatura: 0.1,
   };
 }

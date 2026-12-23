@@ -5,7 +5,7 @@ import { toPlainText } from '../../lib/cms/sanitize';
 import { consumir, origenDe } from '../../lib/limitador';
 import { CAMPO_FICHA, comprobarFicha, RECHAZO } from '../../lib/turnstile';
 import { CupoAgotadoError, SinClaveError } from '../../lib/asistente/openrouter';
-import { hayRedactor, preguntarAlRedactor } from '../../lib/asistente/redactor';
+import { CupoDeVisitanteError, hayRedactor, preguntarAlRedactor } from '../../lib/asistente/redactor';
 import { clave as claveCache, guardar, huellaDe, leer } from '../../lib/asistente/cache';
 import { buscarEnArchivo, paraElModelo } from '../../lib/asistente/buscar';
 import {
@@ -50,6 +50,20 @@ const json = (cuerpo: unknown, estado = 200) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 
+/** Los fallos que tienen explicación para el lector; null si es otro, que va al registro. */
+function respuestaAlFallo(error: unknown): Response | null {
+  if (error instanceof CupoDeVisitanteError) {
+    return json({ error: 'Desde esta conexión ya se han hecho 50 consultas en 24 horas. Podrás seguir más adelante.' }, 429);
+  }
+  if (error instanceof CupoAgotadoError) {
+    return json({ error: 'El asistente está muy solicitado ahora mismo. Inténtalo dentro de un rato.' }, 503);
+  }
+  if (error instanceof SinClaveError) {
+    return json({ error: 'El asistente no está configurado.' }, 503);
+  }
+  return null;
+}
+
 /** Busca la pieza entre lo publicado. Si no está, no hay nada de qué hablar. */
 async function buscarPieza(tipo: string, slug: string): Promise<Pieza | null> {
   if (tipo === 'entrada') {
@@ -78,7 +92,8 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ error: 'El asistente no está configurado.' }, 503);
   }
 
-  const cupo = consumir(`asistente:${origenDe(request.headers)}`, LIMITE);
+  const origen = origenDe(request.headers);
+  const cupo = consumir(`asistente:${origen}`, LIMITE);
   if (!cupo.permitido) {
     return new Response(
       JSON.stringify({ error: 'Demasiadas peticiones seguidas. Espera un momento.' }),
@@ -107,7 +122,7 @@ export const POST: APIRoute = async ({ request }) => {
     pasa por aquí: un robot no tiene por qué recorrer el archivo a través del
     asistente.
   */
-  if (!(await comprobarFicha(cuerpo[CAMPO_FICHA], 'asistente', origenDe(request.headers)))) {
+  if (!(await comprobarFicha(cuerpo[CAMPO_FICHA], 'asistente', origen))) {
     return json({ error: RECHAZO }, 403);
   }
 
@@ -133,7 +148,8 @@ export const POST: APIRoute = async ({ request }) => {
       }
 
       const texto = await preguntarAlRedactor(
-        responderConArchivo(consulta, paraElModelo(encontradas))
+        responderConArchivo(consulta, paraElModelo(encontradas)),
+        origen
       );
 
       /*
@@ -183,12 +199,8 @@ export const POST: APIRoute = async ({ request }) => {
         })),
       });
     } catch (error) {
-      if (error instanceof CupoAgotadoError) {
-        return json({ error: 'El asistente está muy solicitado ahora mismo. Inténtalo dentro de un rato.' }, 503);
-      }
-      if (error instanceof SinClaveError) {
-        return json({ error: 'El asistente no está configurado.' }, 503);
-      }
+      const conocido = respuestaAlFallo(error);
+      if (conocido) return conocido;
       console.error('[asistente] Falló la búsqueda en el archivo:', (error as Error).message);
       return json({ error: 'El asistente no ha podido responder. Inténtalo otra vez.' }, 502);
     }
@@ -215,7 +227,7 @@ export const POST: APIRoute = async ({ request }) => {
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma: 'es' });
 
-      const texto = await preguntarAlRedactor(explicarFacil(pieza.titulo, pieza.texto));
+      const texto = await preguntarAlRedactor(explicarFacil(pieza.titulo, pieza.texto), origen);
       // Sin esperar: el lector no aguarda a que el gestor lo guarde.
       void guardar(llave, texto);
       return json({ texto, deCache: false, idioma: 'es' });
@@ -230,7 +242,7 @@ export const POST: APIRoute = async ({ request }) => {
       const guardado = await leer(llave);
       if (guardado) return json({ texto: guardado, deCache: true, idioma });
 
-      const texto = await preguntarAlRedactor(traducir(pieza.titulo, pieza.texto, idioma as Idioma));
+      const texto = await preguntarAlRedactor(traducir(pieza.titulo, pieza.texto, idioma as Idioma), origen);
       // Sin esperar: el lector no aguarda a que el gestor lo guarde.
       void guardar(llave, texto);
       return json({ texto, deCache: false, idioma });
@@ -246,19 +258,16 @@ export const POST: APIRoute = async ({ request }) => {
         ninguna parte —ni en la base ni en el registro—: es de él.
       */
       const texto = await preguntarAlRedactor(
-        responderPregunta(pieza.titulo, pieza.texto, pregunta)
+        responderPregunta(pieza.titulo, pieza.texto, pregunta),
+        origen
       );
       return json({ texto, deCache: false, idioma: 'es' });
     }
 
     return json({ error: 'Acción desconocida.' }, 400);
   } catch (error) {
-    if (error instanceof CupoAgotadoError) {
-      return json({ error: 'El asistente está muy solicitado ahora mismo. Inténtalo dentro de un rato.' }, 503);
-    }
-    if (error instanceof SinClaveError) {
-      return json({ error: 'El asistente no está configurado.' }, 503);
-    }
+    const conocido = respuestaAlFallo(error);
+    if (conocido) return conocido;
     // El detalle va al registro del servidor; al lector, algo que entienda.
     console.error('[asistente] Falló la consulta al modelo:', (error as Error).message);
     return json({ error: 'El asistente no ha podido responder. Inténtalo otra vez.' }, 502);

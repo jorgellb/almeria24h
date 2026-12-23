@@ -75,11 +75,12 @@ async function redactor() {
   return import(`${salida.href}?${Date.now()}-${Math.random()}`);
 }
 
+const LECTOR = '198.51.100.7';
 const PREGUNTA = { sistema: 'Eres el asistente.', usuario: 'Resume esto.', maximoTokens: 400, temperatura: 0.2 };
 
 test('pregunta a Haiku 5.5, sin pensar y sin temperatura, que ese modelo la rechaza', async () => {
   const { preguntarAlRedactor } = await redactor();
-  assert.equal(await preguntarAlRedactor(PREGUNTA), 'Contestado por Haiku.');
+  assert.equal(await preguntarAlRedactor(PREGUNTA, LECTOR), 'Contestado por Haiku.');
   assert.equal(aHaiku.length, 1);
   const { peticion, clave } = aHaiku[0];
   assert.equal(clave, 'Bearer clave-de-anthropic');
@@ -90,7 +91,6 @@ test('pregunta a Haiku 5.5, sin pensar y sin temperatura, que ese modelo la rech
   assert.deepEqual(peticion.output_config, { effort: 'low' });
   for (const p of ['temperature', 'top_p', 'top_k']) assert.equal(p in peticion, false, `${p} da un 400`);
   // La noticia más larga publicada (19.000 caracteres) tiene que caber traducida.
-  assert.ok(peticion.max_tokens >= 7000, `solo ${peticion.max_tokens} tokens: una noticia larga saldría cortada`);
   assert.equal(aReserva, 0);
 });
 
@@ -98,7 +98,7 @@ test('sin clave de Anthropic contesta la reserva, como hasta ahora', async () =>
   const { preguntarAlRedactor, hayRedactor } = await redactor();
   delete process.env.ANTHROPIC_API_KEY;
   assert.equal(hayRedactor(), true);
-  assert.equal(await preguntarAlRedactor(PREGUNTA), 'respuesta de la reserva');
+  assert.equal(await preguntarAlRedactor(PREGUNTA, LECTOR), 'respuesta de la reserva');
   assert.equal(aHaiku.length, 0);
 });
 
@@ -106,10 +106,10 @@ test('con la clave de Anthropic basta: no hace falta la de OpenRouter', async ()
   const { preguntarAlRedactor, hayRedactor, SinClaveError } = await redactor();
   delete process.env.OPENROUTER_API_KEY;
   assert.equal(hayRedactor(), true);
-  assert.equal(await preguntarAlRedactor(PREGUNTA), 'Contestado por Haiku.');
+  assert.equal(await preguntarAlRedactor(PREGUNTA, LECTOR), 'Contestado por Haiku.');
   delete process.env.ANTHROPIC_API_KEY;
   assert.equal(hayRedactor(), false);
-  await assert.rejects(preguntarAlRedactor(PREGUNTA), SinClaveError);
+  await assert.rejects(preguntarAlRedactor(PREGUNTA, LECTOR), SinClaveError);
 });
 
 test('si Haiku falla (sin saldo, clave mala, saturado), se niega o no dice nada, contesta la reserva', async () => {
@@ -120,7 +120,7 @@ test('si Haiku falla (sin saldo, clave mala, saturado), se niega o no dice nada,
   ];
   for (const caso of casos) {
     plan = caso;
-    assert.equal(await preguntarAlRedactor(PREGUNTA), 'respuesta de la reserva', JSON.stringify(caso.cuerpo).slice(0, 120));
+    assert.equal(await preguntarAlRedactor(PREGUNTA, LECTOR), 'respuesta de la reserva', JSON.stringify(caso.cuerpo).slice(0, 120));
   }
   assert.equal(aReserva, casos.length);
 });
@@ -128,14 +128,15 @@ test('si Haiku falla (sin saldo, clave mala, saturado), se niega o no dice nada,
 test('una respuesta cortada por el tope no se da por buena ni pasa a la reserva, que la cortaría antes', async () => {
   const { preguntarAlRedactor } = await redactor();
   plan = mensaje('The Junta has announced that the', 'max_tokens');
-  await assert.rejects(preguntarAlRedactor(PREGUNTA), /cortad/);
+  await assert.rejects(preguntarAlRedactor(PREGUNTA, LECTOR), /cortad/);
   assert.equal(aReserva, 0);
 });
 
 test('gasta del cupo de lectores', async () => {
   const { preguntarAlRedactor, CUPO_LECTORES, CupoAgotadoError } = await redactor();
-  for (let i = 0; i < CUPO_LECTORES.porMinuto; i++) await preguntarAlRedactor(PREGUNTA);
-  await assert.rejects(preguntarAlRedactor(PREGUNTA), CupoAgotadoError);
+  // Cada consulta, de un lector distinto: así se llega al tope de toda la web y no al de uno.
+  for (let i = 0; i < CUPO_LECTORES.porMinuto; i++) await preguntarAlRedactor(PREGUNTA, `203.0.113.${i}`);
+  await assert.rejects(preguntarAlRedactor(PREGUNTA, LECTOR), CupoAgotadoError);
   assert.equal(aHaiku.length, CUPO_LECTORES.porMinuto);
 });
 
@@ -148,4 +149,36 @@ test('las cuatro instrucciones mandan copiar las cifras sin redondear', async ()
   const p = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
   const todas = [p.explicarFacil('T', 'x'), p.traducir('T', 'x', 'en'), p.responderConArchivo('p', 'x'), p.responderPregunta('T', 'x', 'p')];
   for (const { sistema } of todas) assert.match(sistema, /cifras[^.]*exactamente como están[^.]*sin redondear/);
+});
+
+test('solo las traducciones pueden ser largas; el resto tiene un tope corto', async () => {
+  const { preguntarAlRedactor } = await redactor();
+  await preguntarAlRedactor(PREGUNTA, LECTOR);
+  await preguntarAlRedactor({ ...PREGUNTA, larga: true }, LECTOR);
+  const [corta, larga] = aHaiku.map((l) => l.peticion.max_tokens);
+  // La más larga medida el 23-dic, de 238: 320 tokens.
+  assert.ok(corta >= 1000 && corta <= 1500, `la corta admite ${corta}`);
+  assert.ok(larga >= 7000, `solo ${larga} tokens: una noticia larga saldría cortada`);
+
+  const { outputFiles } = await build({ entryPoints: ['src/lib/asistente/prompts.ts'], bundle: true, format: 'esm', write: false });
+  const p = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+  assert.equal(p.traducir('T', 'x', 'de').larga, true);
+  for (const q of [p.explicarFacil('T', 'x'), p.responderConArchivo('p', 'x'), p.responderPregunta('T', 'x', 'p')]) assert.ok(!q.larga);
+});
+
+test('50 consultas al día por conexión: la 51 no llega a ningún modelo y los demás siguen', async (t) => {
+  const { preguntarAlRedactor, CupoDeVisitanteError } = await redactor();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T10:00:00Z') });
+  for (let i = 0; i < 50; i++) {
+    await preguntarAlRedactor(PREGUNTA, LECTOR);
+    t.mock.timers.tick(10_000); // sin tocar el tope por minuto de toda la web
+  }
+  await assert.rejects(preguntarAlRedactor(PREGUNTA, LECTOR), CupoDeVisitanteError);
+  assert.equal(aHaiku.length, 50);
+  assert.equal(aReserva, 0);
+  await preguntarAlRedactor(PREGUNTA, '198.51.100.8');
+  assert.equal(aHaiku.length, 51);
+  t.mock.timers.tick(24 * 3600_000);
+  await preguntarAlRedactor(PREGUNTA, LECTOR);
+  assert.equal(aHaiku.length, 52);
 });
