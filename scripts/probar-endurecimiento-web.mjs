@@ -100,12 +100,10 @@ test('el cupo de lectores corta por minuto y por día, y el minuto se renueva', 
 });
 
 test('sin cupo no se llama al modelo', async () => {
-  const { preguntarParaLector, CupoAgotadoError, CUPO_LECTORES } = await cargar(
-    'preguntarParaLector, CupoAgotadoError, CUPO_LECTORES',
-    './src/lib/asistente/openrouter',
-    'cupo2'
-  );
+  const { preguntarAlRedactor } = await cargar('preguntarAlRedactor', './src/lib/asistente/redactor', 'cupo2');
+  const { CUPO_LECTORES } = await cargar('CUPO_LECTORES', './src/lib/asistente/openrouter', 'cupo3');
   const antes = process.env.OPENROUTER_API_KEY;
+  const antesHaiku = process.env.ANTHROPIC_API_KEY;
   const llamadas = [];
   const fetchAntes = globalThis.fetch;
   globalThis.fetch = async (...a) => {
@@ -113,16 +111,18 @@ test('sin cupo no se llama al modelo', async () => {
     throw new Error('no debería llamar');
   };
   delete process.env.OPENROUTER_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
   try {
     // Gastar el minuto: sin clave cada llamada falla, pero ya ha reservado su turno.
     for (let i = 0; i < CUPO_LECTORES.porMinuto; i++) {
-      await preguntarParaLector({ sistema: 's', usuario: 'u' }).catch(() => {});
+      await assert.rejects(preguntarAlRedactor({ sistema: 's', usuario: 'u' }), { name: 'SinClaveError' });
     }
-    await assert.rejects(preguntarParaLector({ sistema: 's', usuario: 'u' }), CupoAgotadoError);
+    await assert.rejects(preguntarAlRedactor({ sistema: 's', usuario: 'u' }), { name: 'CupoAgotadoError' });
     assert.equal(llamadas.length, 0);
   } finally {
     globalThis.fetch = fetchAntes;
     if (antes !== undefined) process.env.OPENROUTER_API_KEY = antes;
+    if (antesHaiku !== undefined) process.env.ANTHROPIC_API_KEY = antesHaiku;
   }
 });
 

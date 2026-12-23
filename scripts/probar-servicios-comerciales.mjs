@@ -3,12 +3,14 @@
 
   22-dic (Jorge): fuera «Producción y cobertura» —cobertura de eventos,
   retransmisión en directo, vídeo y fotografía—: el medio no da esos servicios.
-  Ni en los bloques de /contacto, ni en el formulario, ni en lo que el asistente
-  comercial sabe del catálogo, ni en la descripción de la página.
+  Ni en los bloques de /contacto, ni en el formulario, ni en la descripción de la
+  página.
+
+  23-dic (Jorge): fuera el asistente comercial automático de /contacto.
 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 /* servicios.ts importa sin extensión (como lo pide Astro): se empaqueta para node. */
@@ -21,7 +23,7 @@ await build({
   platform: 'node',
   logLevel: 'silent',
 });
-const { FAMILIAS, SERVICIOS, esServicio, nombreDeServicio, catalogoParaElModelo } = await import(`${salida.href}?${Date.now()}`);
+const { FAMILIAS, SERVICIOS, esServicio, nombreDeServicio } = await import(`${salida.href}?${Date.now()}`);
 
 const RETIRADOS = ['cobertura', 'directo', 'audiovisual'];
 
@@ -37,9 +39,10 @@ test('el formulario y la API no aceptan los servicios retirados', () => {
   for (const id of RETIRADOS) assert.equal(esServicio(id), false, id);
 });
 
-test('el asistente comercial no conoce la cobertura, la retransmisión ni el vídeo', () => {
-  const catalogo = catalogoParaElModelo();
-  assert.doesNotMatch(catalogo, /cobertura|retransmisi|v[ií]deo y fotograf|producci[oó]n/i);
+test('/contacto no lleva asistente automático, ni queda su puerta en el servidor', () => {
+  const app = readFileSync(new URL('../src/components/contacto/ContactoApp.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /AgenteComercial/);
+  assert.equal(existsSync(new URL('../src/pages/api/comercial.ts', import.meta.url)), false);
 });
 
 test('las peticiones antiguas de un servicio retirado se siguen leyendo en el panel', () => {

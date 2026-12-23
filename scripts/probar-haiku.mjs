@@ -132,7 +132,7 @@ test('una respuesta cortada por el tope no se da por buena ni pasa a la reserva,
   assert.equal(aReserva, 0);
 });
 
-test('gasta del cupo de lectores, el mismo que el agente comercial', async () => {
+test('gasta del cupo de lectores', async () => {
   const { preguntarAlRedactor, CUPO_LECTORES, CupoAgotadoError } = await redactor();
   for (let i = 0; i < CUPO_LECTORES.porMinuto; i++) await preguntarAlRedactor(PREGUNTA);
   await assert.rejects(preguntarAlRedactor(PREGUNTA), CupoAgotadoError);

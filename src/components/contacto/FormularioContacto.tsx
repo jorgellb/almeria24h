@@ -28,7 +28,7 @@ interface Props {
   correo?: string;
   intencion: Intencion;
   onIntencion: (i: Intencion) => void;
-  /** Servicio preseleccionado, desde el catálogo o desde el agente. */
+  /** Servicio preseleccionado, desde el catálogo. */
   servicio: string;
   onServicio: (id: string) => void;
 }

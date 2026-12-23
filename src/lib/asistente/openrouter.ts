@@ -1,9 +1,8 @@
 /**
  * Puerta al modelo de lenguaje, a través de OpenRouter.
  *
- * Por aquí van el agente comercial, el texto alternativo de las fotos y, de
- * reserva, el redactor de guardia, que desde el 23-dic contesta con Claude Haiku
- * (ver redactor.ts).
+ * Por aquí van el texto alternativo de las fotos y, de reserva, el redactor de
+ * guardia, que desde el 23-dic contesta con Claude Haiku (ver redactor.ts).
  *
  * Todo pasa por aquí para que la clave no salga nunca del servidor y para que
  * haya un solo sitio donde mirar cuando algo falle: tiempo de espera, modelo
@@ -101,7 +100,7 @@ const POR_INTENTO_MS = 18_000;
 const ESPERA_MAXIMA_MS = 25_000;
 
 /*
-  Tope común de lo que piden los lectores (asistente de noticias y comercial). Los
+  Tope común de lo que piden los lectores al redactor de guardia. Los
   límites por dirección no bastan: con muchas direcciones se agotaría la cuota
   gratuita de OpenRouter, que comparte el escritorio de la redacción (texto
   alternativo y transcripciones). Turnstile ya frena a los robots; esto es el
@@ -133,12 +132,6 @@ export class CupoAgotadoError extends Error {
     super('Cupo de lectores agotado');
     this.name = 'CupoAgotadoError';
   }
-}
-
-/** Lo que pide un lector: pasa por el cupo común y después por el modelo. */
-export async function preguntarParaLector(peticion: Peticion): Promise<string> {
-  if (!reservarCupoDeLectores()) throw new CupoAgotadoError();
-  return preguntarAlModelo(peticion);
 }
 
 export class SinClaveError extends Error {

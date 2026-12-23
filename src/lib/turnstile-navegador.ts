@@ -9,8 +9,8 @@
  *     al empezar a escribir en el formulario—, no en cada visita: la inmensa
  *     mayoría de los lectores no escribe nunca, y no tiene por qué cargar nada
  *     de fuera para leer una noticia.
- *   · Una ficha nueva en cada envío. Valen una sola vez, y el asistente y el
- *     chat comercial mandan varias peticiones desde la misma página.
+ *   · Una ficha nueva en cada envío. Valen una sola vez, y el asistente manda
+ *     varias peticiones desde la misma página.
  *   · Invisible salvo que Cloudflare dude («interaction-only»): entonces enseña
  *     su casilla en el hueco que deja cada formulario, junto a donde se escribe.
  *

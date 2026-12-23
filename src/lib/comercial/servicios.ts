@@ -1,19 +1,18 @@
 /**
  * El catálogo comercial: qué vende este medio.
  *
- * Es la FUENTE ÚNICA, y eso es lo importante de este fichero. Lo leen tres
+ * Es la FUENTE ÚNICA, y eso es lo importante de este fichero. Lo leen dos
  * sitios que tienen que contar exactamente lo mismo:
  *
  *   · La página /contacto, que lo pinta.
  *   · El formulario, que ofrece elegir servicio y lo guarda con el contacto.
- *   · El agente, que responde consultas SOBRE ESTE TEXTO y sobre nada más.
  *
- * Con tres listas separadas, el día que se retire un formato el agente
- * seguiría vendiéndolo. Aquí no puede pasar: se retira una entrada y
- * desaparece de los tres a la vez.
+ * Con dos listas separadas, el día que se retire un formato el formulario
+ * seguiría ofreciéndolo. Aquí no puede pasar: se retira una entrada y
+ * desaparece de los dos a la vez.
  *
- * No importa nada del servidor a propósito: el formulario y el agente son
- * islas de React que corren en el navegador, y cualquier importación que
+ * No importa nada del servidor a propósito: la página de contacto es
+ * una isla de React que corre en el navegador, y cualquier importación que
  * arrastrase `pg` hasta aquí dejaría la página sin montarse.
  *
  * SOBRE LOS PRECIOS. No hay ni uno, y es deliberado. Una tarifa es una
@@ -271,24 +270,4 @@ const PRESUPUESTOS_IDS = new Set(PRESUPUESTOS.map((p) => p.id));
 
 export function esPresupuesto(valor: string): boolean {
   return PRESUPUESTOS_IDS.has(valor);
-}
-
-/**
- * El catálogo en texto plano, para dárselo al modelo.
- *
- * El agente responde SOBRE ESTO y sobre nada más. Generándolo desde el mismo
- * array que pinta la página, no hay forma de que hable de un servicio retirado
- * ni de que se invente una medida: si no está aquí, para él no existe.
- */
-export function catalogoParaElModelo(): string {
-  return FAMILIAS.map((f) => {
-    const lineas = serviciosDe(f.id).map((s) => {
-      const partes = [`- ${s.nombre}: ${s.resumen}`];
-      if (s.donde) partes.push(`  Dónde: ${s.donde}`);
-      if (s.medidas) partes.push(`  Medidas: ${s.medidas}`);
-      if (s.fuerte) partes.push(`  Ventaja: ${s.fuerte}`);
-      return partes.join('\n');
-    });
-    return `## ${f.titulo}\n${f.descripcion}\n${lineas.join('\n')}`;
-  }).join('\n\n');
 }

@@ -8,19 +8,21 @@ import {
   type Servicio,
 } from '../../lib/comercial/servicios';
 import { FormularioContacto } from './FormularioContacto';
-import { AgenteComercial } from './AgenteComercial';
 import { ILUSTRACIONES } from './Ilustraciones';
 import { Ficha, IconoAMedida, IconoServicio, IconoTarifas } from './Iconos';
 
 /**
  * La página de contacto, entera, en una sola isla.
  *
- * Va junto —catálogo, formulario y agente— y no en tres islas separadas por una
- * razón concreta: las tres piezas tienen que hablarse. Pulsar «me interesa» en
- * una tarjeta debe marcar ese servicio en el formulario, y el agente debe poder
- * hacer lo mismo al terminar una conversación.
+ * Va junto —catálogo y formulario— y no en dos islas separadas por una razón
+ * concreta: las dos piezas tienen que hablarse. Pulsar «me interesa» en una
+ * tarjeta debe marcar ese servicio en el formulario.
  *
- * Con tres islas eso sólo se resuelve con eventos del DOM o con un script en
+ * Hubo también un asistente comercial automático, en una ventana flotante. Se
+ * quitó el 23-dic-2026 por decisión de Jorge: aquí se atiende por el formulario,
+ * el correo y el teléfono.
+ *
+ * Con dos islas eso sólo se resuelve con eventos del DOM o con un script en
  * línea, y las dos vías son peores aquí: los eventos convierten un flujo simple
  * en algo que hay que depurar en el navegador, y un script en línea necesita su
  * firma en la política de contenido del diario. Un `useState` compartido no
@@ -101,9 +103,6 @@ export const ContactoApp: React.FC<{ correo?: string }> = ({ correo }) => {
           />
         </div>
       </section>
-
-      {/* El agente, flotando sobre todo. Sólo existe en esta página. */}
-      <AgenteComercial onLlevarAlFormulario={interesa} />
     </>
   );
 };

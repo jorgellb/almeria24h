@@ -91,7 +91,6 @@ test('sin la ficha anti-robots de Cloudflare, ningún formulario entra (17-dic)'
   // Datos buenos en todo menos en la ficha: lo que para es Turnstile, no la validación.
   const formularios = [
     ['/api/contacto', { intencion: 'redaccion', nombre: 'Prueba sin ficha', email: 'nadie@example.org', mensaje: 'Esto no debe guardarse nunca.' }],
-    ['/api/comercial', { pregunta: '¿Qué formatos de publicidad tenéis?', historial: [] }],
     ['/api/asistente', { tipo: 'entrada', slug: 'prueba', accion: 'facil' }],
   ];
   for (const [ruta, datos] of formularios) {

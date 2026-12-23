@@ -27,7 +27,7 @@ import { envSecreto } from './env.ts';
 export const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 /** Una por formulario: la ficha lleva dentro dónde se sacó. */
-export type AccionTurnstile = 'contacto' | 'comercial' | 'asistente';
+export type AccionTurnstile = 'contacto' | 'asistente';
 
 /** El campo de la petición donde viaja la ficha. */
 export const CAMPO_FICHA = 'cf-turnstile-response';
