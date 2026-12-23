@@ -138,3 +138,14 @@ test('gasta del cupo de lectores, el mismo que el agente comercial', async () =>
   await assert.rejects(preguntarAlRedactor(PREGUNTA), CupoAgotadoError);
   assert.equal(aHaiku.length, CUPO_LECTORES.porMinuto);
 });
+
+/*
+  Sin esta regla, Haiku redondeaba: en la versión fácil, los 3,2 km de un bulevar salieron
+  «tres kilómetros y medio» y 11 de 25 respuestas cambiaban alguna cifra; con ella, ninguna (23-dic).
+*/
+test('las cuatro instrucciones mandan copiar las cifras sin redondear', async () => {
+  const { outputFiles } = await build({ entryPoints: ['src/lib/asistente/prompts.ts'], bundle: true, format: 'esm', write: false });
+  const p = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+  const todas = [p.explicarFacil('T', 'x'), p.traducir('T', 'x', 'en'), p.responderConArchivo('p', 'x'), p.responderPregunta('T', 'x', 'p')];
+  for (const { sistema } of todas) assert.match(sistema, /cifras[^.]*exactamente como están[^.]*sin redondear/);
+});
