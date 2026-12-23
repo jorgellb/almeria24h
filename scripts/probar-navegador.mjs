@@ -1475,6 +1475,23 @@ prueba('el redactor de guardia en iPhone y iPad: todo a la vista de pie y tumbad
   }));
 });
 
+prueba('los campos del formulario de contacto van a 16 px: con menos, Safari amplía la página al tocarlos', async () => {
+  const contexto = await navegador.newContext({ viewport: { width: 390, height: 659 }, isMobile: true, hasTouch: true });
+  const pagina = await contexto.newPage();
+  try {
+    await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
+    await pagina.goto(`${base}/contacto`);
+    const campos = await pagina.locator('main form').locator('input, select, textarea').evaluateAll((cs) =>
+      cs.filter((c) => c.getBoundingClientRect().width > 20 && !['checkbox', 'radio', 'hidden'].includes(c.type))
+        .map((c) => [c.name || c.id || c.tagName, Number.parseFloat(getComputedStyle(c).fontSize), c.scrollWidth > c.clientWidth + 1])
+    );
+    assert.ok(campos.length >= 5, `solo se ven ${campos.length} campos`);
+    assert.deepEqual(campos.filter(([, letra, cortado]) => letra < 16 || cortado), []);
+  } finally {
+    await contexto.close();
+  }
+});
+
 
 /*
   El menú del móvil «En antena» (propuesta C, 19-dic): el relieve del Levante con la

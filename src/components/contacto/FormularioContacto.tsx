@@ -190,7 +190,7 @@ export const FormularioContacto: React.FC<Props> = ({
             <select
               value={servicio}
               onChange={(e) => onServicio(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+              className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
             >
               <option value="">Aún no lo sé — asesoradme</option>
               {FAMILIAS.map((f) => (
@@ -212,7 +212,7 @@ export const FormularioContacto: React.FC<Props> = ({
             <select
               value={presupuesto}
               onChange={(e) => setPresupuesto(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+              className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
             >
               <option value="">Sin indicar</option>
               {PRESUPUESTOS.map((p) => (
@@ -256,7 +256,7 @@ export const FormularioContacto: React.FC<Props> = ({
               ? 'A qué te dedicas, a quién quieres llegar y si tienes alguna fecha en mente.'
               : 'Cuéntanoslo con tus palabras. Si tienes fotos o documentos, dilo y te decimos cómo enviarlos.'
           }
-          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-news-body text-[15px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-news-body text-[16px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
         />
       </label>
 
@@ -326,7 +326,7 @@ const Campo: React.FC<{
       name={nombre}
       required={requerido}
       autoComplete={autoComplete}
-      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
+      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900"
     />
     {ayuda && <span className="mt-1 block text-[11px] text-zinc-500">{ayuda}</span>}
   </label>
