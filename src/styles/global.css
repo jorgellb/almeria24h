@@ -1248,6 +1248,58 @@
   to   { background-position: -200% 0; }
 }
 
+/*
+  La zona que se desliza enseña su barra. macOS la esconde hasta que se mueve, y
+  sin ella nada dice que el panel sigue más abajo. Con estilo propio, Safari y
+  Chrome la dejan siempre a la vista cuando hace falta.
+*/
+@media (hover: hover) and (pointer: fine) {
+  .cuerpo-ia::-webkit-scrollbar { width: 10px; }
+  .cuerpo-ia::-webkit-scrollbar-thumb {
+    border: 3px solid var(--cal);
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--tinta) 32%, transparent);
+    background-clip: padding-box;
+  }
+}
+
+/*
+  Ventana ancha pero baja: un MacBook de 13 o 14 pulgadas con el Dock y las barras
+  del navegador se queda en 610-860 px, y ahí el panel entero no cabía (23-dic). Se
+  recoge lo que ocupa sin aportar: los botones pasan a una línea, las sugerencias a
+  una fila y se va la frase de ayuda. Con los idiomas abiertos cabe todo desde
+  610 px. 52.5rem es donde el panel completo, con los idiomas, deja de caber.
+*/
+@media (min-width: 640px) and (max-height: 52.5rem) {
+  .cabecera-ia { padding-block: 0.5rem; }
+  .cabecera-ia img { width: 34px; height: 34px; }
+  .cabecera-ia .resto-ia { display: none; }
+  .cuerpo-ia { padding-block: 0.75rem; }
+
+  .mosaico-ia {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4375rem;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 12px;
+  }
+  .mosaico-ia .icono-ia { width: 1.75rem; height: 1.75rem; margin-bottom: 0; flex-shrink: 0; border-radius: 8px; }
+  .mosaico-ia .icono-ia svg { width: 16px; height: 16px; }
+  .mosaico-ia .titulo-ia { font-size: 0.875rem; }
+  /* Fuera de la vista, no fuera de la página: el lector de pantalla la sigue diciendo. */
+  .mosaico-ia .nota-mosaico-ia { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .idioma-ia { min-height: 2.5rem; padding-block: 0.375rem; }
+  .fila-letra-ia { margin-top: 0.875rem; }
+  .letra-ia > button { height: 2.375rem; }
+
+  .pie-ia { padding-block: 0.625rem 0.75rem; }
+  .sugerencias-ia { gap: 0.25rem; }
+  .sugerencias-ia .chip-ia { min-height: 2rem; padding-inline: 0.4375rem; font-size: 0.75rem; white-space: nowrap; }
+  .ayuda-ia { display: none; }
+}
+
 .dial-ia :focus-visible {
   outline: 2px solid var(--azul);
   outline-offset: 2px;

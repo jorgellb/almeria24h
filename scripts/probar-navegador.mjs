@@ -1336,6 +1336,63 @@ prueba('el redactor de guardia cabe en la pantalla del móvil, también en horiz
   }
 });
 
+/*
+  En un MacBook de 13 o 14 pulgadas la ventana es ancha pero baja: con el Dock y las
+  barras del navegador quedan de 610 a 860 px. El pie de preguntas se comía el sitio,
+  y al pulsar «Traducir» los idiomas se abrían fuera de la vista; macOS esconde la
+  barra de desplazamiento, así que parecía que el botón no hacía nada (23-dic).
+*/
+prueba('el redactor de guardia en un portátil de 13 o 14 pulgadas: todo a la vista, y al pulsar Traducir se ven los idiomas', async () => {
+  // [ancho, alto de la ventana]: 13″ a 1280×800 con Dock y sin él, Air con Dock, 14″ con Dock y sin él.
+  for (const [ancho, alto] of [[1280, 610], [1280, 680], [1440, 715], [1512, 770], [1512, 860]]) {
+    const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto } });
+    const pagina = await contexto.newPage();
+    const errores = [];
+    pagina.on('pageerror', (e) => errores.push(e.message));
+    try {
+      await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
+      await pagina.route('**/api/stats/**', (r) => r.abort());
+      await pagina.goto(`${base}/noticia/${NOTICIA.slug}`);
+      const panel = pagina.locator('section[role="dialog"]');
+      for (let i = 0; i < 20 && !(await panel.count()); i++) {
+        await pagina.locator('button.dial-ia').click().catch(() => {});
+        await pagina.waitForTimeout(300);
+      }
+      await panel.waitFor();
+      await pagina.waitForTimeout(400);
+      /** De lo que se busca, qué no se ve entero dentro de la zona que se desliza. */
+      const escondido = (selector) =>
+        pagina.evaluate((s) => {
+          const zona = document.querySelector('.cuerpo-ia').getBoundingClientRect();
+          return [...document.querySelectorAll(s)]
+            .filter((e) => {
+              const c = e.getBoundingClientRect();
+              return c.top < zona.top - 1 || c.bottom > zona.bottom + 1;
+            })
+            .map((e) => e.textContent.trim() || e.className);
+        }, selector);
+      const donde = `a ${ancho}×${alto}`;
+      assert.deepEqual(await escondido('.mosaico-ia, .letra-ia'), [], `${donde}, al abrir`);
+
+      await pagina.getByRole('button', { name: /^Traducir/ }).click();
+      await pagina.waitForTimeout(500);
+      assert.equal(await pagina.locator('.idioma-ia').count(), 4);
+      assert.deepEqual(await escondido('.idioma-ia, .letra-ia'), [], `${donde}, con los idiomas abiertos`);
+
+      // Los botones se siguen pudiendo pulsar bien y sus rótulos no se parten ni se salen.
+      const mal = await pagina.evaluate(() =>
+        [...document.querySelectorAll('.panel-ia button')]
+          .filter((b) => b.getBoundingClientRect().height < 30 || b.scrollWidth > b.clientWidth + 1)
+          .map((b) => `${b.textContent.trim()} ${Math.round(b.getBoundingClientRect().height)} px`)
+      );
+      assert.deepEqual(mal, [], `${donde}, botones`);
+      assert.deepEqual(errores, []);
+    } finally {
+      await contexto.close();
+    }
+  }
+});
+
 
 /*
   El menú del móvil «En antena» (propuesta C, 19-dic): el relieve del Levante con la

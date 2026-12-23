@@ -117,6 +117,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
 
   const panel = useRef<HTMLElement>(null);
   const cuerpo = useRef<HTMLDivElement>(null);
+  const grupoIdiomas = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const devolverFoco = useRef(false);
   const antirrobots = useTurnstile('asistente');
@@ -164,6 +165,19 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
     }
     return undefined;
   }, [abierto, cerrar]);
+
+  /*
+    Los idiomas se abren debajo de los tres botones, y en una pantalla baja eso
+    queda fuera de la vista: parecía que «Traducir» no hacía nada (23-dic). Se
+    baja lo justo para que se vean enteros.
+  */
+  useEffect(() => {
+    const zona = cuerpo.current;
+    const grupo = grupoIdiomas.current;
+    if (!idiomas || !zona || !grupo) return;
+    const falta = grupo.getBoundingClientRect().bottom + 12 - zona.getBoundingClientRect().bottom;
+    if (falta > 0) zona.scrollTop += falta;
+  }, [idiomas]);
 
   /* ---------------- consultas ---------------- */
 
@@ -352,7 +366,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       className="dial-ia panel-ia entra fixed inset-x-2 sm:inset-x-auto sm:right-4 z-40 sm:w-[25.5rem] flex flex-col"
     >
       {/* ── cabecera: quién atiende y que está de guardia ── */}
-      <header className="flex items-center gap-3 px-4 pt-3.5 pb-3 border-b border-[color:var(--filete)]">
+      <header className="cabecera-ia flex items-center gap-3 px-4 pt-3.5 pb-3 border-b border-[color:var(--filete)]">
         <span className="relative block shrink-0">
           <img src="/img/logo-actualidad-peque.png" alt="" width="40" height="40" className="block rounded-[10px]" />
           <span className="piloto-ia" aria-hidden="true" />
@@ -362,7 +376,11 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
             Redactor de guardia
           </h2>
           <p className="mt-0.5 text-[12.5px] leading-snug text-[color:var(--levante)]">
-            Contesta solo con lo publicado en <span className="whitespace-nowrap">Actualidad Almanzora</span>
+            Contesta solo con lo publicado
+            <span className="resto-ia">
+              {' '}
+              en <span className="whitespace-nowrap">Actualidad Almanzora</span>
+            </span>
           </p>
         </div>
         <button onClick={cerrar} className="boton-icono-ia" aria-label="Cerrar el redactor de guardia">
@@ -370,7 +388,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
         </button>
       </header>
 
-      <div ref={cuerpo} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4">
+      <div ref={cuerpo} className="cuerpo-ia flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4">
         {!enRespuesta ? (
           <>
             {/* ── esta noticia: tres cosas, tres botones ── */}
@@ -428,7 +446,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
             )}
 
             {idiomas && (
-              <div className="mt-2 grid grid-cols-2 gap-2 entra" role="group" aria-label="Traducir la noticia a">
+              <div ref={grupoIdiomas} className="mt-2 grid grid-cols-2 gap-2 entra" role="group" aria-label="Traducir la noticia a">
                 {IDIOMAS.map((idioma) => (
                   <button key={idioma.codigo} onClick={() => traducirA(idioma.codigo)} className="idioma-ia" lang={idioma.codigo}>
                     <span>{idioma.nombre}</span>
@@ -439,7 +457,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
             )}
 
             {/* ── tamaño de letra: cinco «A», la del medio es la de siempre ── */}
-            <div className="mt-5 flex items-baseline justify-between gap-3">
+            <div className="fila-letra-ia mt-5 flex items-baseline justify-between gap-3">
               <p className="rotulo-ia" id={idLetra}>
                 Tamaño de letra
               </p>
@@ -642,7 +660,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       </div>
 
       {/* ── preguntar: siempre al pie, también con una respuesta delante ── */}
-      <footer className="border-t border-[color:var(--filete)] bg-[color:var(--tinta)]/[0.03] px-4 pt-3 pb-3.5">
+      <footer className="pie-ia border-t border-[color:var(--filete)] bg-[color:var(--tinta)]/[0.03] px-4 pt-3 pb-3.5">
         <div className="flex items-center justify-between gap-3">
           <p className="rotulo-ia">Pregúntale</p>
           <div
@@ -672,7 +690,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
         </div>
 
         {!enRespuesta && ambito === 'esta' && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="sugerencias-ia mt-2.5 flex flex-wrap gap-1.5">
             {SUGERENCIAS.map((s) => (
               <button key={s} onClick={() => preguntar(s, 'esta')} className="chip-ia">
                 {s}
@@ -702,7 +720,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
         {/* Aquí aparece la casilla de Cloudflare, solo si duda de que pregunte una persona. */}
         <div ref={antirrobots.hueco} className="mt-2 empty:mt-0" />
         {!enRespuesta && (
-          <p className="mt-2 text-[11.5px] leading-snug text-[color:var(--levante)]">
+          <p className="ayuda-ia mt-2 text-[11.5px] leading-snug text-[color:var(--levante)]">
             También entiende «léemela», «ponla en inglés» o «letra más grande».
           </p>
         )}
