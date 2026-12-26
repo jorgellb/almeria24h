@@ -29,7 +29,7 @@ interface PostDeTema {
   title: { rendered: string };
   date_gmt: string;
   status: string;
-  excerpt?: { protected?: boolean };
+  content?: { protected?: boolean };
 }
 
 /**
@@ -61,7 +61,7 @@ export async function temasSiSePuede(): Promise<Tema[]> {
 export function noticiasDeTema(id: number): Promise<PiezaDeTema[]> {
   return coleccion<PostDeTema, PiezaDeTema>(
     'posts',
-    { status: 'publish', temas: id, _fields: 'slug,title,date_gmt,status,excerpt.protected' },
+    { status: 'publish', temas: id, _fields: 'slug,title,date_gmt,status,content.protected' },
     Infinity,
     (p) => (esPublico(p) && p.slug ? { slug: p.slug, titulo: textoWP(p.title.rendered), publicada: fechaUTC(p.date_gmt) ?? null } : null),
     600

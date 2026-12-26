@@ -7,6 +7,7 @@
  * seguir viéndose unos minutos. Cuando algo publicado deja de estarlo (borrador, privado,
  * pendiente, papelera…), el gestor pide a Cloudflare que olvide todo lo guardado de la web
  * (purga por nombre de host: la noticia, la portada, las secciones y los mapas del sitio).
+ * También si se le pone contraseña o se borra del todo sin pasar por la papelera.
  * Lo pide dos veces: al terminar la petición y a los 45 s o algo más (el cron del gestor pasa
  * cada 5 minutos), cuando ya ha caducado la copia de 30 s que la web guarda en memoria; si no,
  * Cloudflare podría volver a guardar la versión vieja. Una acción en bloque (20 noticias a la
@@ -32,6 +33,30 @@ add_action('transition_post_status', function (string $nuevo, string $antes, \WP
         add_action('shutdown', __NAMESPACE__ . '\\purgar_retiradas');
     }
 }, 10, 3);
+
+/*
+  Dos maneras más de dejar de ser pública que no cambian de estado: ponerle contraseña y
+  borrarla del todo sin pasar por la papelera (wp-cli o un plugin). Sin esto seguían en la
+  caché de Cloudflare hasta que caducaban (26-dic).
+*/
+add_action('post_updated', function (int $id, \WP_Post $ahora, \WP_Post $antes): void {
+    if (se_cierra_con_clave($antes->post_status, $antes->post_password, $ahora->post_status, $ahora->post_password, $ahora->post_type)
+        && apuntar_retirada($id)) {
+        add_action('shutdown', __NAMESPACE__ . '\\purgar_retiradas');
+    }
+}, 10, 3);
+
+add_action('before_delete_post', function (int $id, \WP_Post $post): void {
+    if (hay_que_purgar('', $post->post_status, $post->post_type) && apuntar_retirada($id)) {
+        add_action('shutdown', __NAMESPACE__ . '\\purgar_retiradas');
+    }
+}, 10, 2);
+
+/** Una publicada sin contraseña que pasa a tenerla. */
+function se_cierra_con_clave(string $estado_antes, string $clave_antes, string $estado, string $clave, string $tipo): bool
+{
+    return $estado_antes === 'publish' && $estado === 'publish' && $clave_antes === '' && $clave !== '' && in_array($tipo, PURGA_TIPOS, true);
+}
 
 /** @return array<int, true> las retiradas de esta petición, por id */
 function &retiradas_de_la_peticion(): array
@@ -78,7 +103,47 @@ function purgar_retiradas(): void
 }
 
 add_action('almanzora_purga_cloudflare', function ($motivo): void {
-    pedir_purga((string) $motivo . ' (segunda vuelta)');
+    if (pedir_purga((string) $motivo . ' (segunda vuelta)')) {
+        return;
+    }
+    // Han fallado las dos: quien ha retirado la noticia cree que ya no se ve.
+    wp_mail(
+        (string) get_option('admin_email'),
+        'Cloudflare no ha borrado una noticia retirada',
+        "El gestor ha pedido a Cloudflare que olvide las páginas guardadas de la web y no lo ha conseguido.\n\n"
+        . "Lo que se haya retirado hoy puede seguir viéndose unos diez minutos. Si corre prisa, se puede hacer a mano "
+        . "en Cloudflare: Caché → Configuración → Purgar todo.\n\nSi se repite, habrá que revisar el permiso "
+        . "(ALMANZORA_PURGA_TOKEN) en Coolify."
+    );
+});
+
+const PURGA_FALLO = 'almanzora_purga_fallo';
+
+/** Apunta si la última purga falló; con una buena se olvida. */
+function apuntar_purga(bool $ok): void
+{
+    if ($ok) {
+        delete_option(PURGA_FALLO);
+    } else {
+        update_option(PURGA_FALLO, time(), false);
+    }
+}
+
+/** El aviso del escritorio se quita solo: con la siguiente purga buena o a la semana. */
+function purga_fallida_reciente(int $cuando, int $ahora): bool
+{
+    return $cuando > 0 && $ahora - $cuando < 7 * 86400;
+}
+
+add_action('admin_notices', function (): void {
+    $cuando = (int) get_option(PURGA_FALLO, 0);
+    if (!current_user_can('edit_others_posts') || !purga_fallida_reciente($cuando, time())) {
+        return;
+    }
+    echo '<div class="notice notice-warning"><p>' . esc_html(sprintf(
+        'El %s no se pudo avisar a Cloudflare de que se había retirado una noticia: ha podido seguir viéndose unos diez minutos.',
+        wp_date('j \d\e F \a \l\a\s H:i', $cuando)
+    )) . '</p></div>';
 });
 
 /** Solo cuando algo que la web enseña deja de estar publicado. */
@@ -101,6 +166,7 @@ function pedir_purga(string $motivo): bool
     $cuerpo = purga_por_host(frente());
     if ($token === '' || !preg_match('/^[0-9a-f]{32}$/', $zona) || $cuerpo === null) {
         error_log("[almanzora purga] {$motivo}: sin token, zona o dirección de la web; Cloudflare no se purga");
+        apuntar_purga(false);
         return false;
     }
     $respuesta = wp_remote_post("https://api.cloudflare.com/client/v4/zones/{$zona}/purge_cache", [
@@ -112,5 +178,6 @@ function pedir_purga(string $motivo): bool
     $ok = $codigo === 200 && (json_decode((string) wp_remote_retrieve_body($respuesta), true)['success'] ?? false) === true;
     error_log(sprintf('[almanzora purga] %s: %s', $motivo,
         $ok ? 'hecha' : 'FALLÓ (' . (is_wp_error($respuesta) ? $respuesta->get_error_message() : "HTTP {$codigo}") . ')'));
+    apuntar_purga($ok);
     return $ok;
 }

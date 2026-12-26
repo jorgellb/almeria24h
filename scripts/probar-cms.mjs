@@ -9,6 +9,7 @@
  *            ssh -N -L 8443:127.0.0.1:443 almanzora   (por la IP pública llegaría «de fuera»: 403)
  *            CMS_IP=127.0.0.1 CMS_PUERTO=8443 CMS_SSH=almanzora npm run test:cms
  *   CMS_SSH  servidor por SSH donde está wp.sh; sin él se saltan las pruebas con wp-cli
+ *   CMS_WP   otro wp.sh en ese servidor, p. ej. uno que monte un plugin sin desplegar
  *   CMS_CLAVE  la clave de la web (ALMANZORA_CLAVE): desde el 18-dic el candado la exige a lo
  *            que entra por el túnel (llega de dentro). Se toma del contenedor sin mostrarla:
  *            CMS_CLAVE="$(ssh almanzora 'docker exec $(docker ps -q -f name=^p3u1) printenv ALMANZORA_CLAVE')"
@@ -28,6 +29,7 @@ const FRENTE = (process.env.FRENTE ?? 'https://www.actualidadalmanzora.es').repl
 const IP = process.env.CMS_IP;
 const PUERTO = process.env.CMS_PUERTO;
 const SSH = process.env.CMS_SSH;
+const WP = process.env.CMS_WP ?? '/root/migracion-almanzora/wp.sh';
 const SSH_POSTGRES = process.env.POSTGRES_SSH;
 const CLAVE = process.env.CMS_CLAVE;
 
@@ -66,7 +68,7 @@ const rechazada = (r, que) => assert.ok(r.status === 401 || r.status === 403, `$
 /** wp-cli en el servidor. Cada argumento va entre comillas simples para el shell remoto. */
 function wpcli(...args) {
   const citar = (a) => "'" + String(a).replace(/'/g, "'\\''") + "'";
-  return execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.sh', ...args.map(citar)], {
+  return execFileSync('ssh', [SSH, WP, ...args.map(citar)], {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000,
   });
 }
@@ -163,7 +165,7 @@ test('el editor deja poner imagen destacada en noticias, páginas, episodios y e
 test('cada noticia lleva el campo almanzora', async () => {
   const filas = JSON.parse((await pedir('/wp-json/wp/v2/posts?per_page=100&_fields=id,almanzora')).cuerpo);
   for (const { almanzora: a } of filas) {
-    assert.deepEqual(Object.keys(a).sort(), ['altDestacada', 'entradilla', 'entrevistado', 'entrevistadoCargo', 'firma', 'fotoCredito', 'orden', 'relacionadas', 'seo']);
+    assert.deepEqual(Object.keys(a).sort(), ['altDestacada', 'autores', 'entradilla', 'entrevistado', 'entrevistadoCargo', 'firma', 'fotoCredito', 'orden', 'relacionadas', 'seo']);
     assert.ok(a.fotoCredito === null || typeof a.fotoCredito === 'string');
     assert.ok(Number.isInteger(a.orden));
     assert.ok(a.relacionadas.every(Number.isInteger) && a.relacionadas.length <= 12);
@@ -195,6 +197,31 @@ test('cada noticia trae su foto principal en almanzora_foto, la misma que la inc
     assert.equal(plano(foto.pie), plano(incrustada.caption?.rendered), `pie de ${f.id}`);
   }
   assert.ok(conFoto > 10, 'casi todas las noticias llevan foto');
+});
+
+test('la firma y el arranque de cada noticia son los de PublishPress y WordPress, sin su coste (26-dic)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `global $wpdb; $mal = []; $n = 0;
+    $ids = $wpdb->get_col("select ID from {$wpdb->posts} where post_type = 'post' and post_status = 'publish' order by post_date desc limit 300");
+    $plano = fn ($h) => trim(preg_replace('/\\s+/u', ' ', html_entity_decode(wp_strip_all_tags((string) $h), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    foreach ($ids as $id) {
+      $p = get_post((int) $id); $n++;
+      $de_wp = preg_replace('/\\s*\\[…\\]\\s*$/u', '', $plano(apply_filters('the_excerpt', apply_filters('get_the_excerpt', $p->post_excerpt, $p))));
+      if ($de_wp !== $plano(Almanzora\\Astro\\extracto_de($p))) { $mal[] = 'texto ' . $id; }
+      if (array_map(fn ($a) => $a->display_name, get_post_authors($p->ID)) !== Almanzora\\Astro\\autores_de($p->ID)) { $mal[] = 'firma ' . $id; }
+    }
+    $cerrada = clone get_post((int) $ids[0]); $cerrada->post_password = 'x';
+    echo wp_json_encode([$n, $mal, Almanzora\\Astro\\extracto_de($cerrada)]);`);
+  assert.deepEqual(JSON.parse(salida), [300, [], null]);
+});
+
+test('un título de Rank Math escrito con variables llega entero (26-dic)', { skip: !SSH }, () => {
+  // El valor se pone solo en memoria (filtro de lectura): la base no se toca.
+  const salida = wpcli('eval', `global $wpdb;
+    $id = (int) $wpdb->get_var("select ID from {$wpdb->posts} where post_type = 'post' and post_status = 'publish' limit 1");
+    add_filter('get_post_metadata', fn ($v, $o, $c) => $o === $id && $c === 'rank_math_title' ? ['Noticias de %title% %sep% %sitename%'] : $v, 10, 3);
+    echo wp_json_encode([Almanzora\\Astro\\datos_noticia($id)['seo']['titulo'], Almanzora\\Astro\\texto_limpio(get_the_title($id)), get_bloginfo('name')]);`);
+  const [titulo, titular, medio] = JSON.parse(salida);
+  assert.ok(titulo.startsWith(`Noticias de ${titular.slice(0, 20)}`) && titulo.endsWith(medio), titulo);
 });
 
 test('quién habla en una entrevista: el campo de cms manda y el de la web de siempre queda de respaldo', { skip: !SSH }, () => {
@@ -1318,6 +1345,27 @@ test('contacto: se guarda como mensaje privado y avisa a publicidad con copia al
   assert.doesNotMatch(cabeceras, /robo@example\.org/);
   assert.doesNotMatch(asunto, /[\r\n]/);
   assert.deepEqual(malos, [400, 400]);
+});
+
+test('contacto: si el correo no sale, se ve en Mensajes y se vuelve a intentar; y el texto llega como se escribió (26-dic)', { skip: !SSH }, () => {
+  const salida = wpcli('eval', `use function Almanzora\\Astro\\{guardar_mensaje, avisar_y_apuntar, estado_del_aviso};
+    global $wpdb; $wpdb->query('START TRANSACTION');
+    $va = false; $correos = [];
+    add_filter('pre_wp_mail', function ($nulo, $a) use (&$va, &$correos) { $correos[] = $a; return $va; }, PHP_INT_MAX, 2);
+    $id = guardar_mensaje(['intencion' => 'redaccion', 'nombre' => 'Pérez & Hijos', 'email' => 'ana@example.org',
+      'mensaje' => 'Ruta C:\\\\fotos & <3 «Vera»']);
+    $pasos = [estado_del_aviso($id)];
+    avisar_y_apuntar($id); $pasos[] = estado_del_aviso($id);
+    $va = true; do_action('almanzora_contacto_aviso', $id); $pasos[] = estado_del_aviso($id);
+    do_action('almanzora_contacto_aviso', $id);
+    $guardado = get_post($id)->post_content;
+    $wpdb->query('ROLLBACK'); echo wp_json_encode([$pasos, count($correos), $correos[0]['subject'], $correos[0]['message'], $guardado]);`);
+  const [pasos, correos, asunto, texto, guardado] = JSON.parse(salida);
+  assert.deepEqual(pasos, ['', 'No ha salido: se intentará otra vez', 'Enviado']);
+  assert.equal(correos, 2, 'con el aviso ya enviado no se repite');
+  assert.equal(asunto, '[Web] Tiene una noticia: Pérez & Hijos');
+  assert.ok(texto.includes('Ruta C:\\fotos & <3 «Vera»'), texto);
+  assert.ok(guardado.includes('C:\\fotos'), guardado);
 });
 
 test('contacto: los mensajes solo los ven editores y administradores', { skip: !SSH }, () => {

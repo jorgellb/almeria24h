@@ -46,6 +46,12 @@ export type SucesoWP =
     };
 
 export const LOTE_MS = 2000;
+/**
+ * Lo que espera un lote a medias a que se le junten más sucesos. Con los dos segundos de
+ * `LOTE_MS`, casi cada visita arrancaba un WordPress entero para ella sola (26-dic). Los
+ * llenos no esperan: en un pico salen cada `LOTE_MS`.
+ */
+export const LOTE_A_MEDIAS_MS = 10_000;
 export const LOTE_MAXIMO = 200;
 export const COLA_MAXIMA = 2000;
 export const PAUSA_MAXIMA_MS = 30_000;
@@ -80,14 +86,14 @@ export function encolarSuceso(suceso: SucesoWP): void {
 
 /*
   Un lote lleno sale en cuanto pasa la pausa; uno a medias espera además
-  `LOTE_MS` a que se le junten más sucesos.
+  `LOTE_A_MEDIAS_MS` a que se le junten más sucesos.
 */
 function programar(): void {
   if (enVuelo || cola.length === 0) return;
   const lleno = cola.length >= LOTE_MAXIMO;
   if (temporizador && !lleno) return;
   clearTimeout(temporizador);
-  const espera = Math.max(libreDesde - Date.now(), lleno ? 0 : LOTE_MS);
+  const espera = Math.max(libreDesde - Date.now(), lleno ? 0 : LOTE_A_MEDIAS_MS);
   temporizador = setTimeout(() => {
     temporizador = undefined;
     void enviar();
@@ -124,7 +130,7 @@ async function enviar(): Promise<void> {
       signal: AbortSignal.timeout(10_000),
     });
     bien = respuesta.ok;
-    // La respuesta no se usa, pero sin soltarla Node retiene la conexión (un lote cada dos segundos).
+    // La respuesta no se usa, pero sin soltarla Node retiene la conexión.
     await respuesta.body?.cancel().catch(() => {});
     if (!respuesta.ok) {
       console.warn(`[estadisticas] El gestor respondió ${respuesta.status}: se pierden ${sucesos.length} sucesos`);

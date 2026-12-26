@@ -24,10 +24,9 @@ interface PostLigero {
   title: { rendered: string };
   date_gmt: string;
   status: string;
-  excerpt?: { protected?: boolean };
+  content?: { protected?: boolean };
   categories: number[];
-  authors?: { display_name: string }[];
-  almanzora?: { firma?: string | null };
+  almanzora?: { firma?: string | null; autores?: string[] };
 }
 
 const VACIO: IndiceDeAutores = { autores: new Map(), alias: new Map() };
@@ -83,7 +82,7 @@ async function leerAutores(): Promise<IndiceDeAutores> {
       'posts',
       {
         status: 'publish',
-        _fields: 'slug,title,date_gmt,status,excerpt.protected,categories,authors,almanzora.firma',
+        _fields: 'slug,title,date_gmt,status,content.protected,categories,almanzora.firma,almanzora.autores',
       },
       Infinity,
       (p) => (esPublico(p) && p.slug ? p : null),
@@ -95,7 +94,7 @@ async function leerAutores(): Promise<IndiceDeAutores> {
     // Columna, como en la página de la noticia: la que está en Opinión misma, no en una hija.
     const columna = opinion && p.categories.includes(opinion.id) ? columnas[p.slug] : undefined;
     // Como la página de la noticia: en las columnas, la firma leída; si no, la escrita y si no, PublishPress.
-    const autores = p.authors?.map((a) => textoWP(a.display_name)).filter(Boolean).join(', ');
+    const autores = p.almanzora?.autores?.map(textoWP).filter(Boolean).join(', ');
     return {
       slug: p.slug,
       titulo: columna?.titulo || textoWP(p.title.rendered),

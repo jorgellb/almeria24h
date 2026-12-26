@@ -181,7 +181,7 @@ function transcribir_audio(int $id)
         };
         return new \WP_Error('almanzora_ia', $motivo, ['status' => $codigo === 413 ? 413 : 502]);
     }
-    $guardado = wp_update_post(['ID' => $id, 'post_content' => $texto], true);
+    $guardado = wp_update_post(['ID' => $id, 'post_content' => wp_slash($texto)], true);
     if (is_wp_error($guardado)) {
         return new \WP_Error('almanzora_ia', 'No se ha podido guardar la transcripción.', ['status' => 500]);
     }

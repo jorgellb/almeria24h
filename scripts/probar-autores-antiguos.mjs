@@ -29,8 +29,8 @@ const servidor = createServer((req, res) => {
     res.setHeader('x-wp-totalpages', '1');
     return res.end(JSON.stringify([
       { slug: 'una-noticia', title: { rendered: 'Una noticia' }, date_gmt: '2026-12-01T10:00:00', status: 'publish',
-        excerpt: { protected: false }, categories: [1], authors: [{ display_name: 'Editor Actualidad Almanzora' }],
-        almanzora: { firma: 'José Ignacio Domínguez' } },
+        content: { protected: false }, categories: [1],
+        almanzora: { firma: 'José Ignacio Domínguez', autores: ['Editor Actualidad Almanzora'] } },
     ]));
   }
   res.end('[]');

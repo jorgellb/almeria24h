@@ -43,6 +43,10 @@ for orden in "core update --minor" "core update-db" "plugin update --all" "theme
   salida=$(bash "$WP" $orden 2>&1) || falla "wp $orden: $(tail -3 <<< "$salida")"
 done
 
+# Las versiones grandes de WordPress no se ponen solas (podrían romper un plugin): se avisa.
+MAYOR=$(bash "$WP" core check-update --major --field=version 2>/dev/null | grep -E '^[0-9]' | tail -1 || true)
+[ -z "$MAYOR" ] || apunta "Hay una versión grande de WordPress sin poner: $MAYOR. Se pone a mano, después de probarla."
+
 DESPUES=$(versiones) || falla "no se han podido leer las versiones después"
 CAMBIOS=$(diff <(sort <<< "$ANTES") <(sort <<< "$DESPUES") | grep '^[<>]' || true)
 if [ -n "$CAMBIOS" ]; then
@@ -87,11 +91,11 @@ else
   compara "el Apache del gestor" "$OFICIALES" "$(grep '^RemoteIPTrustedProxy' "${CONF_APACHE:-/nada}" 2>/dev/null | rangos)"
 fi
 
-if [ -z "$CAMBIOS" ] && [ "$FALLOS" = 0 ]; then
+if [ -z "$CAMBIOS$MAYOR" ] && [ "$FALLOS" = 0 ]; then
   echo "Todo al día y verificado; sin cambios, no se manda correo"
   exit 0
 fi
-ASUNTO="Mantenimiento semanal del gestor: $([ "$FALLOS" = 0 ] && echo 'actualizado y verificado' || echo "$FALLOS problemas")"
+ASUNTO="Mantenimiento semanal del gestor: $([ "$FALLOS" = 0 ] && echo 'revisado y verificado' || echo "$FALLOS problemas")"
 # El texto viaja por la entrada estándar de wp eval-file, nunca como argumento. El asunto
 # lo escribe esta rutina (sin comillas); el informe va tal cual en un nowdoc.
 {

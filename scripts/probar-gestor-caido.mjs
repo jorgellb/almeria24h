@@ -26,8 +26,10 @@ after(() => {
 
 const post = (id, slug, titulo, texto, extra = {}) => ({
   id, slug, status: 'publish', categories: [7], date_gmt: '2025-03-04T10:00:00', modified_gmt: '2025-03-04T10:00:00',
-  title: { rendered: titulo }, excerpt: { rendered: '<p>Entradilla.</p>' }, content: { rendered: `<p>${texto}</p>` },
-  authors: [{ display_name: 'Ana Pérez' }], ...extra,
+  title: { rendered: titulo }, content: { rendered: `<p>${texto}</p>` },
+  // Como lo da el plugin desde el 26-dic: la firma y el arranque, en sus campos.
+  almanzora: { entradilla: null, firma: null, autores: ['Ana Pérez'], entrevistado: null, relacionadas: [], seo: { titulo: null, descripcion: null, noindex: false } },
+  almanzora_extracto: 'Arranque de la noticia.', ...extra,
 });
 const OLA = '%f0%9f%8c%8a-ola-de-3000-m%c2%b2';
 const POSTS = [
@@ -41,6 +43,8 @@ const POSTS = [
 let estado = 'caido';
 const busquedas = [];
 const preguntas = [];
+/** Lo que la web le pide a la lista de noticias del gestor. */
+const listas = [];
 let origen;
 
 before(async () => {
@@ -52,6 +56,7 @@ before(async () => {
     if (pathname === '/wp-json/wp/v2/categories') return json([{ id: 7, name: 'Vera', slug: 'vera', parent: 0, count: 3 }]);
     if (pathname === '/wp-json/wp/v2/temas') return json([{ id: 4, slug: 'el-agua', name: 'El agua', description: 'Presentación escrita por la redacción.', count: 1 }]);
     if (pathname === '/wp-json/wp/v2/posts') {
+      listas.push(Object.fromEntries(q));
       if (q.get('search')) {
         busquedas.push(q.get('search'));
         const palabras = q.get('search').toLowerCase().split(/\s+/);
@@ -105,6 +110,18 @@ test('cuando el gestor vuelve, las mismas direcciones abren', async () => {
     await r.arrayBuffer();
     assert.equal(r.status, 404, ruta);
   }
+});
+
+test('las listas no piden al gestor lo que le cuesta caro, y la portada no trae noticias de más (26-dic)', async () => {
+  const portada = await pedir('/');
+  assert.equal(portada.status, 200);
+  await portada.arrayBuffer();
+  assert.match(await (await pedir('/seccion/vera')).text(), /Arranque de la noticia/, 'el arranque sale del campo del plugin');
+  const campos = listas.flatMap((l) => (l._fields ?? '').split(','));
+  assert.ok(campos.includes('almanzora_extracto') && campos.includes('content.protected'), campos.join());
+  assert.deepEqual(campos.filter((c) => /^(authors|excerpt)/.test(c)), [], '`authors` y `excerpt` pasan por todos los plugins');
+  // La portada quiere 120: dos páginas de 60, no dos de 100.
+  assert.ok(listas.some((l) => l.per_page === '60'), JSON.stringify(listas.map((l) => l.per_page)));
 });
 
 test('una noticia con un emoji o un «m²» en la dirección se abre', async () => {

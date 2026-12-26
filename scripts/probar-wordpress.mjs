@@ -27,7 +27,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const principal = { ...noticia, id: 9, slug: 'fijada', title: { rendered: 'Apertura manual' }, date_gmt: '2023-02-01T12:00:00' };
   const ocultas = [
     { ...noticia, slug: 'oculta', status: 'draft' },
-    { ...noticia, slug: 'protegida', excerpt: { protected: true } },
+    { ...noticia, slug: 'protegida', content: { protected: true } },
     { ...noticia, slug: 'programada', date_gmt: '2099-01-01T00:00:00' },
     { ...noticia, id: 99, slug: 'borrador-relacionado', status: 'draft' },
   ];
@@ -483,7 +483,8 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     { slot: 'centro-5', pieza: 'NO VALE', impresiones: 1 }, { slot: 'izq-2', impresiones: 1, vistasEmpresa: 1 },
     { slot: 'escaparate', pieza: 'comercialvera50', impresiones: 1, clics: 2, vistasEmpresa: 1 }] });
   await enviar({ s: 'bot-1', r: '/ensayo/' }, robot);
-  await esperarA(() => lotes.length > 0);
+  // Un lote a medias espera diez segundos a que se le junte más (LOTE_A_MEDIAS_MS).
+  await esperarA(() => lotes.length > 0, 14_000);
   assert.equal(lotes.length, 1, 'un solo lote para los tres sucesos');
   assert.equal(lotes[0].clave, 'clave-de-prueba');
   const { sucesos } = JSON.parse(lotes[0].cuerpo);
@@ -503,10 +504,10 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
   const antes = Date.now();
   assert.equal((await enviar({ s: 'ses-2', r: '/ensayo/' })).status, 204);
   assert.ok(Date.now() - antes < 1000);
-  await esperarA(() => lotes.length === 2);
+  await esperarA(() => lotes.length === 2, 14_000);
   lotesRotos = false;
   await enviar({ s: 'ses-3', r: '/ensayo/' });
-  await esperarA(() => lotes.length === 3, 10_000);
+  await esperarA(() => lotes.length === 3, 14_000);
   assert.deepEqual(JSON.parse(lotes[2].cuerpo).sucesos.map(s => s.sesion), ['ses-3'], 'un lote fallido no se reintenta');
   // Tras un fallo se espera más que el ritmo normal, para no cargar a un gestor que va mal.
   assert.ok(lotes[2].llegada - lotes[1].llegada >= 3500, `tras un fallo solo esperó ${lotes[2].llegada - lotes[1].llegada} ms`);
@@ -517,7 +518,7 @@ test('WordPress alimenta el Astro compilado sin PostgreSQL', async (t) => {
     await enviar({ s: `grande-${i}`, r: '/' + largo(299), ti: largo(300), se: largo(60), us: largo(80), um: largo(80), uc: largo(80) });
   }
   const grandes = () => lotes.slice(3).flatMap(l => JSON.parse(l.cuerpo).sucesos).filter(x => x.sesion.startsWith('grande-')).length;
-  await esperarA(() => grandes() === 90, 20_000);
+  await esperarA(() => grandes() === 90, 40_000);
   assert.equal(grandes(), 90);
   assert.ok(lotes.length >= 5, 'más de un lote');
   for (const l of lotes.slice(3)) assert.ok(Buffer.byteLength(l.cuerpo) <= 200_000, `lote de ${Buffer.byteLength(l.cuerpo)} bytes`);

@@ -147,8 +147,9 @@ function guardar_mensaje(array $datos)
     $id = wp_insert_post([
         'post_type' => 'almanzora_mensaje',
         'post_status' => 'private',
-        'post_title' => $campos['nombre'] . ' · ' . ETIQUETAS_INTENCION[$intencion],
-        'post_content' => $mensaje,
+        // wp_slash: WordPress quita una capa de barras al guardar, y sin esto se comía las del lector.
+        'post_title' => wp_slash($campos['nombre'] . ' · ' . ETIQUETAS_INTENCION[$intencion]),
+        'post_content' => wp_slash($mensaje),
         'post_author' => 0,
     ], true);
     if (is_wp_error($id)) {
@@ -156,11 +157,56 @@ function guardar_mensaje(array $datos)
     }
     update_post_meta($id, 'almanzora_intencion', $intencion);
     foreach ($campos as $campo => $valor) {
-        update_post_meta($id, 'almanzora_' . $campo, $valor);
+        update_post_meta($id, 'almanzora_' . $campo, wp_slash($valor));
     }
     update_post_meta($id, 'almanzora_estado', 'nuevo');
     update_post_meta($id, 'almanzora_nota', '');
     return (int) $id;
+}
+
+/** Lo guardado lleva `&amp;` y `&lt;`; en un correo de texto tienen que ser «&» y «<». */
+function texto_de_correo(string $guardado): string
+{
+    return html_entity_decode($guardado, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/** Cuánto se espera antes de cada reintento del aviso, en minutos. */
+const REINTENTOS_AVISO = [5, 15, 60, 240];
+
+/**
+ * Manda el aviso y apunta cómo ha ido. Si el correo falla se intenta otra vez, y mientras
+ * tanto la lista de Mensajes lo dice: antes el mensaje se guardaba y nadie se enteraba.
+ */
+function avisar_y_apuntar(int $id): bool
+{
+    $intentos = (int) get_post_meta($id, 'almanzora_aviso_intentos', true) + 1;
+    $enviado = avisar_mensaje($id);
+    update_post_meta($id, 'almanzora_aviso', $enviado ? 'enviado' : 'fallido');
+    update_post_meta($id, 'almanzora_aviso_intentos', $intentos);
+    $espera = REINTENTOS_AVISO[$intentos - 1] ?? null;
+    if (!$enviado) {
+        error_log(sprintf('[almanzora contacto] el aviso del mensaje %d no ha salido (intento %d)', $id, $intentos));
+        if ($espera !== null) {
+            wp_schedule_single_event(time() + $espera * MINUTE_IN_SECONDS, 'almanzora_contacto_aviso', [$id]);
+        }
+    }
+    return $enviado;
+}
+
+add_action('almanzora_contacto_aviso', function ($id): void {
+    $id = (int) $id;
+    if (get_post_type($id) === 'almanzora_mensaje' && get_post_meta($id, 'almanzora_aviso', true) !== 'enviado') {
+        avisar_y_apuntar($id);
+    }
+});
+
+/** Cómo va el aviso por correo, para el escritorio. Los mensajes de antes del 26-dic no lo llevan. */
+function estado_del_aviso(int $id): string
+{
+    if (get_post_meta($id, 'almanzora_aviso', true) !== 'fallido') {
+        return get_post_meta($id, 'almanzora_aviso', true) === 'enviado' ? 'Enviado' : '';
+    }
+    return wp_next_scheduled('almanzora_contacto_aviso', [$id]) ? 'No ha salido: se intentará otra vez' : 'No ha salido';
 }
 
 /** Avisa a su buzón, con copia al general. Responder al correo contesta al lector. */
@@ -187,8 +233,19 @@ function avisar_mensaje(int $id): bool
     if ($destinos['copia'] !== '') {
         $cabeceras[] = 'Cc: ' . $destinos['copia'];
     }
-    return wp_mail($destinos['para'], sprintf('[Web] %s: %s', $etiqueta, $dato('nombre')), implode("\n", $lineas),
-        $cabeceras);
+    // El asunto se descodifica antes de quitarle los saltos de línea, no después.
+    $asunto = preg_replace('/[\x00-\x1F\x7F]+/', ' ', texto_de_correo(sprintf('[Web] %s: %s', $etiqueta, $dato('nombre'))));
+    // La web espera 10 s la respuesta: si el correo no contesta, que el lector no vea un error
+    // (y lo mande dos veces) con el mensaje ya guardado.
+    $con_prisa = function ($correo): void {
+        $correo->Timeout = 6;
+    };
+    add_action('phpmailer_init', $con_prisa, PHP_INT_MAX);
+    try {
+        return wp_mail($destinos['para'], $asunto, texto_de_correo(implode("\n", $lineas)), $cabeceras);
+    } finally {
+        remove_action('phpmailer_init', $con_prisa, PHP_INT_MAX);
+    }
 }
 
 function recibir_contacto(\WP_REST_Request $peticion)
@@ -201,8 +258,8 @@ function recibir_contacto(\WP_REST_Request $peticion)
     if (is_wp_error($id)) {
         return $id;
     }
-    // El mensaje ya está guardado: si el correo falla, se ve igual en el escritorio.
-    avisar_mensaje($id);
+    // El mensaje ya está guardado: si el correo falla, se ve en el escritorio y se reintenta.
+    avisar_y_apuntar($id);
     return new \WP_REST_Response(['id' => $id], 201);
 }
 
@@ -218,13 +275,16 @@ add_action('rest_api_init', function () {
 
 add_filter('manage_almanzora_mensaje_posts_columns', function () {
     return ['cb' => '<input type="checkbox">', 'title' => 'Mensaje', 'almanzora_email' => 'Correo',
-        'almanzora_servicio' => 'Servicio', 'almanzora_estado' => 'Estado', 'date' => 'Fecha'];
+        'almanzora_servicio' => 'Servicio', 'almanzora_estado' => 'Estado', 'almanzora_aviso' => 'Aviso por correo', 'date' => 'Fecha'];
 });
 
 add_action('manage_almanzora_mensaje_posts_custom_column', function (string $columna, int $id) {
     $valor = (string) get_post_meta($id, $columna, true);
     if ($columna === 'almanzora_estado') {
         $valor = ETIQUETAS_ESTADO[$valor] ?? $valor;
+    }
+    if ($columna === 'almanzora_aviso') {
+        $valor = estado_del_aviso($id);
     }
     if ($columna === 'almanzora_email' && is_email($valor)) {
         echo '<a href="mailto:' . esc_attr($valor) . '">' . esc_html($valor) . '</a>';
@@ -251,6 +311,10 @@ function caja_mensaje(\WP_Post $mensaje): void
         if ($valor !== '') {
             echo '<tr><th scope="row">' . esc_html($etiqueta) . '</th><td>' . esc_html($valor) . '</td></tr>';
         }
+    }
+    $aviso = estado_del_aviso($mensaje->ID);
+    if ($aviso !== '') {
+        echo '<tr><th scope="row">Aviso por correo</th><td>' . esc_html($aviso) . '</td></tr>';
     }
     echo '</table>';
     echo '<div style="white-space:pre-wrap;padding:12px;background:#f6f7f7;border:1px solid #dcdcde">' . esc_html($mensaje->post_content) . '</div>';

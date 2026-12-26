@@ -73,6 +73,16 @@ igual(hay_que_purgar('publish', 'publish', 'post'), false, 'guardar una noticia 
 igual(hay_que_purgar('publish', 'draft', 'post'), false, 'publicar un borrador');
 igual(hay_que_purgar('draft', 'publish', 'attachment'), false, 'un medio');
 igual(hay_que_purgar('draft', 'publish', 'nav_menu_item'), false, 'un elemento de menú');
+igual(hay_que_purgar('', 'publish', 'post'), true, 'borrada del todo sin pasar por la papelera (26-dic)');
+igual(hay_que_purgar('', 'trash', 'post'), false, 'borrada desde la papelera: ya se purgó al tirarla');
+igual(se_cierra_con_clave('publish', '', 'publish', 'secreta', 'post'), true, 'ponerle contraseña a una publicada (26-dic)');
+igual(se_cierra_con_clave('publish', 'una', 'publish', 'otra', 'post'), false, 'cambiarle la contraseña');
+igual(se_cierra_con_clave('publish', 'una', 'publish', '', 'post'), false, 'quitarle la contraseña');
+igual(se_cierra_con_clave('draft', '', 'publish', 'secreta', 'post'), false, 'publicarla ya con contraseña');
+igual(se_cierra_con_clave('publish', '', 'publish', 'secreta', 'attachment'), false, 'un medio con contraseña');
+igual(purga_fallida_reciente(0, 1000), false, 'sin fallos no hay aviso');
+igual(purga_fallida_reciente(1000, 2000), true, 'el fallo de hoy se avisa');
+igual(purga_fallida_reciente(1000, 1000 + 8 * 86400), false, 'a la semana el aviso se quita solo');
 igual(purga_por_host('https://www.actualidadalmanzora.es'), ['hosts' => ['www.actualidadalmanzora.es']], 'purga por host del frente');
 igual(purga_por_host('https://WWW.Actualidadalmanzora.es/'), ['hosts' => ['www.actualidadalmanzora.es']], 'host en minúsculas');
 igual(purga_por_host(''), null, 'sin frente no se purga');

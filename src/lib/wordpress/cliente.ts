@@ -212,7 +212,17 @@ export async function leerWP<T>(ruta: string, params: Parametros = {}) {
   }
 }
 
-/** REST limita las colecciones a 100 por página. Se cachea el resultado transformado. */
+/**
+ * REST da 100 por página como mucho. Con un límite mayor, páginas iguales: para 120, dos de
+ * 60 y no dos de 100, que hacía preparar al gestor 80 noticias que nadie miraba.
+ */
+export function porPagina(limite: number): number {
+  if (!Number.isFinite(limite)) return 100;
+  const cuantas = Math.max(1, Math.ceil(limite));
+  return Math.ceil(cuantas / Math.ceil(cuantas / 100));
+}
+
+/** Una colección entera, guardada: se cachea el resultado ya transformado. */
 export function coleccion<T, R>(
   recurso: string,
   params: Parametros,
@@ -220,7 +230,7 @@ export function coleccion<T, R>(
   transformar: (fila: T) => R | null,
   segundos = 30,
 ): Promise<R[]> {
-  const cantidad = Math.max(1, Math.min(100, limite));
+  const cantidad = porPagina(limite);
   const clave = JSON.stringify([recurso, params, cantidad, limite]);
   return recordar(clave, segundos, () => leerColeccion(recurso, params, limite, transformar),
     params.slug || params.search || params.offset ? 0 : 90,
@@ -235,7 +245,7 @@ export async function leerColeccion<T, R>(
   limite: number,
   transformar: (fila: T) => R | null,
 ): Promise<R[]> {
-  const cantidad = Math.max(1, Math.min(100, limite));
+  const cantidad = porPagina(limite);
   async function pagina(page: number): Promise<Pagina<R>> {
     const { datos, paginas } = await leerWP<T[]>('wp/v2/' + recurso, {
       ...params, per_page: cantidad, page,

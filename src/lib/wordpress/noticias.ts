@@ -27,6 +27,8 @@ interface Imagen {
 interface DatosAlmanzora {
   entradilla: string | null;
   firma: string | null;
+  /** Quién firma en PublishPress. Falta en un plugin anterior al 26-dic. */
+  autores?: string[];
   entrevistado: string | null;
   /** El cargo del recuadro «Entrevista». Falta en un plugin anterior al 17-dic. */
   entrevistadoCargo?: string | null;
@@ -44,15 +46,19 @@ export interface Post {
   slug: string;
   title: Texto;
   content?: Texto;
-  excerpt: Texto;
+  /** Solo en la vista previa: las listas piden `almanzora_extracto`, que cuesta la mitad. */
+  excerpt?: Texto;
   status: string;
   date_gmt: string;
   modified_gmt: string;
   categories: number[];
   /** Los temas del gestor (fase 9 del plan SEO); falta en un plugin anterior. */
   temas?: number[];
+  /** Solo en la vista previa: las listas toman los nombres de `almanzora.autores`. */
   authors?: { display_name: string }[];
   almanzora?: DatosAlmanzora;
+  /** Las primeras palabras de la noticia, en texto (campo del plugin, 26-dic). */
+  almanzora_extracto?: string | null;
   /** La foto principal (campo del plugin, 20-dic). Falta (undefined) en un plugin anterior. */
   almanzora_foto?: FotoWP | null;
   /** La foto incrustada con `_embed`: solo la vista previa y un plugin anterior la traen. */
@@ -155,16 +161,16 @@ interface Consulta {
 export function aEntrada(p: Post, prioridad: Map<number, number>, sinCuerpo: boolean): Entrada {
   const imagen = fotoDe(p);
   const foto = (sinCuerpo ? imagen?.grande : imagen?.url) ?? undefined;
-  const autores = p.authors?.map((a) => textoWP(a.display_name)).filter(Boolean).join(', ');
   const cuerpo = p.content?.rendered || '';
   const datos = p.almanzora;
+  const autores = (p.authors?.map((a) => a.display_name) ?? datos?.autores ?? []).map(textoWP).filter(Boolean).join(', ');
   return {
     id: p.id,
     slug: p.slug,
     titulo: textoWP(p.title.rendered),
     // La entradilla de ACF manda; si no hay, la del extracto sin el «Leer más».
     entradilla: datos?.entradilla
-      || textoWP(p.excerpt.rendered).replace(/\s*(?:\[…\]|…\s*Leer más)\s*$/i, '') || null,
+      || textoWP(p.excerpt?.rendered ?? p.almanzora_extracto ?? '').replace(/\s*(?:\[…\]|…\s*Leer más)\s*$/i, '') || null,
     // Se admiten los bloques de Gutenberg, audios y vídeos con el filtro del diario.
     // Los audios de cms se piden con permiso: sin él, el reproductor no los oye (ver audiosConPermiso).
     // Las fotos del texto sin ALT que tienen pie reciben el pie sin el crédito (lib/seo/alt.ts).
@@ -274,10 +280,13 @@ export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
   // La foto, en su campo del plugin y no con `_embed`: WordPress hacía una petición interna
   // por noticia y cada página de 100 tardaba un segundo (revisión del 20-dic).
   // Los usuarios no se leen: la API del gestor no los da a quien no tiene sesión.
-  const campos = 'id,slug,title,excerpt,status,date_gmt,modified_gmt,categories,temas,authors,almanzora,almanzora_foto';
+  // El arranque y la firma, también en campos del plugin: con `excerpt` y `authors` cada
+  // página de 100 costaba 680 ms, y así, 390 (medido en producción el 26-dic).
+  const campos = 'id,slug,title,status,date_gmt,modified_gmt,categories,temas,almanzora,almanzora_foto,almanzora_extracto';
   const params: Record<string, string | number> = {
     status: 'publish',
-    _fields: campos + (opciones.sinCuerpo ? '' : ',content'),
+    // `content.protected` dice si lleva contraseña sin calcular el texto.
+    _fields: campos + (opciones.sinCuerpo ? ',content.protected' : ',content'),
   };
   if (opciones.categoriaId) {
     const rama = await ramaWP(opciones.categoriaId);
@@ -338,7 +347,7 @@ export async function relacionadasWP(ids: number[]): Promise<Relacionada[]> {
 // El mapa del sitio necesita todos los enlaces, pero no las imágenes ni el HTML.
 export function indiceWP() {
   return coleccion<Post, { slug: string; editadaEn?: string }>('posts', {
-    status: 'publish', _fields: 'slug,modified_gmt,date_gmt,status,excerpt.protected',
+    status: 'publish', _fields: 'slug,modified_gmt,date_gmt,status,content.protected',
   }, Infinity, (p) => esPublico(p) && p.slug
     ? { slug: p.slug, editadaEn: fechaUTC(p.modified_gmt) }
     : null, 600);
@@ -354,7 +363,7 @@ export function recientesWP() {
   const desde = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10) + 'T00:00:00';
   return coleccion<Post, { slug: string; titulo: string; publicada: string; noindex: boolean }>('posts', {
     status: 'publish', after: desde, orderby: 'date', order: 'desc',
-    _fields: 'slug,title,date_gmt,status,excerpt.protected,almanzora.seo',
+    _fields: 'slug,title,date_gmt,status,content.protected,almanzora.seo',
   }, 1000, (p) => {
     const publicada = fechaUTC(p.date_gmt);
     return esPublico(p) && p.slug && publicada

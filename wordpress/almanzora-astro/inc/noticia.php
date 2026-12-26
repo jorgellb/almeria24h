@@ -27,7 +27,50 @@ function resolver_variables_seo(?string $texto, int $id): ?string
     if ($texto === null || !str_contains($texto, '%') || !class_exists('\RankMath\Helper')) {
         return $texto;
     }
+    // Rank Math registra sus variables en la web y en el escritorio, no en la API: sin esto
+    // «Noticias de %title% %sep% %sitename%» llegaba como «Noticias de» (26-dic).
+    $variables = function_exists('rank_math') && isset(rank_math()->variables) ? rank_math()->variables : null;
+    if (is_object($variables) && method_exists($variables, 'setup')) {
+        $variables->setup();
+    }
     return texto_limpio(\RankMath\Helper::replace_vars($texto, get_post($id)));
+}
+
+/**
+ * Los nombres de quien firma en PublishPress. El campo `authors` de ese plugin prepara además
+ * su foto, su correo y sus enlaces: 180 ms en cada lista de 100 noticias (medido el 26-dic).
+ *
+ * @return list<string>
+ */
+function autores_de(int $id): array
+{
+    $terminos = get_the_terms($id, 'author');
+    $terminos = is_array($terminos) ? $terminos : [];
+    // Con varios, el orden es el que puso la redacción, y ese solo lo sabe PublishPress.
+    if (count($terminos) > 1 && function_exists('get_post_authors')) {
+        $nombres = array_map(fn ($a) => $a->display_name ?? '', get_post_authors($id));
+    } else {
+        $nombres = array_map(fn ($t) => $t->name, $terminos);
+    }
+    return array_values(array_filter(array_map(__NAMESPACE__ . '\\texto_limpio', $nombres)));
+}
+
+/**
+ * El arranque de la noticia, para las que no tienen entradilla: las mismas 55 palabras que
+ * `excerpt.rendered`, sin el «[…]» del final. Pasa solo por lo que cambia el texto (bloques,
+ * comillas, párrafos) y no por los filtros de todos los plugins: el mismo resultado en las
+ * 1.761 noticias publicadas, en menos de la mitad de tiempo (comparado el 26-dic).
+ */
+function extracto_de(\WP_Post $post): ?string
+{
+    if (post_password_required($post)) {
+        return null;
+    }
+    if (trim($post->post_excerpt) !== '') {
+        return texto_limpio(wptexturize($post->post_excerpt));
+    }
+    $html = excerpt_remove_footnotes(excerpt_remove_blocks(strip_shortcodes($post->post_content)));
+    return texto_limpio(wp_trim_words(wpautop(wptexturize(do_blocks($html))), 55, ''));
 }
 
 function datos_noticia(int $id): array
@@ -50,6 +93,7 @@ function datos_noticia(int $id): array
     return [
         'entradilla' => $meta('entradilla_noticia') ?? $meta('entradilla_portada'),
         'firma' => $meta('autor_de_la_noticia') ?? $meta('autor'),
+        'autores' => autores_de($id),
         // El recuadro «Entrevista» de cms manda; el campo de la web de siempre queda de respaldo (inc/entrevista.php).
         'entrevistado' => $meta('almanzora_entrevistado') ?? $meta('entrevistado'),
         'entrevistadoCargo' => $meta('almanzora_entrevistado_cargo'),
@@ -90,7 +134,9 @@ function foto_destacada(int $id): ?array
     $meta = is_array($meta) ? $meta : [];
     // Solo si WordPress hizo ese tamaño: si no, wp_get_attachment_image_src daría otro.
     $grande = isset($meta['sizes']['large']) ? wp_get_attachment_image_src($adjunto, 'large') : false;
-    $pie = apply_filters('the_excerpt', apply_filters('get_the_excerpt', $foto->post_excerpt, $foto));
+    // Sin pie ni descripción no hay nada que filtrar, y son dos de cada tres fotos.
+    $pie = trim($foto->post_excerpt . $foto->post_content) === '' ? ''
+        : apply_filters('the_excerpt', apply_filters('get_the_excerpt', $foto->post_excerpt, $foto));
     return [
         'url' => $url,
         'grande' => is_array($grande) ? $grande[0] : null,
@@ -153,6 +199,7 @@ add_action('rest_api_init', function () {
             'properties' => [
                 'entradilla' => $texto,
                 'firma' => $texto,
+                'autores' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Quién firma en PublishPress.'],
                 'entrevistado' => $texto,
                 'entrevistadoCargo' => $texto,
                 'relacionadas' => ['type' => 'array', 'items' => ['type' => 'integer']],
@@ -166,7 +213,20 @@ add_action('rest_api_init', function () {
             ],
         ],
     ]);
-    // Aparte del anterior: la web lo pide también en listas que no necesitan la ficha entera.
+    // Aparte del anterior: los índices piden la ficha de las 1.761 noticias y este texto no lo usan.
+    register_rest_field('post', 'almanzora_extracto', [
+        'get_callback' => function (array $datos) {
+            $post = get_post((int) $datos['id']);
+            return $post ? extracto_de($post) : null;
+        },
+        'schema' => [
+            'description' => 'Las primeras palabras de la noticia, en texto: como excerpt, sin el «[…]».',
+            'type' => ['string', 'null'],
+            'context' => ['view', 'edit'],
+            'readonly' => true,
+        ],
+    ]);
+    // Aparte también: la web lo pide en listas que no necesitan la ficha entera.
     $numero = ['type' => ['integer', 'null']];
     register_rest_field('post', 'almanzora_foto', [
         'get_callback' => fn (array $datos) => foto_destacada((int) $datos['id']),
