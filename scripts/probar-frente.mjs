@@ -6,12 +6,14 @@
  *   CMS      gestor WordPress (por defecto https://cms.actualidadalmanzora.es)
  *   CMS_IP, CMS_PUERTO  entrada al gestor por un túnel SSH (ver probar-cms.mjs): su API va
  *            detrás de Cloudflare Access
+ *   CMS_CLAVE  la clave de la web: desde el 18-dic el candado la pide a lo que entra por el
+ *            túnel. Cómo tomarla sin mostrarla, en probar-cms.mjs
  *   CMS_SSH  servidor por SSH con el wp-cli del gestor (estadísticas y
  *            mensajes); sin él se saltan esas pruebas
  *   POSTGRES_SSH  servidor con la base Postgres antigua (rutas -aa); galeon
  *            mientras exista
  *
- *   CMS_IP=127.0.0.1 CMS_PUERTO=8443 CMS_SSH=almanzora node --test scripts/probar-frente.mjs
+ *   CMS_IP=127.0.0.1 CMS_PUERTO=8443 CMS_SSH=almanzora CMS_CLAVE=… node --test scripts/probar-frente.mjs
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -22,6 +24,7 @@ const FRENTE = (process.env.FRENTE ?? 'https://www.actualidadalmanzora.es').repl
 const CMS = (process.env.CMS ?? 'https://cms.actualidadalmanzora.es').replace(/\/+$/, '');
 const IP = process.env.CMS_IP;
 const PUERTO = process.env.CMS_PUERTO;
+const CLAVE = process.env.CMS_CLAVE;
 const PUBLICA = new URL(FRENTE).hostname === 'www.actualidadalmanzora.es';
 const SSH = process.env.CMS_SSH;
 const SSH_POSTGRES = process.env.POSTGRES_SSH;
@@ -33,7 +36,9 @@ function pedir(url, cabeceras = {}, { soloCabeceras = false } = {}) {
   return new Promise((resolver, rechazar) => {
     const peticion = request(destino, {
       ...(forzar && PUERTO ? { port: PUERTO } : {}),
-      headers: { host: destino.host, 'user-agent': 'probar-frente', ...cabeceras },
+      headers: { host: destino.host, 'user-agent': 'probar-frente',
+        // La clave, solo al gestor: a la web pública no se le manda.
+        ...(forzar && CLAVE ? { 'x-almanzora-clave': CLAVE } : {}), ...cabeceras },
       timeout: 30_000,
       lookup: forzar ? (_h, o, listo) => (o?.all ? listo(null, [{ address: IP, family: 4 }]) : listo(null, IP, 4)) : undefined,
     }, (respuesta) => {
@@ -76,7 +81,7 @@ test('la portada sale con el menú, y solo la web pública se deja indexar', asy
 test('Cloudflare puede guardar un minuto la portada y las noticias, y nunca una descarga ni la búsqueda', async () => {
   // La regla de caché de Cloudflare respeta estas cabeceras: sin s-maxage, cada lector llega al servidor.
   const [ultima] = await json(CMS + '/wp-json/wp/v2/posts?per_page=1&_fields=slug');
-  for (const ruta of ['/', `/${ultima.slug}/`, '/seccion/noticias/']) {
+  for (const ruta of ['/', `/${ultima.slug}/`, '/seccion/noticias']) {
     assert.match(String((await pedir(FRENTE + ruta)).headers['cache-control']), /\bs-maxage=60\b/, ruta);
   }
   const [episodio] = await json(CMS + '/wp-json/wp/v2/podcast?per_page=1&_fields=id,slug');
@@ -279,7 +284,8 @@ const wp = (codigo) => execFileSync('ssh', [SSH, '/root/migracion-almanzora/wp.s
 /** El día (AAAA-MM-DD) de una fecha en Madrid. */
 const diaDeMadrid = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(iso));
 
-test('el formulario de contacto llega a «Mensajes» del gestor', { skip: !SSH }, async (t) => {
+// En la web pública lo para el control anti-robots, y si entrara escribiría a la redacción: solo en ensayos.
+test('el formulario de contacto llega a «Mensajes» del gestor', { skip: !SSH || PUBLICA }, async (t) => {
   // En la copia no sale correo (WPMS_DO_NOT_SEND). Después del día D el gestor es el
   // de verdad y esta prueba escribiría a la redacción: entonces se salta.
   if (!wp('echo get_option("home");').includes('://cms.')) return t.skip('el gestor ya no es la copia de cms');
@@ -339,7 +345,7 @@ test('el libro de la feria de Cuevas se monta con su PDF a trozos', async () => 
   // Jorge puso el atajo [aal_flipbook id="23131"] en la página (16-dic) y el libro no se montaba.
   const r = await pedir(`${FRENTE}/feria-de-cuevas-del-almanzora-2026/`);
   assert.equal(r.status, 200);
-  assert.match(r.cuerpo, /<div class="wp-block-file almanzora-flipbook" data-pdf="\/pdf\/2026\/11\/fiestascuevas2026\.pdf">/);
+  assert.match(r.cuerpo, /<div class="wp-block-file almanzora-flipbook" data-pdf="\/pdf\/2026\/11\/fiestascuevas2026\.pdf(?:\?v=\d+)?">/);
   assert.doesNotMatch(r.cuerpo, /Preparando cuadernillo/, 'queda el esqueleto del visor del plugin');
   // Debajo del título, solo el libro: la portada del cuadernillo no se repite encima (16-dic).
   const articulo = r.cuerpo.slice(r.cuerpo.indexOf('<article'), r.cuerpo.indexOf('almanzora-flipbook'));
