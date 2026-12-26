@@ -7,6 +7,7 @@ import { MostrarMas, useTandas, POR_TANDA } from './MostrarMas';
 import { tintaDe } from '../lib/paletaSeccion';
 import { AdCentralUnidad, useAnunciosDeSeccion } from './AdCentral';
 import { agruparPorPeriodo, porOrdenEditorial } from '../lib/ordenEditorial';
+import { diaDe } from '../lib/format';
 import { propsDeFoto } from '../lib/fotos';
 
 /**
@@ -281,7 +282,7 @@ export const SeccionNoticias: React.FC<Props> = ({
   */
   const planas = useMemo(
     () =>
-      agruparPorPeriodo(todas.slice(1), (p) => p.publishedAt.slice(0, 10)).map(({ clave, piezas: delDia }) => ({
+      agruparPorPeriodo(todas.slice(1), (p) => diaDe(p.publishedAt)).map(({ clave, piezas: delDia }) => ({
         clave,
         iso: delDia[0].publishedAt,
         piezas: delDia,
@@ -440,7 +441,7 @@ export const SeccionNoticias: React.FC<Props> = ({
           return (
             <React.Fragment key={plana.clave}>
               {/* El del primer día ya lo puso la apertura. */}
-              {plana.clave !== abre.publishedAt.slice(0, 10) && <Cabecillo iso={plana.iso} />}
+              {plana.clave !== diaDe(abre.publishedAt) && <Cabecillo iso={plana.iso} />}
 
               {plana.piezas.length === 1 && (
                 <Banda p={primera} tema={temaDe(primera)} />

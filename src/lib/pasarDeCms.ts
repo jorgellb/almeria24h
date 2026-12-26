@@ -1,3 +1,5 @@
+import { alPaso } from './alPaso';
+
 /**
  * Un fichero de la biblioteca de cms servido por la propia web (lib/subidas.ts):
  * los PDF de los libros (`/pdf/…`) y los audios del texto de las noticias (`/audio/…`).
@@ -93,5 +95,5 @@ export async function pasarDeCms(url: string, request: Request, como: ComoPasar)
     const valor = respuesta.headers.get(nombre);
     if (valor) cabeceras.set(nombre, valor);
   }
-  return new Response(respuesta.body, { status: respuesta.status, headers: cabeceras });
+  return new Response(alPaso(respuesta.body), { status: respuesta.status, headers: cabeceras });
 }

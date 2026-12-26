@@ -81,6 +81,12 @@ try {
   await ensureCmsSchema();
   categoria = await obtenerCategoriaPorSlug(String(slug));
 } catch (error) {
+  /*
+    Con WordPress no hay ingesta que pintar: sin gestor la sección salía vacía, con 200 y
+    «noindex», y Google podía darla por retirada. Que suba: el middleware contesta 503
+    (auditoría del 26-dic).
+  */
+  if (wordpress) throw error;
   falloBase = true;
   console.error('[seccion] La base no respondió:', (error as Error).message);
 }

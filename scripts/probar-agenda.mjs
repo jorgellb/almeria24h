@@ -81,6 +81,39 @@ test('la hora de los datos para Google lleva la zona de Madrid: +01:00 en invier
   assert.equal(fechaConZona('2026-12-18', null), '2026-12-18');
 });
 
+test('recién arrancada y con la fuente caída, no se la llama en cada visita (26-dic)', async () => {
+  const original = globalThis.fetch;
+  const avisos = console.error;
+  const real = Date.now;
+  let llamadas = 0;
+  globalThis.fetch = async () => {
+    llamadas += 1;
+    throw new Error('fuente caída');
+  };
+  console.error = () => {};
+  try {
+    for (let i = 0; i < 5; i++) assert.equal(vaciaPorFallo(await obtenerAgenda()), true);
+    assert.equal(llamadas, 1);
+    // Pasado el minuto se vuelve a intentar. Con la fuente colgada tampoco se espera a que acabe.
+    Date.now = () => real() + 61_000;
+    globalThis.fetch = () => {
+      llamadas += 1;
+      return new Promise((_, mal) => setTimeout(() => mal(new Error('colgada')), 4000));
+    };
+    const antes = performance.now();
+    assert.equal(vaciaPorFallo(await obtenerAgenda()), true);
+    assert.ok(performance.now() - antes < 3500, 'no espera a la fuente colgada');
+    assert.equal(llamadas, 2);
+    await new Promise((r) => setTimeout(r, 1500));
+  } finally {
+    globalThis.fetch = original;
+    console.error = avisos;
+    Date.now = real;
+  }
+  // Y deja el minuto de pausa atrás para las pruebas siguientes.
+  Date.now = () => real() + 130_000;
+});
+
 test('a la fuente se le piden también las citas que siguen en marcha, y todas sus páginas', async () => {
   const hoy = hoyEnEspana();
   const pedidas = [];

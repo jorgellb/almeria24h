@@ -108,3 +108,47 @@ test('sin nada guardado y con el gestor caído, el error llega a quien pregunta'
   const episodios = conSello(g.leerSello, g.cargar, { segundos: 30, reloj: g.reloj });
   await assert.rejects(episodios(), /gestor caído/);
 });
+
+/** Una promesa que se resuelve cuando la prueba quiere: el gestor colgado. */
+function colgada() {
+  let soltar;
+  const promesa = new Promise((r) => (soltar = r));
+  return { promesa, soltar };
+}
+const enMenosDe = (ms, promesa) => Promise.race([promesa, new Promise((_, mal) => setTimeout(() => mal(new Error(`más de ${ms} ms`)), ms))]);
+
+test('con el gestor colgado se sirve la lista guardada enseguida, y al volver se pone al día (26-dic)', async () => {
+  const g = gestorDePrueba();
+  const espera = colgada();
+  let colgado = false;
+  const episodios = conSello(() => (colgado ? espera.promesa : g.leerSello()), g.cargar, { segundos: 30, reloj: g.reloj, esperaMs: 30 });
+  await episodios();
+  colgado = true;
+  g.ahora = 40_000;
+  assert.deepEqual(await enMenosDe(300, episodios()), ['Agenda Cultural']);
+  // Los que llegan detrás ya no esperan nada.
+  const antes = performance.now();
+  await episodios();
+  assert.ok(performance.now() - antes < 20);
+  // El sello llega tarde y dice que ha cambiado: la visita siguiente ya lo ve.
+  g.lista = ['Informativo 26/12/2026'];
+  espera.soltar('otro');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(await episodios(), ['Informativo 26/12/2026']);
+});
+
+test('si lo lento es releer la lista, también se sirve la anterior mientras llega (26-dic)', async () => {
+  const g = gestorDePrueba();
+  const espera = colgada();
+  let colgado = false;
+  const episodios = conSello(g.leerSello, () => (colgado ? espera.promesa : g.cargar()), { segundos: 30, reloj: g.reloj, esperaMs: 30 });
+  await episodios();
+  colgado = true;
+  g.sello = 'otro';
+  g.ahora = 40_000;
+  assert.deepEqual(await enMenosDe(300, episodios()), ['Agenda Cultural']);
+  assert.deepEqual(await enMenosDe(300, episodios()), ['Agenda Cultural']);
+  espera.soltar(['Informativo 26/12/2026']);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(await episodios(), ['Informativo 26/12/2026']);
+});

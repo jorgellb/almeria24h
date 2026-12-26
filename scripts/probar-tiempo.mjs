@@ -317,6 +317,18 @@ test('sin nada guardado y con MET caído, la respuesta es una lista vacía, no u
   assert.deepEqual(await prevision.predecir(), []);
 });
 
+test('recién arrancada y con MET colgado, la página no espera medio minuto: sale sin tiempo y se carga por detrás (26-dic)', async () => {
+  const met = metFalso();
+  met.retener();
+  const prevision = crearPrevision({ municipios: MUNICIPIOS, pedir: met.pedir, ahora: () => reloj.ahora, agente: 'P/1', esperaMs: 30 });
+  const antes = performance.now();
+  assert.deepEqual(await prevision.predecir(), []);
+  assert.ok(performance.now() - antes < 500);
+  met.soltar();
+  await prevision.alTerminar();
+  assert.equal((await prevision.predecir()).length, MUNICIPIOS.length);
+});
+
 test('pasada la medianoche, el «hoy» es el día nuevo aunque MET diga que no ha cambiado nada', async () => {
   reloj.ahora = Date.parse('2026-12-15T22:40:00Z');
   const met = metFalso();

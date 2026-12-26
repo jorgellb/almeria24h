@@ -37,12 +37,21 @@ let ultimoIndice: IndiceDeAutores | null = null;
 /** Cuándo se pidió por última vez sin esperar: con el gestor caído, una vez por minuto y no en cada visita. */
 let ultimoIntento = 0;
 
+/**
+ * Para las páginas de autor. Si el gestor falla y no hay índice guardado, el fallo sube y el
+ * middleware contesta 503: con un índice vacío, la página de quien firma daba 404 (26-dic).
+ */
 export async function autoresDelPeriodico(): Promise<IndiceDeAutores> {
   if (!wordpress) return VACIO;
+  const indice = await recordar('autores-del-periodico', 600, leerAutores, 86_400);
+  ultimoIndice = indice;
+  return indice;
+}
+
+/** Para quien puede seguir sin él (el mapa del sitio, la firma de una noticia): si falla, ninguno. */
+export async function autoresSiSePuede(): Promise<IndiceDeAutores> {
   try {
-    const indice = await recordar('autores-del-periodico', 600, leerAutores, 86_400);
-    ultimoIndice = indice;
-    return indice;
+    return await autoresDelPeriodico();
   } catch (error) {
     console.warn('[autores] No se pudo leer quién firma:', (error as Error).message);
     return VACIO;
@@ -60,7 +69,7 @@ export async function autoresDelPeriodico(): Promise<IndiceDeAutores> {
 export function indiceDeAutoresSinEsperar(): IndiceDeAutores | null {
   if (!ultimoIndice && Date.now() - ultimoIntento > 60_000) {
     ultimoIntento = Date.now();
-    void autoresDelPeriodico();
+    void autoresSiSePuede();
   }
   return ultimoIndice;
 }

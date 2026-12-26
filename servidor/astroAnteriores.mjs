@@ -18,6 +18,7 @@
  */
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync, utimesSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
+import { pipeline } from 'node:stream';
 
 export const DIAS_ARCHIVO = 14;
 
@@ -114,8 +115,7 @@ export function servirAstroAnterior(peticion, respuesta, ruta, { actual, archivo
     return true;
   }
   respuesta.writeHead(200);
-  const flujo = createReadStream(fichero);
-  flujo.on('error', () => respuesta.destroy());
-  flujo.pipe(respuesta);
+  // `pipeline` cierra el fichero si el lector se va a medias; con `pipe` quedaba abierto (26-dic).
+  pipeline(createReadStream(fichero), respuesta, () => {});
   return true;
 }

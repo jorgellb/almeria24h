@@ -1,3 +1,4 @@
+import { antesDe } from './antesDe.ts';
 import type { Ahora, DiaTiempo, Hora, IconoTiempo, Tiempo } from './tiempo';
 
 /**
@@ -434,6 +435,8 @@ interface Opciones {
   agente: string;
   pedir?: typeof fetch;
   ahora?: () => number;
+  /** Lo que espera una página cuando aún no hay nada guardado. */
+  esperaMs?: number;
 }
 
 /**
@@ -444,7 +447,7 @@ interface Opciones {
  * actualización sigue por detrás para el siguiente. Un municipio que falla se
  * queda con lo último que tuvo y no se vuelve a pedir hasta pasado un rato.
  */
-export function crearPrevision({ municipios, agente, pedir = fetch, ahora = Date.now }: Opciones) {
+export function crearPrevision({ municipios, agente, pedir = fetch, ahora = Date.now, esperaMs = 4000 }: Opciones) {
   const estados = new Map<string, Estado>(
     municipios.map((m) => [m.codigo, { serie: null, modificado: null, noAntes: 0, actualizado: null }])
   );
@@ -559,7 +562,8 @@ export function crearPrevision({ municipios, agente, pedir = fetch, ahora = Date
       const tarea = actualizar();
       // Nadie la espera si ya hay algo que enseñar: un fallo aquí no tumba la página.
       tarea.catch(() => {});
-      if (!hayAlgo) await tarea;
+      // Y aunque no lo haya, no se espera a MET más de la cuenta: con él colgado eran 32 s (26-dic).
+      if (!hayAlgo) await antesDe(tarea, esperaMs);
       return construir();
     },
     /** Espera a que acabe la actualización en curso, si la hay. */

@@ -10,8 +10,8 @@ import { DIRECCIONES_LEGALES, listaPaginasWP, type PaginaListada } from '../lib/
 import { indiceWP } from '../lib/wordpress/noticias';
 import { rutaDeEntrada } from '../lib/cms/aArticulo';
 import { esFichaDeMunicipio } from '../lib/seo/mapa';
-import { autoresDelPeriodico } from '../lib/cms/autores';
-import { temasConPagina } from '../lib/wordpress/temas';
+import { autoresSiSePuede } from '../lib/cms/autores';
+import { temasSiSePuede } from '../lib/wordpress/temas';
 import { PUEBLOS_DEL_TIEMPO } from '../lib/tiempoPueblos';
 
 export const prerender = false;
@@ -50,9 +50,9 @@ export const GET: APIRoute = async ({ site }) => {
   let episodios: { slug: string; publicadoEn: string | null }[] = [];
   let paginas: PaginaListada[] = [];
   // Las firmas con página (fase 8), a la vez que lo demás. Si fallan, el mapa sale sin ellas.
-  const indiceDeAutores = autoresDelPeriodico();
+  const indiceDeAutores = autoresSiSePuede();
   // Los temas con presentación escrita (fase 9); si fallan, sin ellos.
-  const listaDeTemas = temasConPagina();
+  const listaDeTemas = temasSiSePuede();
   try {
     await ensureCmsSchema();
     [secciones, entradas, episodios, paginas] = await Promise.all([

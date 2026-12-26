@@ -59,6 +59,9 @@ test('un carácter de control pegado desde Word no rompe el feed: XML 1.0 no lo 
 test('la portada del podcast se pide directa al gestor, sin pasar por una redirección de la web', async () => {
   const salidaFeed = new URL('../node_modules/.cache/probar-rss/podcastFeed.mjs', import.meta.url);
   await build({ entryPoints: [new URL('../src/lib/podcastFeed.ts', import.meta.url).pathname], outfile: salidaFeed.pathname, bundle: true, format: 'esm', platform: 'node', packages: 'external', logLevel: 'silent' });
-  const { CANAL } = await import(salidaFeed.href);
+  const { CANAL, descripcionDe } = await import(salidaFeed.href);
+  // El día de la descripción es el de emisión (el del título), aunque se subiera a la mañana siguiente (26-dic).
+  assert.equal(descripcionDe({ tipo: 'informativo', titulo: 'Informativo 01/12/2026', publicadoEn: '2026-12-02T08:45:00Z', descripcion: null }),
+    'Informativo de Radio Actualidad del 1 de diciembre de 2026. Actualidad Almanzora.');
   assert.match(CANAL.imagen, /^https:\/\/cms\.actualidadalmanzora\.es\/wp-content\/uploads\//);
 });

@@ -7,6 +7,10 @@
  * dato del día: el próximo acto, los grados de ahora y el último informativo.
  */
 
+import { diaDeEmision } from './podcast/calendario.ts';
+
+export { diaDe as diaEnAlmeria } from './format.ts';
+
 /** Lo justo de una entrada del menú para repartirla. */
 interface ConDireccion {
   href: string;
@@ -46,7 +50,8 @@ export function capitalizar(texto: string): string {
 /** El dato de las casillas que no está en la cabecera. Cada uno, null si no hay. */
 export interface ResumenMenu {
   agenda: { dia: string; hora: string | null } | null;
-  informativo: { publicadoEn: string } | null;
+  /** El día de EMISIÓN (lib/podcast/calendario.ts): a veces se sube a la mañana siguiente. */
+  informativo: { dia: string } | null;
 }
 
 /**
@@ -60,18 +65,20 @@ export interface ResumenMenu {
  */
 export function resumenParaMenu(
   eventos: { dia: string; hora: string | null }[],
-  episodios: { tipo: string; publicadoEn: string | null }[],
+  episodios: { tipo: string; titulo: string; publicadoEn: string | null }[],
   hoy: string
 ): ResumenMenu {
   const proximo = eventos
     .filter((e) => e.dia >= hoy)
     .sort((a, b) => a.dia.localeCompare(b.dia) || (a.hora ?? '').localeCompare(b.hora ?? ''))[0];
   const informativo = episodios
-    .filter((e): e is { tipo: string; publicadoEn: string } => e.tipo === 'informativo' && !!e.publicadoEn)
-    .sort((a, b) => Date.parse(b.publicadoEn) - Date.parse(a.publicadoEn))[0];
+    .filter((e) => e.tipo === 'informativo')
+    .map((e) => diaDeEmision(e.titulo, e.publicadoEn))
+    .filter((dia): dia is string => dia !== null)
+    .sort((a, b) => b.localeCompare(a))[0];
   return {
     agenda: proximo ? { dia: proximo.dia, hora: proximo.hora } : null,
-    informativo: informativo ? { publicadoEn: informativo.publicadoEn } : null,
+    informativo: informativo ? { dia: informativo } : null,
   };
 }
 
@@ -93,16 +100,9 @@ export function detalleAgenda(acto: { dia: string; hora: string | null }, hoy: s
   return acto.hora ? `${cuando} · ${acto.hora}` : cuando;
 }
 
-/** «YYYY-MM-DD» del día en Almería, que no es el de UTC entre las 22 o 23 h y medianoche. */
-export function diaEnAlmeria(instante: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante);
-}
-
-/** «Del 18 dic»: el día del informativo en Almería, que es el que dice su título. */
-export function detalleInformativo(publicadoEn: string): string | null {
-  const instante = new Date(publicadoEn);
-  if (Number.isNaN(instante.getTime())) return null;
-  return `Del ${diaCorto(diaEnAlmeria(instante))}`;
+/** «Del 18 dic»: el día de emisión, que es el que dice su título, y no el de la subida (26-dic). */
+export function detalleInformativo(informativo: { dia?: string | null }): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(informativo.dia ?? '') ? `Del ${diaCorto(informativo.dia!)}` : null;
 }
 
 /** «Vera 20°»: los grados de ahora o, si la predicción aún no tiene la hora en curso, la máxima. */

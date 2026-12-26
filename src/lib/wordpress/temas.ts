@@ -32,17 +32,25 @@ interface PostDeTema {
   excerpt?: { protected?: boolean };
 }
 
-/** Los temas con página. Se recuerdan diez minutos; si el gestor falla, ninguno. */
+/**
+ * Los temas con página. Se recuerdan diez minutos. Si el gestor falla y no hay copia, el fallo
+ * sube: la página de un tema contesta 503 y no «no existe» (26-dic).
+ */
 export async function temasConPagina(): Promise<Tema[]> {
   if (!wordpress) return [];
+  return coleccion<TerminoTema, Tema>(
+    'temas',
+    { _fields: 'id,slug,name,description,count', hide_empty: 'true' },
+    100,
+    (t) => (t.description?.trim() ? { id: t.id, slug: t.slug, nombre: textoWP(t.name), descripcion: t.description } : null),
+    600
+  );
+}
+
+/** Para quien puede seguir sin ellos (el mapa del sitio, el pie de una noticia): si falla, ninguno. */
+export async function temasSiSePuede(): Promise<Tema[]> {
   try {
-    return await coleccion<TerminoTema, Tema>(
-      'temas',
-      { _fields: 'id,slug,name,description,count', hide_empty: 'true' },
-      100,
-      (t) => (t.description?.trim() ? { id: t.id, slug: t.slug, nombre: textoWP(t.name), descripcion: t.description } : null),
-      600
-    );
+    return await temasConPagina();
   } catch (error) {
     console.warn('[temas] No se pudieron leer los temas:', (error as Error).message);
     return [];

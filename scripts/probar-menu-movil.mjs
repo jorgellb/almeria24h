@@ -65,9 +65,9 @@ const EVENTOS = [
   { dia: '2026-12-20', hora: '18:30', diaFin: null },
 ];
 const EPISODIOS = [
-  { tipo: 'agenda', publicadoEn: '2026-12-18T18:49:39.000Z' },
-  { tipo: 'informativo', publicadoEn: '2026-12-18T19:34:03.000Z' },
-  { tipo: 'informativo', publicadoEn: '2026-12-17T19:30:00.000Z' },
+  { tipo: 'agenda', titulo: 'Agenda Cultural', publicadoEn: '2026-12-18T18:49:39.000Z' },
+  { tipo: 'informativo', titulo: 'Informativo 18/12/2026', publicadoEn: '2026-12-18T19:34:03.000Z' },
+  { tipo: 'informativo', titulo: 'Informativo 17/12/2026', publicadoEn: '2026-12-17T19:30:00.000Z' },
 ];
 
 test('el próximo acto es el primero que empieza desde hoy, por día y hora; lo que ya estaba en marcha no cuenta', () => {
@@ -77,13 +77,21 @@ test('el próximo acto es el primero que empieza desde hoy, por día y hora; lo 
 
 test('el informativo es el último informativo, no la última emisión (que puede ser la agenda cultural)', () => {
   const r = resumenParaMenu(EVENTOS, EPISODIOS, '2026-12-19');
-  assert.deepEqual(r.informativo, { publicadoEn: '2026-12-18T19:34:03.000Z' });
+  assert.deepEqual(r.informativo, { dia: '2026-12-18' });
   const desordenados = resumenParaMenu([], [EPISODIOS[2], EPISODIOS[1]], '2026-12-19');
-  assert.equal(desordenados.informativo.publicadoEn, '2026-12-18T19:34:03.000Z', 'el más reciente aunque llegue detrás');
+  assert.equal(desordenados.informativo.dia, '2026-12-18', 'el más reciente aunque llegue detrás');
+});
+
+test('el informativo subido a la mañana siguiente lleva el día de su título, no el de la subida (26-dic)', () => {
+  const r = resumenParaMenu([], [{ tipo: 'informativo', titulo: 'Informativo 01/12/2026', publicadoEn: '2026-12-02T08:45:00.000Z' }], '2026-12-02');
+  assert.deepEqual(r.informativo, { dia: '2026-12-01' });
+  // Sin fecha en el título, el día en Almería: a las 23:30 de UTC allí ya es el siguiente.
+  const madrugada = resumenParaMenu([], [{ tipo: 'informativo', titulo: 'Informativo especial', publicadoEn: '2026-12-18T23:30:00.000Z' }], '2026-12-19');
+  assert.deepEqual(madrugada.informativo, { dia: '2026-12-19' });
 });
 
 test('sin actos por venir ni informativos, cada casilla se queda sin dato (null), sin inventar', () => {
-  const r = resumenParaMenu([{ dia: '2026-12-01', hora: '10:00', diaFin: null }], [{ tipo: 'agenda', publicadoEn: '2026-12-18T18:00:00Z' }], '2026-12-19');
+  const r = resumenParaMenu([{ dia: '2026-12-01', hora: '10:00', diaFin: null }], [{ tipo: 'agenda', titulo: 'Agenda', publicadoEn: '2026-12-18T18:00:00Z' }], '2026-12-19');
   assert.deepEqual(r, { agenda: null, informativo: null });
 });
 
@@ -95,10 +103,11 @@ test('la casilla de la agenda: día y hora; «Hoy» si es hoy; sin hora, solo el
   assert.equal(detalleAgenda({ dia: '2026-09-03', hora: '09:30' }, '2026-08-30'), '3 sept · 09:30');
 });
 
-test('la casilla de los informativos: el día en Almería, aunque en UTC aún sea el anterior', () => {
-  assert.equal(detalleInformativo('2026-12-18T19:34:03.000Z'), 'Del 18 dic');
-  assert.equal(detalleInformativo('2026-12-18T23:30:00.000Z'), 'Del 19 dic');
-  assert.equal(detalleInformativo('no es una fecha'), null);
+test('la casilla de los informativos: el día de emisión, o nada si no se sabe', () => {
+  assert.equal(detalleInformativo({ dia: '2026-12-18' }), 'Del 18 dic');
+  assert.equal(detalleInformativo({ dia: null }), null);
+  // Lo que Cloudflare tuviera guardado de la versión anterior no traía el día.
+  assert.equal(detalleInformativo({ publicadoEn: '2026-12-18T19:34:03.000Z' }), null);
 });
 
 test('la casilla del tiempo: municipio y los grados de ahora, o la máxima si aún no hay hora en curso', () => {

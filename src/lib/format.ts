@@ -23,6 +23,17 @@ export function fechaLarga(fecha: Date | string | null | undefined): string {
   return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONA });
 }
 
+/* Una vez, y no en cada llamada: armar el formateador es lo que cuesta, y las listas lo piden por noticia. */
+const DIA = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * «2026-12-26»: el día de una fecha en la hora de Almería. Cortar el texto (`slice(0, 10)`) da el
+ * de UTC, que entre medianoche y la una (las dos, en verano) es todavía el anterior.
+ */
+export function diaDe(fecha: Date | string): string {
+  return DIA.format(new Date(fecha));
+}
+
 /** «2026-12»: el mes de una fecha en la hora de Almería, para agrupar listados. */
 export function anioMesDe(fecha: Date | string): string {
   return new Date(fecha).toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', timeZone: ZONA });

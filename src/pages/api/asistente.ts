@@ -8,6 +8,7 @@ import { CupoAgotadoError, SinClaveError } from '../../lib/asistente/openrouter'
 import { CupoDeVisitanteError, hayRedactor, preguntarAlRedactor } from '../../lib/asistente/redactor';
 import { clave as claveCache, guardar, huellaDe, leer } from '../../lib/asistente/cache';
 import { buscarEnArchivo, paraElModelo } from '../../lib/asistente/buscar';
+import { diaDe } from '../../lib/format';
 import {
   esIdioma,
   explicarFacil,
@@ -193,7 +194,7 @@ export const POST: APIRoute = async ({ request }) => {
         fuentes: encontradas.map((r) => ({
           titulo: r.titulo,
           href: r.href,
-          fecha: r.fecha ? r.fecha.slice(0, 10) : null,
+          fecha: r.fecha ? diaDe(r.fecha) : null,
           seccion: r.seccion,
           cabecera: r.origen,
         })),

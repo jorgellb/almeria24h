@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { BASE_AZURACAST, DIRECT_STREAM_URL } from '../../lib/radioStream';
 import { origenDe } from '../../lib/limitador';
 import { entraOyente } from '../../lib/oyentes';
+import { alPaso } from '../../lib/alPaso';
 
 export const prerender = false;
 
@@ -60,29 +61,6 @@ const CABECERAS_DE_AUDIO = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-/** El mismo flujo, avisando cuando acaba o el oyente se va (el adaptador cancela al cerrarse la conexión). */
-function conSalida(cuerpo: ReadableStream<Uint8Array>, alSalir: () => void): ReadableStream<Uint8Array> {
-  const lector = cuerpo.getReader();
-  return new ReadableStream<Uint8Array>({
-    async pull(controlador) {
-      try {
-        const { done, value } = await lector.read();
-        if (done) {
-          alSalir();
-          controlador.close();
-        } else controlador.enqueue(value);
-      } catch (error) {
-        alSalir();
-        controlador.error(error);
-      }
-    },
-    cancel(motivo) {
-      alSalir();
-      return lector.cancel(motivo);
-    },
-  });
-}
-
 export const GET: APIRoute = async ({ request }) => {
   const acepta = request.headers.get('accept') ?? '*/*';
   const fallos: string[] = [];
@@ -94,7 +72,16 @@ export const GET: APIRoute = async ({ request }) => {
     });
   }
 
+  /*
+    Quien corta mientras se conecta con la emisora ya no está cuando llega el audio, y nadie
+    cancelaba ese flujo: la plaza y la conexión con la emisora quedaban ocupadas hasta reiniciar,
+    y a los diez cortes esa casa recibía «la emisora está llena» (26-dic). Se suelta aquí, pase
+    cuando pase; `salir` solo cuenta una vez.
+  */
+  request.signal.addEventListener('abort', salir, { once: true });
+
   for (const origen of ORIGENES) {
+    if (request.signal.aborted) break;
     /*
       EL PLAZO ES SÓLO PARA LAS CABECERAS, y por eso se desarma en cuanto
       llegan. Con `AbortSignal.timeout` puesto en el fetch entero, la señal
@@ -116,7 +103,8 @@ export const GET: APIRoute = async ({ request }) => {
           Accept: acepta,
           'User-Agent': 'Almeria24h/1.0',
         },
-        signal: control.signal,
+        // Si el oyente se va, se deja de traer: también corta el audio ya empezado.
+        signal: AbortSignal.any([control.signal, request.signal]),
       });
       clearTimeout(reloj);
 
@@ -137,7 +125,7 @@ export const GET: APIRoute = async ({ request }) => {
         sin final. Leerlo entero antes de responder llenaría la memoria del
         servidor y el oyente no oiría nunca nada.
       */
-      return new Response(conSalida(arriba.body, salir), {
+      return new Response(alPaso(arriba.body, salir), {
         headers: { 'Content-Type': tipo, ...CABECERAS_DE_AUDIO },
       });
     } catch (error) {
@@ -152,6 +140,8 @@ export const GET: APIRoute = async ({ request }) => {
     diferencia entre mirar el registro y adivinar.
   */
   salir();
+  // Se fue antes de empezar: no hay a quien contestar ni fallo que apuntar.
+  if (request.signal.aborted) return new Response(null, { status: 499 });
   console.error('[radio] Ningún origen respondió:', fallos.join(' | '));
   return new Response('La emisora no responde', { status: 502 });
 };

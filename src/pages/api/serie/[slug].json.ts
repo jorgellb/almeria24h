@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { armarPiezas } from '../../../lib/cms/piezasDeSeccion';
+import { obtenerCategoriaPorSlug } from '../../../lib/cms/categorias';
 
 export const prerender = false;
 
@@ -20,7 +21,9 @@ export const GET: APIRoute = async ({ params }) => {
     /* Cincuenta de tope: una serie de más de cincuenta entregas no existe, y
        poner un límite evita traerse un archivo entero si alguien apunta esto a
        una sección grande por error. */
-    const { piezas } = await armarPiezas(slug, 50);
+    /* La sección se pide aquí, sin tragarse el fallo: `armarPiezas` la daba por inexistente
+       y la lista vacía se quedaba diez minutos en Cloudflare (26-dic). */
+    const { piezas } = await armarPiezas(slug, 50, await obtenerCategoriaPorSlug(slug));
 
     return new Response(
       JSON.stringify({
@@ -40,11 +43,11 @@ export const GET: APIRoute = async ({ params }) => {
     );
   } catch (error) {
     console.error('[serie] No se pudo leer', slug, (error as Error).message);
-    /* Lista vacía y 200: quien pregunta es la portada, y un fallo aquí no puede
-       tumbarla. Sin piezas, la tarjeta no se pinta. */
+    /* 503 y sin guardar: la tarjeta de la portada no se pinta sin piezas, y la visita
+       siguiente vuelve a preguntar. */
     return new Response(JSON.stringify({ piezas: [] }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      status: 503,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '10' },
     });
   }
 };

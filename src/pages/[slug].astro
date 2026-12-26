@@ -1,10 +1,10 @@
 ---
 import { wordpress } from '../lib/wordpress/cliente';
-import { entradasWP, seccionPorDireccion } from '../lib/wordpress/noticias';
+import { entradasWP, seccionPorDireccion, slugDeWordPress } from '../lib/wordpress/noticias';
 import { DIRECCIONES_LEGALES, paginasWP } from '../lib/wordpress/paginas';
 
 export const prerender = false;
-const slug = Astro.params.slug ?? '';
+const slug = slugDeWordPress(Astro.params.slug ?? '');
 // Lo que empieza por «__» es interno (p. ej. /entrada/__vista-previa): nunca por URL.
 /* Lo que empieza por «__» es interno (la vista previa vive en /entrada/__vista-previa)
    y no se alcanza desde fuera. La excepción es «__trashed» o «__trashed-N»: la marca que

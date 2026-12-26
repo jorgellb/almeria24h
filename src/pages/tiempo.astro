@@ -30,7 +30,8 @@ const porCodigo = new Map(prediccion.map((t) => [t.codigo, t]));
 
 Astro.response.headers.set(
   'Cache-Control',
-  prediccion.length > 0 ? 'public, max-age=0, s-maxage=900, stale-while-revalidate=3600' : 'no-store'
+  // Solo con los catorce: a medias (recién arrancada la web) se quedaba así un cuarto de hora.
+  prediccion.length === PUEBLOS_DEL_TIEMPO.length ? 'public, max-age=0, s-maxage=900, stale-while-revalidate=3600' : 'no-store'
 );
 ---
 

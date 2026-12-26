@@ -168,7 +168,7 @@ export const MenuMovil: React.FC<MenuMovilProps> = ({ entradas, esActiva, tiempo
     if (entrada.href.startsWith('/tiempo'))
       return { Icono: (tiempo && ICONOS_CIELO[tiempo.icono]) || Cloud, dato: detalleTiempo(tiempo) };
     if (entrada.href.startsWith('/podcast'))
-      return { Icono: Headphones, dato: resumen?.informativo ? detalleInformativo(resumen.informativo.publicadoEn) : null };
+      return { Icono: Headphones, dato: resumen?.informativo ? detalleInformativo(resumen.informativo) : null };
     return { Icono: ArrowUpRight, dato: null };
   };
 

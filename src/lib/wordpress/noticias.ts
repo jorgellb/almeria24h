@@ -143,6 +143,8 @@ interface Consulta {
   sinCuerpo?: boolean;
   slug?: string;
   buscar?: string;
+  /** Con `buscar`: primero lo que más se parece (el titular manda), en vez de lo más nuevo. */
+  porRelevancia?: boolean;
   desde?: number;
   fijadas?: boolean;
   /** Solo estas noticias, en este orden. */
@@ -257,7 +259,17 @@ async function prioridadDeCategorias(): Promise<Map<number, number>> {
   }));
 }
 
+/**
+ * La dirección como la guarda WordPress. Un emoji o un «m²» van en minúsculas y con sus %xx
+ * («%f0%9f%8c%8a-ola»), pero Astro los entrega ya leídos: sin esto, esas noticias daban 404.
+ */
+export function slugDeWordPress(slug: string): string {
+  // eslint-disable-next-line no-control-regex -- «fuera de ASCII» es justo lo que se busca
+  return /[^\x00-\x7f]/.test(slug) ? encodeURIComponent(slug).toLowerCase() : slug;
+}
+
 export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
+  const slug = opciones.slug ? slugDeWordPress(opciones.slug) : undefined;
   const prioridad = await prioridadDeCategorias();
   // La foto, en su campo del plugin y no con `_embed`: WordPress hacía una petición interna
   // por noticia y cada página de 100 tardaba un segundo (revisión del 20-dic).
@@ -277,13 +289,14 @@ export async function entradasWP(opciones: Consulta = {}): Promise<Entrada[]> {
     params.include = opciones.ids.join(',');
     params.orderby = 'include';
   }
-  if (opciones.slug) params.slug = opciones.slug;
+  if (slug) params.slug = slug;
   if (opciones.desde) params.offset = opciones.desde;
   if (opciones.buscar) params.search = opciones.buscar;
+  if (opciones.buscar && opciones.porRelevancia) params.orderby = 'relevance';
   if (opciones.fijadas) params.sticky = 'true';
 
   return coleccion<Post, Entrada>('posts', params, opciones.limite ?? opciones.ids?.length ?? 100, (p) => {
-    if (!esPublico(p) || !p.slug || (opciones.slug && p.slug !== opciones.slug)) return null;
+    if (!esPublico(p) || !p.slug || (slug && p.slug !== slug)) return null;
     return aEntrada(p, prioridad, !!opciones.sinCuerpo);
   });
 }

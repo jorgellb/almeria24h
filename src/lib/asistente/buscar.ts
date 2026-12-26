@@ -1,21 +1,21 @@
 import { getNews } from '../news';
 import { listarEntradas } from '../cms/entradas';
 import { rutaDeEntrada } from '../cms/aArticulo';
+import type { Entrada } from '../cms/types';
 import { wordpress } from '../wordpress/cliente';
+import { categoriasWP, entradasWP } from '../wordpress/noticias';
 import { toPlainText } from '../cms/sanitize';
+import { diaDe } from '../format';
 
 /**
- * Busca en todo lo publicado.
+ * Busca en todo lo publicado, en dos pasos: WordPress trae las candidatas de las
+ * casi 2.000 noticias del archivo, con su texto, y aquí se puntúan para quedarse
+ * con las que de verdad contestan.
  *
- * Sin base de datos de por medio y a propósito. Las noticias ingeridas no
- * viven en Postgres —se piden a WordPress y a Blogger y se guardan en memoria—,
- * así que montar un índice de texto completo obligaría a volcarlas a una tabla
- * y a mantenerla sincronizada, con el clásico problema de que el índice diga
- * una cosa y la web otra. El archivo vivo son unas decenas de piezas: puntuarlas
- * a mano en memoria es exacto, siempre está fresco y no añade nada que mantener.
- *
- * Si algún día el archivo crece a miles, esto se cambia por un índice de verdad
- * sin tocar ni el asistente ni la API: sólo este fichero.
+ * Hasta el 26-dic puntuaba las 120 noticias de la portada, que además vienen sin
+ * cuerpo: «pregunta a todo el archivo» no encontraba nada de hace dos meses ni lo
+ * que solo se decía dentro de una noticia. Sin WordPress (el gestor antiguo) sigue
+ * puntuando lo que hay en memoria.
  */
 
 export interface Pieza {
@@ -59,13 +59,42 @@ function palabras(texto: string): string[] {
     .filter((p) => p.length > 2 && !VACIAS.has(p));
 }
 
-/** Todo lo publicado, con la misma forma. Se pide en paralelo. */
-export async function reunirArchivo(): Promise<Pieza[]> {
+/** Cuántas candidatas se piden de cada búsqueda al gestor. Van con su texto: con más, tarda. */
+const CANDIDATAS = 20;
+/** Si con todas las palabras no sale bastante, se prueba con las más largas por separado. */
+const PALABRAS_SUELTAS = 3;
+
+/**
+ * Las candidatas del gestor. WordPress exige TODAS las palabras, así que se le mandan solo
+ * las que dicen algo («agua garrucha», no «¿qué pasa con el agua de Garrucha?»). Si no
+ * bastan, también cada una suelta: las que comparten más palabras ganan al puntuar.
+ */
+async function candidatasDelGestor(terminos: string[], cuantas: number): Promise<Pieza[]> {
+  const pedir = (buscar: string) => entradasWP({ buscar, limite: CANDIDATAS, porRelevancia: true });
+  const [categorias, juntas] = await Promise.all([categoriasWP(), pedir(terminos.join(' ').slice(0, 160))]);
+  let encontradas: Entrada[] = juntas;
+  if (juntas.length < cuantas && terminos.length > 1) {
+    const sueltas = [...new Set(terminos)].sort((a, b) => b.length - a.length).slice(0, PALABRAS_SUELTAS);
+    encontradas = [...juntas, ...(await Promise.all(sueltas.map(pedir))).flat()];
+  }
+  const nombres = new Map(categorias.map((c) => [c.id, c.nombre]));
+  return [...new Map(encontradas.map((e) => [e.slug, e])).values()].map((e) => ({
+    titulo: e.titulo,
+    href: rutaDeEntrada(e.slug),
+    fecha: e.publicadaEn ?? '',
+    seccion: nombres.get(e.categorias[0]) ?? 'Noticias',
+    texto: [e.entradilla ?? '', toPlainText(e.cuerpoHtml)].filter(Boolean).join(' '),
+    origen: 'Actualidad Almanzora',
+  }));
+}
+
+/** Todo lo publicado en el gestor antiguo, con la misma forma. Se pide en paralelo. */
+async function reunirArchivo(): Promise<Pieza[]> {
   const [noticias, entradas] = await Promise.all([
     getNews()
       .then(({ articles }) => articles)
       .catch(() => []),
-    wordpress ? [] : listarEntradas({ soloPublicadas: true, limite: 200 }).catch(() => []),
+    listarEntradas({ soloPublicadas: true, limite: 200 }).catch(() => []),
   ]);
 
   const piezas: Pieza[] = noticias.map((n) => ({
@@ -151,7 +180,7 @@ export async function buscarEnArchivo(consulta: string, cuantas = 5): Promise<Re
   const terminos = palabras(consulta);
   if (terminos.length === 0) return [];
 
-  const archivo = await reunirArchivo();
+  const archivo = wordpress ? await candidatasDelGestor(terminos, cuantas) : await reunirArchivo();
   const ahora = Date.now();
 
   return archivo
@@ -171,7 +200,7 @@ export async function buscarEnArchivo(consulta: string, cuantas = 5): Promise<Re
 export function paraElModelo(resultados: Resultado[]): string {
   return resultados
     .map((r, i) => {
-      const fecha = r.fecha ? r.fecha.slice(0, 10) : 'sin fecha';
+      const fecha = r.fecha ? diaDe(r.fecha) : 'sin fecha';
       return `[${i + 1}] ${r.titulo}\nSección: ${r.seccion} · Fecha: ${fecha}\n${r.texto.slice(0, 900)}`;
     })
     .join('\n\n---\n\n');

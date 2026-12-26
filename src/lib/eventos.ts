@@ -7,6 +7,7 @@
  * necesita la página. Si mañana rediseñan su web, esto sigue funcionando.
  */
 
+import { antesDe, TARDE } from './antesDe.ts';
 import { atributosDeFoto } from './fotos.ts';
 
 const ORIGEN = 'https://www.turismolevantealmeriense.es';
@@ -15,6 +16,8 @@ const API = `${ORIGEN}/wp-json/tribe/events/v1/events`;
 /** Cuánto se reutiliza la respuesta antes de volver a preguntar. */
 const FRESCURA_MS = 15 * 60 * 1000;
 const PAUSA_TRAS_FALLO_MS = 60 * 1000;
+/** Con la memoria vacía, lo que se espera a la fuente (suele tardar menos de tres segundos). */
+const ESPERA_SIN_COPIA_MS = 3_000;
 
 /** Páginas de 50 que se leen como mucho: 250 citas vivas en una comarca sobran. */
 const MAX_PAGINAS = 5;
@@ -271,10 +274,24 @@ export async function obtenerAgenda(): Promise<Agenda> {
     return memoria.agenda;
   }
 
+  /*
+    Sin nada guardado: recién arrancada la web y con la fuente caída. Cada visita la
+    llamaba otra vez y esperaba hasta doce segundos (26-dic). Ahora se espera poco, la
+    carga sigue por detrás, y tras un fallo se deja un minuto de descanso.
+  */
+  if (sinIntentarHasta > Date.now()) return agendaVacia();
   enCurso ??= pedirALaFuente().finally(() => {
     enCurso = null;
   });
-  return enCurso;
+  const agenda = await antesDe(enCurso, ESPERA_SIN_COPIA_MS);
+  return agenda === TARDE ? agendaVacia() : agenda;
+}
+
+/** Hasta cuándo no se vuelve a llamar a la fuente si falló sin haber copia. */
+let sinIntentarHasta = 0;
+
+function agendaVacia(): Agenda {
+  return { eventos: [], municipios: [], actualizado: new Date().toISOString(), falloOrigen: true };
 }
 
 /** Petición en vuelo, para que varias visitas a la vez no se dupliquen. */
@@ -349,12 +366,8 @@ async function pedirALaFuente(): Promise<Agenda> {
       return { ...memoria.agenda, falloOrigen: true };
     }
 
-    return {
-      eventos: [],
-      municipios: [],
-      actualizado: new Date().toISOString(),
-      falloOrigen: true,
-    };
+    sinIntentarHasta = Date.now() + PAUSA_TRAS_FALLO_MS;
+    return agendaVacia();
   }
 }
 

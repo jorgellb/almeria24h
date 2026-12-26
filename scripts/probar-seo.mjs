@@ -20,7 +20,7 @@ const compilar = async (fuente, nombre) => {
 
 const leer = (ruta) => readFile(new URL(`../${ruta}`, import.meta.url), 'utf8');
 
-const { fechaLarga, anioMesDe } = await compilar('lib/format.ts', 'format');
+const { fechaLarga, anioMesDe, diaDe } = await compilar('lib/format.ts', 'format');
 const { leerPagina, rutaDePagina, paginasVisibles, ultimaPagina } = await compilar('lib/seo/paginacion.ts', 'paginacion');
 const { elegirRelacionadas, categoriasParaRelacionadas } = await compilar('lib/seo/relacionadas.ts', 'relacionadas');
 const { autorDeNoticia, datosDeNoticia, datosDeEvento, migaDePan, datosDelSitio, ordenDeLaMiga, seccionDelArticulo, pueblosDe } = await compilar('lib/seo/datosEstructurados.ts', 'datos');
@@ -40,6 +40,10 @@ test('la fecha de la noticia, en la hora de Almería', () => {
   // Agrupar por mes: lo de la última noche de noviembre ya es diciembre aquí.
   assert.equal(anioMesDe('2026-11-30T23:30:00Z'), '2026-12');
   assert.equal(anioMesDe('2026-06-15T10:00:00Z'), '2026-06');
+  // El día también: el de Nochevieja a las 23:30 de UTC aquí ya es Año Nuevo.
+  assert.equal(diaDe('2026-12-31T23:30:00Z'), '2027-01-01');
+  assert.equal(diaDe('2026-06-30T22:29:00Z'), '2026-07-01');
+  assert.equal(diaDe('2026-12-31T22:30:00Z'), '2026-12-31');
 });
 
 test('ninguna fecha pública se escribe sin la zona horaria', async () => {

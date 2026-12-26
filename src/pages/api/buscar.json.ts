@@ -61,8 +61,8 @@ export const GET: APIRoute = async ({ url, request }) => {
   } catch (error) {
     console.error('[buscar] La consulta falló:', (error as Error).message);
     return new Response(JSON.stringify({ resultados: [], consulta, error: true }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      status: 503,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '10' },
     });
   }
 };

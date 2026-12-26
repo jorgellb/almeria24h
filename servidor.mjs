@@ -11,9 +11,11 @@
 
 import http from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { normalize, resolve, sep, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { guardarAstroDeEstaVersion, servirAstroAnterior } from './servidor/astroAnteriores.mjs';
+import { conSuConexion } from './servidor/conexion.mjs';
 
 // El módulo de Astro arranca su propio servidor al importarlo si no se le dice
 // lo contrario, y entonces sobraría este.
@@ -266,9 +268,8 @@ function servirMedio(peticion, respuesta, ruta) {
   }
 
   respuesta.writeHead(parcial ? 206 : 200);
-  const flujo = createReadStream(destino, { start: inicio, end: fin });
-  flujo.on('error', () => respuesta.destroy());
-  flujo.pipe(respuesta);
+  // `pipeline` cierra el fichero si el lector se va a medias; con `pipe` quedaba abierto (26-dic).
+  pipeline(createReadStream(destino, { start: inicio, end: fin }), respuesta, () => {});
   return true;
 }
 
@@ -351,7 +352,8 @@ const servidor = http.createServer((peticion, respuesta) => {
     respuesta.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
   }
 
-  handler(peticion, respuesta);
+  // Con la conexión a mano, la radio y los ficheros largos van al paso del lector (lib/alPaso.ts).
+  conSuConexion(respuesta, () => handler(peticion, respuesta));
 });
 
 const puerto = Number(process.env.PORT ?? 4321);

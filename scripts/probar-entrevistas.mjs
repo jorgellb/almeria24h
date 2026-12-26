@@ -72,6 +72,9 @@ test('los pies y las citas de antes no cuentan como intercambio', () => {
 test('pregunta y respuesta en el mismo párrafo no se parten a ciegas', () => {
   assert.equal(primerIntercambio(p('Sorprende que Yale se fije en la comarca, ¿por qué ha decidido estudiar El Argar? Me interesa porque…') + p('Otro párrafo.')), null);
   assert.equal(primerIntercambio(''), null);
+  // Una respuesta que empieza por «Él» o «Ésa» es una respuesta: el rango mal escrito la descartaba (26-dic).
+  assert.deepEqual(primerIntercambio(p('¿Quién lo decidió?') + p('Él mismo, con su equipo.')), { pregunta: '¿Quién lo decidió?', respuesta: 'Él mismo, con su equipo.' });
+  assert.equal(primerIntercambio(p('¿Quién lo decidió?') + p('¿Y cuándo?')), null);
 });
 
 test('una respuesta larga se corta en una palabra, con puntos suspensivos', () => {

@@ -104,7 +104,7 @@ export function primerIntercambio(html: string): { pregunta: string; respuesta: 
   for (let i = 0; i < parrafos.length - 1; i++) {
     const [uno, dos] = [parrafos[i], parrafos[i + 1]];
     const conRayas = RAYA.test(uno) && RAYA.test(dos);
-    const sinRayas = /^¿[^?]+\?$/.test(uno) && !/^[¿-–—]/.test(dos);
+    const sinRayas = /^¿[^?]+\?$/.test(uno) && !/^[-¿–—]/.test(dos);
     if (!conRayas && !sinRayas) continue;
     const pregunta = uno.replace(RAYA, '');
     const respuesta = dos.replace(RAYA, '');

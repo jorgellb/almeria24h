@@ -21,7 +21,7 @@ import { descripcionDeNoticia, tituloDeNoticia } from '../../lib/seo/metadatos';
 import { altDeFotoPrincipal } from '../../lib/seo/alt';
 import { direccionBuenaDeAutor, firmaALaVista } from '../../lib/seo/autores';
 import { indiceDeAutoresSinEsperar } from '../../lib/cms/autores';
-import { temasConPagina } from '../../lib/wordpress/temas';
+import { temasSiSePuede } from '../../lib/wordpress/temas';
 import { getNews } from '../../lib/news';
 import SelloMancomunidad from '../../components/SelloMancomunidad.astro';
 import ReproductorAudio from '../../components/ReproductorAudio.astro';
@@ -80,7 +80,7 @@ const [categorias, recientes, podcast, temasDeLaWeb] = await Promise.all([
   // El episodio de su mismo día, como hacía el snippet «Podcast automático» de WordPress.
   !esVistaPrevia && entrada.publicadaEn ? podcastDelDia(entrada.publicadaEn) : Promise.resolve(null),
   // Los temas con página de esta noticia (fase 9): solo se piden si tiene alguno.
-  entrada.temas?.length ? temasConPagina() : Promise.resolve([]),
+  entrada.temas?.length ? temasSiSePuede() : Promise.resolve([]),
 ]);
 
 const suyas = categorias.filter((c) => entrada.categorias.includes(c.id));

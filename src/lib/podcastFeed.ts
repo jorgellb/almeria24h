@@ -1,4 +1,5 @@
 import { episodiosPublicos, type EpisodioCompleto } from './cms/episodios';
+import { diaDeEmision } from './podcast/calendario';
 import { cdata, escaparXml } from './xml';
 
 /**
@@ -102,7 +103,9 @@ export function descripcionDe(ep: EpisodioCompleto): string {
         ? 'Informativo de Radio Actualidad'
         : 'Emisión de Radio Actualidad';
 
-  const cuando = ep.publicadoEn ? ` del ${FECHA_LARGA.format(new Date(ep.publicadoEn))}` : '';
+  // El día de emisión, que es el que dice el título: a veces se sube a la mañana siguiente (26-dic).
+  const dia = diaDeEmision(ep.titulo, ep.publicadoEn);
+  const cuando = dia ? ` del ${FECHA_LARGA.format(new Date(`${dia}T12:00:00Z`))}` : '';
   return `${programa}${cuando}. Actualidad Almanzora.`;
 }
 
