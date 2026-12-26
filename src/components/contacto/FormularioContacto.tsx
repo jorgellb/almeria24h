@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Send } from 'lucide-react';
-import { precargarTurnstile, useTurnstile } from '../../lib/turnstile-navegador';
+import { AVISO_CASILLA, precargarTurnstile, useTurnstile } from '../../lib/turnstile-navegador';
 import {
   INTENCIONES,
   PRESUPUESTOS,
@@ -293,7 +293,9 @@ export const FormularioContacto: React.FC<Props> = ({
           disabled={estado === 'enviando'}
           className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-white transition-colors hover:bg-brand-700 disabled:opacity-60"
         >
-          {estado === 'enviando' ? (
+          {antirrobots.casilla ? (
+            AVISO_CASILLA
+          ) : estado === 'enviando' ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" /> Enviando…
             </>

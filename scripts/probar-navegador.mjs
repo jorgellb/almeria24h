@@ -1492,6 +1492,154 @@ prueba('los campos del formulario de contacto van a 16 px: con menos, Safari amp
   }
 });
 
+/*
+  Cuando Cloudflare duda, enseña una casilla y se queda esperando. El panel seguía diciendo
+  «Redactando…» y el botón de contacto «Enviando…»: nadie sabía que le tocaba marcarla
+  (26-dic; el 23 un iPhone lo intentó dos veces y las dos se quedó ahí). Cloudflare es de
+  mentira: una casilla de su mismo alto que avisa igual que la suya.
+*/
+const CLOUDFLARE_DUDA = `window.turnstile = {
+  render(hueco, opciones) { this.hueco = hueco; this.opciones = opciones; return 'w'; },
+  execute() {
+    this.opciones['before-interactive-callback']?.();
+    const casilla = document.createElement('button');
+    casilla.type = 'button';
+    casilla.dataset.casilla = '';
+    casilla.style.cssText = 'display:block;width:100%;height:65px';
+    casilla.onclick = () => { this.opciones['after-interactive-callback']?.(); this.opciones.callback('ficha-marcada'); };
+    this.hueco.replaceChildren(casilla);
+  },
+  reset() { this.hueco.replaceChildren(); },
+  remove() { this.hueco.replaceChildren(); },
+};`;
+const AVISO_CASILLA = 'Marca la casilla para continuar';
+
+/** Una página en la que Cloudflare duda y la ruta que se diga contesta sin llegar al servidor. */
+async function conCasilla({ ancho, alto, movil }, ruta, contestacion) {
+  const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto }, isMobile: movil, hasTouch: movil });
+  const pagina = await contexto.newPage();
+  const enviado = [];
+  await pagina.route((u) => !u.href.startsWith(base), (r) => r.abort());
+  await pagina.route('**/api/stats/**', (r) => r.abort());
+  await pagina.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: CLOUDFLARE_DUDA }));
+  await pagina.route(`**${ruta}`, (r) => {
+    enviado.push(r.request().postDataJSON());
+    return r.fulfill({ json: contestacion });
+  });
+  return { contexto, pagina, enviado };
+}
+
+/** La casilla se ve entera y nada la tapa. */
+const casillaALaVista = (pagina) =>
+  pagina.locator('[data-casilla]').evaluate((e) => {
+    const c = e.getBoundingClientRect();
+    const libre = [c.top + 3, c.bottom - 3].every((y) => document.elementFromPoint(c.left + c.width / 2, y) === e);
+    return { libre, arriba: Math.round(c.top), abajo: Math.round(c.bottom), pantalla: innerHeight };
+  });
+
+prueba('si Cloudflare pide marcar su casilla, el redactor lo dice en vez de seguir «Redactando…», y la casilla se ve entera', async () => {
+  // Un portátil de 13″, iPhone SE, iPhone 15 y un iPhone tumbado.
+  const pantallas = [[1280, 610, false], [375, 553, true], [390, 659, true], [667, 331, true]];
+  await Promise.all(pantallas.map(async ([ancho, alto, movil]) => {
+    const { contexto, pagina, enviado } = await conCasilla({ ancho, alto, movil }, '/api/asistente', { texto: 'Contada en llano.', idioma: 'es' });
+    const donde = `a ${ancho}×${alto}`;
+    try {
+      await pagina.goto(`${base}/noticia/${NOTICIA.slug}`);
+      const panel = pagina.locator('section[role="dialog"]');
+      for (let i = 0; i < 30 && !(await panel.count()); i++) {
+        await pagina.locator('button.dial-ia').click({ timeout: 2000 }).catch(() => {});
+        await pagina.waitForTimeout(300);
+      }
+      await panel.waitFor();
+      await pagina.getByRole('button', { name: /^En fácil/ }).click();
+      await pagina.locator('[data-casilla]').waitFor();
+      // Más de lo que tardan en pasar los avisos de trabajo: no puede volver a «Redactando…».
+      await pagina.waitForTimeout(2200);
+      assert.equal((await panel.getByRole('status').innerText()).trim(), AVISO_CASILLA, donde);
+      assert.equal(await panel.locator('.progreso-ia').count(), 0, `${donde}, la barra sigue avanzando`);
+      const vista = await casillaALaVista(pagina);
+      assert.ok(vista.libre, `${donde}, la casilla no se ve entera: ${JSON.stringify(vista)}`);
+      assert.deepEqual(enviado, [], `${donde}, se pregunta sin haberla marcado`);
+
+      await pagina.locator('[data-casilla]').click();
+      await panel.getByText('Contada en llano.').waitFor();
+      assert.equal(await panel.getByText(AVISO_CASILLA).count(), 0, `${donde}, el aviso se queda puesto`);
+      assert.deepEqual(enviado.map((e) => e['cf-turnstile-response']), ['ficha-marcada'], donde);
+    } finally {
+      await contexto.close();
+    }
+  }));
+});
+
+prueba('con el teclado del móvil abierto, si Cloudflare pide marcar su casilla el teclado se recoge: si no, la tapa', async () => {
+  // iPhone SE de pie y un iPhone tumbado, con lo que deja ver su teclado.
+  const casos = [[375, 553, { height: 304, offsetTop: 0 }], [667, 331, { height: 139, offsetTop: 0 }]];
+  await Promise.all(casos.map(async ([ancho, alto, visto]) => {
+    const { contexto, pagina } = await conCasilla({ ancho, alto, movil: true }, '/api/asistente', { texto: 'Lo que se sabe.', idioma: 'es' });
+    const donde = `a ${ancho}×${alto}`;
+    try {
+      await pagina.goto(`${base}/noticia/${NOTICIA.slug}`);
+      const panel = pagina.locator('section[role="dialog"]');
+      for (let i = 0; i < 30 && !(await panel.count()); i++) {
+        await pagina.locator('button.dial-ia').click({ timeout: 2000 }).catch(() => {});
+        await pagina.waitForTimeout(300);
+      }
+      const caja = pagina.locator('#pregunta-ia');
+      await caja.fill('¿Qué ha pasado?');
+      // El teclado de Safari: está mientras la caja tiene el foco, y encoge lo que se ve.
+      await pagina.evaluate((v) => {
+        const vista = window.visualViewport;
+        for (const [clave, valor] of Object.entries(v)) Object.defineProperty(vista, clave, { configurable: true, get: () => valor });
+        document.querySelector('#pregunta-ia').addEventListener('blur', () => {
+          for (const clave of Object.keys(v)) delete vista[clave];
+          vista.dispatchEvent(new Event('resize'));
+        });
+        vista.dispatchEvent(new Event('resize'));
+      }, visto);
+      await pagina.locator('.panel-ia[data-teclado]').waitFor();
+      await caja.press('Enter');
+      await pagina.locator('[data-casilla]').waitFor();
+      await pagina.waitForTimeout(400);
+      assert.equal(await pagina.locator('.panel-ia[data-teclado]').count(), 0, `${donde}, el teclado sigue abierto`);
+      assert.ok((await casillaALaVista(pagina)).libre, `${donde}, la casilla no se ve entera`);
+      assert.ok(await panel.getByText(AVISO_CASILLA).isVisible(), `${donde}, no se lee el aviso`);
+    } finally {
+      await contexto.close();
+    }
+  }));
+});
+
+prueba('si Cloudflare pide marcar su casilla, el formulario de contacto lo dice en vez de seguir «Enviando…»', async () => {
+  const { contexto, pagina, enviado } = await conCasilla({ ancho: 390, alto: 659, movil: true }, '/api/contacto', { ok: true, id: 1 });
+  try {
+    pagina.setDefaultTimeout(10_000);
+    // Aquí no hay gestor y el formulario abriría el correo; en la web de verdad, con gestor, envía.
+    await pagina.route(`${base}/contacto`, async (r) => {
+      const respuesta = await r.fetch();
+      const html = (await respuesta.text()).replace(/&quot;correo&quot;:\[0,&quot;[^&]*&quot;\]/, '&quot;correo&quot;:[0]');
+      await r.fulfill({ response: respuesta, body: html });
+    });
+    await pagina.goto(`${base}/contacto`);
+    // Hasta que React toma el formulario, enviarlo recargaría la página.
+    await pagina.locator('astro-island:not([ssr]) form').waitFor();
+    const formulario = pagina.locator('main form');
+    await formulario.locator('[name="nombre"]').fill('Prueba');
+    await formulario.locator('[name="email"]').fill('nadie@example.org');
+    await formulario.locator('[name="mensaje"]').fill('Un mensaje de prueba que no sale de aquí.');
+    const enviar = formulario.locator('button[type="submit"]');
+    await enviar.click();
+    await pagina.locator('[data-casilla]').waitFor();
+    await pagina.waitForTimeout(300);
+    assert.equal((await enviar.textContent()).trim(), AVISO_CASILLA);
+    assert.ok((await casillaALaVista(pagina)).libre, 'la casilla no se ve entera');
+    await pagina.locator('[data-casilla]').click();
+    await pagina.getByText('Recibido').waitFor();
+    assert.deepEqual(enviado.map((e) => e['cf-turnstile-response']), ['ficha-marcada']);
+  } finally {
+    await contexto.close();
+  }
+});
+
 
 /*
   El menú del móvil «En antena» (propuesta C, 19-dic): el relieve del Levante con la

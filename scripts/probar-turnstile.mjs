@@ -94,3 +94,29 @@ test('la lista de webs admitidas se lee con espacios y comas de sobra', () => {
   assert.deepEqual([...leerDominios(' www.actualidadalmanzora.es, ,otra.example ,')], ['www.actualidadalmanzora.es', 'otra.example']);
   assert.deepEqual([...leerDominios(undefined)], []);
 });
+
+/* Sin dejar rastro, un control que frenara a lectores de verdad no se vería en ningún sitio (26-dic). */
+test('cada rechazo queda en el registro con su motivo y sin datos del lector', async (t) => {
+  const avisos = t.mock.method(console, 'warn', () => {});
+  const IP = '203.0.113.9';
+  const casos = [
+    [undefined, buena, 'sin ficha'],
+    ['x'.repeat(2049), buena, 'ficha demasiado larga'],
+    [FICHA, { success: false, 'error-codes': ['timeout-or-duplicate'] }, 'Cloudflare no la da por buena (timeout-or-duplicate)'],
+    [FICHA, { success: false, 'error-codes': ['invalid-input-response', 'mal\ncódigo'] }, 'Cloudflare no la da por buena (invalid-input-response)'],
+    [FICHA, {}, 'Cloudflare no la da por buena'],
+    [FICHA, { ...buena, action: 'asistente' }, 'ficha de otro formulario'],
+    [FICHA, { ...buena, hostname: 'otra-web.example' }, 'ficha sacada en otra web'],
+  ];
+  for (const [ficha, respuesta, motivo] of casos) {
+    avisos.mock.resetCalls();
+    assert.equal(await comprobarFicha(ficha, 'contacto', IP, ajustes(cloudflare(respuesta).pedir)), false);
+    assert.deepEqual(avisos.mock.calls.map((c) => c.arguments), [[`[turnstile] rechazo en contacto: ${motivo}`]]);
+  }
+});
+
+test('lo que pasa no se apunta', async (t) => {
+  const avisos = t.mock.method(console, 'warn', () => {});
+  assert.equal(await comprobarFicha(FICHA, 'contacto', '203.0.113.9', ajustes(cloudflare(buena).pedir)), true);
+  assert.equal(avisos.mock.callCount(), 0);
+});

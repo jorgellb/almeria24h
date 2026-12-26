@@ -13,11 +13,13 @@
  *     varias peticiones desde la misma página.
  *   · Invisible salvo que Cloudflare dude («interaction-only»): entonces enseña
  *     su casilla en el hueco que deja cada formulario, junto a donde se escribe.
+ *     Mientras espera a que se marque, `casilla` es verdadero: cada formulario lo
+ *     dice con AVISO_CASILLA, o el lector se queda esperando a que acabe solo.
  *
  * La clave de aquí es pública (va en el HTML de cualquier web que use
  * Turnstile). La secreta vive en Coolify.
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AccionTurnstile } from './turnstile.ts';
 
 export const CLAVE_PUBLICA_TURNSTILE = '0x4AAAAAAG0_eVK05qoUgfAF';
@@ -25,6 +27,9 @@ export const CLAVE_PUBLICA_TURNSTILE = '0x4AAAAAAG0_eVK05qoUgfAF';
 const GUION = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const SIN_CARGAR = 'No se ha podido cargar la comprobación de seguridad. Recarga la página e inténtalo otra vez.';
 const SIN_TERMINAR = 'No se ha podido completar la comprobación de seguridad. Inténtalo otra vez.';
+
+/** Lo que se le dice al lector mientras Cloudflare espera a que marque la casilla. */
+export const AVISO_CASILLA = 'Marca la casilla para continuar';
 
 /* Si Cloudflare pide marcar la casilla y nadie la marca, no se espera para siempre. */
 const ESPERA_MAXIMA_MS = 120_000;
@@ -74,7 +79,8 @@ class Torniquete {
 
   constructor(
     readonly hueco: HTMLElement,
-    private readonly accion: AccionTurnstile
+    private readonly accion: AccionTurnstile,
+    private readonly alPedirCasilla: (pedida: boolean) => void
   ) {}
 
   async ficha(): Promise<string> {
@@ -93,6 +99,9 @@ class Torniquete {
               language: 'es',
               size: 'flexible',
               callback: (ficha: string) => this.acabar(ficha),
+              // Sin nadie esperando la ficha (ya se dio por perdida), no hay nada que pedir.
+              'before-interactive-callback': () => this.espera && this.alPedirCasilla(true),
+              'after-interactive-callback': () => this.alPedirCasilla(false),
               'error-callback': () => {
                 this.fallar();
                 return true; // dado por atendido: el aviso lo da el formulario
@@ -121,6 +130,7 @@ class Torniquete {
     const espera = this.espera;
     this.espera = null;
     if (!espera) return;
+    this.alPedirCasilla(false);
     window.clearTimeout(espera.reloj);
     espera.resolver(ficha);
   }
@@ -129,6 +139,7 @@ class Torniquete {
     const espera = this.espera;
     this.espera = null;
     if (!espera) return;
+    this.alPedirCasilla(false);
     window.clearTimeout(espera.reloj);
     espera.rechazar(new Error(mensaje));
   }
@@ -139,12 +150,14 @@ class Torniquete {
 }
 
 /**
- * Para un componente de React: el hueco donde puede aparecer la casilla y la
- * función que devuelve una ficha nueva para el próximo envío.
+ * Para un componente de React: el hueco donde puede aparecer la casilla, la
+ * función que devuelve una ficha nueva para el próximo envío y si ahora mismo
+ * se está esperando a que el lector marque la casilla.
  */
 export function useTurnstile(accion: AccionTurnstile) {
   const hueco = useRef<HTMLDivElement | null>(null);
   const torniquete = useRef<Torniquete | null>(null);
+  const [casilla, setCasilla] = useState(false);
 
   useEffect(
     () => () => {
@@ -160,10 +173,10 @@ export function useTurnstile(accion: AccionTurnstile) {
     // El hueco cambia si el panel se cerró y se volvió a abrir: el widget viejo se va con él.
     if (torniquete.current?.hueco !== actual) {
       torniquete.current?.quitar();
-      torniquete.current = new Torniquete(actual, accion);
+      torniquete.current = new Torniquete(actual, accion, setCasilla);
     }
     return torniquete.current.ficha();
   }, [accion]);
 
-  return { hueco, ficha };
+  return { hueco, ficha, casilla };
 }

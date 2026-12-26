@@ -5,7 +5,7 @@ import { interpretar } from '../lib/asistente/ordenes';
 import { enParrafos, frasear } from '../lib/asistente/presentar';
 import { CLAVE_TAMANO, ROTULO_TAMANO, TAMANOS, moverTamano, tamanoGuardado, type Tamano } from '../lib/tamanoLectura';
 import { useSobreElTeclado } from '../lib/tecladoMovil';
-import { precargarTurnstile, useTurnstile } from '../lib/turnstile-navegador';
+import { AVISO_CASILLA, precargarTurnstile, useTurnstile } from '../lib/turnstile-navegador';
 
 /**
  * El redactor de guardia (rehecho el 16-dic).
@@ -126,7 +126,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
   const boton = useRef<HTMLButtonElement>(null);
   const devolverFoco = useRef(false);
   const antirrobots = useTurnstile('asistente');
-  const fichaAntirrobots = antirrobots.ficha;
+  const { ficha: fichaAntirrobots, casilla } = antirrobots;
   const idTitulo = useId();
   const idLetra = useId();
 
@@ -184,6 +184,14 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
     const falta = grupo.getBoundingClientRect().bottom + 12 - zona.getBoundingClientRect().bottom;
     if (falta > 0) zona.scrollTop += falta;
   }, [idiomas]);
+
+  /*
+    El teclado del móvil tapa media pantalla, y con ella la casilla y el aviso: al
+    pedirla, se recoge. Sin teclado a la vista, el foco se queda donde estaba.
+  */
+  useEffect(() => {
+    if (casilla && panel.current?.dataset.teclado) (document.activeElement as HTMLElement | null)?.blur();
+  }, [casilla]);
 
   /* ---------------- consultas ---------------- */
 
@@ -516,17 +524,25 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
             {/* ── componiendo ── */}
             {ocupado && (
               <div className="mt-5" data-ia-ocupado>
-                <div className="h-[3px] overflow-hidden rounded-full bg-[color:var(--filete)]">
-                  <i className="block h-full rounded-full bg-[color:var(--azul)] progreso-ia" />
-                </div>
-                <p className="mt-2.5 text-[13.5px] font-medium text-[color:var(--levante)]" role="status">
-                  {paso}…
+                {/* Con la casilla puesta no se está redactando nada: le toca al lector. */}
+                {!casilla && (
+                  <div className="h-[3px] overflow-hidden rounded-full bg-[color:var(--filete)]">
+                    <i className="block h-full rounded-full bg-[color:var(--azul)] progreso-ia" />
+                  </div>
+                )}
+                <p
+                  className={casilla ? 'text-[16px] font-semibold' : 'mt-2.5 text-[13.5px] font-medium text-[color:var(--levante)]'}
+                  role="status"
+                >
+                  {casilla ? AVISO_CASILLA : `${paso}…`}
                 </p>
-                <div className="mt-4 space-y-2.5" aria-hidden="true">
-                  {[94, 100, 88, 62].map((ancho) => (
-                    <span key={ancho} className="esqueleto-ia block" style={{ width: `${ancho}%` }} />
-                  ))}
-                </div>
+                {!casilla && (
+                  <div className="mt-4 space-y-2.5" aria-hidden="true">
+                    {[94, 100, 88, 62].map((ancho) => (
+                      <span key={ancho} className="esqueleto-ia block" style={{ width: `${ancho}%` }} />
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

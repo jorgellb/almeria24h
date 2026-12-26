@@ -64,6 +64,23 @@ function ajustesDelEntorno(): AjustesTurnstile {
 
 let avisado = false;
 
+/**
+ * Cada rechazo, al registro con su motivo: si el control frenara a lectores de
+ * verdad, sin esto no se vería (26-dic). Nunca con datos de quien lo envía. Quien
+ * no pasa la casilla no llega a enviar nada: esos los cuenta Cloudflare (Turnstile,
+ * estadísticas del control).
+ */
+function rechazar(accion: AccionTurnstile, motivo: string): false {
+  console.warn(`[turnstile] rechazo en ${accion}: ${motivo}`);
+  return false;
+}
+
+/** Los códigos que da Cloudflare («timeout-or-duplicate»), entre paréntesis; lo que no tenga esa forma no se escribe. */
+function codigosDeCloudflare(codigos: unknown): string {
+  const validos = Array.isArray(codigos) ? codigos.filter((c) => typeof c === 'string' && /^[a-z-]{1,40}$/.test(c)) : [];
+  return validos.length ? ` (${validos.join(', ')})` : '';
+}
+
 /** ¿Se deja pasar esta petición? */
 export async function comprobarFicha(
   ficha: unknown,
@@ -81,7 +98,8 @@ export async function comprobarFicha(
     return !ajustes.produccion;
   }
 
-  if (typeof ficha !== 'string' || ficha.length === 0 || ficha.length > 2048) return false;
+  if (typeof ficha !== 'string' || ficha.length === 0) return rechazar(accion, 'sin ficha');
+  if (ficha.length > 2048) return rechazar(accion, 'ficha demasiado larga');
   if (ajustes.dominios.size === 0) {
     console.error('[turnstile] falta TURNSTILE_HOSTNAMES: no se admite ninguna ficha');
     return false;
@@ -92,7 +110,7 @@ export async function comprobarFicha(
      origenDe(), que solo cree a Cloudflare: si no se sabe, no se inventa. */
   if (ip && ip !== 'desconocido') datos.set('remoteip', ip);
 
-  let resultado: { success?: unknown; action?: unknown; hostname?: unknown };
+  let resultado: { success?: unknown; action?: unknown; hostname?: unknown; 'error-codes'?: unknown };
   try {
     const respuesta = await ajustes.pedir(SITEVERIFY, {
       method: 'POST',
@@ -107,12 +125,14 @@ export async function comprobarFicha(
     return false;
   }
 
-  return (
-    resultado?.success === true &&
-    resultado.action === accion &&
-    typeof resultado.hostname === 'string' &&
-    ajustes.dominios.has(resultado.hostname)
-  );
+  if (resultado?.success !== true) {
+    return rechazar(accion, `Cloudflare no la da por buena${codigosDeCloudflare(resultado?.['error-codes'])}`);
+  }
+  if (resultado.action !== accion) return rechazar(accion, 'ficha de otro formulario');
+  if (typeof resultado.hostname !== 'string' || !ajustes.dominios.has(resultado.hostname)) {
+    return rechazar(accion, 'ficha sacada en otra web');
+  }
+  return true;
 }
 
 /* Al arrancar, que se vea en el registro si falta algo, sin esperar al primer formulario. */
