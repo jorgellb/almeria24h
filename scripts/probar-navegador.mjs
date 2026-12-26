@@ -19,6 +19,7 @@ import { chromium } from 'playwright-core';
 import sharp from 'sharp';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { PUEBLOS } from '../src/data/categorias.ts';
 
 const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(
   (ruta) => ruta && existsSync(ruta)
@@ -124,6 +125,11 @@ const PORTAL = {
 const CATEGORIAS_DEL_MENU = ['Noticias', 'Agricultura', 'Turismo', 'Sucesos', 'Cultura', 'Mancomunidad', 'Actividades', 'Opinión'].map(
   (name, i) => ({ id: 10 + i, name, slug: name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), parent: 0, count: 1 })
 );
+/* Y los catorce pueblos, colgando de «Pueblos» como en el gestor, para ver su presentación. */
+const PUEBLOS_DEL_GESTOR = [
+  { id: 40, name: 'Pueblos', slug: 'pueblos', parent: 0, count: 1 },
+  ...PUEBLOS.map((p, i) => ({ id: 41 + i, name: p.nombre, slug: p.slug, parent: 40, count: 1 })),
+];
 
 let gestor;
 let origenGestor;
@@ -180,7 +186,7 @@ before(async () => {
       return res.end(IMAGEN_CAMARA);
     }
     if (u.pathname === '/wp-json/almanzora/v1/portal') return enviar(PORTAL);
-    if (u.pathname === '/wp-json/wp/v2/categories') return enviar(CATEGORIAS_DEL_MENU);
+    if (u.pathname === '/wp-json/wp/v2/categories') return enviar([...CATEGORIAS_DEL_MENU, ...PUEBLOS_DEL_GESTOR]);
     if (u.pathname === '/wp-json/wp/v2/posts') {
       const pedida = u.searchParams.get('slug');
       return enviar(!pedida || pedida === NOTICIA.slug ? [NOTICIA] : []);
@@ -663,7 +669,7 @@ const REGLAS_AXE = ['button-name', 'link-name', 'label-content-name-mismatch', '
   'landmark-unique', 'region', 'bypass', 'color-contrast', 'image-alt', 'aria-allowed-attr', 'aria-valid-attr-value'];
 
 prueba('axe: ninguna plantilla falla en nombres, regiones ni contraste, en escritorio y en móvil (20-dic)', async () => {
-  const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/seccion/mancomunidad', '/tiempo', '/tiempo/vera', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
+  const rutas = ['/', `/${NOTICIA.slug}/`, '/seccion/noticias', '/seccion/mancomunidad', '/seccion/vera', '/tiempo', '/tiempo/vera', '/podcast', '/agenda', '/contacto', '/legal/aviso-legal', '/marau-9-aniversario', '/esto-no-existe'];
   const fallos = [];
   // Y una pasada en el modo noche de la web (el que guarda su botón), en escritorio.
   for (const [ancho, noche] of [[1440, false], [390, false], [1440, true]]) {
@@ -2616,3 +2622,91 @@ for (const b of BLOQUES_SKYLINE) {
     }
   });
 }
+
+/*
+  La presentación de los pueblos (26-dic): el mapa de papel al lado del texto, los
+  nombres sin pisarse en ningún ancho y, en el móvil, el texto plegado para que las
+  noticias no queden lejos.
+*/
+prueba('los 14 pueblos se presentan con su mapa, sin nombres pisados ni desbordes, en móvil y en escritorio (26-dic)', async () => {
+  const fallos = [];
+  await Promise.all([390, 820, 1440].map(async (ancho) => {
+    const { pagina, errores, cerrar } = await abrir({ ancho, movimiento: 'reduce' });
+    try {
+      for (const { slug, nombre } of PUEBLOS) {
+        await pagina.goto(`${base}/seccion/${slug}`, { waitUntil: 'load' });
+        const mal = await pagina.evaluate(({ nombre: n }) => {
+          const o = [];
+          const svg = document.querySelector('.pueblo [data-mapa-pueblo]');
+          if (!svg) return ['sin mapa'];
+          if (document.querySelectorAll('h1').length !== 1) o.push('más de un h1');
+          if (document.querySelector('h1').textContent.trim() !== `Noticias de ${n}`) o.push(document.querySelector('h1').textContent);
+          if (document.documentElement.scrollWidth > innerWidth) o.push('desborda');
+          const marco = svg.getBoundingClientRect();
+          const cajas = [...svg.querySelectorAll('.mp-lugar, .mp-vecino, .mp-barra')].map((e) => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), r: e.getBoundingClientRect() }));
+          for (const [i, a] of cajas.entries()) {
+            if (a.r.left < marco.left - 3 || a.r.right > marco.right + 3 || a.r.top < marco.top - 3 || a.r.bottom > marco.bottom + 3) o.push(`${a.t} se sale`);
+            for (const b of cajas.slice(i + 1)) {
+              const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+              const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+              if (x > 2 && y > 5) o.push(`${a.t} pisa ${b.t}`);
+            }
+          }
+          return o;
+        }, { nombre });
+        fallos.push(...mal.map((m) => `${slug} @${ancho}: ${m}`));
+      }
+      assert.deepEqual(errores.filter((e) => !/Failed to load resource/.test(e)), []);
+    } finally {
+      await cerrar();
+    }
+  }));
+  assert.deepEqual(fallos, [], '\n' + fallos.join('\n'));
+});
+
+prueba('la presentación del pueblo en el móvil: el botón despliega el texto y lo vuelve a plegar (26-dic)', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 390 });
+  try {
+    await pagina.goto(`${base}/seccion/vera`, { waitUntil: 'load' });
+    const boton = pagina.getByRole('button', { name: 'Más sobre Vera' });
+    const primero = pagina.locator('.pueblo-primero');
+    assert.equal(await primero.isVisible(), false, 'en el móvil el texto empieza plegado');
+    assert.equal(await boton.getAttribute('aria-expanded'), 'false');
+    await boton.click();
+    assert.equal(await boton.getAttribute('aria-expanded'), 'true');
+    for (const s of ['.pueblo-primero', '.pueblo-segundo', '.pueblo-datos']) assert.ok(await pagina.locator(s).isVisible(), s);
+    await boton.click();
+    assert.equal(await primero.isVisible(), false);
+
+    assert.deepEqual(errores.filter((e) => !/Failed to load resource/.test(e)), []);
+  } finally {
+    await cerrar();
+  }
+});
+
+prueba('el mapa del pueblo en escritorio: los vecinos llevan a su sección sin recarga y las hojas siguen al ratón (26-dic)', async () => {
+  const { pagina, errores, cerrar } = await abrir({ ancho: 1440 });
+  try {
+    await pagina.goto(`${base}/seccion/vera`, { waitUntil: 'load' });
+    assert.ok(await pagina.locator('.pueblo-primero').isVisible(), 'en escritorio el primer párrafo se ve siempre');
+    assert.equal(await pagina.locator('.pueblo-segundo').isVisible(), false);
+    await pagina.locator('.mp-vecinos a[href="/seccion/mojacar"]').click();
+    await pagina.waitForURL('**/seccion/mojacar');
+    await pagina.locator('h1', { hasText: 'Noticias de Mojácar' }).waitFor();
+    // Tras navegar sin recarga, el mapa nuevo también se mueve con el ratón y el botón sigue abriendo.
+    const mapa = pagina.locator('[data-mapa-pueblo]');
+    const c = await mapa.boundingBox();
+    // Los guiones de la página nueva se activan al acabar la transición: se sigue moviendo hasta entonces.
+    const giro = () => mapa.evaluate((m) => Number(m.style.getPropertyValue('--mx')));
+    for (let i = 0; i < 20 && (await giro()) <= 0.5; i++) {
+      await pagina.mouse.move(c.x + c.width * (0.88 + (i % 2) * 0.02), c.y + c.height * 0.5);
+      await pagina.waitForTimeout(100);
+    }
+    assert.ok((await giro()) > 0.5, 'las hojas siguen al ratón');
+    await pagina.getByRole('button', { name: 'Más sobre Mojácar' }).click();
+    assert.ok(await pagina.locator('.pueblo-segundo').isVisible());
+    assert.deepEqual(errores.filter((e) => !/Failed to load resource/.test(e)), []);
+  } finally {
+    await cerrar();
+  }
+});

@@ -1,0 +1,72 @@
+---
+/**
+ * La cabecera de la sección de un pueblo (26-dic): quién es, en dos párrafos, y
+ * al lado su mapa en papel recortado. Sólo en la primera página; el archivo
+ * (`?pagina=N`) sigue con la cabecera de siempre.
+ */
+import '../styles/pueblos.css';
+import MapaDePueblo from './MapaDePueblo.astro';
+import { PADRON, type FichaDePueblo } from '../data/pueblos/fichas';
+import type { MapaDePueblo as Mapa } from '../lib/mapaDePueblo';
+
+interface Props {
+  nombre: string;
+  encabezado: string;
+  ficha: FichaDePueblo;
+  mapa: Mapa;
+  /** «202 noticias», o nada si no se sabe. */
+  recuento: string | null;
+  /** Su página del tiempo, si la tiene. */
+  tiempo?: { slug: string; nombre: string };
+  /** Si la redacción escribe una descripción en el gestor, manda sobre el lema. */
+  descripcion?: string | null;
+}
+const { nombre, encabezado, ficha, mapa, recuento, tiempo, descripcion } = Astro.props;
+const es = (n: number, decimales = 0) => n.toLocaleString('es-ES', { maximumFractionDigits: decimales, useGrouping: 'always' });
+---
+
+<header class="pueblo" data-pueblo>
+  <div class="pueblo-texto">
+    <h1>{encabezado}</h1>
+    <p class="pueblo-meta">
+      {recuento && <span>{recuento}</span>}
+      {tiempo && <a href={`/tiempo/${tiempo.slug}`}>El tiempo en {tiempo.nombre} <span aria-hidden="true">→</span></a>}
+    </p>
+    <p class="pueblo-lema">{descripcion || ficha.lema}</p>
+    <p class="pueblo-parrafo pueblo-primero">{ficha.texto[0]}</p>
+    <button type="button" class="pueblo-boton" aria-expanded="false" data-pueblo-mas>
+      Más sobre {nombre}
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4l4 4 4-4"></path></svg>
+    </button>
+    <p class="pueblo-parrafo pueblo-segundo">{ficha.texto[1]}</p>
+    <dl class="pueblo-datos">
+      <div>
+        <dt>Habitantes</dt>
+        <dd>{es(ficha.habitantes)} <small>INE, {PADRON}</small></dd>
+      </div>
+      <div>
+        <dt>Término</dt>
+        <dd>{es(ficha.superficie, 1)} km²</dd>
+      </div>
+      <div>
+        <dt>Altura</dt>
+        <dd>{ficha.alturas[0] === 0 ? 'Del mar' : `De ${es(ficha.alturas[0])}`} a {es(ficha.alturas[1])} m</dd>
+      </div>
+      <div>
+        <dt>Gentilicio</dt>
+        <dd>{ficha.gentilicio}</dd>
+      </div>
+    </dl>
+  </div>
+  <MapaDePueblo mapa={mapa} descripcion={ficha.mapa} />
+</header>
+
+<script>
+  /* Lo plegado lo decide la hoja de estilos (sin saltos al cargar); aquí solo se abre y se cierra. */
+  document.addEventListener('click', (e) => {
+    const boton = (e.target as Element).closest('[data-pueblo-mas]');
+    if (!boton) return;
+    const abierto = boton.closest('[data-pueblo]')?.toggleAttribute('data-abierto') ?? false;
+    boton.setAttribute('aria-expanded', String(abierto));
+  });
+</script>

@@ -1,0 +1,203 @@
+---
+/**
+ * El mapa de un pueblo en papel recortado (26-dic).
+ *
+ * El pueblo sale del plano: alrededor, el terreno a línea; dentro de la linde, el
+ * mismo terreno levantado en hojas de papel, una cada tantos metros de altura.
+ * Va entero en el HTML, sin JavaScript para verlo; con ratón, las hojas se
+ * separan según su altura (el guion de abajo sólo mueve dos variables).
+ *
+ * Los nombres son texto de verdad y los vecinos que cubrimos enlazan a su
+ * sección. Las sombras son trazos repetidos y no filtros: en los iPhone, un filtro
+ * por hoja se nota al desplazar.
+ */
+import {
+  enlaceDelVecino,
+  hojasDeAgua,
+  hojasDeTierra,
+  miniatura,
+  type LugarDelMapa,
+  type MapaDePueblo,
+  type MiniaturaPintada,
+} from '../lib/mapaDePueblo';
+
+interface Props {
+  mapa: MapaDePueblo;
+  /** Qué se ve, para quien no lo ve. */
+  descripcion: string;
+}
+const { mapa, descripcion } = Astro.props;
+const id = `mapa-${mapa.slug}`;
+
+const tierra = hojasDeTierra(mapa);
+const agua = hojasDeAgua(mapa);
+/* De arriba abajo: lo que está más al sur tapa a lo que tiene detrás. */
+const lugares = mapa.lugares.toSorted((a, b) => a.y - b.y);
+
+/** Cada lugar se mueve con la hoja que pisa. */
+const enSuHoja = (l: LugarDelMapa) => {
+  const n = Math.max(0, l.hoja);
+  return { transform: `translate(0 ${-3.2 * n})`, style: `--n:${n}` };
+};
+
+/** Dónde va el rótulo respecto al punto: si hay miniatura, justo a su lado. */
+function rotulo(l: LugarDelMapa, mini: MiniaturaPintada | null) {
+  const extra = (l.lineas.length - 1) * 17;
+  const y = (mini ? -8 : 5) - extra / 2;
+  if (l.lado === 'd') return { x: mini ? mini.der + 4 : 9 + (l.aparte ?? 0), y, ancla: 'start' };
+  if (l.lado === 'i') return { x: mini ? -mini.izq - 4 : -9 - (l.aparte ?? 0), y, ancla: 'end' };
+  if (l.lado === 'a') return { x: 0, y: -10 - extra, ancla: 'middle' };
+  return { x: 0, y: 21, ancla: 'middle' };
+}
+---
+
+<figure class="mapa-pueblo">
+  <svg viewBox="0 0 560 560" role="group" aria-label={`Mapa de ${mapa.nombre}: ${descripcion}`} data-mapa-pueblo>
+    <defs>
+      <radialGradient id={`${id}-luz`}>
+        <stop offset=".6" stop-color="#fff"></stop>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+      </radialGradient>
+      <mask id={`${id}-borde`}><rect width="560" height="560" fill={`url(#${id}-luz)`}></rect></mask>
+      {agua.map((h, i) => <path id={`${id}-a${i}`} d={h.d} />)}
+      {tierra.map((h) => <path id={`${id}-h${h.n}`} d={h.d} />)}
+      {mapa.letrero && <path id={`${id}-letrero`} d={mapa.letrero} />}
+    </defs>
+
+    <g class="mp-plano" mask={`url(#${id}-borde)`} aria-hidden="true">
+      <path class="mp-curvas" d={mapa.plano.curvas}></path>
+      <path class="mp-lindes" d={mapa.plano.lindes}></path>
+      {mapa.plano.costas.map((d, i) => <path class="mp-costa" style={`--i:${i}`} d={d} />)}
+      {mapa.rios.filter((r) => r.hoja < 0).map((r) => <path class="mp-rio-fino" d={r.d} />)}
+    </g>
+
+    <g aria-hidden="true">
+      {agua.map((h, i) => (
+        <g class="mp-ola" style={`--n:${i};${h.estilo}`}>
+          <use class="mp-sombra" href={`#${id}-a${i}`} transform="translate(2.200 4)" />
+          <use class="mp-cara" href={`#${id}-a${i}`} />
+        </g>
+      ))}
+      {mapa.letrero && (
+        <text class="mp-mar" dy="4">
+          <textPath href={`#${id}-letrero`} startOffset={`${mapa.letreroEn}%`} text-anchor="middle">MAR MEDITERRÁNEO</textPath>
+        </text>
+      )}
+    </g>
+
+    <g class="mp-maqueta">
+      <g aria-hidden="true">
+        {tierra.map((h) => (
+          <g class="mp-hoja" transform={`translate(0 ${-3.2 * h.n})`} style={`--n:${h.n};${h.estilo}`}>
+            <use class="mp-sombra" href={`#${id}-h${h.n}`} transform={h.n ? 'translate(2.400 5.600)' : 'translate(6 13)'} />
+            {h.n === 0 && [6, 4, 2].map((k) => <use class="mp-canto" href={`#${id}-h0`} transform={`translate(0 ${k})`} />)}
+            {h.n > 0 && <use class="mp-canto" href={`#${id}-h${h.n}`} transform="translate(0 1.700)" />}
+            <use class="mp-cara" href={`#${id}-h${h.n}`} />
+            {h.rio && <path class="mp-rio" d={h.rio} />}
+          </g>
+        ))}
+      </g>
+      {lugares.map((l) => {
+        const mini = l.mini ? miniatura(l.mini) : null;
+        if (!mini && !l.nombre) return null;
+        return (
+          <g class="mp-sitio" {...enSuHoja(l)} aria-hidden="true">
+            <g transform={`translate(${l.x} ${l.y})`}>
+              {mini ? (
+                <g class="mp-mini">
+                  <path
+                    class="mp-sombra"
+                    d={mini.silueta}
+                    transform={mini.tumbada ? 'translate(3 7)' : 'matrix(1 .02 -.62 -.3 1 0)'}
+                  />
+                  <path class="mp-borde" d={mini.silueta} />
+                  <Fragment set:html={mini.dibujo} />
+                </g>
+              ) : (
+                <circle class:list={['mp-punto', l.nucleo && 'mp-nucleo']} r={l.nucleo ? 5 : 3.4} />
+              )}
+            </g>
+          </g>
+        );
+      })}
+      {/* Los nombres van después de todos los dibujos: así ninguno queda debajo. */}
+      {lugares.filter((l) => l.nombre).map((l) => {
+        const r = rotulo(l, l.mini ? miniatura(l.mini) : null);
+        return (
+          <g class="mp-sitio" {...enSuHoja(l)}>
+            <g
+              class:list={['mp-lugar', l.nucleo && 'mp-lugar-nucleo']}
+              transform={`translate(${l.x} ${l.y})`}
+              text-anchor={r.ancla}
+            >
+              {l.lineas.map((linea, i) => <Fragment>{' '}<text x={r.x} y={r.y + i * 17}>{linea}</text></Fragment>)}
+            </g>
+          </g>
+        );
+      })}
+    </g>
+
+    <g class="mp-vecinos">
+      {mapa.vecinos.map((v) => {
+        const enlace = enlaceDelVecino(v.nombre);
+        const alto = v.lineas.length * 19;
+        /* Un <text> por línea: con <tspan>, Safari 15 se come la última letra de los nombres partidos. */
+        const nombre = (
+          <g class="mp-vecino" text-anchor="middle">
+            {v.lineas.map((linea, i) => <Fragment>{' '}<text x={v.x} y={v.y - alto / 2 + 14 + i * 19}>{linea}</text></Fragment>)}
+          </g>
+        );
+        return enlace ? (
+          <a href={enlace} aria-label={v.nombre}>
+            <rect x={v.x - 46} y={v.y - alto / 2 - 10} width="92" height={alto + 20} fill="transparent" />
+            {nombre}
+          </a>
+        ) : (
+          nombre
+        );
+      })}
+    </g>
+
+    <g class="mp-barra" transform="translate(16 540)" aria-hidden="true">
+      <path d={`M0-5v5h${mapa.barra.largo}v-5`}></path>
+      <text x={mapa.barra.largo + 7} y="1">{`${mapa.barra.km.toLocaleString('es-ES')} km`}</text>
+    </g>
+  </svg>
+  <figcaption>
+    Relieve real: cada hoja de papel son {mapa.metros} metros más de altura.{' '}
+    <span>
+      Datos: <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap</a>{' '}
+      y Copernicus (© DLR/Airbus, ESA).
+    </span>
+  </figcaption>
+</figure>
+
+<script>
+  /* La profundidad: al mover el ratón, cada hoja se corre según lo alta que está. */
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const conRaton = window.matchMedia('(hover: hover) and (pointer: fine)');
+  function animar(mapa: SVGSVGElement) {
+    let pedido = 0;
+    const mover = (x: number, y: number) => {
+      cancelAnimationFrame(pedido);
+      pedido = requestAnimationFrame(() => {
+        mapa.style.setProperty('--mx', x.toFixed(3));
+        mapa.style.setProperty('--my', y.toFixed(3));
+      });
+    };
+    mapa.addEventListener('pointermove', (e) => {
+      if (quieto.matches || !conRaton.matches) return;
+      const c = mapa.getBoundingClientRect();
+      mapa.classList.add('mp-viva');
+      mover(((e.clientX - c.left) / c.width) * 2 - 1, ((e.clientY - c.top) / c.height) * 2 - 1);
+    });
+    mapa.addEventListener('pointerleave', () => {
+      mapa.classList.remove('mp-viva');
+      mover(0, 0);
+    });
+  }
+  /* Salta en la primera carga y tras cada navegación sin recarga. */
+  document.addEventListener('astro:page-load', () => {
+    for (const mapa of document.querySelectorAll<SVGSVGElement>('[data-mapa-pueblo]')) animar(mapa);
+  });
+</script>
