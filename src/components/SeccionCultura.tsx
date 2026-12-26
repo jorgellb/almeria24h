@@ -238,7 +238,7 @@ const Pieza: React.FC<{ p: ArticuloEnPortada }> = ({ p }) => (
 );
 
 export const SeccionCultura: React.FC<Props> = ({ piezas, nombreSeccion, descripcion, hayMas: hayMasAlPrincipio }) => {
-  const { piezas: cargadas, hayMas, cargando, mas } = useTandas('cultura', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+  const { piezas: cargadas, hayMas, cargando, fallo, mas } = useTandas('cultura', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(() => [...cargadas].sort(porOrdenEditorial), [cargadas]);
   const { portada, recientes, archivo } = useMemo(() => repartoDeCultura(todas), [todas]);
@@ -300,7 +300,7 @@ export const SeccionCultura: React.FC<Props> = ({ piezas, nombreSeccion, descrip
 
         {meses.length > 0 && (
           <div data-bloque="archivo" className="mt-2">
-            {meses.map((mes) => (
+            {meses.map((mes, i) => (
               <section key={mes.clave} data-mes={mes.clave} className="pt-9" aria-labelledby={`cultura-${mes.clave}`}>
                 <h2
                   id={`cultura-${mes.clave}`}
@@ -309,7 +309,8 @@ export const SeccionCultura: React.FC<Props> = ({ piezas, nombreSeccion, descrip
                   <span className={`font-serif-title text-xl font-bold ${TINTA}`}>{mes.mes}</span>
                   <span className="font-serif-title text-xl text-zinc-500 dark:text-zinc-400">{mes.anio}</span>
                   <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-500 dark:text-zinc-400">
-                    {mes.filas.length} {mes.filas.length === 1 ? 'pieza' : 'piezas'}
+                    {/* El último mes puede seguir en la tanda siguiente: su cifra no se da hasta tenerlo entero. */}
+                    {(i < meses.length - 1 || !hayMas) && `${mes.filas.length} ${mes.filas.length === 1 ? 'pieza' : 'piezas'}`}
                   </span>
                 </h2>
 
@@ -350,6 +351,7 @@ export const SeccionCultura: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           restantes={0}
           hay={hayMas}
           cargando={cargando}
+          fallo={fallo}
           onMas={mas}
           className="border-[#8a3d2a]/45 text-[#8a3d2a] hover:bg-[#8a3d2a] hover:text-white dark:border-orange-300/40 dark:text-orange-300 dark:hover:bg-orange-300 dark:hover:text-zinc-900"
         />

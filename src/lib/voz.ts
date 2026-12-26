@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { crearLocutor, type SituacionVoz, type TrozoVoz } from './locutor.ts';
+import { crearLocutor, type Locutor, type SituacionVoz, type TrozoVoz } from './locutor.ts';
+import { alSonarOtro, empiezaASonar } from './unSoloSonido.ts';
 
 /**
  * Locución en voz alta.
@@ -23,7 +24,12 @@ import { crearLocutor, type SituacionVoz, type TrozoVoz } from './locutor.ts';
  * justamente por no respirar nunca.
  */
 export function frasear(parrafo: string): string[] {
-  const crudas = parrafo.match(/[^.!?…]+[.!?…]*/g) ?? [parrafo];
+  /*
+    La frase acaba en un signo SEGUIDO DE ESPACIO, o con unas comillas o un
+    paréntesis que cierren. Partiendo en cualquier punto, «4.500 euros» se leía
+    «cuatro. Quinientos euros», y lo mismo las horas (19.30) y las direcciones.
+  */
+  const crudas = parrafo.match(/.+?[.!?…]+[»”"')\]]*(?=\s|$)|.+$/gs) ?? [parrafo];
   const frases: string[] = [];
 
   for (const cruda of crudas) {
@@ -52,6 +58,28 @@ export function frasear(parrafo: string): string[] {
 
 /** Elementos que se leen de un artículo. El resto —pies, anuncios— se salta. */
 const LEIBLES = 'p, h2, h3, h4, li, blockquote';
+/** Lo que no se lee nunca, tampoco dentro de un párrafo o una lista. */
+const MUDOS = '[aria-hidden="true"], [data-ad-formato], figure, script, style';
+
+/**
+ * Lo que dice un elemento por sí mismo, sin lo que ya se lee aparte.
+ *
+ * Una cita lleva sus párrafos dentro, y una lista puede llevar otra: leyendo el
+ * texto entero de cada uno, la cita sonaba dos veces y las sublistas otra más.
+ */
+function textoPropio(nodo: Node): string {
+  let texto = '';
+  for (const hijo of Array.from(nodo.childNodes)) {
+    if (hijo.nodeType === 3) texto += hijo.nodeValue ?? '';
+    else if (hijo.nodeType === 1) {
+      const elemento = hijo as HTMLElement;
+      // El espacio evita que dos bloques seguidos se peguen en una sola palabra.
+      if (elemento.matches(`${LEIBLES}, ${MUDOS}, br`)) texto += ' ';
+      else texto += textoPropio(elemento);
+    }
+  }
+  return texto;
+}
 
 /**
  * Saca el texto del artículo del HTML ya pintado.
@@ -79,9 +107,9 @@ export function recogerArticulo(objetivo: string, titulo: string): TrozoVoz[] {
       llevan la palabra «Publicidad» encima, y leerla en mitad de la noticia
       es lo primero que haría abandonar a quien escucha.
     */
-    if (nodo.closest('[aria-hidden="true"], [data-ad-formato], figure')) continue;
+    if (nodo.closest(MUDOS)) continue;
 
-    const texto = nodo.textContent?.replace(/\s+/g, ' ').trim();
+    const texto = textoPropio(nodo).replace(/\s+/g, ' ').trim();
     if (!texto) continue;
 
     const frases = frasear(texto);
@@ -125,11 +153,18 @@ export function useLocutor() {
 
   const [locutor] = useState(() => {
     let resaltado: HTMLElement | null = null;
-    return crearLocutor({
+    let leyendo = false;
+    const nuevo: Locutor = crearLocutor({
       sintesis: () => window.speechSynthesis,
       locucion: (texto) => new SpeechSynthesisUtterance(texto),
       oculta: () => document.hidden,
-      alCambiar: setSituacion,
+      alCambiar: (situacion) => {
+        // Al empezar y al reanudar, lo que estuviera sonando —la radio, un audio— se calla.
+        const empieza = situacion.estado === 'leyendo' && !leyendo;
+        leyendo = situacion.estado === 'leyendo';
+        if (empieza) empiezaASonar(nuevo);
+        setSituacion(situacion);
+      },
       // Se marca lo que suena para poder seguir la lectura con la vista.
       alSonar: (trozo) => {
         const elemento = trozo ? (trozo.elemento ?? resaltado) : null;
@@ -139,7 +174,11 @@ export function useLocutor() {
         resaltado = elemento;
       },
     });
+    return nuevo;
   });
+
+  // Y al revés: si el lector pone la radio, la lectura se queda en pausa donde iba.
+  useEffect(() => alSonarOtro(locutor, locutor.pausar), [locutor]);
 
   useEffect(() => {
     // Las voces llegan tarde: la primera vez la lista sale vacía. Pedirla ya hace que

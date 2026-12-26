@@ -248,7 +248,7 @@ const Fila: React.FC<{ p: ArticuloEnPortada }> = ({ p }) => {
 };
 
 export const SeccionSucesos: React.FC<Props> = ({ piezas, nombreSeccion, descripcion, hayMas: hayMasAlPrincipio }) => {
-  const { piezas: cargadas, hayMas, cargando, mas } = useTandas('sucesos', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
+  const { piezas: cargadas, hayMas, cargando, fallo, mas } = useTandas('sucesos', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
   const todas = useMemo(() => [...cargadas].sort(porOrdenEditorial), [cargadas]);
   const { abre, recientes, destacadas, registro } = useMemo(() => repartoDelParte(todas), [todas]);
@@ -330,7 +330,7 @@ export const SeccionSucesos: React.FC<Props> = ({ piezas, nombreSeccion, descrip
 
         {meses.length > 0 && (
           <div data-bloque="registro" className="mt-2">
-            {meses.map((mes) => (
+            {meses.map((mes, i) => (
               <section key={mes.clave} data-mes={mes.clave} className="pt-8" aria-labelledby={`parte-${mes.clave}`}>
                 <h2
                   id={`parte-${mes.clave}`}
@@ -338,7 +338,8 @@ export const SeccionSucesos: React.FC<Props> = ({ piezas, nombreSeccion, descrip
                 >
                   <span className="font-serif-title text-xl font-bold">{mes.nombre}</span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-500 dark:text-zinc-400">
-                    {mes.filas.length} {mes.filas.length === 1 ? 'noticia' : 'noticias'}
+                    {/* El último mes puede seguir en la tanda siguiente: su cifra no se da hasta tenerlo entero. */}
+                    {(i < meses.length - 1 || !hayMas) && `${mes.filas.length} ${mes.filas.length === 1 ? 'noticia' : 'noticias'}`}
                   </span>
                 </h2>
 
@@ -379,6 +380,7 @@ export const SeccionSucesos: React.FC<Props> = ({ piezas, nombreSeccion, descrip
           restantes={0}
           hay={hayMas}
           cargando={cargando}
+          fallo={fallo}
           onMas={mas}
           className="border-[#3a4452]/45 text-[#3a4452] hover:bg-[#3a4452] hover:text-white dark:border-slate-300/40 dark:text-slate-300 dark:hover:bg-slate-300 dark:hover:text-zinc-900"
         />

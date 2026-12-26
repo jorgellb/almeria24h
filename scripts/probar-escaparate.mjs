@@ -56,11 +56,14 @@ test('YouTube no se carga hasta que el lector pulsa', () => {
 });
 
 test('el reproductor: el dominio sin seguimiento, con sonido y sin vídeos ajenos al final', () => {
-  const url = new URL(urlDelDocumental('Iu752Gin1lI'));
+  const url = new URL(urlDelDocumental('Iu752Gin1lI', 'https://www.actualidadalmanzora.es'));
   assert.equal(url.origin + url.pathname, 'https://www.youtube-nocookie.com/embed/Iu752Gin1lI');
   assert.equal(url.searchParams.get('autoplay'), '1');
   assert.equal(url.searchParams.get('rel'), '0');
   assert.equal(url.searchParams.get('mute'), null, 'lo arranca el lector con un clic: va con sonido');
+  // Sin esto no se podría pausar al encender la radio: sonarían los dos.
+  assert.equal(url.searchParams.get('enablejsapi'), '1');
+  assert.equal(url.searchParams.get('origin'), 'https://www.actualidadalmanzora.es');
 });
 
 test('la web del anunciante, en otra pestaña y marcada como patrocinada', () => {

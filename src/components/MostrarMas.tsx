@@ -39,6 +39,8 @@ interface Props {
   /** Poner el número al lado del rótulo. Sólo cuando se conoce de verdad. */
   conCifra?: boolean;
   cargando?: boolean;
+  /** La última tanda no ha llegado: el botón ofrece probar otra vez. */
+  fallo?: boolean;
   onMas: () => void;
   /** La tinta de la sección, para que el botón sea de la casa. */
   className?: string;
@@ -160,6 +162,7 @@ export const MostrarMas: React.FC<Props> = ({
   hay,
   conCifra,
   cargando,
+  fallo,
   onMas,
   className = '',
 }) => {
@@ -183,8 +186,8 @@ export const MostrarMas: React.FC<Props> = ({
         disabled={cargando}
         className={`inline-flex items-center gap-2.5 rounded-full border px-6 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.18em] transition-colors disabled:opacity-60 ${className}`}
       >
-        {cargando ? 'Cargando…' : 'Mostrar más noticias'}
-        {!cargando && conCifra && (
+        {cargando ? 'Cargando…' : fallo ? 'No se han cargado. Probar otra vez' : 'Mostrar más noticias'}
+        {!cargando && !fallo && conCifra && (
           <span className="font-normal tabular-nums opacity-80">{restantes}</span>
         )}
       </button>
@@ -217,9 +220,9 @@ export function useReveladas<T>(lista: T[], porTanda: number) {
 /**
  * Pedir las siguientes tandas al servidor.
  *
- * Si la petición falla no se rompe nada: se deja de ofrecer el botón y el
- * lector se queda con lo que ya tenía, que es mejor que un mensaje de error en
- * mitad de un listado.
+ * Si la petición falla no se rompe nada: el lector se queda con lo que ya tenía
+ * y el mismo botón le ofrece probar otra vez. Quitarlo —como se hacía— daba la
+ * sección por terminada cuando lo que había era un corte de un segundo.
  */
 export function useTandas(
   seccion: string,
@@ -230,10 +233,12 @@ export function useTandas(
   const [piezas, setPiezas] = useState(iniciales);
   const [hayMas, setHayMas] = useState(hayMasAlPrincipio);
   const [cargando, setCargando] = useState(false);
+  const [fallo, setFallo] = useState(false);
 
   const mas = useCallback(async () => {
     if (cargando || !hayMas) return;
     setCargando(true);
+    setFallo(false);
     try {
       const r = await fetch(
         `/api/seccion/${encodeURIComponent(seccion)}.json?desde=${piezas.length}&cuantas=${porTanda}`
@@ -251,11 +256,11 @@ export function useTandas(
       });
       setHayMas(Boolean(datos.hayMas) && nuevas.length > 0);
     } catch {
-      setHayMas(false);
+      setFallo(true);
     } finally {
       setCargando(false);
     }
   }, [cargando, hayMas, piezas.length, porTanda, seccion]);
 
-  return { piezas, hayMas, cargando, mas };
+  return { piezas, hayMas, cargando, fallo, mas };
 }

@@ -117,6 +117,18 @@ export function urlDeReproductor(youtubeId: string, origen: string): string {
   return `https://www.youtube-nocookie.com/embed/${youtubeId}?${parametros}`;
 }
 
+/**
+ * Una orden para un reproductor incrustado que lleve `enablejsapi=1` («mute»,
+ * «unMute», «pauseVideo»…). Con `postMessage` y no con la biblioteca de YouTube:
+ * ver BloqueVideos.tsx.
+ */
+export function ordenarAlReproductor(marco: HTMLIFrameElement | null, funcion: string): void {
+  marco?.contentWindow?.postMessage(
+    JSON.stringify({ event: 'command', func: funcion, args: [] }),
+    'https://www.youtube-nocookie.com'
+  );
+}
+
 /** Para compartir y para el botón de «ver en YouTube». */
 export function urlPublica(youtubeId: string): string {
   return `https://www.youtube.com/shorts/${youtubeId}`;

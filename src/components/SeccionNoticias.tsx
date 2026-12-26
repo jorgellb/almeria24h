@@ -265,6 +265,7 @@ export const SeccionNoticias: React.FC<Props> = ({
     piezas: cargadas,
     hayMas,
     cargando,
+    fallo,
     mas,
   } = useTandas('noticias', piezas, POR_TANDA, Boolean(hayMasAlPrincipio));
 
@@ -492,6 +493,7 @@ export const SeccionNoticias: React.FC<Props> = ({
           restantes={0}
           hay={hayMas}
           cargando={cargando}
+          fallo={fallo}
           onMas={mas}
           className="border-zinc-400/60 text-zinc-700 hover:border-zinc-700 hover:text-zinc-900 dark:border-zinc-600 dark:text-zinc-300 dark:hover:border-zinc-400 dark:hover:text-zinc-100"
         />

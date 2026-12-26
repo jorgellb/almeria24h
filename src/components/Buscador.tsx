@@ -50,7 +50,7 @@ const fechaCorta = (iso: string | null) =>
 
 export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
   const [consulta, setConsulta] = useState('');
-  const [resultados, setResultados] = useState<Resultado[] | null>(null);
+  const [resultados, setResultados] = useState<Resultado[] | 'fallo' | null>(null);
   const [buscando, setBuscando] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const ventana = useRef<HTMLDivElement>(null);
@@ -105,11 +105,16 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
       const r = await fetch(`/api/buscar.json?q=${encodeURIComponent(texto.trim())}`, {
         signal: control.signal,
       });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const datos = await r.json();
       if (!control.signal.aborted) setResultados(datos.resultados ?? []);
     } catch {
-      /* Si la han anulado, no es un fallo: es que ya se escribió otra cosa. */
-      if (!control.signal.aborted) setResultados([]);
+      /*
+        Si la han anulado, no es un fallo: es que ya se escribió otra cosa. Y si
+        ha fallado se dice: con la lista vacía salía «Nada para…» y el lector se
+        iba creyendo que el diario no había publicado nada de eso.
+      */
+      if (!control.signal.aborted) setResultados('fallo');
     } finally {
       if (!control.signal.aborted) setBuscando(false);
     }
@@ -156,7 +161,8 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
             value={consulta}
             onChange={(e) => setConsulta(e.target.value)}
             placeholder="Buscar en el diario…"
-            className="min-w-0 flex-1 bg-transparent font-serif-title text-xl font-bold text-zinc-900 outline-none placeholder:font-news-body placeholder:font-normal placeholder:text-zinc-400 [&::-webkit-search-cancel-button]:appearance-none dark:text-zinc-100 sm:text-2xl"
+            aria-label="Buscar en el diario"
+            className="min-w-0 flex-1 bg-transparent font-serif-title text-xl font-bold text-zinc-900 outline-none placeholder:font-news-body placeholder:font-normal placeholder:text-zinc-500 [&::-webkit-search-cancel-button]:appearance-none dark:text-zinc-100 sm:text-2xl"
             /* El navegador no debe sugerir nada encima de los resultados. */
             autoComplete="off"
             spellCheck={false}
@@ -165,7 +171,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
             <button
               type="button"
               onClick={() => setConsulta('')}
-              className="shrink-0 rounded-full p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
+              className="shrink-0 rounded-full p-1 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
               aria-label="Borrar lo escrito"
             >
               <X className="h-4 w-4" />
@@ -190,28 +196,44 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {consulta.trim().length < 2 ? (
             <div className="px-6 py-12 text-center">
-              <p className="font-news-body text-sm text-zinc-500">
+              <p className="font-news-body text-sm text-zinc-600 dark:text-zinc-400">
                 Escribe al menos dos letras.
               </p>
-              <p className="mt-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+              <p className="mt-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                 Las tildes dan igual
               </p>
             </div>
           ) : resultados === null ? (
-            <p className="px-6 py-12 text-center font-news-body text-sm text-zinc-500">Buscando…</p>
+            <p className="px-6 py-12 text-center font-news-body text-sm text-zinc-600 dark:text-zinc-400">Buscando…</p>
+          ) : resultados === 'fallo' ? (
+            <div className="px-6 py-12 text-center" role="alert">
+              <p className="font-serif-title text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                No se ha podido buscar
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setResultados(null);
+                  void buscar(consulta);
+                }}
+                className="mt-3 rounded-full border border-zinc-300 px-4 py-1.5 font-news-body text-sm font-semibold text-zinc-900 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                Buscar otra vez
+              </button>
+            </div>
           ) : resultados.length === 0 ? (
             <div className="px-6 py-12 text-center">
               <p className="font-serif-title text-lg font-bold text-zinc-900 dark:text-zinc-100">
                 Nada para «{consulta.trim()}»
               </p>
-              <p className="mt-1.5 font-news-body text-sm text-zinc-500">
+              <p className="mt-1.5 font-news-body text-sm text-zinc-600 dark:text-zinc-400">
                 Prueba con una palabra más corta o con el nombre de un pueblo.
               </p>
             </div>
           ) : (
             <>
               <p
-                className="border-b border-zinc-100 px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-400 sm:px-6 dark:border-zinc-800"
+                className="border-b border-zinc-100 px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-600 sm:px-6 dark:text-zinc-400 dark:border-zinc-800"
                 aria-live="polite"
               >
                 {resultados.length} {resultados.length === 1 ? 'resultado' : 'resultados'}
@@ -224,7 +246,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
                       className="group flex items-start gap-4 px-5 py-3.5 transition-colors hover:bg-zinc-50 sm:px-6 dark:hover:bg-zinc-800/60"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-baseline gap-x-2 font-mono text-[10px] uppercase tracking-wide text-zinc-400">
+                        <span className="flex flex-wrap items-baseline gap-x-2 font-mono text-[10px] uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
                           {r.seccion && <span className="text-brand-600 dark:text-brand-500">{r.seccion}</span>}
                           <span>{fechaCorta(r.fecha)}</span>
                         </span>
@@ -235,7 +257,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
                             `display:-webkit-box` y la utilidad `block` se lo pisaba, así
                             que salía entera y un solo resultado ocupaba media ventana. */}
                         {r.entradilla && (
-                          <span className="mt-1 font-news-body text-xs leading-relaxed text-zinc-500 line-clamp-2">
+                          <span className="mt-1 font-news-body text-xs leading-relaxed text-zinc-600 line-clamp-2 dark:text-zinc-400">
                             {r.entradilla}
                           </span>
                         )}
@@ -260,7 +282,7 @@ export const Buscador: React.FC<Props> = ({ abierto, onCerrar }) => {
           El pie con el atajo. Cuesta una línea y ahorra el gesto de buscar la
           equis con el ratón, que es lo que hace quien no sabe que Esc cierra.
         */}
-        <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400 sm:px-6 dark:border-zinc-800">
+        <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600 sm:px-6 dark:text-zinc-400 dark:border-zinc-800">
           <span>Actualidad Almanzora</span>
           <span className="flex items-center gap-1.5">
             <kbd className="rounded border border-zinc-300 px-1.5 py-0.5 text-[9px] dark:border-zinc-700">Esc</kbd>

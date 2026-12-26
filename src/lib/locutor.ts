@@ -46,6 +46,8 @@ interface Entorno {
 export interface Locutor {
   hablar(lista: TrozoVoz[], idioma?: string): void;
   alternarPausa(): void;
+  /** Se calla donde iba, para seguir luego. Si no estaba leyendo, no hace nada. */
+  pausar(): void;
   parar(): void;
   alVolver(): void;
 }
@@ -247,11 +249,15 @@ export function crearLocutor({ sintesis, locucion, oculta, alCambiar, alSonar }:
       estado = 'leyendo';
       arrancar(sonaba);
     },
+    pausar() {
+      if (estado !== 'leyendo') return;
+      callar();
+      estado = 'pausado';
+      contar();
+    },
     alternarPausa() {
       if (estado === 'leyendo') {
-        callar();
-        estado = 'pausado';
-        contar();
+        locutor.pausar();
       } else if (estado === 'pausado') {
         estado = 'leyendo';
         contar();

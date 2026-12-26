@@ -1,8 +1,8 @@
 // Pruebas del reproductor de los audios de las noticias (src/components/ReproductorAudio.astro)
 // sin navegador: el script en línea se ejecuta en un contexto aislado con
-// elementos de mentira. Se mira que conviva con la radio (nunca dos a la vez) y
-// que no se acumule al navegar con el ClientRouter, que vuelve a ejecutar los
-// scripts en línea en cada página.
+// elementos de mentira. Se mira que no se acumule al navegar con el ClientRouter,
+// que vuelve a ejecutar los scripts en línea en cada página. Que no suene a la vez
+// que la radio o la lectura se mira en un navegador: probar-interfaz-navegador.mjs.
 // Uso: node --test scripts/probar-reproductor-audio.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,7 +70,6 @@ function pagina() {
   const escuchar = (tabla) => (tipo, fn) => {
     (tabla[tipo] ??= []).push(fn);
   };
-  const lanzados = [];
   const contextos = [];
   const cajas = [];
   const audios = [audio()];
@@ -102,11 +101,6 @@ function pagina() {
     // Con movimiento reducido no se pinta el espectro: no hace falta dibujar nada.
     matchMedia: () => ({ matches: true }),
     addEventListener: escuchar(oyentes.window),
-    dispatchEvent: (evento) => {
-      lanzados.push(evento.type);
-      for (const fn of oyentes.window[evento.type] ?? []) fn(evento);
-      return true;
-    },
     document: {
       readyState: 'complete',
       addEventListener: escuchar(oyentes.document),
@@ -124,13 +118,11 @@ function pagina() {
   return {
     audios,
     contextos,
-    lanzados,
     oyentes,
     ejecutar: () => vm.runInContext(script, contexto),
     avisarDocumento: (tipo) => {
       for (const fn of oyentes.document[tipo] ?? []) fn();
     },
-    avisarVentana: (tipo) => contexto.dispatchEvent(new Event(tipo)),
     /** Pulsa el play de la caja que el reproductor puso junto al último audio vestido. */
     pulsarPlay: () => cajas.at(-1).querySelector('.repro-play').lanzar('click'),
   };
@@ -143,26 +135,6 @@ test('volver a ejecutarse en cada página no acumula escuchas', () => {
   p.ejecutar();
   assert.equal(p.oyentes.document['astro:page-load']?.length, 1);
   assert.equal(p.oyentes.document['astro:before-swap']?.length, 1);
-  assert.equal(p.oyentes.window['almanzora:radio-suena']?.length, 1);
-});
-
-test('al sonar un audio de la noticia se avisa para que calle la radio', () => {
-  const p = pagina();
-  p.ejecutar();
-  const [a] = p.audios;
-  assert.equal(a.dataset.vestido, '1', 'el audio se viste al cargar');
-  p.pulsarPlay();
-  a.lanzar('play');
-  assert.ok(p.lanzados.includes('almanzora:audio-suena'));
-});
-
-test('cuando la radio empieza a sonar, el audio de la noticia se pausa', () => {
-  const p = pagina();
-  p.ejecutar();
-  const [a] = p.audios;
-  a.play();
-  p.avisarVentana('almanzora:radio-suena');
-  assert.equal(a.paused, true);
 });
 
 test('el contexto de audio se cierra al dejar la página, y la siguiente estrena uno', () => {

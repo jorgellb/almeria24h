@@ -1,0 +1,11 @@
+/*
+  Las clases que solo usa el panel de gestión (src/pages/admin.astro).
+  Son 26 KB que antes iban en la hoja de todas las páginas.
+*/
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme" theme(reference);
+@import "./tema.css" theme(reference);
+@import "tailwindcss/utilities" layer(utilities) source(none);
+
+@source "../components/admin";
+@source "../components/AdminPanel.tsx";

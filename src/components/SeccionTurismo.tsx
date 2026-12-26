@@ -92,7 +92,7 @@ type DondeDe = (p: ArticuloEnPortada) => string | undefined;
 const Data: React.FC<{ donde?: string; iso: string; className?: string }> = ({ donde, iso, className = '' }) => (
   <span className={`flex flex-wrap items-baseline gap-x-2.5 font-mono uppercase tracking-[0.14em] ${className}`}>
     {donde && <span className={`font-bold ${TURQUESA}`}>{donde}</span>}
-    <time dateTime={iso} className="whitespace-nowrap text-zinc-500 dark:text-zinc-400">
+    <time dateTime={iso} className="whitespace-nowrap text-zinc-600 dark:text-zinc-400">
       {fecha(iso)}
     </time>
   </span>
@@ -171,7 +171,7 @@ const Postal: React.FC<{ p: ArticuloEnPortada; donde?: string }> = ({ p, donde }
         lugar
       )}
       <div className="mt-4 max-w-4xl">
-        <time dateTime={p.publishedAt} className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">
+        <time dateTime={p.publishedAt} className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-600 dark:text-zinc-400">
           {fecha(p.publishedAt)}
         </time>
         <h2
@@ -367,7 +367,7 @@ const PuebloAPueblo: React.FC<{ destinos: Destino[]; elegido: string | null; ele
         <h2 id="turismo-mapa" className="font-serif-title text-[1.75rem] font-bold leading-tight sm:text-[2.1rem]">
           El Levante, pueblo a pueblo
         </h2>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">Elige un pueblo para ver sus piezas</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600 dark:text-zinc-400">Elige un pueblo para ver sus piezas</p>
       </div>
 
       <div className="mt-5 grid gap-x-10 gap-y-6 @3xl:grid-cols-12">
@@ -397,7 +397,7 @@ const PuebloAPueblo: React.FC<{ destinos: Destino[]; elegido: string | null; ele
                       >
                         {d.nombre}
                       </span>
-                      <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                      <span className="font-mono text-[11px] tabular-nums text-zinc-600 dark:text-zinc-400">
                         {d.cuenta}
                         <span className="sr-only"> {piezas_(d.cuenta)}</span>
                       </span>
@@ -544,7 +544,7 @@ export const SeccionTurismo: React.FC<Props> = ({ piezas, municipios, nombreSecc
               </h2>
               {elegido && (
                 <>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-600 dark:text-zinc-400">
                     {lista.length} {piezas_(lista.length)}
                   </span>
                   <button
@@ -563,8 +563,8 @@ export const SeccionTurismo: React.FC<Props> = ({ piezas, municipios, nombreSecc
                 <div className={`flex flex-wrap items-baseline gap-x-3 border-b pb-2 pt-9 ${FILETE}`}>
                   <span aria-hidden="true" className={`h-[5px] w-7 self-center rounded-full ${COLOR_TEMPORADA[t.nombre]}`} />
                   <p className="font-serif-title text-[2rem] font-black leading-none">{t.nombre}</p>
-                  <p className="font-mono text-[11px] tabular-nums tracking-[0.12em] text-zinc-500 dark:text-zinc-400">{t.anios}</p>
-                  <p className="ml-auto font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <p className="font-mono text-[11px] tabular-nums tracking-[0.12em] text-zinc-600 dark:text-zinc-400">{t.anios}</p>
+                  <p className="ml-auto font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-600 dark:text-zinc-400">
                     {porTemporada.get(t.clave)} {piezas_(porTemporada.get(t.clave) ?? 0)}
                   </p>
                 </div>

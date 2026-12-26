@@ -14,11 +14,13 @@ import {
 import {
   CANAL_URL,
   miniaturaDe,
+  ordenarAlReproductor,
   urlDeReproductor,
   urlPublica,
   type Video,
 } from '../lib/video/youtube';
 import { useFocoAtrapado, useFocoDeVentana } from '../lib/focoModal';
+import { alSonarOtro, empiezaASonar } from '../lib/unSoloSonido';
 
 /**
  * «En vídeo»: la fila de shorts del canal, y su visor.
@@ -247,17 +249,22 @@ const Visor: React.FC<{
     setCompartirNativo(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
   }, []);
 
-  const ordenar = (funcion: string) => {
-    marco.current?.contentWindow?.postMessage(
-      JSON.stringify({ event: 'command', func: funcion, args: [] }),
-      'https://www.youtube-nocookie.com'
-    );
-  };
-
   const alternarSonido = () => {
-    ordenar(sonando ? 'mute' : 'unMute');
+    // Al darle sonido, la radio o la lectura que hubiera se callan.
+    if (!sonando) empiezaASonar(marco);
+    ordenarAlReproductor(marco.current, sonando ? 'mute' : 'unMute');
     setSonando((s) => !s);
   };
+
+  // Y al revés: si se enciende otra cosa —la radio, desde los auriculares—, el vídeo sigue sin sonido.
+  useEffect(
+    () =>
+      alSonarOtro(marco, () => {
+        ordenarAlReproductor(marco.current, 'mute');
+        setSonando(false);
+      }),
+    []
+  );
 
   const ir = useCallback(
     (paso: 1 | -1) => {

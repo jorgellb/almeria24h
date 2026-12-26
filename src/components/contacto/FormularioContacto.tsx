@@ -52,6 +52,12 @@ export const FormularioContacto: React.FC<Props> = ({
   const enviando = useRef(false);
   const antirrobots = useTurnstile('contacto');
 
+  /* Al enviarse, el formulario desaparece con el foco dentro: pasa al «Recibido», que así se lee en voz alta. */
+  const recibido = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (estado === 'enviado') recibido.current?.focus();
+  }, [estado]);
+
   const comercial = intencion === 'anunciarse';
   const ficha = INTENCIONES.find((i) => i.id === intencion) ?? INTENCIONES[0];
 
@@ -118,7 +124,7 @@ export const FormularioContacto: React.FC<Props> = ({
 
   if (estado === 'enviado') {
     return (
-      <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/5 p-8 text-center">
+      <div ref={recibido} tabIndex={-1} role="status" className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/5 p-8 text-center focus:outline-none">
         {/* La marca se dibuja al aparecer: es la confirmación de que ha llegado,
             y un dibujo que se completa delante de ti lo dice mejor que un
             icono que ya estaba. */}
@@ -281,7 +287,7 @@ export const FormularioContacto: React.FC<Props> = ({
       <div ref={antirrobots.hueco} />
 
       {error && (
-        <p className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </p>

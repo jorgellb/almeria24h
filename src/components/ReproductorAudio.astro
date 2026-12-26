@@ -626,9 +626,6 @@
         botón.innerHTML = ICONO.pausa;
         botón.setAttribute('aria-label', 'Pausar');
         if (!sinMovimiento.matches && !animando) animando = requestAnimationFrame(pintarEspectro);
-        /* Nunca dos a la vez: la radio de la barra se calla (la escucha está en
-           RadioPlayer.tsx; este script no puede importar su almacén). */
-        window.dispatchEvent(new CustomEvent('almanzora:audio-suena'));
       });
 
       const parar = () => {
@@ -745,13 +742,8 @@
     document.addEventListener('astro:page-load', repasar);
     if (document.readyState !== 'loading') repasar();
 
-    /* Y al revés: si el oyente pone la radio, el audio de la noticia se pausa
-       (lo avisa RadioPlayer.tsx al empezar a sonar). */
-    window.addEventListener('almanzora:radio-suena', () => {
-      document.querySelectorAll('#cuerpo-lectura audio').forEach((medio) => {
-        if (!medio.paused) medio.pause();
-      });
-    });
+    /* Que no suenen este audio y la radio a la vez lo lleva lib/unSoloSonido.ts,
+       desde la barra de la radio: aquí no hay que avisar de nada. */
 
     /*
       Al dejar la página, el contexto de audio se cierra. Los audios de la

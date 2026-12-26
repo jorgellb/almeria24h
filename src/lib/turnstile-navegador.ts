@@ -76,6 +76,8 @@ class Torniquete {
   private widget: string | null = null;
   private espera: { resolver: (ficha: string) => void; rechazar: (error: Error) => void; reloj: number } | null =
     null;
+  /** Sube con cada petición y al cancelar: si el guion de Cloudflare llega tarde, se sabe que ya no hace falta. */
+  private turno = 0;
 
   constructor(
     readonly hueco: HTMLElement,
@@ -84,9 +86,12 @@ class Torniquete {
   ) {}
 
   async ficha(): Promise<string> {
+    this.turno += 1;
+    const mio = this.turno;
     const api = await precargarTurnstile();
+    if (mio !== this.turno) throw new Error(SIN_TERMINAR);
     return new Promise<string>((resolver, rechazar) => {
-      this.cancelar();
+      this.fallar();
       this.espera = { resolver, rechazar, reloj: window.setTimeout(() => this.fallar(), ESPERA_MAXIMA_MS) };
       try {
         if (this.widget === null) {
@@ -144,15 +149,21 @@ class Torniquete {
     espera.rechazar(new Error(mensaje));
   }
 
-  private cancelar(): void {
+  /** Deja de esperar: quien pedía la ficha se ha ido. */
+  cancelar(): void {
+    this.turno += 1;
+    if (!this.espera) return;
     this.fallar();
+    // Y se quita la casilla, que ya no sirve para nada.
+    if (this.widget !== null) window.turnstile?.reset(this.widget);
   }
 }
 
 /**
  * Para un componente de React: el hueco donde puede aparecer la casilla, la
- * función que devuelve una ficha nueva para el próximo envío y si ahora mismo
- * se está esperando a que el lector marque la casilla.
+ * función que devuelve una ficha nueva para el próximo envío, la que deja de
+ * esperarla (el lector ha cerrado o ha vuelto atrás) y si ahora mismo se está
+ * esperando a que marque la casilla.
  */
 export function useTurnstile(accion: AccionTurnstile) {
   const hueco = useRef<HTMLDivElement | null>(null);
@@ -178,5 +189,7 @@ export function useTurnstile(accion: AccionTurnstile) {
     return torniquete.current.ficha();
   }, [accion]);
 
-  return { hueco, ficha, casilla };
+  const cancelar = useCallback(() => torniquete.current?.cancelar(), []);
+
+  return { hueco, ficha, cancelar, casilla };
 }

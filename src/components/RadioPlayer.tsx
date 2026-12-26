@@ -5,6 +5,7 @@ import { DIRECT_STREAM_URL, resolveStreamUrl } from '../lib/radioStream';
 import { ESPERA_MAXIMA_S, debeReconectar, esperaReintento, retrasoS, urlDirecto } from '../lib/directo';
 import { crearVigiaDePausas } from '../lib/pausaRadio';
 import { radioSuena, setRadioState } from '../lib/radioStore';
+import { alSonarOtro, empiezaASonar, vigilarLosAudios } from '../lib/unSoloSonido';
 
 interface RadioPlayerProps {
   isPlaying: boolean;
@@ -14,16 +15,6 @@ interface RadioPlayerProps {
 
 /** Preferencia de barra recogida. Sobrevive a la recarga y al cambio de página. */
 const CLAVE_OCULTA = 'a24h:radio-recogida';
-
-/*
-  Avisos con el reproductor de los audios de las noticias (ReproductorAudio.astro).
-  Es un script en línea y no puede importar el almacén de la radio, así que se
-  hablan con eventos de `window`: nunca suenan los dos a la vez.
-*/
-/** Un audio de la noticia ha empezado a sonar: la radio se calla. */
-const AUDIO_DE_LA_NOTICIA = 'almanzora:audio-suena';
-/** La radio ha empezado a sonar: el audio de la noticia se pausa. */
-const RADIO_SUENA = 'almanzora:radio-suena';
 
 export const RadioPlayer: React.FC<RadioPlayerProps> = ({
   isPlaying,
@@ -111,6 +102,9 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       setBuscandoEpisodio(false);
     }
   }, [episodio, arrancarSiHaceFalta]);
+
+  /** Lo que suena, para la barra recogida. */
+  const enAntena = fuente === 'directo' ? 'Directo' : 'Informativo';
 
   const reloj = (s: number) => {
     if (!Number.isFinite(s) || s < 0) return '0:00';
@@ -266,7 +260,12 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
     publicar();
     const observador = new ResizeObserver(publicar);
     observador.observe(nodo);
-    return () => observador.disconnect();
+    // Al cambiar de página, Astro pone los atributos del <html> nuevo y la variable se va.
+    document.addEventListener('astro:after-swap', publicar);
+    return () => {
+      observador.disconnect();
+      document.removeEventListener('astro:after-swap', publicar);
+    };
   }, [recogida, hasError]);
 
   /*
@@ -361,7 +360,7 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
-    const alSonarOtro = (e: Event) => {
+    const alEmpezarOtro = (e: Event) => {
       const medio = e.target;
       if (!(medio instanceof HTMLMediaElement) || medio === audioRef.current || medio.muted) return;
       try {
@@ -372,21 +371,26 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
       }
     };
     // `play` no sube por el árbol: se escucha en la fase de captura.
-    document.addEventListener('play', alSonarOtro, true);
-    return () => document.removeEventListener('play', alSonarOtro, true);
+    document.addEventListener('play', alEmpezarOtro, true);
+    return () => document.removeEventListener('play', alEmpezarOtro, true);
   }, []);
 
-  /* Nunca dos a la vez con el reproductor de las noticias (ver AUDIO_DE_LA_NOTICIA). */
+  /* Nunca dos sonidos a la vez (ver lib/unSoloSonido.ts). */
   useEffect(() => {
-    const callar = () => {
+    const radio = audioRef.current;
+    if (!radio) return;
+    const dejarDeVigilar = vigilarLosAudios(radio);
+    const dejarDeEscuchar = alSonarOtro(radio, () => {
       if (radioSuena()) setRadioState({ isPlaying: false });
+    });
+    return () => {
+      dejarDeVigilar();
+      dejarDeEscuchar();
     };
-    window.addEventListener(AUDIO_DE_LA_NOTICIA, callar);
-    return () => window.removeEventListener(AUDIO_DE_LA_NOTICIA, callar);
   }, []);
 
   useEffect(() => {
-    if (isPlaying) window.dispatchEvent(new CustomEvent(RADIO_SUENA));
+    if (isPlaying && audioRef.current) empiezaASonar(audioRef.current);
   }, [isPlaying]);
 
   /*
@@ -510,14 +514,14 @@ export const RadioPlayer: React.FC<RadioPlayerProps> = ({
             onClick={alternarRecogida}
             className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-zinc-950/95 text-white pl-3 pr-2.5 py-2 shadow-xl ring-1 ring-white/15 backdrop-blur-md hover:ring-brand-600/60 transition-all"
             aria-expanded={false}
-            aria-label={`Radio${isPlaying ? ', directo' : ''}: mostrar el reproductor`}
+            aria-label={`Radio${isPlaying ? `, ${enAntena.toLowerCase()}` : ''}: mostrar el reproductor`}
           >
             <Radio className="w-4 h-4 text-brand-500" aria-hidden="true" />
             <span className="text-[11px] font-bold uppercase tracking-wider">Radio</span>
             {isPlaying && (
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider">
                 <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
-                Directo
+                {enAntena}
               </span>
             )}
             <ChevronUp className="w-4 h-4 text-zinc-400" />

@@ -108,7 +108,7 @@ const Data: React.FC<{ p: ArticuloEnPortada; sobreVerde?: boolean; className?: s
       {donde && <span className={`font-bold ${sobreVerde ? 'text-lime-200' : OLIVO}`}>{donde}</span>}
       <time
         dateTime={p.publishedAt}
-        className={`whitespace-nowrap ${sobreVerde ? 'text-white/70' : 'text-zinc-500 dark:text-zinc-400'}`}
+        className={`whitespace-nowrap ${sobreVerde ? 'text-white/70' : 'text-zinc-600 dark:text-zinc-400'}`}
       >
         {fecha(p.publishedAt)}
       </time>
@@ -289,7 +289,7 @@ const Asuntos: React.FC<{
             <h2 id="agricultura-asuntos" className="font-serif-title text-[1.6rem] font-bold leading-tight sm:text-[1.9rem]">
               El agua, asunto por asunto
             </h2>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600 dark:text-zinc-400">
               Elige uno para ver todas sus piezas
             </p>
           </div>
@@ -335,7 +335,7 @@ const Asuntos: React.FC<{
           aria-label="Por pueblo"
           className={`flex flex-wrap items-baseline gap-x-4 gap-y-2 ${asuntos.length > 0 ? `mt-5 border-t pt-4 ${FILETE}` : ''}`}
         >
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">Por pueblo</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-600 dark:text-zinc-400">Por pueblo</span>
           {pueblos.map(([slug, { nombre, n }]) => {
             const activo = pulsado('pueblo', slug);
             return (
@@ -352,7 +352,7 @@ const Asuntos: React.FC<{
                 }`}
               >
                 <span className="font-serif-title text-[15px] font-bold">{nombre}</span>
-                <span className="font-mono text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">{n}</span>
+                <span className="font-mono text-[10px] tabular-nums text-zinc-600 dark:text-zinc-400">{n}</span>
               </button>
             );
           })}
@@ -425,16 +425,18 @@ export const SeccionAgricultura: React.FC<Props> = ({ piezas, municipios, nombre
 
   /* Años y meses, del más reciente al más antiguo; cada fila con su número de corrido, que es el que dice tras cuál va cada anuncio. */
   const anios = useMemo(() => {
+    // Las piezas del mes se cuentan en la lista entera, no en lo que hay a la vista.
+    const delMesEntero = new Map(agruparPorPeriodo(lista, (p) => anioMesDe(p.publishedAt)).map(({ clave, piezas: p }) => [clave, p.length]));
     let antes = 0;
     return agruparPorPeriodo(aLaVista, (p) => anioDe(p.publishedAt)).map(({ clave, piezas: delAnio }) => ({
       anio: clave,
       meses: agruparPorPeriodo(delAnio, (p) => anioMesDe(p.publishedAt)).map(({ clave: mes, piezas: delMes }) => {
         const desde = antes;
         antes += delMes.length;
-        return { clave: mes, mes: mesSolo(delMes[0].publishedAt), filas: delMes.map((p, i) => ({ p, numero: desde + i + 1 })) };
+        return { clave: mes, mes: mesSolo(delMes[0].publishedAt), piezas: delMesEntero.get(mes) ?? delMes.length, filas: delMes.map((p, i) => ({ p, numero: desde + i + 1 })) };
       }),
     }));
-  }, [aLaVista]);
+  }, [lista, aLaVista]);
 
   /*
     La publicidad, sobre las filas de la primera tanda: las que trae «mostrar
@@ -500,7 +502,7 @@ export const SeccionAgricultura: React.FC<Props> = ({ piezas, municipios, nombre
               </h2>
               {filtro && (
                 <>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-600 dark:text-zinc-400">
                     {lista.length} {piezas_(lista.length)}
                   </span>
                   <button
@@ -526,9 +528,9 @@ export const SeccionAgricultura: React.FC<Props> = ({ piezas, municipios, nombre
                       <Compuerta />
                       <p className={`font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${AGUA}`}>
                         {mes.mes}
-                        <span className="font-normal text-zinc-500 dark:text-zinc-400">
+                        <span className="font-normal text-zinc-600 dark:text-zinc-400">
                           {' '}
-                          · {mes.filas.length} {piezas_(mes.filas.length)}
+                          · {mes.piezas} {piezas_(mes.piezas)}
                         </span>
                       </p>
                     </div>

@@ -326,6 +326,12 @@ const titulo = esArchivo
   : categoria?.metaTitulo ?? tituloDeSeccion({ nombre: nombreSeccion, municipio: esPueblo, slug: slugSeccion });
 
 const base = new URL('/', Astro.site ?? Astro.url).href;
+/*
+  Cuántas noticias tiene la sección: el total de WordPress. Contar las de esta
+  tanda daba «30 noticias» en pueblos con cientos; si no se sabe, no se dice.
+*/
+const cuantas = total ?? (hayMasTandas ? null : piezas.length);
+
 const miga = migaDePan([
   { nombre: 'Portada', url: base },
   { nombre: nombreSeccion, url: new URL(rutaBase, base).href },
@@ -435,7 +441,7 @@ Astro.response.headers.set('Cache-Control', cacheDePagina(falloBase));
                 ? `Archivo · página ${pagina} de ${ultima}`
                 : piezas.length === 0
                   ? 'Todavía no hay entradas en esta sección.'
-                  : `${piezas.length} ${piezas.length === 1 ? 'noticia' : 'noticias'}`}
+                  : cuantas !== null && `${cuantas.toLocaleString('es-ES')} ${cuantas === 1 ? 'noticia' : 'noticias'}`}
             </p>
             {tiempoDelPueblo && !esArchivo && (
               <p class="mt-2 text-sm">

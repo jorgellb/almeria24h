@@ -14,7 +14,7 @@
     "test:wordpress": "node --test scripts/probar-wordpress.mjs scripts/probar-wordpress-servicios.mjs scripts/probar-gestor-caido.mjs scripts/probar-chorro.mjs",
     "test:cms": "node --test scripts/probar-cms.mjs",
     "test:radio": "node --test scripts/probar-radio.mjs",
-    "test:navegador": "node --test scripts/probar-navegador.mjs scripts/probar-servidor.mjs",
+    "test:navegador": "node --test scripts/probar-navegador.mjs scripts/probar-interfaz-navegador.mjs scripts/probar-servidor.mjs",
     "astro": "astro",
     "check": "astro check",
     "lint": "oxlint",

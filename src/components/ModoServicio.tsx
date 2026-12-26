@@ -126,7 +126,9 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
   const boton = useRef<HTMLButtonElement>(null);
   const devolverFoco = useRef(false);
   const antirrobots = useTurnstile('asistente');
-  const { ficha: fichaAntirrobots, casilla } = antirrobots;
+  const { ficha: fichaAntirrobots, cancelar: cancelarFicha, casilla } = antirrobots;
+  /* La consulta en marcha. Al cerrar, volver o pedir otra cosa se corta, y lo que llegue tarde no se pinta. */
+  const enMarcha = useRef<AbortController | null>(null);
   const idTitulo = useId();
   const idLetra = useId();
 
@@ -148,10 +150,26 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
 
   /* ---------------- abrir, cerrar y foco ---------------- */
 
+  /*
+    Cortar la consulta en marcha. Sin esto, «Volver» no la paraba —la respuesta
+    aparecía encima de lo que se estuviera haciendo— y, cerrado con la casilla
+    de Cloudflare pendiente, el redactor seguía «ocupado» dos minutos al reabrirlo.
+  */
+  const cortar = useCallback(() => {
+    enMarcha.current?.abort();
+    enMarcha.current = null;
+    cancelarFicha();
+    setPaso(null);
+  }, [cancelarFicha]);
+
   const cerrar = useCallback(() => {
     devolverFoco.current = true;
+    cortar();
     setAbierto(false);
-  }, []);
+  }, [cortar]);
+
+  // Si se deja la página a mitad, la consulta tampoco sigue.
+  useEffect(() => () => enMarcha.current?.abort(), []);
 
   useEffect(() => {
     if (abierto) {
@@ -198,6 +216,9 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
   const pedir = useCallback(
     async (peticion: Peticion) => {
       const { accion, extra, antetitulo } = peticion;
+      cortar();
+      const consulta = new AbortController();
+      enMarcha.current = consulta;
       setUltima(peticion);
       setError(null);
       setRespuesta(null);
@@ -225,12 +246,15 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
       try {
         // Una ficha anti-robots por petición: cada una vale una sola vez.
         const ficha = await fichaAntirrobots();
+        if (consulta.signal.aborted) return;
         const r = await fetch('/api/asistente', {
           method: 'POST',
+          signal: consulta.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ slug, tipo, accion, ...extra, 'cf-turnstile-response': ficha }),
         });
         const datos = await r.json().catch(() => ({}));
+        if (consulta.signal.aborted) return;
         if (!r.ok) throw new Error(datos.error ?? 'No se ha podido completar. Inténtalo otra vez.');
         setRespuesta({
           accion,
@@ -241,6 +265,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
           siguientes: datos.siguientes,
         });
       } catch (e) {
+        if (consulta.signal.aborted) return;
         setError(
           e instanceof TypeError
             ? 'No hay conexión con el diario. Comprueba la red e inténtalo otra vez.'
@@ -248,11 +273,14 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
         );
       } finally {
         clearInterval(reloj);
-        setPaso(null);
-        cuerpo.current?.scrollTo({ top: 0 });
+        if (enMarcha.current === consulta) {
+          enMarcha.current = null;
+          setPaso(null);
+          cuerpo.current?.scrollTo({ top: 0 });
+        }
       }
     },
-    [slug, tipo, parar, fichaAntirrobots]
+    [slug, tipo, parar, fichaAntirrobots, cortar]
   );
 
   const leerNoticia = useCallback(() => {
@@ -319,6 +347,7 @@ export const ModoServicio: React.FC<Props> = ({ slug, titulo, tipo = 'noticia', 
 
   const volver = () => {
     if (leyendo === 'respuesta') parar();
+    cortar();
     setRespuesta(null);
     setError(null);
     requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[data-primero]')?.focus());

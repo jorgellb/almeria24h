@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Play } from 'lucide-react';
 import { contador } from '../lib/contadorAnuncios';
 import { ESCAPARATE_COMERCIAL_VERA } from '../data/escaparates';
+import { alSonarOtro, empiezaASonar } from '../lib/unSoloSonido';
+import { ordenarAlReproductor } from '../lib/video/youtube';
 
 /**
  * El espacio de Comercial Vera en la portada, dentro de la apertura y debajo
@@ -59,12 +61,15 @@ export const AZULEJOS = 50;
  * clic, y un documental de media hora no se ve en silencio. `rel=0` evita que
  * al terminar YouTube proponga vídeos de otros canales.
  */
-export function urlDelDocumental(youtubeId: string): string {
+export function urlDelDocumental(youtubeId: string, origen: string): string {
   const parametros = new URLSearchParams({
     autoplay: '1',
     rel: '0',
     modestbranding: '1',
     playsinline: '1',
+    // Para poder pausarlo desde fuera cuando el lector enciende la radio.
+    enablejsapi: '1',
+    origin: origen,
   });
   return `https://www.youtube-nocookie.com/embed/${youtubeId}?${parametros}`;
 }
@@ -132,10 +137,16 @@ export const EscaparateComercialVera: React.FC = () => {
     return () => observador.disconnect();
   }, []);
 
+  // Si el lector enciende la radio o pide la lectura, el documental se pausa donde iba.
+  const marco = useRef<HTMLIFrameElement | null>(null);
+  useEffect(() => alSonarOtro(marco, () => ordenarAlReproductor(marco.current, 'pauseVideo')), []);
+
   const ver = () => {
     /* Un clic por ponerlo en marcha: el botón de la ficha sigue ahí con el
        vídeo ya sonando, y volver a pulsarlo no es otro clic. */
     if (!viendo) contador.clic(ESCAPARATE_COMERCIAL_VERA);
+    // La radio o la lectura que hubiera se callan.
+    if (!viendo) empiezaASonar(marco);
     setViendo(true);
     /* En el móvil el botón del texto queda debajo del vídeo: se sube lo justo
        para que el lector vea que ha arrancado. */
@@ -153,7 +164,8 @@ export const EscaparateComercialVera: React.FC = () => {
           <div ref={pantalla} className="relative aspect-video shrink-0 overflow-hidden bg-zinc-950 @2xl:h-full">
             {viendo ? (
               <iframe
-                src={urlDelDocumental(DOCUMENTAL.youtubeId)}
+                ref={marco}
+                src={urlDelDocumental(DOCUMENTAL.youtubeId, window.location.origin)}
                 title={`Documental «${DOCUMENTAL.titulo}», de Comercial Vera`}
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 className="absolute inset-0 h-full w-full border-0"

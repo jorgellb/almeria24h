@@ -636,7 +636,7 @@ export const NewsPortal: React.FC<NewsPortalProps> = ({
           >
             <Plus className="w-4 h-4" />
             Ver más noticias
-            <span className="font-mono text-xs text-zinc-400">
+            <span className="font-mono text-xs opacity-80">
               ({rest.length - visibleCount})
             </span>
           </button>

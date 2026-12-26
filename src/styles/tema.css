@@ -1,0 +1,50 @@
+/* El tema: colores, letras y modo noche. Lo usan la hoja general y la del panel. */
+
+/*
+  Modo oscuro por clase, no por media query.
+  Sin esto, `dark:` en Tailwind v4 responde sólo a prefers-color-scheme y el
+  selector de tema del Header (que añade .dark al <html>) no hace nada.
+*/
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /*
+    Azul de marca, tomado del logo de Actualidad Almanzora (#005AC0 es el tono
+    dominante de "ALMANZORA" y de la línea). Se reserva para cabecera,
+    antetítulos y el indicador de directo.
+
+    Contraste comprobado sobre el papel del diario (#FAF8F5):
+      brand-600  6,15:1   texto blanco encima 6,51:1
+      brand-700  8,74:1   para estados de hover
+      brand-500  6,45:1   sobre el fondo oscuro, para modo noche
+    Los tres pasan AA. De hecho el azul se lee mejor que el rojo anterior,
+    que se quedaba en 5,41:1.
+  */
+  --color-brand-500: #4d94f0;
+  --color-brand-600: #005ac0;
+  --color-brand-700: #004496;
+
+  /*
+    El gris secundario: fechas, «N citas», rótulos, «Leer». El zinc-500 de
+    Tailwind (55,2 % de luz) se quedaba en 4,1-4,2:1 sobre el papel hueso y la
+    crema de la agenda, y la letra pequeña necesita 4,5 (WCAG AA). Al 51 % da
+    4,9 sobre la crema y 5,4 sobre el papel, y sigue entre el 500 y el 600. En
+    modo noche se aclara (ver `html.dark` en la capa base).
+  */
+  --color-zinc-500: oklch(51% 0.016 285.938);
+
+  /*
+    Las variables --fuente-* las define <Font> en Layout.astro: la familia
+    servida por la web y, detrás, su letra de reserva con las medidas ajustadas.
+  */
+  --font-serif-title: var(--fuente-titulares);
+  --font-news-body: var(--fuente-cuerpo);
+  --font-sans: var(--fuente-interfaz);
+  /*
+    Mono de utilidad: frecuencia, municipio, cabecera, fecha y numeración de
+    fuentes en el asistente. Es el detalle que cose la parte de imprenta con la
+    parte de emisora; con la sans corriente esos rótulos se leen como interfaz
+    de aplicación y no como los de un receptor de radio.
+  */
+  --font-util: var(--fuente-rotulos);
+}

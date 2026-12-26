@@ -327,12 +327,14 @@ const Portada: React.FC<{
       : mayuscula(FECHA_LARGA.format(delDia(modo)));
 
   return (
-    <section className="portada-t" aria-live="polite">
+    <section className="portada-t">
       <div>
         <p className="antetitulo-t">
           {fecha}
           {modo === 'ahora' && reloj ? ` · ${RELOJ.format(reloj)}` : ''}
         </p>
+        {/* Se anuncia el parte, no el reloj de arriba: con él dentro, el lector de pantalla hablaba cada minuto. */}
+        <div aria-live="polite">
         <h2 className="titular-t">
           {filas === null ? 'Consultando el cielo de la comarca…' : resumen ? resumen.cielo : 'Sin predicción por ahora'}
         </h2>
@@ -369,6 +371,7 @@ const Portada: React.FC<{
                 : ''}
           </>)}
         </p>
+        </div>
       </div>
       {/* Y el hueco del arco del sol, del mismo tamaño, hasta que se sabe la hora. */}
       {reloj !== null ? (

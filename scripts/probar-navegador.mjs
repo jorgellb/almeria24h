@@ -1495,7 +1495,7 @@ prueba('los campos del formulario de contacto van a 16 px: con menos, Safari amp
 /*
   Cuando Cloudflare duda, enseña una casilla y se queda esperando. El panel seguía diciendo
   «Redactando…» y el botón de contacto «Enviando…»: nadie sabía que le tocaba marcarla
-  (26-dic; el 23 un iPhone lo intentó dos veces y las dos se quedó ahí). Cloudflare es de
+  (26-dic; pudo ser lo que le pasó el 23 a un iPhone, que lo intentó dos veces). Cloudflare es de
   mentira: una casilla de su mismo alto que avisa igual que la suya.
 */
 const CLOUDFLARE_DUDA = `window.turnstile = {
