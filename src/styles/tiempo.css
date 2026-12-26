@@ -87,7 +87,9 @@
   padding-bottom: 1.5rem;
 }
 @media (min-width: 768px) {
-  .portada-t { grid-template-columns: minmax(0, 1fr) 320px; }
+  /* El alto con el titular en dos líneas, también cuando el de verdad cabe en una:
+     el de carga ocupa dos y, al llegar los datos, subían los días y el mapa. */
+  .portada-t { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(10.5rem, auto); }
 }
 .antetitulo-t {
   font-family: var(--font-util);

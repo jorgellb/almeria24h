@@ -612,14 +612,23 @@ function levanteInventado() {
 prueba('en /tiempo, cuando llega la predicción nada salta: los días y el mapa se quedan donde estaban (20-dic)', async () => {
   // Medido en móvil el 20-dic: la cabecera crecía 230 px al llegar los datos
   // (la entradilla y el arco del sol) y empujaba los días y el mapa: CLS 0,11.
-  for (const ancho of [1440, 390]) {
+  // Y en ordenador el 26-dic encogía 17 px si el titular de verdad cabía en una
+  // línea, porque el de carga ocupa dos: CLS 0,10-0,13. Por eso, con dos cielos.
+  const cielos = [
+    { cielo: 'Parcialmente nuboso', icono: 'nubes', simbolo: 'partlycloudy' },
+    { cielo: 'Despejado', icono: 'sol', simbolo: 'clearsky' },
+  ];
+  for (const ancho of [1440, 1024, 900, 390]) for (const cielo of cielos) {
     const { pagina, errores, cerrar } = await abrir({ ancho });
     try {
       let soltar;
       const llega = new Promise((r) => (soltar = r));
       await pagina.route('**/api/tiempo/levante.json', async (r) => {
         await llega;
-        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(levanteInventado()) });
+        const datos = levanteInventado();
+        Object.assign(datos.municipios[0].tiempo, cielo);
+        Object.assign(datos.municipios[0].tiempo.ahora, cielo);
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(datos) });
       });
       const donde = () => pagina.evaluate(() => ['.dias-t', 'figure.mapa-t', '.dia-t'].map((s) => {
         const c = document.querySelector(s)?.getBoundingClientRect();
@@ -634,7 +643,7 @@ prueba('en /tiempo, cuando llega la predicción nada salta: los días y el mapa 
       await pagina.waitForFunction(() => document.querySelectorAll('.dia-t').length === 5);
       const despues = await donde();
       assert.ok(antes.every(Boolean), `a ${ancho} px están los días y el mapa`);
-      assert.deepEqual(despues, antes, `a ${ancho} px los días y el mapa no se mueven`);
+      assert.deepEqual(despues, antes, `a ${ancho} px, ${cielo.cielo}, los días y el mapa no se mueven`);
       assert.deepEqual(errores, []);
     } finally {
       await cerrar();
@@ -1623,6 +1632,8 @@ prueba('si Cloudflare pide marcar su casilla, el formulario de contacto lo dice 
     // Hasta que React toma el formulario, enviarlo recargaría la página.
     await pagina.locator('astro-island:not([ssr]) form').waitFor();
     const formulario = pagina.locator('main form');
+    // El HTML sale con «Abrir correo» y sin el correo React lo rehace: lo escrito antes se perdía (solo aquí, no en la web).
+    await formulario.getByRole('button', { name: 'Enviar', exact: true }).waitFor();
     await formulario.locator('[name="nombre"]').fill('Prueba');
     await formulario.locator('[name="email"]').fill('nadie@example.org');
     await formulario.locator('[name="mensaje"]').fill('Un mensaje de prueba que no sale de aquí.');
