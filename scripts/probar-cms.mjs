@@ -55,6 +55,14 @@ function pedir(ruta, { metodo = 'GET', cabeceras = {} } = {}) {
   });
 }
 
+/**
+ * Lo que se rechaza por falta de clave. `pedir` pone la nuestra (CMS_CLAVE) para pasar el
+ * candado del túnel, así que para probar «sin clave» hay que mandarla vacía. Rechaza el
+ * candado (403) si se entra por el túnel, o el propio WordPress (401) si ya se está dentro.
+ */
+const SIN_CLAVE = [{ 'x-almanzora-clave': '' }, { 'x-almanzora-clave': 'mala' }];
+const rechazada = (r, que) => assert.ok(r.status === 401 || r.status === 403, `${que}: ${r.status}`);
+
 /** wp-cli en el servidor. Cada argumento va entre comillas simples para el shell remoto. */
 function wpcli(...args) {
   const citar = (a) => "'" + String(a).replace(/'/g, "'\\''") + "'";
@@ -828,9 +836,8 @@ test('lo de Postgres sale en la forma del portal', { skip: !SSH_POSTGRES }, () =
 });
 
 test('estadísticas: sin clave no se escribe', async () => {
-  for (const cabeceras of [{}, { 'x-almanzora-clave': 'mala' }]) {
-    const r = await pedir('/wp-json/almanzora/v1/estadisticas', { metodo: 'POST', cabeceras });
-    assert.equal(r.status, 401);
+  for (const cabeceras of SIN_CLAVE) {
+    rechazada(await pedir('/wp-json/almanzora/v1/estadisticas', { metodo: 'POST', cabeceras }), 'estadísticas');
   }
 });
 
@@ -850,7 +857,7 @@ test('estadísticas: un lote se guarda y lo malformado se descarta', { skip: !SS
       ['t' => 'vista', 'sesion' => 'prueba-2', 'ruta' => '/y/', 'huella' => 'corta'],
       ['t' => 'salida', 'sesion' => 'prueba-1', 'ruta' => '/ensayo/', 'segundos' => -5, 'profundidad' => 'mucho'],
       ['t' => 'salida', 'sesion' => 'prueba-1', 'ruta' => '/ensayo/', 'segundos' => 4000, 'profundidad' => 250],
-      ['t' => 'anuncios', 'a' => [['slot' => 'izq-1', 'anunciante' => 'M', 'impresiones' => 99, 'clics' => 1], ['slot' => 'falso-9', 'impresiones' => 1]]],
+      ['t' => 'anuncios', 'huella' => str_repeat('c', 64), 'a' => [['slot' => 'izq-1', 'anunciante' => 'M', 'impresiones' => 99, 'clics' => 1], ['slot' => 'falso-9', 'impresiones' => 1]]],
       ['t' => 'anuncios', 'a' => 'no'], ['t' => 'otro'],
     ]]));
     $res = rest_do_request($r);
@@ -888,7 +895,7 @@ test('informe y CSV de estadísticas', { skip: !SSH }, () => {
       ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/una/', 'huella' => $h, 'titulo' => 'Una', 'seccion' => 'Cultura', 'referenteTipo' => 'Redes', 'referente' => 'facebook.com'],
       ['t' => 'vista', 'sesion' => 'inf-1', 'ruta' => '/dos/', 'huella' => $h, 'titulo' => 'Dos'],
       ['t' => 'salida', 'sesion' => 'inf-1', 'ruta' => '/una/', 'segundos' => 30, 'profundidad' => 50],
-      ['t' => 'anuncios', 'a' => [['slot' => 'der-2', 'impresiones' => 10, 'clics' => 1]]],
+      ['t' => 'anuncios', 'huella' => str_repeat('c', 64), 'a' => [['slot' => 'der-2', 'impresiones' => 10, 'clics' => 1]]],
     ], $ahora);
     // El informe acaba ayer: el día de los datos es el último de la serie.
     $i = informe_estadisticas(7, '2030-06-16'); $csv = csv_publicidad($hoy, $hoy); $wpdb->query('ROLLBACK');
@@ -905,7 +912,7 @@ test('estadísticas: el anunciante sale de la campaña, no del lector', { skip: 
     global $wpdb; $wpdb->query('START TRANSACTION');
     $dia = gmmktime(10, 0, 0, 6, 15, 2030);
     update_option('aa_astro_anuncios', ['der-3' => ['anunciante' => 'Marca']]);
-    guardar_lote([['t' => 'anuncios', 'a' => [
+    guardar_lote([['t' => 'anuncios', 'huella' => str_repeat('c', 64), 'a' => [
       ['slot' => 'der-3', 'anunciante' => 'Intruso', 'impresiones' => 2],
       ['slot' => 'der-4', 'anunciante' => 'Otro', 'impresiones' => 3],
     ]]], $dia);
@@ -922,7 +929,7 @@ test('estadísticas: cada imagen y cada empresa suman lo suyo', { skip: !SSH }, 
     $c = fn ($x) => $x + ['anunciante' => '', 'formato' => null, 'activo' => true, 'html' => '', 'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 1, 'piezas' => []];
     update_option('aa_astro_anuncios', ['centro-5' => $c(['formato' => 'pequeno', 'piezas' => [$p('paaaaaa', 'Uno', 'uno.jpg'), $p('pbbbbbb', 'Dos', 'dos.jpg'), $p('pcccccc', 'Uno', 'uno-b.jpg')]]),
       'der-1' => $c(['anunciante' => 'Red', 'html' => '<ins></ins>'])]);
-    guardar_lote([['t' => 'anuncios', 'a' => [
+    guardar_lote([['t' => 'anuncios', 'huella' => str_repeat('c', 64), 'a' => [
       ['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 1, 'vistasEmpresa' => 1],
       ['slot' => 'centro-5', 'pieza' => 'pcccccc', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 0],
       ['slot' => 'centro-5', 'pieza' => 'pbbbbbb', 'impresiones' => 1, 'clics' => 2, 'vistasEmpresa' => 1],
@@ -935,8 +942,9 @@ test('estadísticas: cada imagen y cada empresa suman lo suyo', { skip: !SSH }, 
     $cifras = cifras_de_hueco('centro-5', '2030-06-15'); $wpdb->query('ROLLBACK');
     echo wp_json_encode([$piezas, $empresas, $cifras['paaaaaa']]);`);
   assert.deepEqual(JSON.parse(salida), [
-    [['paaaaaa', 'Uno', 'uno.jpg', '1', '1'], ['pbbbbbb', 'Dos', 'dos.jpg', '1', '2'], ['pcccccc', 'Uno', 'uno-b.jpg', '1', '0']],
-    [['centro-5', 'Dos', '1', '2'], ['centro-5', 'Uno', '1', '1'], ['der-1', 'Red', '3', '1']],
+    // De «Dos» llegan dos pulsaciones del mismo lector: cuenta una (TOPE_CLICS_POR_LECTOR, 18-dic).
+    [['paaaaaa', 'Uno', 'uno.jpg', '1', '1'], ['pbbbbbb', 'Dos', 'dos.jpg', '1', '1'], ['pcccccc', 'Uno', 'uno-b.jpg', '1', '0']],
+    [['centro-5', 'Dos', '1', '1'], ['centro-5', 'Uno', '1', '1'], ['der-1', 'Red', '3', '1']],
     { mes: { impresiones: 1, clics: 1 }, total: { impresiones: 1, clics: 1 } },
   ]);
 });
@@ -948,7 +956,7 @@ test('estadísticas: con código de red, las vistas son de la red aunque haya im
       'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
     update_option('aa_astro_anuncios', ['der-2' => ['anunciante' => 'Red X', 'formato' => null, 'activo' => true, 'html' => '<ins></ins>',
       'rotacionMs' => 6000, 'vueltaS' => 40, 'modificado' => 1, 'piezas' => [$foto]]]);
-    guardar_lote([['t' => 'anuncios', 'a' => [['slot' => 'der-2', 'impresiones' => 2, 'clics' => 1]]]], $dia);
+    guardar_lote([['t' => 'anuncios', 'huella' => str_repeat('c', 64), 'a' => [['slot' => 'der-2', 'impresiones' => 2, 'clics' => 1]]]], $dia);
     $t = $wpdb->prefix . 'almanzora_';
     $filas = $wpdb->get_results("select hueco, anunciante, impresiones, clics from {$t}anuncios where fecha = '2030-06-16' order by hueco, anunciante", ARRAY_N);
     $wpdb->query('ROLLBACK'); echo wp_json_encode($filas);`);
@@ -962,7 +970,7 @@ test('estadísticas: el panel lista cada empresa de cada hueco', { skip: !SSH },
       'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true];
     update_option('aa_astro_anuncios', ['centro-5' => ['anunciante' => '', 'formato' => 'pequeno', 'activo' => true, 'html' => '', 'rotacionMs' => 6000,
       'vueltaS' => 40, 'modificado' => 1, 'piezas' => [$p('paaaaaa', 'Uno'), $p('pbbbbbb', 'Dos')]]]);
-    guardar_lote([['t' => 'anuncios', 'a' => [
+    guardar_lote([['t' => 'anuncios', 'huella' => str_repeat('c', 64), 'a' => [
       ['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
       ['slot' => 'centro-5', 'pieza' => 'pbbbbbb', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1],
     ]]], $dia);
@@ -975,8 +983,8 @@ test('estadísticas: el panel lista cada empresa de cada hueco', { skip: !SSH },
 test('estadísticas: la tabla de empresas admite varias por hueco', { skip: !SSH }, () => {
   const salida = wpcli('eval', `global $wpdb; $t = $wpdb->prefix . 'almanzora_';
     echo wp_json_encode([$wpdb->get_col("show keys from {$t}anuncios where Key_name = 'PRIMARY'", 4),
-      (bool) $wpdb->get_var("show tables like '{$t}anuncios_piezas'"), get_option('almanzora_bd')]);`);
-  assert.deepEqual(JSON.parse(salida), [['fecha', 'hueco', 'anunciante'], true, '6']);
+      (bool) $wpdb->get_var("show tables like '{$t}anuncios_piezas'"), get_option('almanzora_bd') === \\Almanzora\\Astro\\VERSION_BD]);`);
+  assert.deepEqual(JSON.parse(salida), [['fecha', 'hueco', 'anunciante'], true, true]);
 });
 
 test('estadísticas: la sesión se corta a medianoche y no se guarda tal cual', { skip: !SSH }, () => {
@@ -1273,9 +1281,8 @@ test('seguridad: la página de acceso no pide un captcha que en cms no funciona'
 });
 
 test('contacto: sin clave no se guarda', async () => {
-  for (const cabeceras of [{}, { 'x-almanzora-clave': 'mala' }]) {
-    const r = await pedir('/wp-json/almanzora/v1/contacto', { metodo: 'POST', cabeceras: { 'content-type': 'application/json', ...cabeceras } });
-    assert.equal(r.status, 401);
+  for (const cabeceras of SIN_CLAVE) {
+    rechazada(await pedir('/wp-json/almanzora/v1/contacto', { metodo: 'POST', cabeceras: { 'content-type': 'application/json', ...cabeceras } }), 'contacto');
   }
 });
 
@@ -1353,9 +1360,10 @@ test('contacto: cada mensaje va a su buzón, con copia al general, y Ajustes los
 });
 
 test('asistente: sin clave no se lee ni se escribe', async () => {
-  const leer = await pedir('/wp-json/almanzora/v1/asistente?llave=noticia:ensayo:facil::');
-  const escribir = await pedir('/wp-json/almanzora/v1/asistente', { metodo: 'POST', cabeceras: { 'content-type': 'application/json' } });
-  assert.deepEqual([leer.status, escribir.status], [401, 401]);
+  for (const cabeceras of SIN_CLAVE) {
+    rechazada(await pedir('/wp-json/almanzora/v1/asistente?llave=noticia:ensayo:facil::', { cabeceras }), 'leer');
+    rechazada(await pedir('/wp-json/almanzora/v1/asistente', { metodo: 'POST', cabeceras: { 'content-type': 'application/json', ...cabeceras } }), 'escribir');
+  }
 });
 
 test('asistente: guarda, devuelve y rechaza lo raro', { skip: !SSH }, () => {
@@ -1549,7 +1557,7 @@ test('medios IA: el texto alternativo se pide al frente con la clave y una foto 
     $sinRestos = $temporales() === $antes;
     $cuerpo = json_decode((string) ($visto[1]['body'] ?? ''), true); $img = (string) ($cuerpo['imagen'] ?? '');
     $tam = @getimagesizefromstring((string) base64_decode(substr($img, (int) strpos($img, ',') + 1)));
-    $clave = hash_equals((string) getenv('ALMANZORA_CLAVE'), (string) ($visto[1]['headers']['x-almanzora-clave'] ?? ''));
+    $clave = hash_equals((string) getenv('ALMANZORA_CLAVE_GESTOR'), (string) ($visto[1]['headers']['x-almanzora-clave'] ?? ''));
     $guardado = get_post_meta($id, '_wp_attachment_image_alt', true);
     $wpdb->query('ROLLBACK'); @unlink($ruta);
     echo wp_json_encode([$r->get_status(), $r->get_data()['alt'] ?? null, ($visto[0] ?? '') === frente() . '/api/gestor/alt', $clave,
@@ -1575,7 +1583,7 @@ test('medios IA: transcribir pide el texto a la web con la clave, rechaza lo gra
     $p = $estado(transcribir_audio($a));
     $descripcion = get_post_field('post_content', $a);
     $cuerpo = json_decode((string) ($visto[1]['body'] ?? ''), true);
-    $clave = hash_equals((string) getenv('ALMANZORA_CLAVE'), (string) ($visto[1]['headers']['x-almanzora-clave'] ?? ''));
+    $clave = hash_equals((string) getenv('ALMANZORA_CLAVE_GESTOR'), (string) ($visto[1]['headers']['x-almanzora-clave'] ?? ''));
     $respuesta = '{"error":"sin saldo"}'; $codigoFalso = 402; $s = transcribir_audio($a);
     $saldo = is_wp_error($s) ? $s->get_error_message() : '';
     $wpdb->query('ROLLBACK'); @unlink($peque); @unlink($grande);
@@ -1712,7 +1720,7 @@ test('estadísticas: una imagen renombrada el mismo día lleva el nombre nuevo e
     $c = fn ($empresa, $url) => ['centro-5' => ['anunciante' => '', 'formato' => 'pequeno', 'activo' => true, 'html' => '', 'rotacionMs' => 6000, 'vueltaS' => 40,
       'modificado' => 1, 'piezas' => [['id' => 'paaaaaa', 'tipo' => 'image', 'url' => $url, 'empresa' => $empresa,
       'destino' => 'https://e.example/', 'sinEnlace' => false, 'apertura' => 'auto', 'inicio' => '', 'fin' => '', 'activa' => true]]]];
-    $lote = [['t' => 'anuncios', 'a' => [['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1]]]];
+    $lote = [['t' => 'anuncios', 'huella' => str_repeat('c', 64), 'a' => [['slot' => 'centro-5', 'pieza' => 'paaaaaa', 'impresiones' => 1, 'clics' => 0, 'vistasEmpresa' => 1]]]];
     update_option('aa_astro_anuncios', $c('Variado', 'https://cms.actualidadalmanzora.es/vieja.jpg')); guardar_lote($lote, $dia);
     update_option('aa_astro_anuncios', $c('Óptica Vera', 'https://cms.actualidadalmanzora.es/nueva.jpg')); guardar_lote($lote, $dia);
     $fila = $wpdb->get_row("select empresa, imagen, impresiones from {$wpdb->prefix}almanzora_anuncios_piezas where fecha = '2030-06-17' and pieza = 'paaaaaa'", ARRAY_N);
