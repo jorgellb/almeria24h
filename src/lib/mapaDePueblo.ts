@@ -145,7 +145,7 @@ export const hojasDeAgua = (mapa: MapaDePueblo): { d: string; estilo: string }[]
 
 /** La dirección de la sección de un vecino, si es uno de los pueblos que cubrimos. */
 export function enlaceDelVecino(nombre: string): string | null {
-  /* En el gestor es «Huércal Overa»; en el mapa, su nombre oficial, con guion. */
+  /* Con o sin guion («Huércal Overa»): en el gestor estuvo sin él hasta el 26-dic. */
   const igual = (s: string) => s.replace('-', ' ');
   const slug = PUEBLOS.find((p) => igual(p.nombre) === igual(nombre))?.slug;
   return slug ? `/seccion/${slug}` : null;

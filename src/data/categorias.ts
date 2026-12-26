@@ -120,7 +120,7 @@ export const CATEGORIAS: DefinicionCategoria[] = [
   { slug: 'carboneras', nombre: 'Carboneras', padre: 'pueblos' },
   { slug: 'cuevas-del-almanzora', nombre: 'Cuevas del Almanzora', padre: 'pueblos' },
   { slug: 'garrucha', nombre: 'Garrucha', padre: 'pueblos' },
-  { slug: 'huercal-overa', nombre: 'Huércal Overa', padre: 'pueblos' },
+  { slug: 'huercal-overa', nombre: 'Huércal-Overa', padre: 'pueblos' },
   { slug: 'los-gallardos', nombre: 'Los Gallardos', padre: 'pueblos' },
   { slug: 'lubrin', nombre: 'Lubrín', padre: 'pueblos' },
   { slug: 'mojacar', nombre: 'Mojácar', padre: 'pueblos' },
