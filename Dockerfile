@@ -10,7 +10,7 @@
 # sabe qué parches lleva (26.15.0 ya trae el arreglo de Brotli, CVE-2026-111497,
 # que llegó en la 26.12.1). Se sube a mano con cada versión de seguridad de
 # Node que tenga más de 7 días; scripts/probar-imagen.mjs vigila el mínimo.
-FROM node:26.15.0-alpine AS build
+FROM node:26.15.1-alpine AS build
 WORKDIR /app
 
 # Misma versión de npm que la que escribió package-lock.json.
@@ -53,7 +53,7 @@ RUN npm run build
 # la imagen que corre (auditoría del 18-dic, hallazgo 25). La misma versión de npm
 # que en la etapa de construcción, por lo mismo; `--omit=dev` deja fuera lo que
 # sólo hacía falta para construir.
-FROM node:26.15.0-alpine AS dependencias
+FROM node:26.15.1-alpine AS dependencias
 WORKDIR /app
 ARG NPM_VERSION=11.21.3
 RUN npm install --global npm@${NPM_VERSION}
@@ -61,7 +61,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 
-FROM node:26.15.0-alpine AS runtime
+FROM node:26.15.1-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production

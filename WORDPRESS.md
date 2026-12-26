@@ -39,7 +39,7 @@ Los anuncios montados con Elementor se deben cargar en los espacios del nuevo di
 
 ## Desarrollo y comprobaciones
 
-Usa Node.js 26 (la imagen fija la 26.15.0) y ejecuta estos comandos desde la raíz del proyecto.
+Usa Node.js 26 (la imagen fija la 26.15.1) y ejecuta estos comandos desde la raíz del proyecto.
 
 ```sh
 npm ci
