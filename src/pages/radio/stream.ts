@@ -61,6 +61,12 @@ const CABECERAS_DE_AUDIO = {
   'X-Content-Type-Options': 'nosniff',
 };
 
+/**
+ * Preguntar por la radio sin pedirla. Sin esto Astro usa el GET y tira el cuerpo sin cancelarlo:
+ * cada HEAD dejaba una plaza y una conexión con la emisora ocupadas hasta reiniciar (26-dic).
+ */
+export const HEAD: APIRoute = () => new Response(null, { headers: { 'Content-Type': 'audio/mpeg', ...CABECERAS_DE_AUDIO } });
+
 export const GET: APIRoute = async ({ request }) => {
   const acepta = request.headers.get('accept') ?? '*/*';
   const fallos: string[] = [];

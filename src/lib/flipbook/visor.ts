@@ -10,13 +10,16 @@
  * pellizcar, arrastrar) los lleva este fichero, porque los de page-flip no saben
  * nada del zoom; y el papel (lomo, canto, sombras) es cosa de flipbook.css.
  */
+import './rellenos';
+/* La versión «legacy», y no la normal: esa da por hecho lo último de JavaScript y el cuadernillo no
+   se abría en un iPhone con iOS anterior al 26.2 ni en un Chrome anterior al 145 (26-dic). */
 import {
   GlobalWorkerOptions, getDocument,
   type PDFDocumentLoadingTask, type PDFDocumentProxy, type PDFPageProxy, type RenderTask,
-} from 'pdfjs-dist';
-// `?url` es de Vite: la exportación por defecto la pone el empaquetador, no el módulo.
+} from 'pdfjs-dist/legacy/build/pdf.min.mjs';
+// `?worker&url` es de Vite: la exportación por defecto la pone el empaquetador, no el módulo.
 // oxlint-disable-next-line import/default
-import trabajador from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import trabajador from './trabajador.ts?worker&url';
 import { PageFlip } from 'page-flip/dist/js/page-flip.module.js';
 import {
   ZOOM_MAXIMO, acercarEn, encuadrar, enlacesCompartir, escalaDeDibujo, grosorHojas, lugarDelLibro,

@@ -35,6 +35,15 @@ const PDF = process.env.PDF ? readFileSync(process.env.PDF) : hacerPdf(PAGINAS);
 let navegador;
 let origen;
 let servido = 0;
+/** Sirve el trabajador de PDF.js como si el navegador fuera antiguo. */
+let antiguo = false;
+/** Lo que no tiene un iPhone con iOS 16 o 17, ni un Chrome de hace año y medio. */
+const SIN_LO_NUEVO = `
+  for (const T of [Map, WeakMap]) for (const m of ['getOrInsert', 'getOrInsertComputed']) delete T.prototype[m];
+  for (const m of ['withResolvers', 'try']) delete Promise[m];
+  for (const m of ['toHex', 'toBase64', 'setFromHex', 'setFromBase64']) delete Uint8Array.prototype[m];
+  for (const m of ['fromHex', 'fromBase64']) delete Uint8Array[m];
+  delete URL.parse; delete Math.sumPrecise; delete Array.fromAsync; delete RegExp.escape;`;
 const servidores = [];
 
 async function escuchar(atender) {
@@ -83,7 +92,15 @@ before(async () => {
   process.env.ASTRO_NODE_AUTOSTART = 'disabled';
   delete process.env.DATABASE_URL;
   const { handler } = await import('../dist/server/entry.mjs');
-  origen = await escuchar(handler);
+  origen = await escuchar((req, res) => {
+    /* El trabajador de PDF.js, como lo vería un navegador antiguo: antes de cargarlo se le quita
+       lo que ese navegador no tiene. En un módulo, los `import` van en orden. */
+    if (antiguo && /\/_astro\/(pdf\.worker|trabajador)[^?]*$/.test(req.url)) {
+      return res.writeHead(200, { 'content-type': 'text/javascript' }).end(`import '/antiguo.js'; import '${req.url}?de-verdad';`);
+    }
+    if (req.url === '/antiguo.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end(SIN_LO_NUEVO);
+    return handler(req, res);
+  });
   navegador = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' });
 });
 
@@ -141,6 +158,15 @@ test('se abre por la portada sola, avanza de dos en dos y se cierra por detrás'
   assert.equal(await p.locator('.aalfb-book').getAttribute('data-lugar'), 'contraportada');
   await p.keyboard.press('ArrowLeft');
   await cuenta(p, '10–11 / 12');
+});
+
+test('se abre en un navegador que no tiene lo último de JavaScript: un iPhone sin actualizar (26-dic)', async (t) => {
+  antiguo = true;
+  t.after(() => { antiguo = false; });
+  const p = await abrir(t, MOVIL, SIN_LO_NUEVO);
+  assert.equal(await p.evaluate(() => 'withResolvers' in Promise && 'getOrInsertComputed' in Map.prototype), true, 'lo que falta lo pone la web');
+  await p.waitForFunction(() => [...document.querySelectorAll('.aalfb-page .aalfb-sr')].some((e) => e.textContent.includes('Texto de la pagina 1')));
+  assert.ok(await nitidez(p) > 300, 'la portada se dibuja');
 });
 
 test('con el ratón: clic en la hoja, arrastrarla y soltarla a medias', async (t) => {

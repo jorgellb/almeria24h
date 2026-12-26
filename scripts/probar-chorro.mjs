@@ -147,6 +147,22 @@ test('quien corta mientras se conecta con la emisora no deja la plaza ocupada', 
   assert.equal(emisora.abiertas, 0, 'y al irse se suelta');
 });
 
+test('preguntar por la radio o por un PDF sin pedirlos (HEAD) no ocupa plaza ni deja nada abierto', async () => {
+  for (let i = 0; i < 12; i++) {
+    const r = await fetch(`http://127.0.0.1:${puerto}/radio/stream`, { method: 'HEAD' });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-type'), 'audio/mpeg');
+  }
+  assert.equal(emisora.abiertas, 0);
+  const oyente = await fetch(`http://127.0.0.1:${puerto}/radio/stream`);
+  assert.equal(oyente.status, 200, 'la plaza sigue libre');
+  await oyente.body.cancel();
+  const pdf = await fetch(`http://127.0.0.1:${puerto}/pdf/2026/11/libro.pdf`, { method: 'HEAD' });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get('content-length'), String(PDF.length));
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+});
+
 test('quien corta a medias un audio o un fichero no lo deja abierto', { skip: !LINUX }, async () => {
   for (const [ruta, nombre] of [['/medios/corte.mp3', 'corte.mp3'], ['/_astro/viejo_ABCDEFGH.js', 'viejo_ABCDEFGH.js']]) {
     for (let i = 0; i < 10; i++) {

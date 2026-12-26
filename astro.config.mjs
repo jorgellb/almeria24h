@@ -409,6 +409,8 @@ export default defineConfig({
 
   vite: {
     plugins: [tailwindcss()],
+    // El trabajador de PDF.js (lib/flipbook/trabajador.ts) carga piezas sueltas con `import()`.
+    worker: { format: 'es' },
     // pg es un cliente de Node: no debe intentar empaquetarse para el navegador.
     ssr: { external: ['pg'] },
     environments: {

@@ -95,5 +95,10 @@ export async function pasarDeCms(url: string, request: Request, como: ComoPasar)
     const valor = respuesta.headers.get(nombre);
     if (valor) cabeceras.set(nombre, valor);
   }
+  // A quien solo pregunta (HEAD) no se le manda el cuerpo, y hay que decirle a cms que no lo traiga.
+  if (request.method === 'HEAD') {
+    await respuesta.body.cancel();
+    return new Response(null, { status: respuesta.status, headers: cabeceras });
+  }
   return new Response(alPaso(respuesta.body), { status: respuesta.status, headers: cabeceras });
 }
